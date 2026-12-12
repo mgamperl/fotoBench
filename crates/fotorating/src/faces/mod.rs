@@ -186,8 +186,13 @@ pub struct FacesUi {
     accept_edit: Option<faces::Accept>,
     accept_saved: Option<faces::Accept>,
     accept_hidden: Option<(faces::Accept, i64)>,
+    /// Statt der unbekannten die Gesichter zeigen, die diese Grenzen ausblenden (zum Prüfen)
+    accept_preview: Option<(faces::Accept, Vec<Face>)>,
     shots: Option<Shots>,
 }
+
+/// Höchstzahl der ausgeblendeten Gesichter in der Prüfansicht.
+const HIDDEN_PREVIEW_MAX: usize = 2000;
 
 impl FacesUi {
     pub fn new() -> FacesUi {
@@ -244,6 +249,7 @@ impl FacesUi {
             accept_edit: None,
             accept_saved: None,
             accept_hidden: None,
+            accept_preview: None,
             scan_done: None,
             shots,
         }
@@ -619,6 +625,9 @@ impl FacesUi {
         self.suggestions.retain(|f| !ids.contains(&f.id));
         self.cursor = self.cursor.min(self.suggestions.len().saturating_sub(1));
         self.unknown.retain(|f| !ids.contains(&f.id));
+        if let Some((_, v)) = &mut self.accept_preview {
+            v.retain(|f| !ids.contains(&f.id));
+        }
         self.person_faces.retain(|f| !ids.contains(&f.id));
         self.selected.retain(|id| !ids.contains(id));
         self.anchor = None;
@@ -2019,6 +2028,21 @@ impl FacesUi {
     }
 
     /// Kleine Vorschaubilder der markierten Gesichter (höchstens zwei Zeilen).
+    /// Angezeigte Liste im Reiter „Unbekannt“: die unbekannten oder (zum Prüfen) die ausgeblendeten.
+    fn unknown_list(&self) -> &[Face] {
+        match &self.accept_preview {
+            Some((_, v)) => v,
+            None => &self.unknown,
+        }
+    }
+
+    /// Die Gesichter zeigen, die `a` ausblenden würde.
+    fn show_hidden_preview(&mut self, a: faces::Accept) {
+        let v = self.lib.as_ref().and_then(|l| faces::not_accepted_faces(l, &a, HIDDEN_PREVIEW_MAX).map_err(|e| log::warn!("Ausgeblendete Gesichter: {e:#}")).ok()).unwrap_or_default();
+        self.selected.clear();
+        self.accept_preview = Some((a, v));
+    }
+
     /// Gespeicherte Grenzen (einmal aus der Library gelesen).
     fn accept_saved(&mut self) -> faces::Accept {
         if self.accept_saved.is_none() {
@@ -2077,6 +2101,7 @@ impl FacesUi {
                     match faces::set_accept(lib, a) {
                         Ok(()) => {
                             self.accept_saved = Some(a);
+                            self.accept_preview = None;
                             self.changed = true;
                             self.selected.clear();
                             // Liste und Vorschläge mit den neuen Grenzen neu berechnen
@@ -2091,6 +2116,14 @@ impl FacesUi {
             }
             if ui.button(tr!("Keine Grenze")).on_hover_text(tr!("Alle erkannten Gesichter zeigen")).clicked() {
                 self.accept_edit = Some(faces::Accept::default());
+            }
+            if ui
+                .add_enabled(n > 0, egui::Button::new(tr!("Ausgeblendete ansehen")))
+                .on_hover_text(tr!("Die Gesichter zeigen, die mit diesen Grenzen wegfallen – größte zuerst –, um zu prüfen, ob die Einstellung passt. Ändert nichts."))
+                .clicked()
+            {
+                self.show_hidden_preview(a);
+                ui.close();
             }
         });
     }
@@ -2122,12 +2155,12 @@ impl FacesUi {
             }
         }
         let name = f.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-        let pct = (f.bx.w.max(f.bx.h) * 100.0).round();
+        let pct = format!("{:.1}", f.bx.w.max(f.bx.h) * 100.0);
         let resp = resp.on_hover_text(tr!("Klick: Foto in fotoLib zeigen")).on_hover_cursor(egui::CursorIcon::PointingHand);
         if resp.clicked() {
             self.pending_open = Some(f.path.clone());
         }
-        ui.label(RichText::new(tr!("{name} · Gesicht {pct} % des Bildes", name, pct = pct as i64)).color(st::FAINT).size(font::CAPTION));
+        ui.label(RichText::new(tr!("{name} · Gesicht {pct} % des Bildes", name, pct)).color(st::FAINT).size(font::CAPTION));
     }
 
     fn selection_preview(&mut self, ui: &mut egui::Ui, sel: &[Face]) {
@@ -2164,15 +2197,19 @@ impl FacesUi {
             if ui.memory(|m| m.focused().is_none()) {
                 let (all, esc) = ui.input_mut(|i| (i.consume_key(Modifiers::COMMAND, Key::A), i.consume_key(Modifiers::NONE, Key::Escape)));
                 if all {
-                    self.selected = self.unknown.iter().map(|f| f.id).collect();
+                    self.selected = self.unknown_list().iter().map(|f| f.id).collect();
                 }
                 if esc {
                     self.selected.clear();
                 }
             }
             ui.horizontal(|ui| {
-                ui.label(RichText::new(tr!("Unbekannte Gesichter")).font(st::semibold(font::TITLE)).color(st::TEXT));
-                ui.label(RichText::new(tr!("{n} · nach Ähnlichkeit sortiert", n = self.unknown.len())).color(st::MUTED));
+                if self.accept_preview.is_some() {
+                    ui.label(RichText::new(tr!("Ausgeblendete Gesichter")).font(st::semibold(font::TITLE)).color(st::TEXT));
+                } else {
+                    ui.label(RichText::new(tr!("Unbekannte Gesichter")).font(st::semibold(font::TITLE)).color(st::TEXT));
+                    ui.label(RichText::new(tr!("{n} · nach Ähnlichkeit sortiert", n = self.unknown.len())).color(st::MUTED));
+                }
                 let saved = self.accept_saved();
                 let hidden = self.accept_count(&saved);
                 let label = if hidden > 0 { tr!("Was zählt als Gesicht · {n} ausgeblendet", n = hidden) } else { tr!("Was zählt als Gesicht …").to_string() };
@@ -2207,6 +2244,41 @@ impl FacesUi {
                     .size(font::CAPTION),
             );
             ui.add_space(space::S);
+            if let Some((a, v)) = &self.accept_preview {
+                let (a, n) = (*a, v.len());
+                let mut back = false;
+                egui::Frame::new().fill(st::accent_alpha(30)).corner_radius(radius::MEDIUM).inner_margin(egui::Margin::same(space::S as i8)).show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(
+                            RichText::new(tr!(
+                                "Ausgeblendet bei Mindestgröße {size} % und Mindestsicherheit {score} %: {n} Gesichter, größte zuerst.",
+                                size = format!("{:.1}", a.min_size * 100.0),
+                                // 0 = keine Grenze: gespeichert wird ohnehin erst ab 70 %
+                                score = (a.min_score * 100.0).round().max(70.0) as i64,
+                                n = if n >= HIDDEN_PREVIEW_MAX { format!("{n}+") } else { n.to_string() }
+                            ))
+                            .color(st::TEXT),
+                        );
+                        ui.label(RichText::new(tr!("Sind wichtige Gesichter dabei, die Grenze senken.")).color(st::MUTED));
+                        if ui.button(tr!("Zurück zu „Unbekannt“")).clicked() {
+                            back = true;
+                        }
+                    });
+                });
+                ui.add_space(space::S);
+                if back || ui.input(|i| i.key_pressed(Key::Backspace)) && ui.memory(|m| m.focused().is_none()) {
+                    self.accept_preview = None;
+                    self.selected.clear();
+                    return;
+                }
+                if n == 0 {
+                    hint(ui, tr!("Nichts ausgeblendet"), tr!("Mit diesen Grenzen fallen keine offenen Gesichter weg."));
+                    return;
+                }
+                let list = self.unknown_list().to_vec();
+                self.face_grid(ui, "hidden-faces", &list, SMALL_CELL + 12.0, actions, |this, ui, f| this.assign_menu(ui, f));
+                return;
+            }
             if self.unknown.is_empty() {
                 if self.unknown_loading {
                     hint(ui, tr!("Gesichter werden sortiert …"), "");
@@ -2222,7 +2294,7 @@ impl FacesUi {
 
     /// Seitenleiste „Zuordnen“ für die markierten unbekannten Gesichter.
     fn ui_assign_panel(&mut self, ui: &mut egui::Ui) {
-        let sel: Vec<Face> = self.unknown.iter().filter(|f| self.selected.contains(&f.id)).cloned().collect();
+        let sel: Vec<Face> = self.unknown_list().iter().filter(|f| self.selected.contains(&f.id)).cloned().collect();
         let ids: Vec<i64> = sel.iter().map(|f| f.id).collect();
         ui.label(RichText::new(tr!("Zuordnen")).font(st::semibold(font::TITLE)).color(st::TEXT));
         ui.add_space(space::XS);
@@ -2260,7 +2332,7 @@ impl FacesUi {
     // ----- Bildschirmfotos ---------------------------------------------------
 
     fn run_shots(&mut self, ctx: &egui::Context) {
-        const NAMES: [&str; 4] = ["faces-1-personen", "faces-2-vorschlaege", "faces-3-unbekannt", "faces-4-was-zaehlt"];
+        const NAMES: [&str; 5] = ["faces-1-personen", "faces-2-vorschlaege", "faces-3-unbekannt", "faces-4-was-zaehlt", "faces-5-ausgeblendet"];
         // Schritt 4: Menü „Was zählt als Gesicht“ (Inhalt in einem festen Bereich, im Test gibt
         // es keine Maus zum Aufklappen), Mindestgröße als Entwurf auf die Empfehlung gesetzt
         if self.shots.as_ref().is_some_and(|s| s.step == 3) {
@@ -2300,6 +2372,13 @@ impl FacesUi {
                     self.selected.extend(self.suggestions.iter().skip(1).take(2).map(|f| f.id));
                 }
                 2 => self.tab = Tab::Unknown,
+                4 => {
+                    let a = faces::Accept { min_size: faces::Accept::SUGGESTED_SIZE, ..self.accept_saved() };
+                    self.show_hidden_preview(a);
+                    if let Some((_, v)) = &self.accept_preview {
+                        self.selected.extend(v.iter().take(1).map(|f| f.id));
+                    }
+                }
                 n if n >= NAMES.len() => ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close),
                 _ => {}
             }

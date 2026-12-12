@@ -285,3 +285,11 @@ Alle erkannten Gesichter zeigen	Show all detected faces
 lädt …	loading …
 Klick: Foto in fotoLib zeigen	Click: show the photo in fotoLib
 {name} · Gesicht {pct} % des Bildes	{name} · face {pct} % of the image
+Ausgeblendet bei Mindestgröße {size} % und Mindestsicherheit {score} %: {n} Gesichter, größte zuerst.	Hidden at minimum size {size} % and minimum confidence {score} %: {n} faces, largest first.
+Sind wichtige Gesichter dabei, die Grenze senken.	If important faces are among them, lower the limit.
+Zurück zu „Unbekannt“	Back to “Unknown”
+Nichts ausgeblendet	Nothing hidden
+Mit diesen Grenzen fallen keine offenen Gesichter weg.	With these limits no open faces drop out.
+Ausgeblendete ansehen	View hidden
+Die Gesichter zeigen, die mit diesen Grenzen wegfallen – größte zuerst –, um zu prüfen, ob die Einstellung passt. Ändert nichts.	Show the faces these limits would drop – largest first – to check whether the setting fits. Changes nothing.
+Ausgeblendete Gesichter	Hidden faces

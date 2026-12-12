@@ -778,6 +778,20 @@ pub fn count_not_accepted(lib: &Library, a: &Accept) -> Result<i64> {
     )?)
 }
 
+/// Die offenen Gesichter, die `a` ausblenden würde – zum Prüfen der Grenzen. Größte und
+/// sicherste zuerst (die knapp unter der Grenze sind die interessanten), höchstens `limit`.
+pub fn not_accepted_faces(lib: &Library, a: &Accept, limit: usize) -> Result<Vec<Face>> {
+    let mut st = lib.conn.prepare(&format!(
+        "SELECT {FACE_COLS} FROM faces f WHERE f.person_id IS NULL AND f.state IN ('new', 'suggested') AND {} AND {} AND NOT {}
+         ORDER BY MAX(f.w, f.h) DESC, f.score DESC LIMIT ?1",
+        crate::hidden::visible_sql("f"),
+        crate::nsfw::visible_sql("f"),
+        a.sql("f")
+    ))?;
+    let rows = st.query_map([limit as i64], face_row)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
 /// Anzahl der Gesichter ohne Namen (nicht ignoriert, innerhalb der Grenzen von [`Accept`])
 /// je Aufnahme, Schlüssel (Ordner, Stamm) klein geschrieben – für die Markierung in der Galerie.
 pub fn unnamed_per_group(lib: &Library) -> Result<HashMap<(String, String), u32>> {
@@ -1907,6 +1921,9 @@ mod tests {
         assert_eq!(unknown_faces(&lib).unwrap().len(), 3);
         let a = Accept { min_size: 0.03, min_score: 0.8 };
         assert_eq!(count_not_accepted(&lib, &a).unwrap(), 2);
+        let hidden = not_accepted_faces(&lib, &a, 10).unwrap();
+        assert_eq!(hidden.len(), 2);
+        assert!(hidden[0].bx.w > hidden[1].bx.w, "größte zuerst");
         assert_eq!(unnamed_per_group(&lib).unwrap().get(&("c:\\a".to_string(), "x".to_string())), Some(&3));
         set_accept(&lib, a).unwrap();
         assert_eq!(accept(&lib), Accept { min_size: 0.03, min_score: 0.8 });
