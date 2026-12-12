@@ -733,9 +733,14 @@ impl Accept {
     /// unbekannten Gesichter kleiner, aber nur etwa 2 % der bestätigten.
     pub const SUGGESTED_SIZE: f32 = 0.03;
 
-    /// SQL-Bedingung für Gesichter, die zählen (Alias `f`).
+    /// SQL-Bedingung für Gesichter, die zählen (Alias `f`): innerhalb der Grenzen oder von
+    /// Hand freigegeben ([`keep_faces`]).
     fn sql(&self, f: &str) -> String {
-        format!("(MAX({f}.w, {f}.h) >= {} AND {f}.score >= {})", self.min_size.max(0.0), self.min_score.max(0.0))
+        format!(
+            "((MAX({f}.w, {f}.h) >= {} AND {f}.score >= {}) OR {f}.id IN (SELECT face_id FROM face_keep))",
+            self.min_size.max(0.0),
+            self.min_score.max(0.0)
+        )
     }
 
     /// Zählt dieses Gesicht (Rahmen, Erkennungssicherheit)?
@@ -746,7 +751,20 @@ impl Accept {
 
 fn ensure_face_settings(lib: &Library) -> Result<()> {
     lib.conn.execute("CREATE TABLE IF NOT EXISTS face_settings (key TEXT PRIMARY KEY, value REAL NOT NULL)", [])?;
+    // Gesichter, die trotz Grenzen zählen sollen (nur Anzeige-Einstellung; geht bei einer
+    // neuen Gesichtersuche des Fotos verloren, dann einfach erneut freigeben)
+    lib.conn.execute("CREATE TABLE IF NOT EXISTS face_keep (face_id INTEGER PRIMARY KEY)", [])?;
     Ok(())
+}
+
+/// Gesichter trotz Mindestgröße/-sicherheit zeigen („Trotzdem zeigen“).
+pub fn keep_faces(lib: &Library, ids: &[i64]) -> Result<usize> {
+    ensure_face_settings(lib)?;
+    let mut n = 0;
+    for id in ids {
+        n += lib.conn.execute("INSERT OR IGNORE INTO face_keep (face_id) VALUES (?1)", [id])?;
+    }
+    Ok(n)
 }
 
 /// Gespeicherte Grenzen (ohne Eintrag: keine).
@@ -771,6 +789,7 @@ pub fn set_accept(lib: &Library, a: Accept) -> Result<()> {
 
 /// Wie viele offene Gesichter (ohne Person, nicht ignoriert) `a` ausblenden würde.
 pub fn count_not_accepted(lib: &Library, a: &Accept) -> Result<i64> {
+    ensure_face_settings(lib)?;
     Ok(lib.conn.query_row(
         &format!("SELECT COUNT(*) FROM faces f WHERE f.person_id IS NULL AND f.state IN ('new', 'suggested') AND NOT {}", a.sql("f")),
         [],
@@ -781,6 +800,7 @@ pub fn count_not_accepted(lib: &Library, a: &Accept) -> Result<i64> {
 /// Die offenen Gesichter, die `a` ausblenden würde – zum Prüfen der Grenzen. Größte und
 /// sicherste zuerst (die knapp unter der Grenze sind die interessanten), höchstens `limit`.
 pub fn not_accepted_faces(lib: &Library, a: &Accept, limit: usize) -> Result<Vec<Face>> {
+    ensure_face_settings(lib)?;
     let mut st = lib.conn.prepare(&format!(
         "SELECT {FACE_COLS} FROM faces f WHERE f.person_id IS NULL AND f.state IN ('new', 'suggested') AND {} AND {} AND NOT {}
          ORDER BY MAX(f.w, f.h) DESC, f.score DESC LIMIT ?1",
@@ -1931,6 +1951,10 @@ mod tests {
         assert_eq!(unnamed_per_group(&lib).unwrap().get(&("c:\\a".to_string(), "x".to_string())), Some(&1));
         assert!(a.accepts(&FaceBox { x: 0.0, y: 0.0, w: 0.01, h: 0.05 }, 0.9));
         assert!(!a.accepts(&FaceBox { x: 0.0, y: 0.0, w: 0.02, h: 0.02 }, 0.9));
+        // von Hand freigegeben: zählt trotz Grenze
+        assert_eq!(keep_faces(&lib, &[hidden[1].id]).unwrap(), 1);
+        assert_eq!(unknown_faces(&lib).unwrap().len(), 2);
+        assert_eq!(count_not_accepted(&lib, &a).unwrap(), 1);
         // zurück auf keine Grenze: alle wieder da
         set_accept(&lib, Accept::default()).unwrap();
         assert_eq!(unknown_faces(&lib).unwrap().len(), 3);

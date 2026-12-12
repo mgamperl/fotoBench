@@ -203,6 +203,11 @@ pub struct FacesUi {
     shots: Option<Shots>,
 }
 
+/// Tooltip für „Trotzdem zeigen“.
+fn keep_hint() -> &'static str {
+    tr!("Diese Gesichter zählen ab jetzt trotz Mindestgröße und -sicherheit: Sie erscheinen bei „Unbekannt“ und bekommen Vorschläge.")
+}
+
 /// Höchstzahl der ausgeblendeten Gesichter in der Prüfansicht.
 const HIDDEN_PREVIEW_MAX: usize = 2000;
 
@@ -939,6 +944,10 @@ impl FacesUi {
         let t = if n == 1 { tr!("Gesicht ignorieren").to_string() } else { tr!("{n} Gesichter ignorieren", n) };
         if ui.button(t).on_hover_text(tr!("Kein Personenbezug, kommt in keinen Vorschlägen mehr vor (z. B. Fremde, Fehlerkennungen)")).clicked() {
             self.ignore(&ids);
+            ui.close();
+        }
+        if self.accept_preview.is_some() && ui.button(trn!(n, "Trotzdem zeigen", "{n} trotzdem zeigen")).on_hover_text(keep_hint()).clicked() {
+            self.keep(&ids);
             ui.close();
         }
         if ui.button(tr!("Foto zeigen")).clicked() {
@@ -1746,7 +1755,30 @@ impl FacesUi {
                         let (rect, resp) = ui.allocate_exact_size(Vec2::splat(cell), Sense::click());
                         let tex = self.thumb(f);
                         draw_face(ui, rect, tex.as_ref(), false, self.selected.contains(&f.id), false);
-                        let resp = resp.on_hover_text(f.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+                        let file = f.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                        // Prüfansicht „Ausgeblendete“: Größe und Sicherheit je Gesicht, rot was unter der Grenze liegt
+                        let resp = match self.accept_preview.as_ref().map(|(a, _)| *a) {
+                            Some(a) => {
+                                let size = f.bx.w.max(f.bx.h);
+                                let (small, unsure) = (size < a.min_size, f.score < a.min_score);
+                                let p = ui.painter_at(rect);
+                                let font = FontId::proportional(font::CAPTION);
+                                let col = |bad: bool| if bad { st::REJECT } else { st::TEXT };
+                                st::chip(&p, rect.left_bottom() + Vec2::new(3.0, -3.0), Align2::LEFT_BOTTOM, &format!("{:.1} %", size * 100.0), col(small), font.clone());
+                                st::chip(&p, rect.right_bottom() + Vec2::new(-3.0, -3.0), Align2::RIGHT_BOTTOM, &format!("{:.0} %", f.score * 100.0), col(unsure), font);
+                                resp.on_hover_text(tr!(
+                                    "{file}\nGröße {size} % (Grenze {min_size} %){s1}\nSicherheit {score} % (Grenze {min_score} %){s2}",
+                                    file,
+                                    size = format!("{:.1}", size * 100.0),
+                                    min_size = format!("{:.1}", a.min_size * 100.0),
+                                    s1 = if small { tr!(" – zu klein") } else { "" },
+                                    score = format!("{:.0}", f.score * 100.0),
+                                    min_score = format!("{:.0}", (a.min_score * 100.0).max(70.0)),
+                                    s2 = if unsure { tr!(" – zu unsicher") } else { "" }
+                                ))
+                            }
+                            None => resp.on_hover_text(file),
+                        };
                         if resp.double_clicked() {
                             actions.push(Action::OpenPhoto(f.path.clone()));
                         } else if resp.clicked() {
@@ -2237,6 +2269,24 @@ impl FacesUi {
     }
 
     /// Kleine Vorschaubilder der markierten Gesichter (höchstens zwei Zeilen).
+    /// Ausgeblendete Gesichter trotz Grenzen wieder zeigen.
+    fn keep(&mut self, ids: &[i64]) {
+        let Some(lib) = self.lib() else { return };
+        match faces::keep_faces(lib, ids) {
+            Ok(_) => {
+                if let Some((_, v)) = &mut self.accept_preview {
+                    v.retain(|f| !ids.contains(&f.id));
+                }
+                self.selected.retain(|id| !ids.contains(id));
+                self.accept_hidden = None;
+                self.changed = true;
+                self.request_unknown(false);
+                self.set_status(trn!(ids.len(), "{n} Gesicht wird wieder gezeigt", "{n} Gesichter werden wieder gezeigt"), false);
+            }
+            Err(e) => self.set_status(tr!("Speichern fehlgeschlagen: {e}", e = format!("{e:#}")), true),
+        }
+    }
+
     /// Angezeigte Liste im Reiter „Unbekannt“: die unbekannten oder (zum Prüfen) die ausgeblendeten.
     fn unknown_list(&self) -> &[Face] {
         match &self.accept_preview {
@@ -2531,6 +2581,9 @@ impl FacesUi {
         ui.horizontal(|ui| {
             if ui.button(tr!("Ignorieren")).on_hover_text(tr!("Kein Personenbezug, kommt in keinen Vorschlägen mehr vor (z. B. Fremde, Fehlerkennungen)")).clicked() {
                 self.ignore(&ids);
+            }
+            if self.accept_preview.is_some() && ui.button(trn!(ids.len(), "Trotzdem zeigen", "{n} trotzdem zeigen")).on_hover_text(keep_hint()).clicked() {
+                self.keep(&ids);
             }
             if ui.button(tr!("Auswahl aufheben")).clicked() {
                 self.selected.clear();

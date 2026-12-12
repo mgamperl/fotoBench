@@ -300,3 +300,11 @@ Tippen filtert · ↑/↓ wählt · Enter ordnet zu · Esc schließt	Type to fil
 Aktueller Vorschlag: {who}	Current suggestion: {who}
 Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick Bereich · Strg+A alle · Esc keine · P/A/Enter übernehmen · X/Entf ablehnen · I ignorieren · O Foto zeigen · S oder Rechtsklick: andere Person	Click selects · Ctrl+click adds · Shift+click range · Ctrl+A all · Esc none · P/A/Enter accept · X/Del reject · I ignore · O show photo · S or right-click: other person
 Person suchen …	Search person …
+{file}\nGröße {size} % (Grenze {min_size} %){s1}\nSicherheit {score} % (Grenze {min_score} %){s2}	{file}\nSize {size} % (limit {min_size} %){s1}\nConfidence {score} % (limit {min_score} %){s2}
+ – zu klein	 – too small
+ – zu unsicher	 – too uncertain
+Trotzdem zeigen	Show anyway
+{n} trotzdem zeigen	Show {n} anyway
+{n} Gesicht wird wieder gezeigt	{n} face is shown again
+{n} Gesichter werden wieder gezeigt	{n} faces are shown again
+Diese Gesichter zählen ab jetzt trotz Mindestgröße und -sicherheit: Sie erscheinen bei „Unbekannt“ und bekommen Vorschläge.	From now on these faces count despite minimum size and confidence: they appear under “Unknown” and get suggestions.

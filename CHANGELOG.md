@@ -8,7 +8,7 @@ written for users.
 
 ### New
 - fotoLib People: the “Assign” panel shows the whole photo with the selected face framed and how large the face is.
-- fotoLib People: “What counts as a face …” hides tiny background faces and uncertain detections from “Unknown” and the suggestions (minimum size, recommended 3 %, and minimum confidence; reversible, shared by all programs). “View hidden” shows the faces a setting would drop, to check it.
+- fotoLib People: “What counts as a face …” hides tiny background faces and uncertain detections from “Unknown” and the suggestions (minimum size, recommended 3 %, and minimum confidence; reversible, shared by all programs). “View hidden” shows the faces a setting would drop with their size and confidence (values below the limit in red), and “Show anyway” keeps single faces despite the limits.
 - fotoLib: View → “Mark unknown faces” shows a person icon with the number of faces without a name in the icon row of gallery photos.
 - fotoLib: a photo opened from People in the single view returns to People with Esc or Enter.
 - fotoLib: G switches to the gallery from People and Duplicates too.
