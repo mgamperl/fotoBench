@@ -5,6 +5,7 @@
 
 use eframe::egui::{self, Key, Modifiers, RichText};
 use fotocore::theme::{font, space};
+use fotocore::tr;
 
 use super::App;
 use crate::style as st;
@@ -102,7 +103,7 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(space::XS, space::XS);
             if have.is_empty() {
-                ui.label(RichText::new("keine Stichwörter").color(st::MUTED));
+                ui.label(RichText::new(tr!("keine Stichwörter")).color(st::MUTED));
             }
             for (k, cnt) in &have {
                 let editing = self.kw_editor(w).edit.as_ref().is_some_and(|(old, _)| old == k);
@@ -136,12 +137,12 @@ impl App {
                     .horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 1.0;
                         let r = ui.add(egui::Button::new(RichText::new(label).color(color)).small());
-                        let tip = if partial { format!("bei {cnt} von {n} Fotos – Klick: umbenennen") } else { "Klick: umbenennen".to_string() };
+                        let tip = if partial { tr!("bei {cnt} von {n} Fotos – Klick: umbenennen", cnt, n) } else { tr!("Klick: umbenennen").to_string() };
                         let edit = r.on_hover_text(tip).clicked();
-                        let plus = partial && ui.small_button("+").on_hover_text(format!("„{k}“ allen {n} Fotos geben")).clicked();
+                        let plus = partial && ui.small_button("+").on_hover_text(tr!("„{k}“ allen {n} Fotos geben", k, n)).clicked();
                         let minus = ui
                             .small_button("×")
-                            .on_hover_text(if n > 1 { format!("„{k}“ bei allen {n} Fotos entfernen") } else { format!("„{k}“ entfernen") })
+                            .on_hover_text(if n > 1 { tr!("„{k}“ bei allen {n} Fotos entfernen", k, n) } else { tr!("„{k}“ entfernen", k) })
                             .clicked();
                         (edit, plus, minus)
                     })
@@ -166,7 +167,7 @@ impl App {
         if ed.sel.is_some_and(|s| s >= sugg.len()) {
             ed.sel = None;
         }
-        let hint = if n > 1 { format!("Stichwort für {n} Fotos …") } else { "Stichwort hinzufügen …".to_string() };
+        let hint = if n > 1 { tr!("Stichwort für {n} Fotos …", n) } else { tr!("Stichwort hinzufügen …").to_string() };
         let r = ui.add(fotocore::ui_kit::text_field(&mut ed.input).hint_text(hint).desired_width(f32::INFINITY));
         if ed.focus {
             r.request_focus();
@@ -218,7 +219,7 @@ impl App {
                 }
             });
         } else if !input.trim().is_empty() && w == Where::Info {
-            ui.label(RichText::new("Enter: neues Stichwort anlegen").font(st::body(font::CAPTION)).color(st::MUTED));
+            ui.label(RichText::new(tr!("Enter: neues Stichwort anlegen")).font(st::body(font::CAPTION)).color(st::MUTED));
         }
         if !add.is_empty() {
             ops.extend(add.into_iter().map(|k| (k, true)));
@@ -231,7 +232,7 @@ impl App {
             let on = on.unwrap_or_else(|| targets.to_vec());
             let summary = ops.iter().map(|(k, a)| format!("{}{k}", if *a { "+" } else { "−" })).collect::<Vec<_>>().join(" ");
             self.change_keywords(&on, &ops);
-            self.set_status(if on.len() > 1 { format!("Stichwörter {summary} ({} Fotos)", on.len()) } else { format!("Stichwörter {summary}") }, false);
+            self.set_status(if on.len() > 1 { tr!("Stichwörter {summary} ({n} Fotos)", summary, n = on.len()) } else { tr!("Stichwörter {summary}", summary) }, false);
         }
     }
 }

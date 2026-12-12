@@ -14,8 +14,10 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Align2, FontId, Layout, Pos2, Rect, RichText, Sense, UiBuilder, Vec2};
 use fotocore::dups::{self, DupGroup, Progress};
+use fotocore::i18n;
 use fotocore::library::Library;
 use fotocore::theme::{font, radius, space};
+use fotocore::{tk, tr, trn};
 
 use super::resort::{display_file, short_path};
 use super::{App, Mode};
@@ -29,7 +31,7 @@ const CARD: f32 = 360.0;
 const HEAD: f32 = 44.0;
 
 /// Erklärung „sicher“ für die Schaltflächen
-const SAFE_TIP: &str = "Nur Gruppen, deren behaltene Aufnahme in einem bevorzugten Ordner (★) liegt und bei denen keine zu löschende Kopie in einem bevorzugten Ordner liegt (außer im gleichnamigen Ordner ohne Ereignis, z. B. 20160701 neben 20160701_Geburt). Liegt im bevorzugten Ordner die schlechtere Fassung, kommt die bessere dorthin und behält Namen und XMP von dort – vorher wird gefragt";
+const SAFE_TIP: &str = tk!("Nur Gruppen, deren behaltene Aufnahme in einem bevorzugten Ordner (★) liegt und bei denen keine zu löschende Kopie in einem bevorzugten Ordner liegt (außer im gleichnamigen Ordner ohne Ereignis, z. B. 20160701 neben 20160701_Geburt). Liegt im bevorzugten Ordner die schlechtere Fassung, kommt die bessere dorthin und behält Namen und XMP von dort – vorher wird gefragt");
 
 /// Zeile der Duplikatliste
 enum Row {
@@ -138,21 +140,17 @@ fn delete_counts(groups: &[DupGroup], idx: &[usize], prefs: Option<&[PathBuf]>) 
 
 /// „3 Kopien · 7 Dateien“
 fn count_label((copies, files): (usize, usize)) -> String {
-    format!(
-        "{copies} {} · {files} {}",
-        if copies == 1 { "Kopie" } else { "Kopien" },
-        if files == 1 { "Datei" } else { "Dateien" }
-    )
+    format!("{} · {}", trn!(copies, "{n} Kopie", "{n} Kopien"), trn!(files, "{n} Datei", "{n} Dateien"))
 }
 
 /// „Diese behalten“: Aufnahme `ci` behalten und als Handauswahl markieren.
 fn keep_by_hand(g: &mut DupGroup, ci: usize) {
     g.set_keep(ci);
     g.manual = true;
-    g.reasons = vec!["von Hand gewählt".into()];
+    g.reasons = vec![tr!("von Hand gewählt").into()];
     let partial = g.copies.iter().enumerate().filter(|(i, c)| *i != ci && !c.covered).count();
     if partial > 0 {
-        g.reasons.push(format!("{partial} Aufnahme(n) mit weiteren Dateien bleiben erhalten"));
+        g.reasons.push(trn!(partial, "{n} Aufnahme mit weiteren Dateien bleibt erhalten", "{n} Aufnahmen mit weiteren Dateien bleiben erhalten"));
     }
 }
 
@@ -326,8 +324,8 @@ impl App {
             }
             if !prefs.is_empty() {
                 let (title, tip) = match prefs.get(r) {
-                    Some(p) => (format!("★ {}", p.display()), "Behaltene Aufnahmen liegen in diesem bevorzugten Ordner".to_string()),
-                    None => ("Ohne bevorzugten Ordner".to_string(), "Die behaltene Aufnahme liegt in keinem bevorzugten Ordner".to_string()),
+                    Some(p) => (format!("★ {}", p.display()), tr!("Behaltene Aufnahmen liegen in diesem bevorzugten Ordner").to_string()),
+                    None => (tr!("Ohne bevorzugten Ordner").to_string(), tr!("Die behaltene Aufnahme liegt in keinem bevorzugten Ordner").to_string()),
                 };
                 let key = format!("p:{}", prefs.get(r).map(|p| p.to_string_lossy().to_lowercase()).unwrap_or_default());
                 self.push_section(&mut rows, key, title, tip, b);
@@ -368,7 +366,7 @@ impl App {
                         if self.dups.error.is_none() {
                             ui.add_space(space::XL);
                             ui.vertical_centered(|ui| {
-                                ui.label(RichText::new("Keine doppelten Fotos gefunden").font(st::semibold(font::HEADING)).color(st::MUTED));
+                                ui.label(RichText::new(tr!("Keine doppelten Fotos gefunden")).font(st::semibold(font::HEADING)).color(st::MUTED));
                             });
                         }
                     } else {
@@ -385,15 +383,15 @@ impl App {
         let mut apply_safe = false;
         let visible = self.dups_visible();
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Duplikate").font(st::semibold(font::TITLE)));
+            ui.label(RichText::new(tr!("Duplikate")).font(st::semibold(font::TITLE)));
             ui.add_space(space::M);
             match &self.dups.state {
                 State::Scanning { progress, cancel, .. } => {
                     let p = progress.lock().unwrap().clone();
                     let frac = if p.total > 0 { p.done as f32 / p.total as f32 } else { 0.0 };
-                    let text = if p.total > 0 { format!("{} {} / {}", p.phase, p.done, p.total) } else { format!("{} …", p.phase) };
+                    let text = if p.total > 0 { format!("{} {} / {}", i18n::t(p.phase), p.done, p.total) } else { format!("{} …", i18n::t(p.phase)) };
                     ui.add(egui::ProgressBar::new(frac).desired_width(360.0).text(text).animate(p.total == 0));
-                    if ui.button("Abbrechen").clicked() {
+                    if ui.button(tr!("Abbrechen")).clicked() {
                         cancel.store(true, std::sync::atomic::Ordering::Relaxed);
                     }
                 }
@@ -402,30 +400,39 @@ impl App {
                     if !self.dups.groups.is_empty() {
                         let copies: usize = groups.iter().map(|g| g.removable().count()).sum();
                         let bytes: u64 = groups.iter().map(|g| g.savable_bytes()).sum();
-                        let of = if groups.len() < self.dups.groups.len() { format!(" von {}", self.dups.groups.len()) } else { String::new() };
+                        let total = self.dups.groups.len();
+                        let groups_text = if groups.len() < total {
+                            trn!(total, "{shown} von {n} Gruppe", "{shown} von {n} Gruppen", shown = groups.len())
+                        } else {
+                            trn!(total, "{n} Gruppe", "{n} Gruppen")
+                        };
                         ui.label(
-                            RichText::new(format!(
-                                "{}{of} {} · {copies} löschbare {} · {} frei",
-                                groups.len(),
-                                if self.dups.groups.len() == 1 { "Gruppe" } else { "Gruppen" },
-                                if copies == 1 { "Kopie" } else { "Kopien" },
-                                mb(bytes)
+                            RichText::new(tr!(
+                                "{groups} · {copies} · {size} frei",
+                                groups = groups_text,
+                                copies = trn!(copies, "{n} löschbare Kopie", "{n} löschbare Kopien"),
+                                size = mb(bytes)
                             ))
                             .font(st::body(font::BODY))
                             .color(st::MUTED),
                         );
                     }
                     if let Some(t) = &self.dups.found_at {
-                        ui.label(RichText::new(format!("gesucht um {t}")).color(st::FAINT));
+                        ui.label(RichText::new(tr!("gesucht um {t}", t)).color(st::FAINT));
                     }
                     if let Some(p) = self.dups.prepared.filter(|p| p.total > 0) {
                         let text = if p.ready >= p.total {
-                            "Prüfsummen und Bildvergleich vollständig – die Suche geht schnell".to_string()
+                            tr!("Prüfsummen und Bildvergleich vollständig – die Suche geht schnell").to_string()
                         } else {
-                            format!("Prüfsummen und Bildvergleich im Hintergrund: {} von {} ({:.0} %)", p.ready, p.total, p.ready as f32 * 100.0 / p.total as f32)
+                            tr!(
+                                "Prüfsummen und Bildvergleich im Hintergrund: {ready} von {total} ({pct} %)",
+                                ready = p.ready,
+                                total = p.total,
+                                pct = format!("{:.0}", p.ready as f32 * 100.0 / p.total as f32)
+                            )
                         };
                         ui.label(RichText::new(text).color(st::FAINT)).on_hover_text(
-                            "fotoSync (oder fotoLib, solange es offen ist) berechnet Prüfsummen und Fingerabdrücke des Bildinhalts ständig im Hintergrund vor – die Suche selbst liest dann nur noch neue Dateien.",
+                            tr!("fotoSync (oder fotoLib, solange es offen ist) berechnet Prüfsummen und Fingerabdrücke des Bildinhalts ständig im Hintergrund vor – die Suche selbst liest dann nur noch neue Dateien."),
                         );
                     }
                     if let Some(e) = &self.dups.error {
@@ -437,34 +444,34 @@ impl App {
                 let prefs = self.dups.prefs.clone().unwrap_or_default();
                 let busy = matches!(self.dups.state, State::Scanning { .. }) || self.purge_job.is_some();
                 let all = delete_counts(&self.dups.groups, &visible, Some(&prefs));
-                let all_label = format!(
-                    "{} ({}) …",
-                    if visible.len() < self.dups.groups.len() { "Angezeigte Vorschläge übernehmen" } else { "Alle Vorschläge übernehmen" },
-                    count_label(all)
-                );
+                let all_label = if visible.len() < self.dups.groups.len() {
+                    tr!("Angezeigte Vorschläge übernehmen ({count}) …", count = count_label(all))
+                } else {
+                    tr!("Alle Vorschläge übernehmen ({count}) …", count = count_label(all))
+                };
                 if ui
                     .add_enabled(!busy && all.0 > 0, egui::Button::new(RichText::new(all_label).color(st::REJECT)))
-                    .on_hover_text("Alle löschbaren Kopien der angezeigten Gruppen in den Papierkorb – vorher wird gefragt")
+                    .on_hover_text(tr!("Alle löschbaren Kopien der angezeigten Gruppen in den Papierkorb – vorher wird gefragt"))
                     .clicked()
                 {
                     apply_all = true;
                 }
                 let safe = delete_counts(&self.dups.groups, &self.dups_safe(&visible), Some(&prefs));
                 if ui
-                    .add_enabled(!busy && safe.0 > 0, egui::Button::new(format!("Sichere übernehmen ({}) …", count_label(safe))))
-                    .on_hover_text(SAFE_TIP)
+                    .add_enabled(!busy && safe.0 > 0, egui::Button::new(tr!("Sichere übernehmen ({count}) …", count = count_label(safe))))
+                    .on_hover_text(i18n::t(SAFE_TIP))
                     .clicked()
                 {
                     apply_safe = true;
                 }
-                let label = if matches!(self.dups.state, State::Idle) { "Duplikate suchen" } else { "Neu suchen" };
+                let label = if matches!(self.dups.state, State::Idle) { tr!("Duplikate suchen") } else { tr!("Neu suchen") };
                 if ui.add_enabled(!busy, egui::Button::new(label)).clicked() {
                     scan = true;
                 }
                 let np = self.dups.prefs.as_ref().map_or(0, Vec::len);
                 if ui
-                    .button(format!("★ Bevorzugte Ordner ({np}) …"))
-                    .on_hover_text("Aufnahmen in diesen Ordnern werden bevorzugt behalten. Markieren über „★ Ordner“ an einer Aufnahme.")
+                    .button(tr!("★ Bevorzugte Ordner ({np}) …", np))
+                    .on_hover_text(tr!("Aufnahmen in diesen Ordnern werden bevorzugt behalten. Markieren über „★ Ordner“ an einer Aufnahme."))
                     .clicked()
                 {
                     self.dups.prefs_open = true;
@@ -472,20 +479,20 @@ impl App {
             });
         });
         ui.label(
-            RichText::new(
+            RichText::new(tr!(
                 "Gleich heißt byte-gleich oder – mit „≈“ markiert – gleiches Bild in einer anderen Datei. Vorgeschlagen wird je Gruppe die Aufnahme mit der höchsten Auflösung, im Ordner mit Ereignis, in einem bevorzugten Ordner, mit allen Formaten, im Originalordner und mit Namensschema; \
                  gelöscht werden nur Kopien, deren Dateien in der behaltenen liegen – fehlende Formate wandern vorher dorthin. Bewertung und Alben werden übernommen, \
-                 Personen und Stichwörter der gelöschten Kopien nicht.",
-            )
+                 Personen und Stichwörter der gelöschten Kopien nicht."
+            ))
             .color(st::FAINT),
         );
         if !self.dups.groups.is_empty() {
             ui.add_space(space::XS);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Gruppieren:").color(st::MUTED));
+                ui.label(RichText::new(tr!("Gruppieren:")).color(st::MUTED));
                 let opts = [
-                    ("Nach Ordnern", "Duplikate mit denselben Ordnern stehen zusammen und lassen sich gesamt übernehmen"),
-                    ("Nach bevorzugtem Ordner", "Abschnitte nach dem bevorzugten Ordner der behaltenen Aufnahme"),
+                    (tr!("Nach Ordnern"), tr!("Duplikate mit denselben Ordnern stehen zusammen und lassen sich gesamt übernehmen")),
+                    (tr!("Nach bevorzugtem Ordner"), tr!("Abschnitte nach dem bevorzugten Ordner der behaltenen Aufnahme")),
                 ];
                 if let Some(i) = st::segmented(ui, &opts, if self.dups.by_folders { 0 } else { 1 }) {
                     self.dups.by_folders = i == 0;
@@ -493,24 +500,24 @@ impl App {
                 ui.add_space(space::M);
                 ui.add(
                     fotocore::ui_kit::text_field(&mut self.dups.filter)
-                        .hint_text("Nach Ordner filtern …")
+                        .hint_text(tr!("Nach Ordner filtern …"))
                         .desired_width(420.0),
                 )
-                .on_hover_text("Nur Duplikate zeigen, von denen mindestens eine Aufnahme in diesem Ordner (oder darunter) liegt. Ein Teil des Pfads genügt, z. B. „2025\\06“.");
-                if ui.button("Ordner wählen …").clicked()
-                    && let Some(f) = rfd::FileDialog::new().set_title("Duplikate in Ordner").pick_folder()
+                .on_hover_text(tr!("Nur Duplikate zeigen, von denen mindestens eine Aufnahme in diesem Ordner (oder darunter) liegt. Ein Teil des Pfads genügt, z. B. „2025\\06“."));
+                if ui.button(tr!("Ordner wählen …")).clicked()
+                    && let Some(f) = rfd::FileDialog::new().set_title(tr!("Duplikate in Ordner")).pick_folder()
                 {
                     self.dups.filter = f.display().to_string();
                 }
-                if !self.dups.filter.is_empty() && ui.button("Alle zeigen").clicked() {
+                if !self.dups.filter.is_empty() && ui.button(tr!("Alle zeigen")).clicked() {
                     self.dups.filter.clear();
                 }
                 ui.add_space(space::M);
-                if ui.button("Alle einklappen").on_hover_text("Alle Abschnitte zuklappen – eingeklappte zählen nicht zu den angezeigten Vorschlägen").clicked() {
+                if ui.button(tr!("Alle einklappen")).on_hover_text(tr!("Alle Abschnitte zuklappen – eingeklappte zählen nicht zu den angezeigten Vorschlägen")).clicked() {
                     let keys = self.dups_section_keys();
                     self.dups.collapsed.extend(keys);
                 }
-                if !self.dups.collapsed.is_empty() && ui.button("Alle ausklappen").clicked() {
+                if !self.dups.collapsed.is_empty() && ui.button(tr!("Alle ausklappen")).clicked() {
                     self.dups.collapsed.clear();
                 }
             });
@@ -540,7 +547,7 @@ impl App {
         if rows.is_empty() {
             ui.add_space(space::XL);
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new("Keine Duplikate in diesem Ordner").font(st::semibold(font::HEADING)).color(st::MUTED));
+                ui.label(RichText::new(tr!("Keine Duplikate in diesem Ordner")).font(st::semibold(font::HEADING)).color(st::MUTED));
             });
             return;
         }
@@ -570,14 +577,14 @@ impl App {
                         let btns = Rect::from_min_max(Pos2::new(r.right() - BUTTONS, r.top()), r.right_bottom());
                         ui.scope_builder(UiBuilder::new().max_rect(btns).layout(Layout::right_to_left(egui::Align::Center)), |ui| {
                             if ui
-                                .add_enabled(!busy && all.0 > 0, egui::Button::new(RichText::new(format!("Alle übernehmen ({}) …", count_label(all))).color(st::REJECT)))
-                                .on_hover_text("Alle löschbaren Kopien dieses Abschnitts in den Papierkorb – vorher wird gefragt")
+                                .add_enabled(!busy && all.0 > 0, egui::Button::new(RichText::new(tr!("Alle übernehmen ({count}) …", count = count_label(all))).color(st::REJECT)))
+                                .on_hover_text(tr!("Alle löschbaren Kopien dieses Abschnitts in den Papierkorb – vorher wird gefragt"))
                                 .clicked()
                             {
                                 apply_set = Some(members.clone());
                             }
                             let n_safe = delete_counts(&self.dups.groups, &safe, Some(&prefs));
-                            if ui.add_enabled(!busy && n_safe.0 > 0, egui::Button::new(format!("Sichere übernehmen ({}) …", count_label(n_safe)))).on_hover_text(SAFE_TIP).clicked() {
+                            if ui.add_enabled(!busy && n_safe.0 > 0, egui::Button::new(tr!("Sichere übernehmen ({count}) …", count = count_label(n_safe)))).on_hover_text(i18n::t(SAFE_TIP)).clicked() {
                                 apply_set = Some(safe.clone());
                             }
                         });
@@ -598,11 +605,11 @@ impl App {
                         let label_rect = Rect::from_min_max(Pos2::new(text.left() + 24.0, text.top()), text.right_bottom());
                         ui.scope_builder(UiBuilder::new().max_rect(label_rect).layout(Layout::left_to_right(egui::Align::Center)), |ui| {
                             let n = members.len();
-                            let count = if n == 1 { "1 Gruppe".to_string() } else { format!("{n} Gruppen") };
+                            let count = trn!(n, "{n} Gruppe", "{n} Gruppen");
                             ui.label(RichText::new(count).font(st::body(font::BODY)).color(st::MUTED));
                             ui.add(egui::Label::new(RichText::new(title).font(st::semibold(font::HEADING)).color(st::RATING)).truncate().selectable(false));
                         });
-                        let hint = if *collapsed { "Klick: ausklappen" } else { "Klick: einklappen – eingeklappte Abschnitte zählen nicht zu den angezeigten Vorschlägen" };
+                        let hint = if *collapsed { tr!("Klick: ausklappen") } else { tr!("Klick: einklappen – eingeklappte Abschnitte zählen nicht zu den angezeigten Vorschlägen") };
                         if resp.on_hover_text(format!("{tip}\n\n{hint}")).clicked() {
                             toggle = Some(key.clone());
                         }
@@ -615,13 +622,16 @@ impl App {
                 let inner = rect.shrink(space::S);
                 // Kopfzeile
                 let g = &self.dups.groups[gi];
-                let head = format!(
-                    "{}{} Aufnahmen · {}{}",
-                    if g.is_similar() { "≈ Gleiches Bild, andere Datei · " } else { "" },
-                    g.copies.len(),
-                    g.reasons.first().map(|r| format!("behalten: {r}")).unwrap_or_default(),
-                    if g.reasons.len() > 1 { format!(" · {}", g.reasons[1..].join(" · ")) } else { String::new() }
-                );
+                let mut parts: Vec<String> = Vec::new();
+                if g.is_similar() {
+                    parts.push(tr!("≈ Gleiches Bild, andere Datei").to_string());
+                }
+                parts.push(trn!(g.copies.len(), "{n} Aufnahme", "{n} Aufnahmen"));
+                if let Some(r) = g.reasons.first() {
+                    parts.push(tr!("behalten: {r}", r));
+                }
+                parts.extend(g.reasons.iter().skip(1).cloned());
+                let head = parts.join(" · ");
                 let savable = g.savable_bytes();
                 let removable = g.removable().count();
                 let applying = self.dups.applying.contains(&g.key());
@@ -633,15 +643,15 @@ impl App {
                         Some(up) => {
                             let freed: u64 = up.removed().iter().filter_map(|p| g.copies.iter().flat_map(|c| &c.files).find(|f| &f.0 == p)).map(|f| f.1).sum();
                             (
-                                format!("Bessere Fassung in ★-Ordner ({} frei)", mb(freed)),
-                                "Die bessere Fassung kommt in den bevorzugten Ordner und behält dort Namen und XMP; die schlechtere Datei und der Rest der anderen Kopie kommen in den Papierkorb (mit Rückfrage)",
+                                tr!("Bessere Fassung in ★-Ordner ({size} frei)", size = mb(freed)),
+                                tr!("Die bessere Fassung kommt in den bevorzugten Ordner und behält dort Namen und XMP; die schlechtere Datei und der Rest der anderen Kopie kommen in den Papierkorb (mit Rückfrage)"),
                                 true,
                             )
                         }
-                        None if removable == 0 => ("Nichts zu löschen".to_string(), "", false),
+                        None if removable == 0 => (tr!("Nichts zu löschen").to_string(), "", false),
                         None => (
-                            format!("{} löschen ({})", count_label(delete_counts(&self.dups.groups, &[gi], None)), mb(savable)),
-                            "Kopien dieser Gruppe in den Papierkorb (mit Rückfrage)",
+                            tr!("{count} löschen ({size})", count = count_label(delete_counts(&self.dups.groups, &[gi], None)), size = mb(savable)),
+                            tr!("Kopien dieser Gruppe in den Papierkorb (mit Rückfrage)"),
                             true,
                         ),
                     };
@@ -652,7 +662,7 @@ impl App {
                     {
                         apply = Some(gi);
                     }
-                    if ui.button("Ignorieren").on_hover_text("Diese Gruppe künftig nicht mehr anzeigen").clicked() {
+                    if ui.button(tr!("Ignorieren")).on_hover_text(tr!("Diese Gruppe künftig nicht mehr anzeigen")).clicked() {
                         ignore = Some(gi);
                     }
                 });
@@ -665,15 +675,15 @@ impl App {
                     let card = Rect::from_min_size(Pos2::new(inner.left() + ci as f32 * (CARD + space::S), top), Vec2::new(CARD, inner.bottom() - top));
                     let keep = ci == g.keep;
                     let (status, col) = if safe_up.as_ref().is_some_and(|u| u.to == ci) {
-                        ("Bekommt bessere Fassung", st::PICK)
+                        (tr!("Bekommt bessere Fassung"), st::PICK)
                     } else if safe_up.as_ref().is_some_and(|u| u.from == ci) {
-                        ("Kommt in ★-Ordner", st::INFO)
+                        (tr!("Kommt in ★-Ordner"), st::INFO)
                     } else if keep {
-                        ("Behalten", st::PICK)
+                        (tr!("Behalten"), st::PICK)
                     } else if c.covered {
-                        ("Löschen", st::REJECT)
+                        (tr!("Löschen"), st::REJECT)
                     } else {
-                        ("Bleibt – weitere Dateien", st::WARNING)
+                        (tr!("Bleibt – weitere Dateien"), st::WARNING)
                     };
                     ui.painter().rect_filled(card, radius::SMALL, if keep { st::SURFACE_ACTIVE } else { st::PANEL });
                     let img = Rect::from_min_size(card.left_top() + Vec2::splat(6.0), Vec2::splat(THUMB));
@@ -687,7 +697,7 @@ impl App {
                     } else if r.clicked() {
                         let _ = fotocore::os::reveal(c.primary());
                     }
-                    r.on_hover_text(format!("{}\nKlick: im Explorer zeigen · Doppelklick: öffnen", c.folder.join(&c.stem).display()));
+                    r.on_hover_text(format!("{}\n{}", c.folder.join(&c.stem).display(), tr!("Klick: im Explorer zeigen · Doppelklick: öffnen")));
                     let tx = img.right() + space::S;
                     let w = card.right() - tx - 6.0;
                     let p = ui.painter_at(Rect::from_min_max(Pos2::new(tx, card.top()), card.right_bottom()));
@@ -708,14 +718,15 @@ impl App {
                     let rank = dups::preferred_rank(&prefs, &c.folder);
                     let moving = g.transfers_from(ci);
                     if g.resaved(ci) {
-                        lines.push(("≈ gleiches Bild, andere Datei".to_string(), st::WARNING));
+                        lines.push((tr!("≈ gleiches Bild, andere Datei").to_string(), st::WARNING));
                     }
                     if !moving.is_empty() {
                         let e: Vec<String> = moving.iter().map(|t| fotocore::group::ext_label(&t.0)).collect();
-                        lines.push((format!("{} → behaltene Aufnahme", e.join(" + ")), st::PICK));
+                        lines.push((tr!("{formats} → behaltene Aufnahme", formats = e.join(" + ")), st::PICK));
                     }
                     if let Some(r) = rank {
-                        lines.push((format!("★ bevorzugter Ordner{}", if prefs.len() > 1 { format!(" (Rang {})", r + 1) } else { String::new() }), st::RATING));
+                        let text = if prefs.len() > 1 { tr!("★ bevorzugter Ordner (Rang {rank})", rank = r + 1) } else { tr!("★ bevorzugter Ordner").to_string() };
+                        lines.push((text, st::RATING));
                     }
                     let dims = c.dims.map(|(w, h)| format!(" · {w}×{h}")).unwrap_or_default();
                     lines.push((format!("{} · {}{dims}", c.formats(), mb(c.bytes())), st::MUTED));
@@ -729,10 +740,10 @@ impl App {
                         lines.push((format!("👤 {}", c.persons.join(", ")), st::MUTED));
                     }
                     if !c.albums.is_empty() {
-                        lines.push((format!("Alben: {}", c.albums.join(", ")), st::MUTED));
+                        lines.push((tr!("Alben: {albums}", albums = c.albums.join(", ")), st::MUTED));
                     }
                     if c.keywords > 0 {
-                        lines.push((if c.keywords == 1 { "1 Stichwort".to_string() } else { format!("{} Stichwörter", c.keywords) }, st::MUTED));
+                        lines.push((trn!(c.keywords, "{n} Stichwort", "{n} Stichwörter"), st::MUTED));
                     }
                     // bessere Fassung einer anderen Kopie hierher holen (eigene Zeile über den Knöpfen)
                     let up = if applying || self.purge_job.is_some() { None } else { dups::upgrade_for(&g, ci) };
@@ -749,32 +760,31 @@ impl App {
                     if let Some(up) = up {
                         let src = &g.copies[up.from];
                         let dims = |c: &dups::Copy| c.dims.map(|(w, h)| format!("{w}×{h}, ")).unwrap_or_default();
-                        let tip = format!(
-                            "Ersetzt hier {} durch die bessere Fassung aus {} ({}{} statt {}{}).
-                             Die bessere Datei bekommt den Namen von hier; Ordner, XMP, Personen und Stichwörter von hier bleiben,                              Bewertung und Alben der anderen Kopie werden übernommen.
+                        let tip = tr!(
+                            "Ersetzt hier {formats} durch die bessere Fassung aus {source} ({source_info} statt {own_info}).\n\
+                             Die bessere Datei bekommt den Namen von hier; Ordner, XMP, Personen und Stichwörter von hier bleiben, \
+                             Bewertung und Alben der anderen Kopie werden übernommen.\n\
                              Die schlechtere Datei und der Rest der anderen Kopie kommen in den Papierkorb (mit Rückfrage).",
-                            up.replace.iter().map(|r| fotocore::group::ext_label(&r.1)).collect::<Vec<_>>().join(" + "),
-                            src.folder.join(&src.stem).display(),
-                            dims(src),
-                            mb(src.bytes()),
-                            dims(c),
-                            mb(c.bytes()),
+                            formats = up.replace.iter().map(|r| fotocore::group::ext_label(&r.1)).collect::<Vec<_>>().join(" + "),
+                            source = src.folder.join(&src.stem).display(),
+                            source_info = format!("{}{}", dims(src), mb(src.bytes())),
+                            own_info = format!("{}{}", dims(c), mb(c.bytes())),
                         );
                         let row = Rect::from_min_size(Pos2::new(tx, card.bottom() - 62.0), Vec2::new(w, 26.0));
                         ui.scope_builder(UiBuilder::new().max_rect(row).layout(Layout::left_to_right(egui::Align::Center)), |ui| {
-                            if ui.button(RichText::new("Bessere Fassung hierher").color(st::PICK)).on_hover_text(tip).clicked() {
+                            if ui.button(RichText::new(tr!("Bessere Fassung hierher")).color(st::PICK)).on_hover_text(tip).clicked() {
                                 upgrade = Some((gi, up));
                             }
                         });
                     }
                     let bar = Rect::from_min_size(Pos2::new(tx, card.bottom() - 32.0), Vec2::new(w, 26.0));
                     ui.scope_builder(UiBuilder::new().max_rect(bar).layout(Layout::left_to_right(egui::Align::Center)), |ui| {
-                        if !keep && ui.button("Diese behalten").clicked() {
+                        if !keep && ui.button(tr!("Diese behalten")).clicked() {
                             set_keep = Some((gi, ci));
                         }
-                        ui.menu_button("★ Ordner", |ui| {
+                        ui.menu_button(tr!("★ Ordner"), |ui| {
                             if let Some(r) = rank {
-                                if ui.button(format!("Nicht mehr bevorzugen: {}", prefs[r].display())).clicked() {
+                                if ui.button(tr!("Nicht mehr bevorzugen: {folder}", folder = prefs[r].display())).clicked() {
                                     let mut v = prefs.clone();
                                     v.remove(r);
                                     pref_change = Some(v);
@@ -782,12 +792,12 @@ impl App {
                                 }
                                 ui.separator();
                             }
-                            if ui.button("Nur Duplikate aus diesem Ordner zeigen").clicked() {
+                            if ui.button(tr!("Nur Duplikate aus diesem Ordner zeigen")).clicked() {
                                 filter_to = Some(c.folder.clone());
                                 ui.close();
                             }
                             ui.separator();
-                            ui.label(RichText::new("Bevorzugt behalten, was liegt in …").color(st::MUTED));
+                            ui.label(RichText::new(tr!("Bevorzugt behalten, was liegt in …")).color(st::MUTED));
                             for a in c.folder.ancestors().take(6) {
                                 if a.parent().is_none() {
                                     break;
@@ -802,14 +812,14 @@ impl App {
                             }
                         })
                         .response
-                        .on_hover_text("Nur Duplikate aus diesem Ordner zeigen oder den Ordner (bzw. einen Elternordner) als bevorzugt markieren – Aufnahmen darin werden bei allen Duplikaten zuerst behalten");
+                        .on_hover_text(tr!("Nur Duplikate aus diesem Ordner zeigen oder den Ordner (bzw. einen Elternordner) als bevorzugt markieren – Aufnahmen darin werden bei allen Duplikaten zuerst behalten"));
                     });
                 }
                 if g.copies.len() > fits {
                     ui.painter().text(
                         Pos2::new(inner.right(), inner.bottom()),
                         Align2::RIGHT_BOTTOM,
-                        format!("+ {} weitere", g.copies.len() - fits),
+                        tr!("+ {n} weitere", n = g.copies.len() - fits),
                         st::body(font::CAPTION),
                         st::MUTED,
                     );
@@ -844,7 +854,7 @@ impl App {
                 Ok(()) => {
                     self.dups.groups.remove(gi);
                 }
-                Err(e) => self.set_status(format!("Ignorieren: {e:#}"), true),
+                Err(e) => self.set_status(tr!("Ignorieren fehlgeschlagen: {e}", e = format!("{e:#}")), true),
             }
         }
     }
@@ -858,7 +868,7 @@ impl App {
                 }
                 self.dups.prefs = Some(v);
             }
-            Err(e) => self.set_status(format!("Bevorzugte Ordner speichern: {e:#}"), true),
+            Err(e) => self.set_status(tr!("Bevorzugte Ordner speichern fehlgeschlagen: {e}", e = format!("{e:#}")), true),
         }
     }
 
@@ -867,18 +877,18 @@ impl App {
         let mut change: Option<Vec<PathBuf>> = None;
         let mut close = false;
         fotocore::ui_kit::dialog(ctx, "dups-prefs", 560.0, false, |ui| {
-            ui.label(RichText::new("Bevorzugte Ordner").font(st::semibold(font::TITLE)));
+            ui.label(RichText::new(tr!("Bevorzugte Ordner")).font(st::semibold(font::TITLE)));
             ui.add_space(space::XS);
             ui.label(
-                RichText::new(
+                RichText::new(tr!(
                     "Bei Duplikaten wird die Aufnahme in einem dieser Ordner (oder darunter) behalten. Weiter oben = wichtiger. \
-                     Fehlt ihr ein Format (z. B. RAW), wandert es vor dem Löschen aus der Kopie dorthin – es geht nie eine Datei verloren.",
-                )
+                     Fehlt ihr ein Format (z. B. RAW), wandert es vor dem Löschen aus der Kopie dorthin – es geht nie eine Datei verloren."
+                ))
                 .color(st::MUTED),
             );
             ui.add_space(space::M);
             if prefs.is_empty() {
-                ui.label(RichText::new("Noch keine – an einer Aufnahme über „★ Ordner“ markieren.").color(st::FAINT));
+                ui.label(RichText::new(tr!("Noch keine – an einer Aufnahme über „★ Ordner“ markieren.")).color(st::FAINT));
             }
             for (i, p) in prefs.iter().enumerate() {
                 ui.horizontal(|ui| {
@@ -888,12 +898,12 @@ impl App {
                         ui.add(egui::Label::new(p.display().to_string()).truncate()).on_hover_text(p.display().to_string());
                     });
                     ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("×").on_hover_text("Nicht mehr bevorzugen").clicked() {
+                        if ui.small_button("×").on_hover_text(tr!("Nicht mehr bevorzugen")).clicked() {
                             let mut v = prefs.clone();
                             v.remove(i);
                             change = Some(v);
                         }
-                        if ui.add_enabled(i > 0, egui::Button::new("↑").small()).on_hover_text("Wichtiger").clicked() {
+                        if ui.add_enabled(i > 0, egui::Button::new("↑").small()).on_hover_text(tr!("Wichtiger")).clicked() {
                             let mut v = prefs.clone();
                             v.swap(i, i - 1);
                             change = Some(v);
@@ -903,11 +913,11 @@ impl App {
             }
             ui.add_space(space::M);
             ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Schließen").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if ui.button(tr!("Schließen")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                     close = true;
                 }
-                if ui.button("Ordner hinzufügen …").clicked()
-                    && let Some(f) = rfd::FileDialog::new().set_title("Bevorzugter Ordner").pick_folder()
+                if ui.button(tr!("Ordner hinzufügen …")).clicked()
+                    && let Some(f) = rfd::FileDialog::new().set_title(tr!("Bevorzugter Ordner")).pick_folder()
                     && !prefs.iter().any(|p| p == &f)
                 {
                     let mut v = prefs.clone();
@@ -931,12 +941,12 @@ impl App {
         let Some(g) = self.dups.groups.get(gi).cloned() else { return };
         let (from, to) = (&g.copies[up.from], &g.copies[up.to]);
         let dims = |c: &dups::Copy| c.dims.map(|(w, h)| format!(" ({w}×{h})")).unwrap_or_default();
-        let subtitle = format!(
-            "{}{} wird durch die bessere Fassung aus {}{} ersetzt und behält Namen, XMP, Personen und Stichwörter. Bewertung und Alben werden übernommen; die schlechtere Datei und der Rest der anderen Kopie kommen weg",
-            short_path(&to.folder.join(&to.stem), 3),
-            dims(to),
-            short_path(&from.folder.join(&from.stem), 3),
-            dims(from),
+        let subtitle = tr!(
+            "{target}{target_dims} wird durch die bessere Fassung aus {source}{source_dims} ersetzt und behält Namen, XMP, Personen und Stichwörter. Bewertung und Alben werden übernommen; die schlechtere Datei und der Rest der anderen Kopie kommen weg",
+            target = short_path(&to.folder.join(&to.stem), 3),
+            target_dims = dims(to),
+            source = short_path(&from.folder.join(&from.stem), 3),
+            source_dims = dims(from),
         );
         let item = upgrade_item(&g, &up);
         self.dups.applying = vec![g.key()].into_iter().collect();
@@ -952,7 +962,7 @@ impl App {
             progress(1, 1);
             notes
         });
-        self.ask_purge_items(vec![item], "Bessere Fassung übernehmen?", subtitle, Some(before));
+        self.ask_purge_items(vec![item], tr!("Bessere Fassung übernehmen?"), subtitle, Some(before));
     }
 
     /// Löschbare Kopien der Gruppen prüfen und den Löschdialog öffnen. `upgrade`: Liegt in
@@ -963,7 +973,7 @@ impl App {
         let lib = match Library::open_default() {
             Ok(l) => l,
             Err(e) => {
-                self.set_status(format!("Library öffnen: {e:#}"), true);
+                self.set_status(tr!("Library öffnen fehlgeschlagen: {e}", e = format!("{e:#}")), true);
                 return;
             }
         };
@@ -994,38 +1004,48 @@ impl App {
             }
         }
         if changed > 0 {
-            self.set_status(format!("{changed} Kopien haben sich seit der Suche geändert und werden nicht gelöscht – bitte neu suchen"), true);
+            self.set_status(
+                trn!(
+                    changed,
+                    "{n} Kopie hat sich seit der Suche geändert und wird nicht gelöscht – bitte neu suchen",
+                    "{n} Kopien haben sich seit der Suche geändert und werden nicht gelöscht – bitte neu suchen"
+                ),
+                true,
+            );
         }
         if items.is_empty() {
             return;
         }
         let subtitle = if groups.is_empty() {
-            "Bessere Fassungen kommen in die bevorzugten Ordner".to_string()
+            tr!("Bessere Fassungen kommen in die bevorzugten Ordner").to_string()
         } else if groups.len() == 1 {
             let k = &groups[0].copies[groups[0].keep];
-            format!("Duplikate von {} – die behaltene Aufnahme bleibt und übernimmt Bewertung und Alben", short_path(&k.folder.join(&k.stem), 3))
+            tr!("Duplikate von {shot} – die behaltene Aufnahme bleibt und übernimmt Bewertung und Alben", shot = short_path(&k.folder.join(&k.stem), 3))
         } else {
-            format!("Doppelte Kopien aus {} Gruppen – je Gruppe bleibt die vorgeschlagene Aufnahme und übernimmt Bewertung und Alben", groups.len())
+            tr!("Doppelte Kopien aus {n} Gruppen – je Gruppe bleibt die vorgeschlagene Aufnahme und übernimmt Bewertung und Alben", n = groups.len())
         };
         let resaved: usize = groups.iter().map(|g| g.removable().filter(|(ci, _)| g.resaved(*ci)).count()).sum();
         let subtitle = if resaved > 0 {
-            format!("{subtitle}. Davon {resaved} nur dem Bild nach gleich (andere Datei, z. B. neu gespeichert)")
+            tr!("{subtitle}. Davon {n} nur dem Bild nach gleich (andere Datei, z. B. neu gespeichert)", subtitle, n = resaved)
         } else {
             subtitle
         };
         let subtitle = match upgrades.len() {
             0 => subtitle,
-            n if !groups.is_empty() => format!(
-                "{subtitle}. In {n} {} kommt die bessere Fassung in den bevorzugten Ordner und behält dort Namen und XMP; die schlechtere Datei kommt weg",
-                if n == 1 { "Gruppe" } else { "Gruppen" }
+            n if !groups.is_empty() => trn!(
+                n,
+                "{subtitle}. In {n} Gruppe kommt die bessere Fassung in den bevorzugten Ordner und behält dort Namen und XMP; die schlechtere Datei kommt weg",
+                "{subtitle}. In {n} Gruppen kommt die bessere Fassung in den bevorzugten Ordner und behält dort Namen und XMP; die schlechtere Datei kommt weg",
+                subtitle
             ),
-            n => format!(
-                "In {n} {} kommt die bessere Fassung in den bevorzugten Ordner und behält dort Namen, XMP, Personen und Stichwörter; die schlechtere Datei und der Rest der anderen Kopie kommen weg, Bewertung und Alben werden übernommen",
-                if n == 1 { "Gruppe" } else { "Gruppen" }
+            n => trn!(
+                n,
+                "In {n} Gruppe kommt die bessere Fassung in den bevorzugten Ordner und behält dort Namen, XMP, Personen und Stichwörter; die schlechtere Datei und der Rest der anderen Kopie kommen weg, Bewertung und Alben werden übernommen",
+                "In {n} Gruppen kommt die bessere Fassung in den bevorzugten Ordner und behält dort Namen, XMP, Personen und Stichwörter; die schlechtere Datei und der Rest der anderen Kopie kommen weg, Bewertung und Alben werden übernommen"
             ),
         };
         self.dups.applying = groups.iter().chain(upgrades.iter().map(|u| &u.0)).map(|g| g.key()).collect();
-        let title = if groups.is_empty() { "Bessere Fassungen übernehmen?" } else { "Duplikate löschen?" };
+        let title = if groups.is_empty() { tr!("Bessere Fassungen übernehmen?") } else { tr!("Duplikate löschen?") };
         let embed = self.settings.embed_jpeg;
         let before: super::delete_marked::BeforePurge = Box::new(move |lib: &Library, items: &mut Vec<Item>, progress: &dyn Fn(usize, usize)| {
             // Die Suche vergleicht ggf. nur Stichproben: erst hier byte-gleich bestätigen.
@@ -1042,8 +1062,8 @@ impl App {
                     if ok && !dups::verify_before_delete(&lib.conn, g, ci) {
                         let c = &g.copies[ci];
                         log::warn!("Duplikat nicht bestätigt, bleibt erhalten: {}", c.folder.join(&c.stem).display());
-                        let why = if g.resaved(ci) { "zeigt nicht mehr dasselbe Bild wie die behaltene Aufnahme" } else { "nicht byte-gleich mit der behaltenen Aufnahme" };
-                        notes.push((c.folder.join(&c.stem), format!("{why} – bleibt erhalten, bitte neu suchen")));
+                        let why = if g.resaved(ci) { tr!("zeigt nicht mehr dasselbe Bild wie die behaltene Aufnahme") } else { tr!("nicht byte-gleich mit der behaltenen Aufnahme") };
+                        notes.push((c.folder.join(&c.stem), tr!("{why} – bleibt erhalten, bitte neu suchen", why)));
                         ok = false;
                     }
                     done += 1;

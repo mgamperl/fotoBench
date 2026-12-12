@@ -9,6 +9,7 @@ use std::collections::HashSet;
 
 use eframe::egui::{self, Align2, Color32, FontId, Modifiers, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
 use fotocore::theme::{font, radius, space};
+use fotocore::{tr, trn};
 use fotocore::xmp::{ColorLabel, Pick};
 
 use crate::loader::Level;
@@ -150,7 +151,11 @@ impl App {
                     let rect = Rect::from_min_size(origin + Vec2::new(0.0, row.y), Vec2::new(ui.max_rect().width(), row.h));
                     let resp = ui
                         .interact(rect, ui.scope_id().with(("grid-header", row.start)), Sense::click())
-                        .on_hover_text(format!("{n} {} – Klick wählt alle Fotos dieses Abschnitts aus.\nTrenner umstellen: Menü Ansicht → Trenner", if *n == 1 { "Foto" } else { "Fotos" }));
+                        .on_hover_text(trn!(
+                            *n,
+                            "{n} Foto – Klick wählt alle Fotos dieses Abschnitts aus.\nTrenner umstellen: Menü Ansicht → Trenner",
+                            "{n} Fotos – Klick wählt alle Fotos dieses Abschnitts aus.\nTrenner umstellen: Menü Ansicht → Trenner"
+                        ));
                     if resp.clicked() {
                         section_click = Some(layout.section(ri));
                     }
@@ -324,12 +329,12 @@ impl App {
         }
         rx -= 2.0 * r + 7.0;
         let dresp = dresp
-            .on_hover_text(if g.color == ColorLabel::None { "Farbmarkierung setzen (Tasten 6–9)" } else { "Farbmarkierung ändern oder entfernen (Tasten 6–9)" })
+            .on_hover_text(if g.color == ColorLabel::None { tr!("Farbmarkierung setzen (Tasten 6–9)") } else { tr!("Farbmarkierung ändern oder entfernen (Tasten 6–9)") })
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         egui::Popup::menu(&dresp).open_memory(force_open.then_some(egui::SetOpenCommand::Bool(true))).show(|ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
-                if let Some(c) = color_picker(ui, Some(g.color), "Farbe entfernen", true) {
+                if let Some(c) = color_picker(ui, Some(g.color), tr!("Farbe entfernen"), true) {
                     // nur dieses Foto; Klick auf die gesetzte Farbe entfernt sie
                     self.rate_one(gi, |app| app.set_color(c));
                     ui.close();
@@ -372,8 +377,8 @@ fn star_at(stars: Rect, p: Option<Pos2>) -> Option<u8> {
 
 /// Tooltip über Stern `k` einer Kachel mit Bewertung `rating`.
 fn star_tip(k: u8, rating: u8) -> String {
-    let n = if k == 1 { "1 Stern".to_string() } else { format!("{k} Sterne") };
-    if k == rating { format!("{n} – Klick entfernt die Sterne (nur dieses Foto)") } else { format!("Klick: {n} für dieses Foto (Taste {k} wirkt auf die Auswahl)") }
+    let n = trn!(k, "{n} Stern", "{n} Sterne");
+    if k == rating { tr!("{n} – Klick entfernt die Sterne (nur dieses Foto)", n) } else { tr!("Klick: {n} für dieses Foto (Taste {k} wirkt auf die Auswahl)", n, k) }
 }
 
 /// Trennzeile der Galerie: Datum, Zahl der Fotos und eine feine Linie bis zum Rand.
@@ -394,9 +399,9 @@ pub(super) fn empty_hint(ui: &egui::Ui, rect: Rect, no_source: bool) {
     let p = ui.painter_at(rect);
     let c = rect.center();
     let (title, sub) = if no_source {
-        ("Keine Fotos", "Links einen Import oder Ordner wählen – oder mit „+ Ordner“ einen Ordner aufnehmen.")
+        (tr!("Keine Fotos"), tr!("Links einen Import oder Ordner wählen – oder mit „+ Ordner“ einen Ordner aufnehmen."))
     } else {
-        ("Keine Bilder für diesen Filter", "Filter oben auf „Alle“ stellen bzw. die Suche zurücksetzen.")
+        (tr!("Keine Bilder für diesen Filter"), tr!("Filter oben auf „Alle“ stellen bzw. die Suche zurücksetzen."))
     };
     p.text(c - Vec2::new(0.0, 14.0), Align2::CENTER_CENTER, title, st::semibold(font::TITLE), st::MUTED);
     p.text(c + Vec2::new(0.0, 16.0), Align2::CENTER_CENTER, sub, FontId::proportional(font::BODY), st::FAINT);

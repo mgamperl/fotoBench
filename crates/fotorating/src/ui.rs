@@ -26,6 +26,7 @@ use eframe::egui::{
 };
 use fotocore::theme::{font, radius, size, space};
 use fotocore::library::Library;
+use fotocore::tr;
 use fotocore::xmp::{ColorLabel, Labels, Pick};
 
 use crate::config::Settings;
@@ -703,7 +704,7 @@ impl App {
 
 fn short_err(e: &str) -> String {
     let s: String = e.chars().take(60).collect();
-    if s.contains("Format") { s } else { format!("Fehler: {s}") }
+    if s.contains("Format") { s } else { tr!("Fehler: {s}", s) }
 }
 
 fn fit_rect(area: Rect, size: Vec2) -> Rect {
@@ -722,7 +723,7 @@ fn overlay_labels(ui: &egui::Ui, rect: Rect, g: &Group, tag: Option<&str>) -> Re
         _ => {}
     }
     if l.to_delete {
-        items.push(("🗑 zu löschen".into(), DELETE_PURPLE, font::HEADING));
+        items.push((tr!("🗑 zu löschen").into(), DELETE_PURPLE, font::HEADING));
     }
     if g.nsfw() {
         items.push(("NSFW".into(), marks::NSFW_COLOR, font::HEADING));

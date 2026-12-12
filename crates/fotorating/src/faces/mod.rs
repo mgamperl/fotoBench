@@ -24,6 +24,7 @@ use eframe::egui::{self, Align2, Color32, FontId, Key, Modifiers, Rect, RichText
 use fotocore::faces::{self, Face, Person, PersonExamples, PersonFolder, Scope};
 use fotocore::library::Library;
 use fotocore::theme::{font, radius, space};
+use fotocore::{i18n, tk, tr, trn};
 use fotofaces::scan::ScanJob;
 
 use crate::style as st;
@@ -38,14 +39,19 @@ const SURE_CHOICES: [f32; 5] = [0.60, 0.65, 0.70, 0.75, 0.80];
 /// ignorierten und 1 800 Ablehnungen; Vorschlag inkl. Serienbonus, siehe
 /// `crates/core/examples/face_eval.rs`).
 fn sure_precision_text(t: f32) -> String {
-    let (prec, cover) = match (t * 100.0).round() as i32 {
-        ..=60 => ("99,5 % (etwa 1 Fehler auf 200)", "95 %"),
-        61..=65 => ("99,7 % (etwa 1 Fehler auf 300)", "91 %"),
-        66..=70 => ("99,8 % (etwa 1 Fehler auf 400)", "86 %"),
-        71..=75 => ("99,7 % (etwa 1 Fehler auf 370)", "77 %"),
-        _ => ("99,8 % (etwa 1 Fehler auf 400)", "66 %"),
+    let (prec, one_in, cover) = match (t * 100.0).round() as i32 {
+        ..=60 => (99.5, 200, 95),
+        61..=65 => (99.7, 300, 91),
+        66..=70 => (99.8, 400, 86),
+        71..=75 => (99.7, 370, 77),
+        _ => (99.8, 400, 66),
     };
-    format!("Gemessen an deinen bestätigten Gesichtern: {prec} richtig; erkennt {cover} der bekannten Gesichter.")
+    tr!(
+        "Gemessen an deinen bestätigten Gesichtern: {prec} % (etwa 1 Fehler auf {one_in}) richtig; erkennt {cover} % der bekannten Gesichter.",
+        prec = i18n::decimal(prec, 1),
+        one_in,
+        cover
+    )
 }
 
 /// Gezogene Person bzw. gezogener Ordner in der Personenliste (Drag & Drop).
@@ -293,7 +299,7 @@ impl FacesUi {
                 self.names = p.iter().map(|p| (p.id, p.name.clone())).collect();
                 self.persons = p;
             }
-            Err(e) => self.set_status(format!("Personen laden: {e:#}"), true),
+            Err(e) => self.set_status(tr!("Personen laden fehlgeschlagen: {e}", e = format!("{e:#}")), true),
         }
         self.reload_folders();
         if self.sel_person.is_some_and(|id| !self.names.contains_key(&id)) {
@@ -335,7 +341,7 @@ impl FacesUi {
     fn folder_op(&mut self, what: &str, op: impl FnOnce(&Library) -> anyhow::Result<()>) {
         let Some(lib) = self.lib() else { return };
         if let Err(e) = op(lib) {
-            self.set_status(format!("{what}: {e:#}"), true);
+            self.set_status(format!("{}: {e:#}", i18n::t(what)), true);
         }
         self.reload_persons_only();
     }
@@ -433,9 +439,9 @@ impl FacesUi {
                     Done::Written { count, errors } => {
                         w.pending = w.pending.saturating_sub(1);
                         if let Some(e) = errors.first() {
-                            msgs.push((format!("XMP schreiben: {e}"), true));
+                            msgs.push((tr!("XMP schreiben fehlgeschlagen: {e}", e), true));
                         } else if count > 0 && w.pending == 0 {
-                            msgs.push((format!("{count} Sidecar(s) aktualisiert"), false));
+                            msgs.push((trn!(count, "{n} Sidecar aktualisiert", "{n} Sidecars aktualisiert"), false));
                         }
                     }
                     Done::Refreshed => reload_lists = true,
@@ -492,18 +498,20 @@ impl FacesUi {
             let p = s.snapshot();
             if p.finished {
                 let msg = match (&p.error, p.cancelled) {
-                    (Some(e), _) => (format!("Gesichtersuche fehlgeschlagen: {e}"), true),
-                    (None, true) => ("Gesichtersuche abgebrochen".to_string(), false),
-                    (None, false) => (
-                        format!(
-                            "Gesichtersuche fertig: {} Aufnahmen untersucht, {} Gesichter gefunden, {} Namen aus Sidecars{}",
-                            p.done,
-                            p.faces,
-                            p.imported,
-                            if p.skipped > 0 { format!(", {} unverändert übersprungen", p.skipped) } else { String::new() }
-                        ),
-                        false,
-                    ),
+                    (Some(e), _) => (tr!("Gesichtersuche fehlgeschlagen: {e}", e), true),
+                    (None, true) => (tr!("Gesichtersuche abgebrochen").to_string(), false),
+                    (None, false) => {
+                        let mut m = tr!(
+                            "Gesichtersuche fertig: {done} Aufnahmen untersucht, {faces} Gesichter gefunden, {imported} Namen aus Sidecars",
+                            done = p.done,
+                            faces = p.faces,
+                            imported = p.imported
+                        );
+                        if p.skipped > 0 {
+                            m.push_str(&tr!(", {n} unverändert übersprungen", n = p.skipped));
+                        }
+                        (m, false)
+                    }
                 };
                 self.scan = None;
                 self.changed = true;
@@ -522,7 +530,7 @@ impl FacesUi {
 
     fn start_scan(&mut self, ctx: &egui::Context, scope: Scope) {
         if self.scan.is_some() {
-            self.set_status("Es läuft bereits eine Gesichtersuche", true);
+            self.set_status(tr!("Es läuft bereits eine Gesichtersuche"), true);
             return;
         }
         let ctx = ctx.clone();
@@ -548,7 +556,7 @@ impl FacesUi {
                 by_person.entry(p).or_default().push(f.id);
             }
         }
-        self.apply("Übernehmen", Box::new(move |lib| {
+        self.apply(tk!("Übernehmen"), Box::new(move |lib| {
             let mut groups = Vec::new();
             for (pid, ids) in by_person {
                 groups.extend(faces::assign(lib, &ids, pid)?);
@@ -557,23 +565,23 @@ impl FacesUi {
         }));
         self.remove_faces(ids);
         self.refresh_soon();
-        self.set_status(format!("{} übernommen", ids.len()), false);
+        self.set_status(tr!("{n} übernommen", n = ids.len()), false);
     }
 
     fn reject(&mut self, ids: &[i64]) {
         let v = ids.to_vec();
-        self.apply("Ablehnen", Box::new(move |lib| faces::reject_suggestions(lib, &v).map(|_| Vec::new())));
+        self.apply(tk!("Ablehnen"), Box::new(move |lib| faces::reject_suggestions(lib, &v).map(|_| Vec::new())));
         self.remove_faces(ids);
         self.refresh_soon();
-        self.set_status(format!("{} abgelehnt", ids.len()), false);
+        self.set_status(tr!("{n} abgelehnt", n = ids.len()), false);
     }
 
     fn ignore(&mut self, ids: &[i64]) {
         let v = ids.to_vec();
-        self.apply("Ignorieren", Box::new(move |lib| faces::ignore_faces(lib, &v)));
+        self.apply(tk!("Ignorieren"), Box::new(move |lib| faces::ignore_faces(lib, &v)));
         // ändert keine anderen Vorschläge: nicht neu berechnen
         self.remove_faces(ids);
-        self.set_status(format!("{} ignoriert", ids.len()), false);
+        self.set_status(tr!("{n} ignoriert", n = ids.len()), false);
     }
 
     /// Library-Änderung im Hintergrund ausführen (die Oberfläche aktualisiert sich vorab
@@ -586,7 +594,7 @@ impl FacesUi {
         let Some(lib) = self.lib() else { return };
         match op(lib) {
             Ok(g) => self.write(g, Vec::new()),
-            Err(e) => self.set_status(format!("{what}: {e:#}"), true),
+            Err(e) => self.set_status(format!("{}: {e:#}", i18n::t(what)), true),
         }
         self.reload_persons_only();
     }
@@ -606,7 +614,7 @@ impl FacesUi {
 
     fn unassign(&mut self, ids: &[i64]) {
         let v = ids.to_vec();
-        self.apply("Entfernen", Box::new(move |lib| faces::unassign(lib, &v)));
+        self.apply(tk!("Entfernen"), Box::new(move |lib| faces::unassign(lib, &v)));
         self.person_faces.retain(|f| !ids.contains(&f.id));
         self.selected.retain(|id| !ids.contains(id));
         self.examples = None;
@@ -640,9 +648,9 @@ impl FacesUi {
                 self.examples = None;
                 self.rank_cache = None;
                 let name = self.names.get(&pid).cloned().unwrap_or_default();
-                self.set_status(format!("{} Gesicht(er) → {name}", ids.len()), false);
+                self.set_status(trn!(ids.len(), "{n} Gesicht → {name}", "{n} Gesichter → {name}", name), false);
             }
-            Err(e) => self.set_status(format!("Zuordnen: {e:#}"), true),
+            Err(e) => self.set_status(tr!("Zuordnen fehlgeschlagen: {e}", e = format!("{e:#}")), true),
         }
     }
 
@@ -680,7 +688,7 @@ impl FacesUi {
         let mut text = std::mem::take(if in_menu { &mut self.menu_text } else { &mut self.assign_text });
         let hl_id = egui::Id::unique(("person-picker-hl", in_menu));
         let mut hl: usize = ui.data(|d| d.get_temp(hl_id)).unwrap_or(0);
-        let r = ui.add(fotocore::ui_kit::text_field(&mut text).hint_text("Name eingeben …").desired_width(if in_menu { 260.0 } else { f32::INFINITY }));
+        let r = ui.add(fotocore::ui_kit::text_field(&mut text).hint_text(tr!("Name eingeben …")).desired_width(if in_menu { 260.0 } else { f32::INFINITY }));
         if in_menu && self.menu_focus {
             r.request_focus();
             self.menu_focus = false;
@@ -703,7 +711,7 @@ impl FacesUi {
         }
         let exact = !low.is_empty() && entries.first().is_some_and(|e| e.1.to_lowercase() == low);
         if !typed.is_empty() && !exact {
-            entries.push((Pick::New(typed.clone()), format!("+ Neue Person „{typed}“"), f32::NAN));
+            entries.push((Pick::New(typed.clone()), tr!("+ Neue Person „{name}“", name = &typed), f32::NAN));
         }
         hl = hl.min(entries.len().saturating_sub(1));
         if r.has_focus() {
@@ -717,7 +725,7 @@ impl FacesUi {
         }
         let mut picked = (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) && !entries.is_empty()).then_some(hl);
         if entries.is_empty() {
-            ui.label(RichText::new("Noch keine Personen – Namen eingeben").color(st::FAINT));
+            ui.label(RichText::new(tr!("Noch keine Personen – Namen eingeben")).color(st::FAINT));
         }
         for (i, (p, label, s)) in entries.iter().enumerate() {
             let new = matches!(p, Pick::New(_));
@@ -758,19 +766,19 @@ impl FacesUi {
     fn assign_menu(&mut self, ui: &mut egui::Ui, f: &Face) {
         let ids = self.menu_targets(f);
         let n = ids.len();
-        ui.label(RichText::new(if n == 1 { "Zuordnen zu …".to_string() } else { format!("{n} Gesichter zuordnen zu …") }).color(st::MUTED));
+        ui.label(RichText::new(if n == 1 { tr!("Zuordnen zu …").to_string() } else { tr!("{n} Gesichter zuordnen zu …", n) }).color(st::MUTED));
         if let Some(p) = self.person_picker(ui, true, &ids, 8) {
             self.assign_to(&ids, p);
             ui.close();
             return;
         }
         ui.separator();
-        let t = if n == 1 { "Gesicht ignorieren".to_string() } else { format!("{n} Gesichter ignorieren") };
-        if ui.button(t).on_hover_text("Kein Personenbezug, kommt in keinen Vorschlägen mehr vor (z. B. Fremde, Fehlerkennungen)").clicked() {
+        let t = if n == 1 { tr!("Gesicht ignorieren").to_string() } else { tr!("{n} Gesichter ignorieren", n) };
+        if ui.button(t).on_hover_text(tr!("Kein Personenbezug, kommt in keinen Vorschlägen mehr vor (z. B. Fremde, Fehlerkennungen)")).clicked() {
             self.ignore(&ids);
             ui.close();
         }
-        if ui.button("Foto zeigen").clicked() {
+        if ui.button(tr!("Foto zeigen")).clicked() {
             self.pending_open = Some(f.path.clone());
             ui.close();
         }
@@ -795,7 +803,7 @@ impl FacesUi {
         match res {
             Ok(g) => {
                 self.write(g, Vec::new());
-                self.set_status(format!("Umbenannt in „{name}“"), false);
+                self.set_status(tr!("Umbenannt in „{name}“", name), false);
                 self.reload_persons_only();
             }
             Err(e) => self.set_status(format!("{e:#}"), true),
@@ -811,7 +819,7 @@ impl FacesUi {
             Ok(g) => {
                 let n = g.len();
                 self.write(g, old);
-                self.set_status(format!("Stichwörter gespeichert ({n} Foto(s) werden aktualisiert)"), false);
+                self.set_status(trn!(n, "Stichwörter gespeichert ({n} Foto wird aktualisiert)", "Stichwörter gespeichert ({n} Fotos werden aktualisiert)"), false);
                 self.reload_persons_only();
             }
             Err(e) => self.set_status(format!("{e:#}"), true),
@@ -840,7 +848,7 @@ impl FacesUi {
                 self.fill_person_fields();
                 self.reload_person_faces();
                 self.refresh_soon();
-                self.set_status("Personen zusammengeführt", false);
+                self.set_status(tr!("Personen zusammengeführt"), false);
             }
             Err(e) => self.set_status(format!("{e:#}"), true),
         }
@@ -854,7 +862,7 @@ impl FacesUi {
                 self.write(g, kws);
                 self.sel_person = None;
                 self.dirty = true;
-                self.set_status("Person gelöscht – ihre Gesichter sind wieder unbekannt", false);
+                self.set_status(tr!("Person gelöscht – ihre Gesichter sind wieder unbekannt"), false);
             }
             Err(e) => self.set_status(format!("{e:#}"), true),
         }
@@ -921,13 +929,13 @@ impl FacesUi {
             faces::STATE_CONFIRMED => {
                 let n = name(f.person_id).unwrap_or_default();
                 ui.label(RichText::new(&n).font(st::semibold(font::BODY)).color(st::TEXT));
-                if ui.button(format!("Nicht {n}")).on_hover_text("Zuordnung aufheben; wird für dieses Gesicht nicht mehr vorgeschlagen").clicked() {
+                if ui.button(tr!("Nicht {name}", name = &n)).on_hover_text(tr!("Zuordnung aufheben; wird für dieses Gesicht nicht mehr vorgeschlagen")).clicked() {
                     self.unassign(&[f.id]);
                     ui.close();
                     return;
                 }
                 if let Some(pid) = f.person_id
-                    && ui.button("Als Personenbild verwenden").clicked()
+                    && ui.button(tr!("Als Personenbild verwenden")).clicked()
                 {
                     self.set_cover(pid, Some(f.id));
                     ui.close();
@@ -937,8 +945,8 @@ impl FacesUi {
             faces::STATE_SUGGESTED => {
                 let n = name(f.suggested_id).unwrap_or_default();
                 let pct = f.suggested_score.map(|s| format!(" ({:.0} %)", s * 100.0)).unwrap_or_default();
-                ui.label(RichText::new(format!("Vorschlag: {n}{pct}")).font(st::semibold(font::BODY)).color(st::TEXT));
-                if ui.button(RichText::new(format!("✔ Ist {n}")).color(st::PICK)).clicked()
+                ui.label(RichText::new(tr!("Vorschlag: {name}{pct}", name = &n, pct)).font(st::semibold(font::BODY)).color(st::TEXT));
+                if ui.button(RichText::new(tr!("✔ Ist {name}", name = &n)).color(st::PICK)).clicked()
                     && let Some(pid) = f.suggested_id
                 {
                     self.assign_to(&[f.id], Pick::Existing(pid));
@@ -946,21 +954,21 @@ impl FacesUi {
                     ui.close();
                     return;
                 }
-                if ui.button(RichText::new(format!("✖ Ist nicht {n}")).color(st::REJECT)).on_hover_text("Diese Person wird für das Gesicht nicht mehr vorgeschlagen").clicked() {
+                if ui.button(RichText::new(tr!("✖ Ist nicht {name}", name = &n)).color(st::REJECT)).on_hover_text(tr!("Diese Person wird für das Gesicht nicht mehr vorgeschlagen")).clicked() {
                     self.reject(&[f.id]);
                     ui.close();
                     return;
                 }
             }
             faces::STATE_HIDDEN => {
-                ui.label(RichText::new("Erkanntes Gesicht").font(st::semibold(font::BODY)).color(st::TEXT));
+                ui.label(RichText::new(tr!("Erkanntes Gesicht")).font(st::semibold(font::BODY)).color(st::TEXT));
             }
             _ => {
-                ui.label(RichText::new("Unbekanntes Gesicht").font(st::semibold(font::BODY)).color(st::TEXT));
+                ui.label(RichText::new(tr!("Unbekanntes Gesicht")).font(st::semibold(font::BODY)).color(st::TEXT));
             }
         }
         ui.separator();
-        let t = if f.state == faces::STATE_CONFIRMED { "Andere Person …" } else { "Zuordnen zu …" };
+        let t = if f.state == faces::STATE_CONFIRMED { tr!("Andere Person …") } else { tr!("Zuordnen zu …") };
         ui.label(RichText::new(t).color(st::MUTED));
         if let Some(p) = self.person_picker(ui, true, &[f.id], 8) {
             self.assign_to(&[f.id], p);
@@ -972,7 +980,7 @@ impl FacesUi {
             return;
         }
         ui.separator();
-        if ui.button("Gesicht ignorieren").on_hover_text("Kein Personenbezug, kommt in keinen Vorschlägen mehr vor (z. B. Fremde, Fehlerkennungen)").clicked() {
+        if ui.button(tr!("Gesicht ignorieren")).on_hover_text(tr!("Kein Personenbezug, kommt in keinen Vorschlägen mehr vor (z. B. Fremde, Fehlerkennungen)")).clicked() {
             self.ignore(&[f.id]);
             ui.close();
         }
@@ -985,7 +993,7 @@ impl FacesUi {
             Ok(()) => {
                 self.reload_persons_only();
                 self.changed = true;
-                self.set_status(if face.is_some() { "Personenbild festgelegt" } else { "Personenbild wieder automatisch" }, false);
+                self.set_status(if face.is_some() { tr!("Personenbild festgelegt") } else { tr!("Personenbild wieder automatisch") }, false);
             }
             Err(e) => self.set_status(format!("{e:#}"), true),
         }
@@ -1014,9 +1022,9 @@ impl FacesUi {
             let n_sug: i64 = self.persons.iter().filter(|p| !p.ignored).map(|p| p.suggested).sum();
             let unknown = if self.unknown_stale && self.unknown.is_empty() { String::new() } else { format!(" ({})", self.unknown.len()) };
             let tabs = [
-                (format!("Personen ({})", self.persons.iter().filter(|p| !p.ignored).count()), "Personen verwalten"),
-                (format!("Vorschläge ({n_sug})"), "Vorgeschlagene Gesichter übernehmen oder ablehnen"),
-                (format!("Unbekannt{unknown}"), "Unbekannte Gesichter nach Ähnlichkeit – markieren und Personen zuordnen"),
+                (tr!("Personen ({n})", n = self.persons.iter().filter(|p| !p.ignored).count()), tr!("Personen verwalten")),
+                (tr!("Vorschläge ({n})", n = n_sug), tr!("Vorgeschlagene Gesichter übernehmen oder ablehnen")),
+                (format!("{}{unknown}", tr!("Unbekannt")), tr!("Unbekannte Gesichter nach Ähnlichkeit – markieren und Personen zuordnen")),
             ];
             let items: Vec<(&str, &str)> = tabs.iter().map(|(a, b)| (a.as_str(), *b)).collect();
             let cur = match self.tab {
@@ -1040,7 +1048,7 @@ impl FacesUi {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if let Some(job) = &self.scan {
-                    if ui.button("Abbrechen").clicked() {
+                    if ui.button(tr!("Abbrechen")).clicked() {
                         job.cancel();
                     }
                     let p = job.snapshot();
@@ -1048,38 +1056,38 @@ impl FacesUi {
                     ui.add(egui::ProgressBar::new(frac).desired_width(180.0).text(format!("{}/{}", p.done, p.total)));
                 } else {
                     let scope = self.chosen_scope();
-                    let r = ui.add_enabled(scope.is_some(), egui::Button::new(RichText::new("Gesichter suchen").strong()));
-                    let r = r.on_hover_text("Neue und geänderte Fotos untersuchen; schon untersuchte werden übersprungen.\nNamen aus Lightroom/digiKam (XMP) werden übernommen.");
+                    let r = ui.add_enabled(scope.is_some(), egui::Button::new(RichText::new(tr!("Gesichter suchen")).strong()));
+                    let r = r.on_hover_text(tr!("Neue und geänderte Fotos untersuchen; schon untersuchte werden übersprungen.\nNamen aus Lightroom/digiKam (XMP) werden übernommen."));
                     if r.clicked()
                         && let Some(s) = scope
                     {
                         self.start_scope = Some(s);
                     }
                     if !matches!(self.scope, ScopeChoice::All) {
-                        ui.checkbox(&mut self.recursive, "mit Unterordnern");
+                        ui.checkbox(&mut self.recursive, tr!("mit Unterordnern"));
                     }
                     let cur_name = self.current_folder.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().to_string());
                     let label = match &self.scope {
-                        ScopeChoice::All => "Ganze Library".to_string(),
-                        ScopeChoice::Current => format!("Aktueller Ordner: {}", cur_name.clone().unwrap_or_else(|| "–".into())),
-                        ScopeChoice::Picked(p) => format!("Ordner: {}", p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| p.display().to_string())),
+                        ScopeChoice::All => tr!("Ganze Library").to_string(),
+                        ScopeChoice::Current => tr!("Aktueller Ordner: {name}", name = cur_name.clone().unwrap_or_else(|| "–".into())),
+                        ScopeChoice::Picked(p) => tr!("Ordner: {name}", name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| p.display().to_string())),
                     };
                     egui::ComboBox::from_id_salt("faces-scope").width(240.0).selected_text(label).show_ui(ui, |ui| {
-                        if ui.selectable_label(self.scope == ScopeChoice::All, "Ganze Library").clicked() {
+                        if ui.selectable_label(self.scope == ScopeChoice::All, tr!("Ganze Library")).clicked() {
                             self.scope = ScopeChoice::All;
                         }
                         if let Some(n) = &cur_name
-                            && ui.selectable_label(self.scope == ScopeChoice::Current, format!("Aktueller Ordner: {n}")).clicked()
+                            && ui.selectable_label(self.scope == ScopeChoice::Current, tr!("Aktueller Ordner: {name}", name = n)).clicked()
                         {
                             self.scope = ScopeChoice::Current;
                         }
-                        if ui.selectable_label(matches!(self.scope, ScopeChoice::Picked(_)), "Ordner wählen …").clicked()
-                            && let Some(dir) = rfd::FileDialog::new().set_title("Gesichter in diesem Ordner suchen").pick_folder()
+                        if ui.selectable_label(matches!(self.scope, ScopeChoice::Picked(_)), tr!("Ordner wählen …")).clicked()
+                            && let Some(dir) = rfd::FileDialog::new().set_title(tr!("Gesichter in diesem Ordner suchen")).pick_folder()
                         {
                             self.scope = ScopeChoice::Picked(PathBuf::from(dir.to_string_lossy().trim_end_matches('\\')));
                         }
                     });
-                    ui.label(RichText::new("Umfang").color(st::MUTED));
+                    ui.label(RichText::new(tr!("Umfang")).color(st::MUTED));
                 }
             });
         });
@@ -1089,12 +1097,15 @@ impl FacesUi {
         ui.horizontal_centered(|ui| {
             if let Some(job) = &self.scan {
                 let p = job.snapshot();
-                let mut t = p.stage.clone();
+                // Stufentexte kommen aus fotofaces; t() übersetzt sie, sobald sie in einer Tabelle stehen
+                let mut t = i18n::t(&p.stage).to_string();
                 if p.faces > 0 {
-                    t.push_str(&format!(" · {} Gesichter", p.faces));
+                    t.push_str(" · ");
+                    t.push_str(&trn!(p.faces, "{n} Gesicht", "{n} Gesichter"));
                 }
                 if p.rate > 0.0 {
-                    t.push_str(&format!(" · {:.1} Fotos/s", p.rate));
+                    t.push_str(" · ");
+                    t.push_str(&tr!("{rate} Fotos/s", rate = i18n::decimal(p.rate as f64, 1)));
                 }
                 ui.add(egui::Spinner::new().size(12.0));
                 ui.label(RichText::new(t).color(st::TEXT));
@@ -1103,15 +1114,15 @@ impl FacesUi {
             {
                 ui.label(RichText::new(t).color(if *err { st::REJECT } else { st::MUTED }));
             } else if !fotofaces::models::present() {
-                ui.label(RichText::new("Beim ersten „Gesichter suchen“ werden die Erkennungsmodelle geladen (YuNet + SFace, ca. 39 MB).").color(st::FAINT));
+                ui.label(RichText::new(tr!("Beim ersten „Gesichter suchen“ werden die Erkennungsmodelle geladen (YuNet + SFace, ca. 39 MB).")).color(st::FAINT));
             } else {
-                ui.label(RichText::new("Klick = auswählen · Strg/Umschalt+Klick = mehrere · Rechtsklick = Person zuordnen · Doppelklick = Foto im Einzelbild zeigen").color(st::FAINT));
+                ui.label(RichText::new(tr!("Klick = auswählen · Strg/Umschalt+Klick = mehrere · Rechtsklick = Person zuordnen · Doppelklick = Foto im Einzelbild zeigen")).color(st::FAINT));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if let Some(w) = &self.worker
                     && w.pending > 0
                 {
-                    ui.label(RichText::new(format!("XMP wird geschrieben … ({})", w.pending)).color(st::INFO));
+                    ui.label(RichText::new(tr!("XMP wird geschrieben … ({n})", n = w.pending)).color(st::INFO));
                 }
             });
         });
@@ -1131,7 +1142,7 @@ impl FacesUi {
             .show(ui, |ui| self.ui_person_list(ui));
         egui::CentralPanel::default().frame(egui::Frame::new().fill(st::CANVAS).inner_margin(egui::Margin::same(space::M as i8))).show(ui, |ui| {
             let Some(id) = self.sel_person else {
-                hint(ui, "Keine Person ausgewählt", "Unter „Unbekannt“ Gesichter benennen – oder zuerst „Gesichter suchen“.");
+                hint(ui, tr!("Keine Person ausgewählt"), tr!("Unter „Unbekannt“ Gesichter benennen – oder zuerst „Gesichter suchen“."));
                 return;
             };
             let Some(p) = self.persons.iter().find(|p| p.id == id).cloned() else { return };
@@ -1142,24 +1153,24 @@ impl FacesUi {
     /// Personenliste mit Ordnern. Personen und Ordner lassen sich per Drag & Drop
     /// umsortieren; eine Person auf einen Ordnerkopf ziehen = in diesen Ordner.
     fn ui_person_list(&mut self, ui: &mut egui::Ui) {
-        ui.add(fotocore::ui_kit::text_field(&mut self.person_filter).hint_text("🔍 Person suchen …").desired_width(f32::INFINITY));
+        ui.add(fotocore::ui_kit::text_field(&mut self.person_filter).hint_text(tr!("🔍 Person suchen …")).desired_width(f32::INFINITY));
         ui.horizontal(|ui| {
-            ui.checkbox(&mut self.show_ignored, "Ausgeblendete zeigen");
+            ui.checkbox(&mut self.show_ignored, tr!("Ausgeblendete zeigen"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("+ Ordner").on_hover_text("Ordner anlegen, z. B. „Familie“ – Personen per Drag & Drop einordnen").clicked() {
+                if ui.small_button(tr!("+ Ordner")).on_hover_text(tr!("Ordner anlegen, z. B. „Familie“ – Personen per Drag & Drop einordnen")).clicked() {
                     self.new_folder = Some(String::new());
                 }
             });
         });
         if let Some(mut name) = self.new_folder.take() {
-            let r = ui.add(fotocore::ui_kit::text_field(&mut name).hint_text("Name des Ordners, Enter").desired_width(f32::INFINITY));
+            let r = ui.add(fotocore::ui_kit::text_field(&mut name).hint_text(tr!("Name des Ordners, Enter")).desired_width(f32::INFINITY));
             if !r.has_focus() && !r.lost_focus() {
                 r.request_focus();
             }
             let (enter, esc) = ui.input(|i| (i.key_pressed(Key::Enter), i.key_pressed(Key::Escape)));
             if r.lost_focus() && enter && !name.trim().is_empty() {
                 let n = name.clone();
-                self.folder_op("Ordner anlegen", |lib| faces::create_person_folder(lib, &n).map(|_| ()));
+                self.folder_op(tk!("Ordner anlegen"), |lib| faces::create_person_folder(lib, &n).map(|_| ()));
             } else if !(esc || r.lost_focus()) {
                 self.new_folder = Some(name);
             }
@@ -1175,12 +1186,12 @@ impl FacesUi {
             .cloned()
             .collect();
         if self.persons.is_empty() {
-            ui.label(RichText::new("Noch keine Personen").color(st::FAINT));
+            ui.label(RichText::new(tr!("Noch keine Personen")).color(st::FAINT));
         }
         // Abschnitte: Ordner in ihrer Reihenfolge, dann „Ohne Ordner“
         let known: HashSet<i64> = self.folders.iter().map(|f| f.id).collect();
         let mut sections: Vec<(Option<i64>, String)> = self.folders.iter().map(|f| (Some(f.id), f.name.clone())).collect();
-        sections.push((None, "Ohne Ordner".to_string()));
+        sections.push((None, tr!("Ohne Ordner").to_string()));
         let has_folders = !self.folders.is_empty();
 
         let mut op: Option<ListOp> = None;
@@ -1198,7 +1209,7 @@ impl FacesUi {
                     continue;
                 }
                 if members.is_empty() && folder.is_some() {
-                    ui.label(RichText::new("    leer – Personen hierher ziehen").color(st::FAINT).size(font::CAPTION));
+                    ui.label(RichText::new(format!("    {}", tr!("leer – Personen hierher ziehen"))).color(st::FAINT).size(font::CAPTION));
                 }
                 for (i, p) in members.iter().enumerate() {
                     let next = members.get(i + 1).map(|n| n.id);
@@ -1224,17 +1235,17 @@ impl FacesUi {
         }
         match op {
             Some(ListOp::MovePerson { person, folder, before }) => {
-                self.folder_op("Person verschieben", |lib| faces::move_person(lib, person, folder, before));
+                self.folder_op(tk!("Person verschieben"), |lib| faces::move_person(lib, person, folder, before));
                 self.collapsed.remove(&folder);
             }
-            Some(ListOp::MoveFolder { folder, before }) => self.folder_op("Ordner verschieben", |lib| faces::move_person_folder(lib, folder, before)),
+            Some(ListOp::MoveFolder { folder, before }) => self.folder_op(tk!("Ordner verschieben"), |lib| faces::move_person_folder(lib, folder, before)),
             Some(ListOp::Toggle(f)) => {
                 if !self.collapsed.remove(&f) {
                     self.collapsed.insert(f);
                 }
             }
-            Some(ListOp::Rename(id, name)) => self.folder_op("Ordner umbenennen", |lib| faces::rename_person_folder(lib, id, &name)),
-            Some(ListOp::Delete(id)) => self.folder_op("Ordner löschen", |lib| faces::delete_person_folder(lib, id)),
+            Some(ListOp::Rename(id, name)) => self.folder_op(tk!("Ordner umbenennen"), |lib| faces::rename_person_folder(lib, id, &name)),
+            Some(ListOp::Delete(id)) => self.folder_op(tk!("Ordner löschen"), |lib| faces::delete_person_folder(lib, id)),
             Some(ListOp::Select(id)) if self.sel_person != Some(id) => {
                 self.select_person(id);
                 self.selected.clear();
@@ -1346,26 +1357,26 @@ impl FacesUi {
             out = Some(ListOp::Toggle(folder));
         }
         let resp = if folder.is_some() {
-            resp.on_hover_text("Klick: auf-/zuklappen · Doppelklick: umbenennen · ▲▼ oder ziehen: Reihenfolge")
+            resp.on_hover_text(tr!("Klick: auf-/zuklappen · Doppelklick: umbenennen · ▲▼ oder ziehen: Reihenfolge"))
         } else {
             resp
         };
         if let Some(id) = folder {
             resp.context_menu(|ui| {
-                if ui.add_enabled(up.is_some(), egui::Button::new("↑ Nach oben")).clicked() {
+                if ui.add_enabled(up.is_some(), egui::Button::new(tr!("↑ Nach oben"))).clicked() {
                     out = Some(ListOp::MoveFolder { folder: id, before: up });
                     ui.close();
                 }
-                if ui.add_enabled(down.is_some(), egui::Button::new("↓ Nach unten")).clicked() {
+                if ui.add_enabled(down.is_some(), egui::Button::new(tr!("↓ Nach unten"))).clicked() {
                     out = Some(ListOp::MoveFolder { folder: id, before: down.flatten() });
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Umbenennen").clicked() {
+                if ui.button(tr!("Umbenennen")).clicked() {
                     self.folder_edit = Some((id, name.to_string()));
                     ui.close();
                 }
-                if ui.button(RichText::new("Ordner löschen").color(st::REJECT)).on_hover_text("Die Personen bleiben erhalten und stehen dann unter „Ohne Ordner“").clicked() {
+                if ui.button(RichText::new(tr!("Ordner löschen")).color(st::REJECT)).on_hover_text(tr!("Die Personen bleiben erhalten und stehen dann unter „Ohne Ordner“")).clicked() {
                     out = Some(ListOp::Delete(id));
                     ui.close();
                 }
@@ -1394,12 +1405,14 @@ impl FacesUi {
         draw_face(ui, img, tex.as_ref(), false, false, p.ignored || dragging_me);
         let x = img.right() + space::S;
         painter.text(egui::pos2(x, rect.top() + 16.0), Align2::LEFT_CENTER, &p.name, st::semibold(font::BODY), if p.ignored { st::FAINT } else { st::TEXT });
-        let mut sub = format!("{} Foto{}", p.faces, if p.faces == 1 { "" } else { "s" });
+        let mut sub = trn!(p.faces, "{n} Foto", "{n} Fotos");
         if p.suggested > 0 && !p.ignored {
-            sub.push_str(&format!(" · {} Vorschläge", p.suggested));
+            sub.push_str(" · ");
+            sub.push_str(&trn!(p.suggested, "{n} Vorschlag", "{n} Vorschläge"));
         }
         if p.ignored {
-            sub.push_str(" · ausgeblendet");
+            sub.push_str(" · ");
+            sub.push_str(tr!("ausgeblendet"));
         }
         painter.text(egui::pos2(x, rect.top() + 35.0), Align2::LEFT_CENTER, sub, FontId::proportional(font::CAPTION), st::MUTED);
 
@@ -1421,20 +1434,20 @@ impl FacesUi {
         }
         let mut out = resp.clicked().then_some(ListOp::Select(p.id));
         let folders = self.folders.clone();
-        resp.on_hover_text("Ziehen: umsortieren oder auf einen Ordner legen").context_menu(|ui| {
-            ui.label(RichText::new("In Ordner verschieben").color(st::MUTED));
+        resp.on_hover_text(tr!("Ziehen: umsortieren oder auf einen Ordner legen")).context_menu(|ui| {
+            ui.label(RichText::new(tr!("In Ordner verschieben")).color(st::MUTED));
             for f in &folders {
                 if ui.add_enabled(folder != Some(f.id), egui::Button::new(format!("📁 {}", f.name))).clicked() {
                     out = Some(ListOp::MovePerson { person: p.id, folder: Some(f.id), before: None });
                     ui.close();
                 }
             }
-            if ui.add_enabled(folder.is_some(), egui::Button::new("Ohne Ordner")).clicked() {
+            if ui.add_enabled(folder.is_some(), egui::Button::new(tr!("Ohne Ordner"))).clicked() {
                 out = Some(ListOp::MovePerson { person: p.id, folder: None, before: None });
                 ui.close();
             }
             if folders.is_empty() {
-                ui.label(RichText::new("Noch keine Ordner – oben „+ Ordner“").color(st::FAINT));
+                ui.label(RichText::new(tr!("Noch keine Ordner – oben „+ Ordner“")).color(st::FAINT));
             }
         });
         out
@@ -1448,23 +1461,23 @@ impl FacesUi {
             ui.add_space(space::M);
             ui.vertical(|ui| {
                 ui.label(RichText::new(&p.name).font(st::semibold(font::TITLE + 4.0)).color(st::TEXT));
-                ui.label(RichText::new(format!("{} Foto(s) bestätigt · {} Vorschläge", p.faces, p.suggested)).color(st::MUTED));
+                ui.label(RichText::new(format!("{} · {}", trn!(p.faces, "{n} Foto bestätigt", "{n} Fotos bestätigt"), trn!(p.suggested, "{n} Vorschlag", "{n} Vorschläge"))).color(st::MUTED));
                 ui.add_space(space::S);
                 ui.horizontal(|ui| {
-                    if ui.button("Alle Fotos in fotoLib zeigen").on_hover_text("Öffnet die Fotos dieser Person im Hauptfenster").clicked() {
+                    if ui.button(tr!("Alle Fotos in fotoLib zeigen")).on_hover_text(tr!("Öffnet die Fotos dieser Person im Hauptfenster")).clicked() {
                         actions.push(Action::ShowPerson(p.id));
                     }
-                    if ui.add_enabled(p.suggested > 0, egui::Button::new(format!("Vorschläge prüfen ({})", p.suggested))).clicked() {
+                    if ui.add_enabled(p.suggested > 0, egui::Button::new(tr!("Vorschläge prüfen ({n})", n = p.suggested))).clicked() {
                         self.sug_person = Some(p.id);
                         self.tab = Tab::Suggestions;
                         self.cursor = 0;
                         self.reload_suggestions();
                     }
-                    if p.cover_set.is_some() && ui.button("Bild automatisch").on_hover_text("Personenbild wieder automatisch wählen (größtes Gesicht)").clicked() {
+                    if p.cover_set.is_some() && ui.button(tr!("Bild automatisch")).on_hover_text(tr!("Personenbild wieder automatisch wählen (größtes Gesicht)")).clicked() {
                         self.set_cover(p.id, None);
                     }
-                    let label = if p.ignored { "Wieder einblenden" } else { "Ausblenden" };
-                    if ui.button(label).on_hover_text("Ausgeblendete Personen bekommen keine Vorschläge und stehen nicht in der Liste").clicked() {
+                    let label = if p.ignored { tr!("Wieder einblenden") } else { tr!("Ausblenden") };
+                    if ui.button(label).on_hover_text(tr!("Ausgeblendete Personen bekommen keine Vorschläge und stehen nicht in der Liste")).clicked() {
                         self.set_ignored(p.id, !p.ignored);
                     }
                 });
@@ -1472,25 +1485,25 @@ impl FacesUi {
         });
         ui.add_space(space::M);
         egui::Grid::new("person-fields").num_columns(3).spacing([space::S, space::S]).show(ui, |ui| {
-            ui.label(RichText::new("Name").color(st::MUTED));
+            ui.label(RichText::new(tr!("Name")).color(st::MUTED));
             let r = ui.add(fotocore::ui_kit::text_field(&mut self.rename).desired_width(320.0));
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
             let changed = self.rename.trim() != p.name && !self.rename.trim().is_empty();
-            if ui.add_enabled(changed, egui::Button::new("Umbenennen")).clicked() || (enter && changed) {
+            if ui.add_enabled(changed, egui::Button::new(tr!("Umbenennen"))).clicked() || (enter && changed) {
                 self.rename_person(p.id);
             }
             ui.end_row();
-            ui.label(RichText::new("Stichwörter").color(st::MUTED));
-            let r = ui.add(fotocore::ui_kit::text_field(&mut self.keywords).hint_text("z. B. Familie, Schule").desired_width(320.0));
+            ui.label(RichText::new(tr!("Stichwörter")).color(st::MUTED));
+            let r = ui.add(fotocore::ui_kit::text_field(&mut self.keywords).hint_text(tr!("z. B. Familie, Schule")).desired_width(320.0));
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
             let changed = faces::split_keywords(&self.keywords) != p.keywords;
-            if ui.add_enabled(changed, egui::Button::new("Speichern")).on_hover_text("Werden zusätzlich zum Namen in alle Fotos der Person geschrieben").clicked() || (enter && changed) {
+            if ui.add_enabled(changed, egui::Button::new(tr!("Speichern"))).on_hover_text(tr!("Werden zusätzlich zum Namen in alle Fotos der Person geschrieben")).clicked() || (enter && changed) {
                 self.save_keywords(p.id);
             }
             ui.end_row();
-            ui.label(RichText::new("Zusammenführen").color(st::MUTED));
+            ui.label(RichText::new(tr!("Zusammenführen")).color(st::MUTED));
             let others: Vec<(i64, String)> = self.persons.iter().filter(|o| o.id != p.id).map(|o| (o.id, o.name.clone())).collect();
-            let sel_name = self.merge_into.and_then(|id| self.names.get(&id).cloned()).unwrap_or_else(|| "Person wählen …".into());
+            let sel_name = self.merge_into.and_then(|id| self.names.get(&id).cloned()).unwrap_or_else(|| tr!("Person wählen …").into());
             egui::ComboBox::from_id_salt("merge-into").width(320.0).selected_text(sel_name).show_ui(ui, |ui| {
                 for (id, n) in &others {
                     if ui.selectable_label(self.merge_into == Some(*id), n).clicked() {
@@ -1499,8 +1512,8 @@ impl FacesUi {
                 }
             });
             if ui
-                .add_enabled(self.merge_into.is_some(), egui::Button::new("Zusammenführen"))
-                .on_hover_text(format!("„{}“ in die gewählte Person übernehmen (Gesichter und Stichwörter); „{}“ verschwindet", p.name, p.name))
+                .add_enabled(self.merge_into.is_some(), egui::Button::new(tr!("Zusammenführen")))
+                .on_hover_text(tr!("„{name}“ in die gewählte Person übernehmen (Gesichter und Stichwörter); „{name}“ verschwindet", name = &p.name))
                 .clicked()
                 && let Some(into) = self.merge_into
             {
@@ -1511,20 +1524,20 @@ impl FacesUi {
         ui.add_space(space::S);
         ui.horizontal(|ui| {
             if self.confirm_delete {
-                ui.label(RichText::new(format!("„{}“ wirklich löschen? Die Gesichter werden wieder unbekannt.", p.name)).color(st::REJECT));
-                if ui.button("Ja, löschen").clicked() {
+                ui.label(RichText::new(tr!("„{name}“ wirklich löschen? Die Gesichter werden wieder unbekannt.", name = &p.name)).color(st::REJECT));
+                if ui.button(tr!("Ja, löschen")).clicked() {
                     self.delete_person(p.id);
                 }
-                if ui.button("Abbrechen").clicked() {
+                if ui.button(tr!("Abbrechen")).clicked() {
                     self.confirm_delete = false;
                 }
-            } else if ui.button("Person löschen …").clicked() {
+            } else if ui.button(tr!("Person löschen …")).clicked() {
                 self.confirm_delete = true;
             }
             if !self.selected.is_empty() {
                 ui.separator();
                 let ids: Vec<i64> = self.person_faces.iter().filter(|f| self.selected.contains(&f.id)).map(|f| f.id).collect();
-                if ui.button(format!("{} ausgewählte: nicht {}", ids.len(), p.name)).on_hover_text("Zuordnung aufheben (Entf)").clicked() {
+                if ui.button(tr!("{n} ausgewählte: nicht {name}", n = ids.len(), name = &p.name)).on_hover_text(tr!("Zuordnung aufheben (Entf)")).clicked() {
                     self.unassign(&ids);
                 }
             }
@@ -1536,7 +1549,7 @@ impl FacesUi {
             let ids: Vec<i64> = self.selected.iter().copied().collect();
             self.unassign(&ids);
         }
-        ui.label(RichText::new("Rechtsklick auf ein Gesicht: als Personenbild verwenden, anderer Person zuordnen …").color(st::FAINT).size(font::CAPTION));
+        ui.label(RichText::new(tr!("Rechtsklick auf ein Gesicht: als Personenbild verwenden, anderer Person zuordnen …")).color(st::FAINT).size(font::CAPTION));
         ui.add_space(space::XS);
         let faces = self.person_faces.clone();
         let name = p.name.clone();
@@ -1545,14 +1558,14 @@ impl FacesUi {
         self.face_grid(ui, "person-faces", &faces, CELL, actions, |this, ui, f| {
             let ids = this.menu_targets(f);
             if ids.len() == 1 {
-                let t = if cover == Some(f.id) { "✓ Personenbild" } else { "Als Personenbild verwenden" };
+                let t = if cover == Some(f.id) { tr!("✓ Personenbild") } else { tr!("Als Personenbild verwenden") };
                 if ui.add_enabled(cover != Some(f.id), egui::Button::new(t)).clicked() {
                     this.set_cover(pid, Some(f.id));
                     ui.close();
                     return;
                 }
             }
-            if ui.button(format!("Nicht {name}")).on_hover_text("Zuordnung aufheben; wird für diese Gesichter nicht mehr vorgeschlagen").clicked() {
+            if ui.button(tr!("Nicht {name}", name = &name)).on_hover_text(tr!("Zuordnung aufheben; wird für diese Gesichter nicht mehr vorgeschlagen")).clicked() {
                 this.unassign(&ids);
                 ui.close();
                 return;
@@ -1623,7 +1636,7 @@ impl FacesUi {
             .show(ui, |ui| {
                 let total: i64 = self.persons.iter().filter(|p| !p.ignored).map(|p| p.suggested).sum();
                 let mut choose: Option<Option<i64>> = None;
-                if source_row(ui, self.sug_person.is_none(), "Alle Personen", total).clicked() {
+                if source_row(ui, self.sug_person.is_none(), tr!("Alle Personen"), total).clicked() {
                     choose = Some(None);
                 }
                 ui.add_space(space::XS);
@@ -1656,29 +1669,28 @@ impl FacesUi {
         egui::CentralPanel::default().frame(egui::Frame::new().fill(st::CANVAS).inner_margin(egui::Margin::same(space::M as i8))).show(ui, |ui| {
             self.suggestion_keys(ui, actions);
             let title = match self.sug_person.and_then(|id| self.names.get(&id)) {
-                Some(n) => format!("Ist das {n}?"),
-                None => "Vorschläge".to_string(),
+                Some(n) => tr!("Ist das {name}?", name = n),
+                None => tr!("Vorschläge").to_string(),
             };
             ui.horizontal(|ui| {
                 ui.label(RichText::new(title).font(st::semibold(font::TITLE)).color(st::TEXT));
-                ui.label(RichText::new(format!("{} Gesichter", self.suggestions.len())).color(st::MUTED));
+                ui.label(RichText::new(trn!(self.suggestions.len(), "{n} Gesicht", "{n} Gesichter")).color(st::MUTED));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let all: Vec<i64> = self.suggestions.iter().map(|f| f.id).collect();
-                    if ui.add_enabled(!all.is_empty(), egui::Button::new("Alle ablehnen")).clicked() {
+                    if ui.add_enabled(!all.is_empty(), egui::Button::new(tr!("Alle ablehnen"))).clicked() {
                         self.reject(&all);
                     }
-                    if ui.add_enabled(!all.is_empty(), egui::Button::new(RichText::new("Alle übernehmen").color(st::PICK))).clicked() {
+                    if ui.add_enabled(!all.is_empty(), egui::Button::new(RichText::new(tr!("Alle übernehmen")).color(st::PICK))).clicked() {
                         self.accept(&all);
                     }
                     // Sichere Vorschläge (ab Schwelle) auf einmal übernehmen
                     let thr = self.sure_threshold;
                     let sure: Vec<i64> = self.suggestions.iter().filter(|f| f.suggested_score.is_some_and(|s| s >= thr - 1e-4)).map(|f| f.id).collect();
                     let b = ui
-                        .add_enabled(!sure.is_empty(), egui::Button::new(RichText::new(format!("✓ Sichere übernehmen ({})", sure.len())).color(st::PICK)))
+                        .add_enabled(!sure.is_empty(), egui::Button::new(RichText::new(tr!("✓ Sichere übernehmen ({n})", n = sure.len())).color(st::PICK)))
                         .on_hover_text(format!(
-                            "Alle Vorschläge ab {:.0} % Ähnlichkeit übernehmen.
-{}",
-                            thr * 100.0,
+                            "{}\n{}",
+                            tr!("Alle Vorschläge ab {pct} % Ähnlichkeit übernehmen.", pct = format!("{:.0}", thr * 100.0)),
                             sure_precision_text(thr)
                         ));
                     if b.clicked() {
@@ -1686,15 +1698,15 @@ impl FacesUi {
                     }
                     egui::ComboBox::from_id_salt("sure-threshold")
                         .width(70.0)
-                        .selected_text(format!("ab {:.0} %", thr * 100.0))
+                        .selected_text(tr!("ab {pct} %", pct = format!("{:.0}", thr * 100.0)))
                         .show_ui(ui, |ui| {
                             for t in SURE_CHOICES {
-                                ui.selectable_value(&mut self.sure_threshold, t, format!("ab {:.0} %", t * 100.0)).on_hover_text(sure_precision_text(t));
+                                ui.selectable_value(&mut self.sure_threshold, t, tr!("ab {pct} %", pct = format!("{:.0}", t * 100.0))).on_hover_text(sure_precision_text(t));
                             }
                         })
                         .response
-                        .on_hover_text("Schwelle für „Sichere übernehmen“");
-                    if ui.button("Aktualisieren").on_hover_text("Vorschläge neu berechnen").clicked()
+                        .on_hover_text(tr!("Schwelle für „Sichere übernehmen“"));
+                    if ui.button(tr!("Aktualisieren")).on_hover_text(tr!("Vorschläge neu berechnen")).clicked()
                         && let Some(w) = &mut self.worker
                     {
                         w.send(Job::Refresh);
@@ -1702,13 +1714,13 @@ impl FacesUi {
                 });
             });
             ui.label(
-                RichText::new("Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick Bereich · Strg+A alle · Esc keine · A/Enter übernehmen · X/Entf ablehnen · I ignorieren · O Foto zeigen · Rechtsklick: andere Person")
+                RichText::new(tr!("Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick Bereich · Strg+A alle · Esc keine · A/Enter übernehmen · X/Entf ablehnen · I ignorieren · O Foto zeigen · Rechtsklick: andere Person"))
                     .color(st::FAINT)
                     .size(font::CAPTION),
             );
             ui.add_space(space::S);
             if self.suggestions.is_empty() {
-                hint(ui, "Keine offenen Vorschläge", "Neue Vorschläge entstehen, wenn Personen benannt oder neue Fotos untersucht werden.");
+                hint(ui, tr!("Keine offenen Vorschläge"), tr!("Neue Vorschläge entstehen, wenn Personen benannt oder neue Fotos untersucht werden."));
                 return;
             }
             self.suggestion_grid(ui, actions);
@@ -1844,8 +1856,8 @@ impl FacesUi {
                         let half = (rect.width() - 24.0) / 2.0;
                         let yes = Rect::from_min_size(egui::pos2(rect.left() + 8.0, img.bottom() + 6.0), Vec2::new(half, foot - 8.0));
                         let no = Rect::from_min_size(egui::pos2(yes.right() + 8.0, yes.top()), yes.size());
-                        let ry = ui.interact(yes, ui.scope_id().with(("yes", f.id)), Sense::click()).on_hover_text("Übernehmen (A)");
-                        let rn = ui.interact(no, ui.scope_id().with(("no", f.id)), Sense::click()).on_hover_text("Ablehnen (X)");
+                        let ry = ui.interact(yes, ui.scope_id().with(("yes", f.id)), Sense::click()).on_hover_text(tr!("Übernehmen (A)"));
+                        let rn = ui.interact(no, ui.scope_id().with(("no", f.id)), Sense::click()).on_hover_text(tr!("Ablehnen (X)"));
                         p.rect_filled(yes, radius::SMALL, if ry.hovered() { st::PICK.gamma_multiply(0.5) } else { st::SURFACE_HOVER });
                         p.rect_filled(no, radius::SMALL, if rn.hovered() { st::REJECT.gamma_multiply(0.5) } else { st::SURFACE_HOVER });
                         p.text(yes.center(), Align2::CENTER_CENTER, "✔", FontId::proportional(font::BODY), st::PICK);
@@ -1890,14 +1902,14 @@ impl FacesUi {
                             let n = ids.len();
                             let who = f.suggested_id.and_then(|id| self.names.get(&id)).filter(|_| n == 1).map(|s| format!(" ({s})")).unwrap_or_default();
                             let count = if n > 1 { format!(" – {n}") } else { String::new() };
-                            if ui.button(RichText::new(format!("✔ Übernehmen{who}{count}")).color(st::PICK)).clicked() {
+                            if ui.button(RichText::new(format!("✔ {}{who}{count}", tr!("Übernehmen"))).color(st::PICK)).clicked() {
                                 do_accept = Some(ids.clone());
                                 ui.close();
                                 return;
                             }
                             if ui
-                                .button(RichText::new(format!("✖ Ablehnen{count}")).color(st::REJECT))
-                                .on_hover_text("Diese Person wird für das Gesicht nicht mehr vorgeschlagen")
+                                .button(RichText::new(format!("✖ {}{count}", tr!("Ablehnen"))).color(st::REJECT))
+                                .on_hover_text(tr!("Diese Person wird für das Gesicht nicht mehr vorgeschlagen"))
                                 .clicked()
                             {
                                 do_reject = Some(ids);
@@ -1929,16 +1941,16 @@ impl FacesUi {
     fn ui_suggestion_panel(&mut self, ui: &mut egui::Ui) {
         let sel: Vec<Face> = self.suggestions.iter().filter(|f| self.selected.contains(&f.id)).cloned().collect();
         let ids: Vec<i64> = sel.iter().map(|f| f.id).collect();
-        ui.label(RichText::new("Auswahl").font(st::semibold(font::TITLE)).color(st::TEXT));
+        ui.label(RichText::new(tr!("Auswahl")).font(st::semibold(font::TITLE)).color(st::TEXT));
         ui.add_space(space::XS);
         if ids.is_empty() {
             ui.label(
-                RichText::new("Vorschläge markieren (Klick, Strg+Klick, Umschalt+Klick, Strg+A), dann hier gemeinsam übernehmen, ablehnen oder einer anderen Person zuordnen.")
+                RichText::new(tr!("Vorschläge markieren (Klick, Strg+Klick, Umschalt+Klick, Strg+A), dann hier gemeinsam übernehmen, ablehnen oder einer anderen Person zuordnen."))
                     .color(st::FAINT),
             );
             return;
         }
-        ui.label(RichText::new(format!("{} Vorschl{} ausgewählt", ids.len(), if ids.len() == 1 { "ag" } else { "äge" })).color(st::MUTED));
+        ui.label(RichText::new(trn!(ids.len(), "{n} Vorschlag ausgewählt", "{n} Vorschläge ausgewählt")).color(st::MUTED));
         ui.add_space(space::XS);
         self.selection_preview(ui, &sel);
         // Für wen sind die markierten Vorschläge?
@@ -1953,35 +1965,35 @@ impl FacesUi {
         who.sort_by_key(|w| std::cmp::Reverse(w.1));
         let who_text = who.iter().map(|(n, c)| if who.len() == 1 { n.clone() } else { format!("{n} ({c})") }).collect::<Vec<_>>().join(", ");
         ui.add_space(space::S);
-        ui.label(RichText::new(format!("Vorgeschlagen: {who_text}")).color(st::MUTED));
+        ui.label(RichText::new(tr!("Vorgeschlagen: {who}", who = who_text)).color(st::MUTED));
         ui.add_space(space::XS);
         let w = ui.available_width();
         if ui
-            .add(egui::Button::new(RichText::new(format!("✔ Übernehmen ({})", ids.len())).color(st::PICK).strong()).min_size(Vec2::new(w, 30.0)))
-            .on_hover_text("Jedes Gesicht wird der vorgeschlagenen Person zugeordnet (A)")
+            .add(egui::Button::new(RichText::new(tr!("✔ Übernehmen ({n})", n = ids.len())).color(st::PICK).strong()).min_size(Vec2::new(w, 30.0)))
+            .on_hover_text(tr!("Jedes Gesicht wird der vorgeschlagenen Person zugeordnet (A)"))
             .clicked()
         {
             self.accept(&ids);
             return;
         }
         if ui
-            .add(egui::Button::new(RichText::new(format!("✖ Ablehnen ({})", ids.len())).color(st::REJECT)).min_size(Vec2::new(w, 30.0)))
-            .on_hover_text("Die vorgeschlagene Person wird für diese Gesichter nicht mehr vorgeschlagen (X)")
+            .add(egui::Button::new(RichText::new(tr!("✖ Ablehnen ({n})", n = ids.len())).color(st::REJECT)).min_size(Vec2::new(w, 30.0)))
+            .on_hover_text(tr!("Die vorgeschlagene Person wird für diese Gesichter nicht mehr vorgeschlagen (X)"))
             .clicked()
         {
             self.reject(&ids);
             return;
         }
         if ui
-            .add(egui::Button::new("Ignorieren").min_size(Vec2::new(w, 26.0)))
-            .on_hover_text("Kein Personenbezug, kommt in keinen Vorschlägen mehr vor (I)")
+            .add(egui::Button::new(tr!("Ignorieren")).min_size(Vec2::new(w, 26.0)))
+            .on_hover_text(tr!("Kein Personenbezug, kommt in keinen Vorschlägen mehr vor (I)"))
             .clicked()
         {
             self.ignore(&ids);
             return;
         }
         ui.add_space(space::M);
-        ui.label(RichText::new("Stattdessen zuordnen zu … (ähnlichste zuerst)").color(st::MUTED).size(font::CAPTION));
+        ui.label(RichText::new(tr!("Stattdessen zuordnen zu … (ähnlichste zuerst)")).color(st::MUTED).size(font::CAPTION));
         egui::ScrollArea::vertical().id_salt("sug-assign-picker").max_height((ui.available_height() - 40.0).max(80.0)).show(ui, |ui| {
             if let Some(p) = self.person_picker(ui, false, &ids, 12) {
                 self.assign_to(&ids, p);
@@ -1989,7 +2001,7 @@ impl FacesUi {
             }
         });
         ui.add_space(space::S);
-        if ui.button("Auswahl aufheben").clicked() {
+        if ui.button(tr!("Auswahl aufheben")).clicked() {
             self.selected.clear();
         }
     }
@@ -2010,7 +2022,7 @@ impl FacesUi {
             });
         }
         if sel.len() > per_row * 2 {
-            ui.label(RichText::new(format!("… und {} weitere", sel.len() - per_row * 2)).color(st::FAINT).size(font::CAPTION));
+            ui.label(RichText::new(tr!("… und {n} weitere", n = sel.len() - per_row * 2)).color(st::FAINT).size(font::CAPTION));
         }
     }
 
@@ -2036,41 +2048,41 @@ impl FacesUi {
                 }
             }
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Unbekannte Gesichter").font(st::semibold(font::TITLE)).color(st::TEXT));
-                ui.label(RichText::new(format!("{} · nach Ähnlichkeit sortiert", self.unknown.len())).color(st::MUTED));
+                ui.label(RichText::new(tr!("Unbekannte Gesichter")).font(st::semibold(font::TITLE)).color(st::TEXT));
+                ui.label(RichText::new(tr!("{n} · nach Ähnlichkeit sortiert", n = self.unknown.len())).color(st::MUTED));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let n = self.named_since_refresh;
-                    let label = if n > 0 { format!("Vorschläge aktualisieren ({n} neu zugeordnet)") } else { "Vorschläge aktualisieren".to_string() };
+                    let label = if n > 0 { tr!("Vorschläge aktualisieren ({n} neu zugeordnet)", n) } else { tr!("Vorschläge aktualisieren").to_string() };
                     let mut b = egui::Button::new(RichText::new(label).strong());
                     if n > 0 || self.unknown_stale {
                         b = b.fill(st::accent_alpha(70));
                     }
-                    let r = ui.add_enabled(!self.unknown_loading, b).on_hover_text(
+                    let r = ui.add_enabled(!self.unknown_loading, b).on_hover_text(tr!(
                         "Mit den zugeordneten Gesichtern Vorschläge für die übrigen berechnen.\n\
                          Vorgeschlagene Gesichter wandern in den Reiter „Vorschläge“ – dort übernehmen, ablehnen oder ignorieren;\n\
-                         das fließt in die nächsten Vorschläge ein. Die Liste hier wird danach neu sortiert.",
-                    );
+                         das fließt in die nächsten Vorschläge ein. Die Liste hier wird danach neu sortiert."
+                    ));
                     if r.clicked() {
                         self.request_unknown(true);
                         self.named_since_refresh = 0;
                     }
                     if self.unknown_loading {
-                        ui.label(RichText::new("wird sortiert …").color(st::MUTED));
+                        ui.label(RichText::new(tr!("wird sortiert …")).color(st::MUTED));
                         ui.add(egui::Spinner::new().size(12.0));
                     }
                 });
             });
             ui.label(
-                RichText::new("Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick wählt einen Bereich · Strg+A alle · Esc keine · Rechtsklick: zuordnen · Doppelklick: Foto zeigen")
+                RichText::new(tr!("Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick wählt einen Bereich · Strg+A alle · Esc keine · Rechtsklick: zuordnen · Doppelklick: Foto zeigen"))
                     .color(st::FAINT)
                     .size(font::CAPTION),
             );
             ui.add_space(space::S);
             if self.unknown.is_empty() {
                 if self.unknown_loading {
-                    hint(ui, "Gesichter werden sortiert …", "");
+                    hint(ui, tr!("Gesichter werden sortiert …"), "");
                 } else {
-                    hint(ui, "Keine unbekannten Gesichter", "Mit „Gesichter suchen“ oben rechts Fotos untersuchen – oder unter „Vorschläge“ weitermachen.");
+                    hint(ui, tr!("Keine unbekannten Gesichter"), tr!("Mit „Gesichter suchen“ oben rechts Fotos untersuchen – oder unter „Vorschläge“ weitermachen."));
                 }
                 return;
             }
@@ -2083,19 +2095,19 @@ impl FacesUi {
     fn ui_assign_panel(&mut self, ui: &mut egui::Ui) {
         let sel: Vec<Face> = self.unknown.iter().filter(|f| self.selected.contains(&f.id)).cloned().collect();
         let ids: Vec<i64> = sel.iter().map(|f| f.id).collect();
-        ui.label(RichText::new("Zuordnen").font(st::semibold(font::TITLE)).color(st::TEXT));
+        ui.label(RichText::new(tr!("Zuordnen")).font(st::semibold(font::TITLE)).color(st::TEXT));
         ui.add_space(space::XS);
         if ids.is_empty() {
-            ui.label(RichText::new("Gesichter markieren (Klick, Strg+Klick, Umschalt+Klick), dann hier eine Person wählen oder eine neue anlegen.").color(st::FAINT));
+            ui.label(RichText::new(tr!("Gesichter markieren (Klick, Strg+Klick, Umschalt+Klick), dann hier eine Person wählen oder eine neue anlegen.")).color(st::FAINT));
             ui.add_space(space::S);
-            ui.label(RichText::new("Danach „Vorschläge aktualisieren“: ähnliche Gesichter werden den Personen vorgeschlagen.").color(st::FAINT));
+            ui.label(RichText::new(tr!("Danach „Vorschläge aktualisieren“: ähnliche Gesichter werden den Personen vorgeschlagen.")).color(st::FAINT));
             return;
         }
-        ui.label(RichText::new(format!("{} Gesicht{} ausgewählt", ids.len(), if ids.len() == 1 { "" } else { "er" })).color(st::MUTED));
+        ui.label(RichText::new(trn!(ids.len(), "{n} Gesicht ausgewählt", "{n} Gesichter ausgewählt")).color(st::MUTED));
         ui.add_space(space::XS);
         self.selection_preview(ui, &sel);
         ui.add_space(space::S);
-        ui.label(RichText::new("Person (ähnlichste zuerst)").color(st::MUTED).size(font::CAPTION));
+        ui.label(RichText::new(tr!("Person (ähnlichste zuerst)")).color(st::MUTED).size(font::CAPTION));
         egui::ScrollArea::vertical().id_salt("assign-picker").max_height((ui.available_height() - 48.0).max(80.0)).show(ui, |ui| {
             if let Some(p) = self.person_picker(ui, false, &ids, 14) {
                 self.assign_to(&ids, p);
@@ -2103,10 +2115,10 @@ impl FacesUi {
         });
         ui.add_space(space::S);
         ui.horizontal(|ui| {
-            if ui.button("Ignorieren").on_hover_text("Kein Personenbezug, kommt in keinen Vorschlägen mehr vor (z. B. Fremde, Fehlerkennungen)").clicked() {
+            if ui.button(tr!("Ignorieren")).on_hover_text(tr!("Kein Personenbezug, kommt in keinen Vorschlägen mehr vor (z. B. Fremde, Fehlerkennungen)")).clicked() {
                 self.ignore(&ids);
             }
-            if ui.button("Auswahl aufheben").clicked() {
+            if ui.button(tr!("Auswahl aufheben")).clicked() {
                 self.selected.clear();
             }
         });

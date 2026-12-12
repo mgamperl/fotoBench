@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui::{self, RichText, Sense};
 use fotocore::library::{path_under, Library};
 use fotocore::theme::space;
+use fotocore::{tr, trn};
 
 use super::App;
 use crate::style as st;
@@ -31,16 +32,22 @@ impl App {
             Ok(()) => {
                 log::info!("Überlappende Library-Ordner entfernt: {roots:?}");
                 self.reload_sources();
-                let what = if roots.len() == 1 { "1 überlappender Library-Ordner".to_string() } else { format!("{} überlappende Library-Ordner", roots.len()) };
-                self.set_status(format!("{what} entfernt – die Fotos bleiben in der Library"), false);
+                self.set_status(
+                    trn!(
+                        roots.len(),
+                        "{n} überlappender Library-Ordner entfernt – die Fotos bleiben in der Library",
+                        "{n} überlappende Library-Ordner entfernt – die Fotos bleiben in der Library"
+                    ),
+                    false,
+                );
             }
-            Err(e) => self.set_status(format!("Library-Ordner entfernen: {e:#}"), true),
+            Err(e) => self.set_status(tr!("Library-Ordner entfernen: {e}", e = format!("{e:#}")), true),
         }
     }
 
     /// Library-Ordner durch einen anderen ersetzen.
     fn change_root(&mut self, old: &Path) {
-        let Some(new) = rfd::FileDialog::new().set_title("Library-Ordner ändern").set_directory(old).pick_folder() else { return };
+        let Some(new) = rfd::FileDialog::new().set_title(tr!("Library-Ordner ändern")).set_directory(old).pick_folder() else { return };
         if new == old {
             return;
         }
@@ -62,13 +69,13 @@ impl App {
         for r in &roots {
             let outer = nested.iter().find(|(n, _)| n == r).map(|(_, o)| o.clone());
             ui.horizontal(|ui| {
-                if ui.small_button("↻").on_hover_text("Neu einlesen").clicked() {
+                if ui.small_button("↻").on_hover_text(tr!("Neu einlesen")).clicked() {
                     self.start_scan(r.clone());
                 }
                 let remove = ui.small_button("×").on_hover_text(if outer.is_some() {
-                    "Als Library-Ordner entfernen – liegt in einem anderen Library-Ordner, die Fotos bleiben"
+                    tr!("Als Library-Ordner entfernen – liegt in einem anderen Library-Ordner, die Fotos bleiben")
                 } else {
-                    "Aus Library entfernen … (mit Rückfrage, Dateien bleiben)"
+                    tr!("Aus Library entfernen … (mit Rückfrage, Dateien bleiben)")
                 });
                 if remove.clicked() {
                     if outer.is_some() {
@@ -83,23 +90,24 @@ impl App {
                 }
                 let mut tip = r.display().to_string();
                 if let Some(o) = &outer {
-                    tip.push_str(&format!("\n\nÜberlappt: liegt in Library-Ordner {}.\nKann entfernt werden – die Fotos bleiben in der Library.", o.display()));
+                    tip.push_str("\n\n");
+                    tip.push_str(&tr!("Überlappt: liegt in Library-Ordner {dir}.\nKann entfernt werden – die Fotos bleiben in der Library.", dir = o.display()));
                 }
                 let resp = ui.add(egui::Label::new(text).truncate().sense(Sense::click())).on_hover_text(tip);
                 resp.context_menu(|ui| {
-                    if ui.button("Neu einlesen").clicked() {
+                    if ui.button(tr!("Neu einlesen")).clicked() {
                         self.start_scan(r.clone());
                         ui.close();
                     }
-                    if ui.button("Ordner ändern …").on_hover_text("Anderen Ordner wählen; der neue wird eingelesen").clicked() {
+                    if ui.button(tr!("Ordner ändern …")).on_hover_text(tr!("Anderen Ordner wählen; der neue wird eingelesen")).clicked() {
                         ui.close();
                         self.change_root(r);
                     }
-                    if outer.is_some() && ui.button("Als Library-Ordner entfernen (Fotos bleiben)").clicked() {
+                    if outer.is_some() && ui.button(tr!("Als Library-Ordner entfernen (Fotos bleiben)")).clicked() {
                         self.remove_nested_roots(std::slice::from_ref(r));
                         ui.close();
                     }
-                    if ui.button("Aus Library entfernen …").on_hover_text("Fotos dieses Ordners aus der Library nehmen – die Dateien auf der Platte bleiben unverändert").clicked() {
+                    if ui.button(tr!("Aus Library entfernen …")).on_hover_text(tr!("Fotos dieses Ordners aus der Library nehmen – die Dateien auf der Platte bleiben unverändert")).clicked() {
                         self.ask_remove_folder(r);
                         ui.close();
                     }
@@ -109,10 +117,10 @@ impl App {
         if !nested.is_empty() {
             ui.add_space(space::XS);
             let n = nested.len();
-            let label = if n == 1 { "1 überlappenden Ordner entfernen".to_string() } else { format!("{n} überlappende Ordner entfernen") };
+            let label = trn!(n, "{n} überlappenden Ordner entfernen", "{n} überlappende Ordner entfernen");
             if ui
                 .button(RichText::new(label).color(st::WARNING))
-                .on_hover_text("Library-Ordner, die in einem anderen Library-Ordner liegen, als eigenen Eintrag entfernen – die Fotos bleiben in der Library")
+                .on_hover_text(tr!("Library-Ordner, die in einem anderen Library-Ordner liegen, als eigenen Eintrag entfernen – die Fotos bleiben in der Library"))
                 .clicked()
             {
                 let list: Vec<PathBuf> = nested.into_iter().map(|(n, _)| n).collect();

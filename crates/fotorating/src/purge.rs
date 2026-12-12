@@ -178,7 +178,7 @@ pub fn run(lib: &Library, items: &[Item], remove: &mut Remover, mut progress: im
             out.errors.extend(failed);
             for p in it.media.iter().filter(|p| p.exists()) {
                 if !out.errors.iter().any(|(q, _)| q == p) {
-                    out.errors.push((p.clone(), "Datei ist noch vorhanden".into()));
+                    out.errors.push((p.clone(), fotocore::tr!("Datei ist noch vorhanden").into()));
                 }
             }
         }
@@ -240,7 +240,7 @@ pub fn remove_files(files: &[PathBuf], counts: &mut (usize, usize)) -> Vec<(Path
             if p.exists() {
                 let why = match &res {
                     Err(e) => format!("{e:#}"),
-                    Ok(()) => "konnte nicht in den Papierkorb verschoben werden".into(),
+                    Ok(()) => fotocore::tr!("konnte nicht in den Papierkorb verschoben werden").into(),
                 };
                 errors.push((p.clone(), why));
             } else {

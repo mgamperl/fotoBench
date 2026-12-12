@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use eframe::egui::{self, Key, RichText, Vec2};
 use fotocore::integrity::Broken;
 use fotocore::theme::{font, space};
+use fotocore::{tr, trn};
 
 use super::App;
 use super::resort::short_path;
@@ -71,7 +72,7 @@ impl App {
                 }
                 Ok(Err(e)) => *d = BrokenDialog::Failed(e),
                 Err(mpsc::TryRecvError::Empty) => ctx.request_repaint_after(std::time::Duration::from_millis(150)),
-                Err(mpsc::TryRecvError::Disconnected) => *d = BrokenDialog::Failed("Suche abgebrochen".into()),
+                Err(mpsc::TryRecvError::Disconnected) => *d = BrokenDialog::Failed(tr!("Suche abgebrochen").into()),
             }
         }
         let busy = self.purge_job.is_some() || self.purge_dialog.is_some();
@@ -89,51 +90,50 @@ impl App {
         let mut rescan = false;
         fotocore::ui_kit::dialog_sized(ctx, "broken-files", Vec2::new(900.0, 640.0), |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Kaputte Dateien").font(st::semibold(font::TITLE)));
+                ui.label(RichText::new(tr!("Kaputte Dateien")).font(st::semibold(font::TITLE)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Schließen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                    if ui.button(tr!("Schließen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                         close = true;
                     }
                 });
             });
-            ui.label(RichText::new("Leere Dateien, Dateien mit Nullen am Anfang und Dateien ohne gültigen Dateikopf – sie lassen sich in keinem Programm öffnen. Geprüft werden alle Bilder und Videos der Library; es wird nichts verändert.").color(st::MUTED));
+            ui.label(RichText::new(tr!("Leere Dateien, Dateien mit Nullen am Anfang und Dateien ohne gültigen Dateikopf – sie lassen sich in keinem Programm öffnen. Geprüft werden alle Bilder und Videos der Library; es wird nichts verändert.")).color(st::MUTED));
             ui.add_space(space::S);
             match d {
                 BrokenDialog::Scanning { progress, cancel, .. } => {
                     let (done, total) = *progress.lock().unwrap_or_else(|e| e.into_inner());
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label(if total == 0 { "Lese die Library …".to_string() } else { format!("Prüfe {done} von {total} Dateien …") });
+                        ui.label(if total == 0 { tr!("Lese die Library …").to_string() } else { tr!("Prüfe {done} von {total} Dateien …", done, total) });
                     });
                     if total > 0 {
                         ui.add(egui::ProgressBar::new(done as f32 / total as f32).show_percentage());
                     }
                     ui.add_space(space::S);
-                    if ui.button("Abbrechen").on_hover_text("Suche beenden und das bis dahin Gefundene zeigen").clicked() {
+                    if ui.button(tr!("Abbrechen")).on_hover_text(tr!("Suche beenden und das bis dahin Gefundene zeigen")).clicked() {
                         cancel.store(true, Ordering::Relaxed);
                     }
                 }
                 BrokenDialog::Failed(e) => {
-                    ui.label(RichText::new(format!("Suche nicht möglich: {e}")).color(st::REJECT));
+                    ui.label(RichText::new(tr!("Suche nicht möglich: {e}", e)).color(st::REJECT));
                 }
                 BrokenDialog::Ready { checked, cancelled, found, selected, purging } => {
                     let wrong = found.iter().filter(|b| !b.problem.is_broken()).count();
+                    let checked = *checked;
                     let head = match found.len() - wrong {
-                        0 => format!("Keine kaputten Dateien unter {checked} geprüften."),
-                        1 => format!("1 kaputte Datei unter {checked} geprüften."),
-                        n => format!("{n} kaputte Dateien unter {checked} geprüften."),
+                        0 => tr!("Keine kaputten Dateien unter {checked} geprüften.", checked),
+                        n => trn!(n, "{n} kaputte Datei unter {checked} geprüften.", "{n} kaputte Dateien unter {checked} geprüften.", checked),
                     };
                     let head = match wrong {
                         0 => head,
-                        1 => format!("{head} Dazu 1 Datei mit falscher Endung (heil)."),
-                        n => format!("{head} Dazu {n} Dateien mit falscher Endung (heil)."),
+                        n => trn!(n, "{head} Dazu {n} Datei mit falscher Endung (heil).", "{head} Dazu {n} Dateien mit falscher Endung (heil).", head),
                     };
                     ui.horizontal(|ui| {
                         ui.label(head);
                         if *cancelled {
-                            ui.label(RichText::new("(abgebrochen)").color(st::MUTED));
+                            ui.label(RichText::new(tr!("(abgebrochen)")).color(st::MUTED));
                         }
-                        if ui.button("Neu suchen").clicked() {
+                        if ui.button(tr!("Neu suchen")).clicked() {
                             rescan = true;
                         }
                     });
@@ -143,7 +143,7 @@ impl App {
                         ui.add_space(space::S);
                         ui.horizontal(|ui| {
                             let all = selected.len() == found.len() - wrong;
-                            if ui.button(if all { "Keine auswählen" } else { "Alle kaputten auswählen" }).clicked() {
+                            if ui.button(if all { tr!("Keine auswählen") } else { tr!("Alle kaputten auswählen") }).clicked() {
                                 if all {
                                     selected.clear();
                                 } else {
@@ -152,8 +152,8 @@ impl App {
                             }
                             let n = selected.len();
                             if ui
-                                .add_enabled(n > 0 && !busy, egui::Button::new(RichText::new(format!("Ausgewählte in den Papierkorb ({n}) …")).color(st::REJECT)))
-                                .on_hover_text("Mit Rückfrage. Hat die Aufnahme noch heile Formate, kommt nur die kaputte Datei weg – XMP, Bewertung und Stichwörter bleiben bei den heilen.")
+                                .add_enabled(n > 0 && !busy, egui::Button::new(RichText::new(tr!("Ausgewählte in den Papierkorb ({n}) …", n)).color(st::REJECT)))
+                                .on_hover_text(tr!("Mit Rückfrage. Hat die Aufnahme noch heile Formate, kommt nur die kaputte Datei weg – XMP, Bewertung und Stichwörter bleiben bei den heilen."))
                                 .clicked()
                             {
                                 delete = Some(found.iter().filter(|b| selected.contains(&b.path)).cloned().collect());
@@ -204,11 +204,11 @@ impl App {
         }
         let kept = list.iter().filter(|b| !b.others.is_empty()).count();
         let subtitle = if kept > 0 {
-            format!("Kaputte Dateien, die sich nicht öffnen lassen. Bei {kept} davon bleiben die heilen Formate der Aufnahme samt XMP und Bewertung erhalten.")
+            tr!("Kaputte Dateien, die sich nicht öffnen lassen. Bei {kept} davon bleiben die heilen Formate der Aufnahme samt XMP und Bewertung erhalten.", kept)
         } else {
-            "Kaputte Dateien, die sich nicht öffnen lassen.".to_string()
+            tr!("Kaputte Dateien, die sich nicht öffnen lassen.").to_string()
         };
-        self.ask_purge_items(items, "Kaputte Dateien löschen?", subtitle, None);
+        self.ask_purge_items(items, tr!("Kaputte Dateien löschen?"), subtitle, None);
     }
 
     /// Test: `FOTORATING_BROKEN_SHOT=<png>` sucht kaputte Dateien, speichert ein
@@ -258,7 +258,7 @@ fn broken_list(ui: &mut egui::Ui, found: &[Broken], selected: &mut HashSet<PathB
                 // falsch benannte Dateien sind heil: nie zum Löschen anbieten
                 if ui
                     .add_enabled(b.problem.is_broken(), egui::Checkbox::without_text(&mut on))
-                    .on_disabled_hover_text("Die Datei ist in Ordnung, nur die Endung passt nicht – wird nicht gelöscht")
+                    .on_disabled_hover_text(tr!("Die Datei ist in Ordnung, nur die Endung passt nicht – wird nicht gelöscht"))
                     .changed()
                 {
                     if on {
@@ -271,15 +271,15 @@ fn broken_list(ui: &mut egui::Ui, found: &[Broken], selected: &mut HashSet<PathB
                 ui.label(RichText::new(b.text()).color(if b.problem.is_broken() { st::REJECT } else { st::MUTED }));
                 ui.label(RichText::new(fotocore::size_text(b.size)).color(st::MUTED));
                 ui.horizontal(|ui| {
-                    if ui.button("Im Ordner zeigen").clicked()
+                    if ui.button(tr!("Im Ordner zeigen")).clicked()
                         && let Err(e) = fotocore::os::reveal(&b.path)
                     {
                         log::warn!("Im Ordner zeigen: {e:#}");
                     }
                     if !b.others.is_empty() {
                         let names: Vec<String> = b.others.iter().map(|p| fotocore::group::ext_label(p)).collect();
-                        ui.label(RichText::new(format!("{} heil", names.join(", "))).color(st::PICK))
-                            .on_hover_text("Diese Formate der Aufnahme sind in Ordnung und bleiben beim Löschen samt XMP und Bewertung erhalten");
+                        ui.label(RichText::new(tr!("{names} heil", names = names.join(", "))).color(st::PICK))
+                            .on_hover_text(tr!("Diese Formate der Aufnahme sind in Ordnung und bleiben beim Löschen samt XMP und Bewertung erhalten"));
                     }
                 });
                 ui.end_row();

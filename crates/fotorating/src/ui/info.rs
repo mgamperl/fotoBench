@@ -5,6 +5,8 @@
 
 use eframe::egui::{self, RichText};
 use fotocore::theme::{font, space};
+use fotocore::i18n::{self, Lang};
+use fotocore::tr;
 
 use super::App;
 use crate::style as st;
@@ -12,7 +14,7 @@ use crate::style as st;
 impl App {
     pub(super) fn ui_info(&mut self, ui: &mut egui::Ui) {
         let Some(gi) = self.current_idx() else {
-            ui.label(RichText::new("Kein Bild ausgewählt").color(st::MUTED));
+            ui.label(RichText::new(tr!("Kein Bild ausgewählt")).color(st::MUTED));
             return;
         };
         let g = self.groups[gi].clone();
@@ -45,9 +47,9 @@ impl App {
 
             let targets = self.targets();
             let n = targets.len();
-            heading(ui, &if n > 1 { format!("STICHWÖRTER ({n} FOTOS)") } else { "STICHWÖRTER".to_string() });
+            heading(ui, &if n > 1 { tr!("STICHWÖRTER ({n} FOTOS)", n) } else { tr!("STICHWÖRTER").to_string() });
             self.keywords_ui(ui, &targets, super::keywords::Where::Info);
-            heading(ui, "AUFNAHME");
+            heading(ui, tr!("AUFNAHME"));
             match &shot {
                 Some(s) => {
                     // Die wichtigsten Werte groß in einer Zeile, wie im Kamera-Display
@@ -65,35 +67,35 @@ impl App {
                         ui,
                         "info-shot",
                         &[
-                            ("Kamera", s.camera.clone()),
-                            ("Objektiv", s.lens.clone()),
-                            ("Brennweite", s.focal.clone()),
-                            ("Blende", s.aperture.clone()),
-                            ("Verschluss", s.shutter.clone()),
+                            (tr!("Kamera"), s.camera.clone()),
+                            (tr!("Objektiv"), s.lens.clone()),
+                            (tr!("Brennweite"), s.focal.clone()),
+                            (tr!("Blende"), s.aperture.clone()),
+                            (tr!("Verschluss"), s.shutter.clone()),
                             ("ISO", s.iso.clone()),
-                            ("Korrektur", s.exposure_comp.clone()),
-                            ("Programm", s.program.clone()),
-                            ("Messung", s.metering.clone()),
-                            ("Weißabgleich", s.white_balance.clone()),
-                            ("Blitz", s.flash.clone()),
-                            ("Aufgenommen", s.taken.clone()),
+                            (tr!("Korrektur"), s.exposure_comp.clone()),
+                            (tr!("Programm"), s.program.clone()),
+                            (tr!("Messung"), s.metering.clone()),
+                            (tr!("Weißabgleich"), s.white_balance.clone()),
+                            (tr!("Blitz"), s.flash.clone()),
+                            (tr!("Aufgenommen"), s.taken.clone()),
                             ("GPS", s.gps.clone()),
                         ],
                     );
                 }
                 None => {
-                    ui.label(RichText::new("Keine Aufnahmedaten (EXIF) gefunden").color(st::MUTED));
+                    ui.label(RichText::new(tr!("Keine Aufnahmedaten (EXIF) gefunden")).color(st::MUTED));
                 }
             }
 
             self.info_quality(ui, gi);
 
-            heading(ui, "DATEI");
+            heading(ui, tr!("DATEI"));
             let mut file_rows: Vec<(&str, String)> = Vec::new();
             if let Some(info) = self.display_path(gi).and_then(|p| self.infos.get(&p)) {
                 let [w, h] = info.size;
                 let mp = w as f64 * h as f64 / 1e6;
-                file_rows.push(("Abmessungen", format!("{w} × {h} ({mp:.1} MP)").replace('.', ",")));
+                file_rows.push((tr!("Abmessungen"), format!("{w} × {h} ({} MP)", i18n::decimal(mp, 1))));
             }
             // Je Datei Endung und Größe (der Name steht oben)
             let files: Vec<(String, String)> = g
@@ -101,13 +103,15 @@ impl App {
                 .iter()
                 .map(|m| {
                     let ext = m.path.extension().map(|e| e.to_string_lossy().to_uppercase()).unwrap_or_default();
-                    let size = std::fs::metadata(&m.path).map(|md| fotocore::size_text(md.len())).unwrap_or_else(|_| "fehlt".into());
+                    let size = std::fs::metadata(&m.path).map(|md| fotocore::size_text(md.len())).unwrap_or_else(|_| tr!("fehlt").into());
                     (ext, size)
                 })
                 .collect();
             let mut all: Vec<(&str, String)> = file_rows;
             all.extend(files.iter().map(|(e, s)| (e.as_str(), s.clone())));
-            all.push(("Ordner", g.folder.display().to_string()));
+            // Einzahl: „Ordner“ ist als Schlüssel schon die Überschrift „Folders“ der Seitenleiste
+            let folder = if i18n::lang() == Lang::En { "Folder" } else { "Ordner" };
+            all.push((folder, g.folder.display().to_string()));
             rows(ui, "info-file", &all);
 
             // Kopfdrehung je Gesicht (größtes zuerst), soweit bekannt
@@ -123,14 +127,14 @@ impl App {
                 .take(6)
                 .collect();
             if !g.persons.is_empty() || !yaw.is_empty() {
-                heading(ui, "PERSONEN");
-                rows(ui, "info-content", &[("Personen", g.persons.join(", ")), ("Kopfdrehung", yaw.join(", "))]);
+                heading(ui, tr!("PERSONEN"));
+                rows(ui, "info-content", &[(tr!("Personen"), g.persons.join(", ")), (tr!("Kopfdrehung"), yaw.join(", "))]);
                 if !yaw.is_empty() {
-                    ui.label(RichText::new("Kopfdrehung: 0° = Blick zur Kamera, 90° = Profil (grob geschätzt)").font(st::body(font::SMALL)).color(st::MUTED));
+                    ui.label(RichText::new(tr!("Kopfdrehung: 0° = Blick zur Kamera, 90° = Profil (grob geschätzt)")).font(st::body(font::SMALL)).color(st::MUTED));
                 }
             }
             ui.add_space(space::M);
-            ui.label(RichText::new("Taste I blendet diese Spalte aus").font(st::body(font::CAPTION)).color(st::MUTED));
+            ui.label(RichText::new(tr!("Taste I blendet diese Spalte aus")).font(st::body(font::CAPTION)).color(st::MUTED));
         });
     }
 }

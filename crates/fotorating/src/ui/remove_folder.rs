@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui::{self, Key, RichText};
 use fotocore::library::path_under;
 use fotocore::theme::{font, space};
+use fotocore::{tr, trn};
 
 use super::App;
 use crate::db::Source;
@@ -34,22 +35,23 @@ impl App {
         let Some(d) = &self.remove_dialog else { return };
         let mut action = 0; // 1 = entfernen, 2 = abbrechen
         fotocore::ui_kit::dialog(ctx, "remove-folder-dialog", 480.0, false, |ui| {
-            ui.label(RichText::new("Aus Library entfernen?").font(st::semibold(font::TITLE)));
+            ui.label(RichText::new(tr!("Aus Library entfernen?")).font(st::semibold(font::TITLE)));
             ui.add_space(space::XS);
             ui.label(RichText::new(d.folder.display().to_string()).color(st::MUTED));
             ui.add_space(space::M);
-            let what = if d.groups == 1 { "1 Aufnahme".to_string() } else { format!("{} Aufnahmen", d.groups) };
-            ui.label(format!(
-                "{what} aus diesem Ordner und allen Unterordnern verschwinden aus fotoLib – samt Bewertungen in der Library, Stichwörtern, Gesichtern und Albumeinträgen."
+            let what = trn!(d.groups, "{n} Aufnahme", "{n} Aufnahmen");
+            ui.label(tr!(
+                "{what} aus diesem Ordner und allen Unterordnern verschwinden aus fotoLib – samt Bewertungen in der Library, Stichwörtern, Gesichtern und Albumeinträgen.",
+                what
             ));
             ui.add_space(space::XS);
-            ui.label(RichText::new("Die Dateien und Sidecars auf der Platte bleiben unverändert.").strong());
+            ui.label(RichText::new(tr!("Die Dateien und Sidecars auf der Platte bleiben unverändert.")).strong());
             ui.add_space(space::XS);
             ui.label(
                 RichText::new(if d.root {
-                    "Der Library-Ordner wird künftig nicht mehr eingelesen."
+                    tr!("Der Library-Ordner wird künftig nicht mehr eingelesen.")
                 } else {
-                    "Der Ordner wird beim Einlesen des Library-Ordners künftig übersprungen."
+                    tr!("Der Ordner wird beim Einlesen des Library-Ordners künftig übersprungen.")
                 })
                 .color(st::MUTED),
             );
@@ -59,10 +61,10 @@ impl App {
             }
             ui.add_space(space::M);
             ui.horizontal(|ui| {
-                if ui.button(RichText::new("Entfernen").strong().color(st::REJECT)).clicked() {
+                if ui.button(RichText::new(tr!("Entfernen")).strong().color(st::REJECT)).clicked() {
                     action = 1;
                 }
-                if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     action = 2;
                 }
             });
@@ -98,7 +100,7 @@ impl App {
                 } else {
                     self.reload_groups(None);
                 }
-                self.set_status(format!("„{name}“ aus der Library entfernt (Dateien unverändert)"), false);
+                self.set_status(tr!("„{name}“ aus der Library entfernt (Dateien unverändert)", name), false);
             }
             Err(e) => self.remove_dialog = Some(RemoveDialog { error: Some(format!("{e:#}")), ..d }),
         }

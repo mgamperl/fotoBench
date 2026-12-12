@@ -16,7 +16,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use eframe::egui::{self, Key, RichText};
+use fotocore::i18n::t;
 use fotocore::theme::{font, space};
+use fotocore::{tr, trn};
 use fotocore::ui_kit::Status as Line;
 use fotofaces::models::{self, Installed, KNOWN, Leftover, Status};
 
@@ -112,13 +114,13 @@ impl ModelsUi {
                 let (mut faces_new, mut faces_same, mut ai_new, mut ai_same) = (false, false, false, false);
                 for (n, &i) in which.iter().enumerate() {
                     if cancel.load(Ordering::Relaxed) {
-                        lines.push((Line::Warn, "Abgebrochen – die übrigen Modelle bleiben, wie sie waren.".to_string()));
+                        lines.push((Line::Warn, tr!("Abgebrochen – die übrigen Modelle bleiben, wie sie waren.").to_string()));
                         break;
                     }
                     let m = KNOWN[i];
                     {
                         let mut p = progress.lock().unwrap_or_else(|e| e.into_inner());
-                        *p = Progress { title: m.title.to_string(), index: n, count: which.len(), got: 0, total: m.size };
+                        *p = Progress { title: t(m.title).to_string(), index: n, count: which.len(), got: 0, total: m.size };
                     }
                     let res = models::redownload(
                         m,
@@ -132,10 +134,10 @@ impl ModelsUi {
                     match res {
                         Ok(how) => {
                             lines.push(match how {
-                                Installed::Now => (Line::Ok, format!("{}: neu geladen, Prüfsumme stimmt.", m.title)),
+                                Installed::Now => (Line::Ok, tr!("{model}: neu geladen, Prüfsumme stimmt.", model = t(m.title))),
                                 Installed::NextStart => (
                                     Line::Warn,
-                                    format!("{}: neu geladen. Die alte Datei ist gerade in Benutzung und wird beim nächsten Start von fotoLib ersetzt.", m.title),
+                                    tr!("{model}: neu geladen. Die alte Datei ist gerade in Benutzung und wird beim nächsten Start von fotoLib ersetzt.", model = t(m.title)),
                                 ),
                             });
                             // Eine neue Modellkennung (und damit Neurechnen) bringt nur der Ersatz einer veralteten Fassung
@@ -149,29 +151,29 @@ impl ModelsUi {
                             }
                         }
                         Err(e) if cancel.load(Ordering::Relaxed) => {
-                            lines.push((Line::Warn, format!("{}: abgebrochen, die bisherige Datei bleibt.", m.title)));
+                            lines.push((Line::Warn, tr!("{model}: abgebrochen, die bisherige Datei bleibt.", model = t(m.title))));
                             let _ = e;
                         }
-                        Err(e) => lines.push((Line::Error, format!("{}: {e:#}", m.title))),
+                        Err(e) => lines.push((Line::Error, format!("{}: {e:#}", t(m.title)))),
                     }
                 }
                 if ai_new {
-                    lines.push((Line::Warn, "KI-Bewertung: neue Modellfassung – die Hintergrundarbeit rechnet die Fotos damit neu.".into()));
+                    lines.push((Line::Warn, tr!("KI-Bewertung: neue Modellfassung – die Hintergrundarbeit rechnet die Fotos damit neu.").into()));
                 } else if ai_same {
                     lines.push((
                         Line::Ok,
-                        format!(
-                            "KI-Bewertung: gleiche Modellfassung (Kennung {}) – vorhandene Bewertungen bleiben gültig, nichts muss neu gerechnet werden.",
-                            fotofaces::quality::MODEL_ID
+                        tr!(
+                            "KI-Bewertung: gleiche Modellfassung (Kennung {id}) – vorhandene Bewertungen bleiben gültig, nichts muss neu gerechnet werden.",
+                            id = fotofaces::quality::MODEL_ID
                         ),
                     ));
                 }
                 if faces_new {
-                    lines.push((Line::Warn, "Gesichter: neue Modellfassung – die Gesichtersuche läuft für die Fotos neu.".into()));
+                    lines.push((Line::Warn, tr!("Gesichter: neue Modellfassung – die Gesichtersuche läuft für die Fotos neu.").into()));
                 } else if faces_same {
                     lines.push((
                         Line::Ok,
-                        format!("Gesichter: gleiche Modellfassung (Kennung {}) – gefundene Gesichter und Personen bleiben gültig.", fotofaces::MODEL_ID),
+                        tr!("Gesichter: gleiche Modellfassung (Kennung {id}) – gefundene Gesichter und Personen bleiben gültig.", id = fotofaces::MODEL_ID),
                     ));
                 }
                 let _ = tx.send(lines);
@@ -221,7 +223,7 @@ impl ModelsUi {
                 }
                 Err(mpsc::TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(200)),
                 Err(mpsc::TryRecvError::Disconnected) => {
-                    self.result = vec![(Line::Error, "Download unerwartet beendet.".into())];
+                    self.result = vec![(Line::Error, tr!("Download unerwartet beendet.").into())];
                     self.download = None;
                     self.refresh();
                     changed = true;
@@ -253,14 +255,14 @@ impl App {
         }
         let mu = &mut self.settings_win.models;
         ui.add_space(space::L);
-        let head = ui.label(RichText::new("KI-Modelle").font(st::semibold(font::BODY)).color(st::ACCENT));
+        let head = ui.label(RichText::new(tr!("KI-Modelle")).font(st::semibold(font::BODY)).color(st::ACCENT));
         if std::mem::take(&mut mu.scroll_here) {
             head.scroll_to_me(Some(egui::Align::Min));
         }
         ui.add_space(space::XS);
         ui.label(
             RichText::new(
-                "Modelle für Gesichtserkennung und KI-Bewertung. Welche Fassung gilt, legt die Programmversion fest (Adresse und Prüfsumme sind fest hinterlegt) – eine neuere Fassung kommt mit einem Programm-Update. „Neu herunterladen“ ersetzt eine beschädigte oder veraltete Datei.",
+                tr!("Modelle für Gesichtserkennung und KI-Bewertung. Welche Fassung gilt, legt die Programmversion fest (Adresse und Prüfsumme sind fest hinterlegt) – eine neuere Fassung kommt mit einem Programm-Update. „Neu herunterladen“ ersetzt eine beschädigte oder veraltete Datei."),
             )
             .color(st::MUTED)
             .size(font::SMALL),
@@ -269,37 +271,37 @@ impl App {
         let busy = mu.busy();
         let mut download: Vec<usize> = Vec::new();
         egui::Grid::new(ui.scope_id().with("ki-modelle")).num_columns(5).striped(true).spacing([space::M, space::S]).show(ui, |ui| {
-            for h in ["Modell", "Zweck", "Größe", "Zustand", ""] {
+            for h in [tr!("Modell"), tr!("Zweck"), tr!("Dateigröße"), tr!("Zustand"), ""] {
                 ui.label(RichText::new(h).color(st::MUTED));
             }
             ui.end_row();
             for (i, m) in KNOWN.iter().enumerate() {
-                ui.label(RichText::new(m.title).strong()).on_hover_text(format!("{}\n{}\nSHA-256 {}", m.name, m.url, m.sha256));
-                ui.label(m.purpose);
+                ui.label(RichText::new(t(m.title)).strong()).on_hover_text(format!("{}\n{}\nSHA-256 {}", m.name, m.url, m.sha256));
+                ui.label(t(m.purpose));
                 ui.label(fotocore::size_text(m.size));
                 match mu.status.get(i).cloned().flatten() {
                     Some(s) => {
                         let tip = match &s {
-                            Status::Present => "Größe stimmt; „Prüfen“ rechnet zusätzlich die Prüfsumme nach",
-                            Status::Verified => "Datei vollständig und unverändert",
-                            Status::Missing => "Wird beim ersten Gebrauch automatisch geladen – oder jetzt mit „Herunterladen“",
-                            Status::Damaged(_) => "Die Datei weicht von der erwarteten ab – bitte neu herunterladen",
-                            Status::Outdated => "Datei einer früheren Programmversion – bitte neu herunterladen",
-                            Status::Pending => "Die alte Datei war beim Herunterladen in Benutzung; die neue wird beim nächsten Start von fotoLib eingesetzt",
+                            Status::Present => tr!("Größe stimmt; „Prüfen“ rechnet zusätzlich die Prüfsumme nach"),
+                            Status::Verified => tr!("Datei vollständig und unverändert"),
+                            Status::Missing => tr!("Wird beim ersten Gebrauch automatisch geladen – oder jetzt mit „Herunterladen“"),
+                            Status::Damaged(_) => tr!("Die Datei weicht von der erwarteten ab – bitte neu herunterladen"),
+                            Status::Outdated => tr!("Datei einer früheren Programmversion – bitte neu herunterladen"),
+                            Status::Pending => tr!("Die alte Datei war beim Herunterladen in Benutzung; die neue wird beim nächsten Start von fotoLib eingesetzt"),
                         };
                         ui.label(RichText::new(s.text()).color(status_color(&s))).on_hover_text(tip);
                     }
                     None => {
                         ui.horizontal(|ui| {
                             ui.spinner();
-                            ui.label("wird geprüft …");
+                            ui.label(tr!("wird geprüft …"));
                         });
                     }
                 }
-                let label = if matches!(mu.status.get(i), Some(Some(Status::Missing))) { "Herunterladen" } else { "Neu herunterladen" };
+                let label = if matches!(mu.status.get(i), Some(Some(Status::Missing))) { tr!("Herunterladen") } else { tr!("Neu herunterladen") };
                 if ui
                     .add_enabled(!busy, egui::Button::new(label))
-                    .on_hover_text(format!("{} ({}) aus dem Internet laden, Prüfsumme prüfen und die vorhandene Datei ersetzen", m.name, fotocore::size_text(m.size)))
+                    .on_hover_text(tr!("{name} ({size}) aus dem Internet laden, Prüfsumme prüfen und die vorhandene Datei ersetzen", name = m.name, size = fotocore::size_text(m.size)))
                     .clicked()
                 {
                     download.push(i);
@@ -311,25 +313,25 @@ impl App {
         let needs: Vec<usize> = mu.status.iter().enumerate().filter(|(_, s)| s.as_ref().is_some_and(Status::needs_download)).map(|(i, _)| i).collect();
         ui.horizontal(|ui| {
             if ui
-                .add_enabled(!busy, egui::Button::new("Prüfen"))
-                .on_hover_text("Prüfsummen (SHA-256) aller Modelle nachrechnen – erkennt beschädigte und veraltete Dateien. Dauert einige Sekunden.")
+                .add_enabled(!busy, egui::Button::new(tr!("Prüfen")))
+                .on_hover_text(tr!("Prüfsummen (SHA-256) aller Modelle nachrechnen – erkennt beschädigte und veraltete Dateien. Dauert einige Sekunden."))
                 .clicked()
             {
                 mu.start_check(&ctx);
             }
             if ui
-                .add_enabled(!busy && !needs.is_empty(), egui::Button::new("Fehlende und beschädigte laden"))
-                .on_hover_text("Lädt alle Modelle, die fehlen, beschädigt oder veraltet sind")
+                .add_enabled(!busy && !needs.is_empty(), egui::Button::new(tr!("Fehlende und beschädigte laden")))
+                .on_hover_text(tr!("Lädt alle Modelle, die fehlen, beschädigt oder veraltet sind"))
                 .clicked()
             {
                 download = needs.clone();
             }
             let all: u64 = KNOWN.iter().map(|m| m.size).sum();
-            if ui.add_enabled(!busy, egui::Button::new("Alle neu herunterladen")).on_hover_text(format!("Lädt alle Modelle neu ({})", fotocore::size_text(all))).clicked() {
+            if ui.add_enabled(!busy, egui::Button::new(tr!("Alle neu herunterladen"))).on_hover_text(tr!("Lädt alle Modelle neu ({size})", size = fotocore::size_text(all))).clicked() {
                 download = (0..KNOWN.len()).collect();
             }
             if mu.verified && mu.check.is_none() {
-                ui.label(RichText::new("✔ geprüft").color(st::MUTED));
+                ui.label(RichText::new(tr!("✔ geprüft")).color(st::MUTED));
             }
         });
         if let Some(d) = &mu.download {
@@ -337,12 +339,19 @@ impl App {
             ui.add_space(space::S);
             let f = if p.total > 0 { p.got as f32 / p.total as f32 } else { 0.0 };
             let text = if p.count > 1 {
-                format!("{} ({} von {}): {} von {}", p.title, p.index + 1, p.count, fotocore::size_text(p.got), fotocore::size_text(p.total))
+                tr!(
+                    "{model} ({n} von {count}): {got} von {total}",
+                    model = p.title,
+                    n = p.index + 1,
+                    count = p.count,
+                    got = fotocore::size_text(p.got),
+                    total = fotocore::size_text(p.total)
+                )
             } else {
-                format!("{}: {} von {}", p.title, fotocore::size_text(p.got), fotocore::size_text(p.total))
+                tr!("{model}: {got} von {total}", model = p.title, got = fotocore::size_text(p.got), total = fotocore::size_text(p.total))
             };
             ui.add(egui::ProgressBar::new(f).text(text));
-            if ui.add_enabled(!d.cancel.load(Ordering::Relaxed), egui::Button::new("Abbrechen")).on_hover_text("Die vorhandenen Modelldateien bleiben unverändert").clicked() {
+            if ui.add_enabled(!d.cancel.load(Ordering::Relaxed), egui::Button::new(tr!("Abbrechen"))).on_hover_text(tr!("Die vorhandenen Modelldateien bleiben unverändert")).clicked() {
                 d.cancel.store(true, Ordering::Relaxed);
             }
         }
@@ -353,12 +362,12 @@ impl App {
         if !mu.leftovers.is_empty() {
             ui.add_space(space::S);
             let total: u64 = mu.leftovers.iter().map(|l| l.size).sum();
-            ui.label(RichText::new(format!("Nicht mehr benutzte Dateien im Modellordner: {} ({})", mu.leftovers.len(), fotocore::size_text(total))).color(st::WARNING));
+            ui.label(RichText::new(tr!("Nicht mehr benutzte Dateien im Modellordner: {n} ({size})", n = mu.leftovers.len(), size = fotocore::size_text(total))).color(st::WARNING));
             for l in &mu.leftovers {
                 let name = l.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 ui.label(RichText::new(format!("{name} – {}, {}", fotocore::size_text(l.size), l.reason)).color(st::MUTED).size(font::SMALL));
             }
-            if ui.add_enabled(!busy, egui::Button::new("In den Papierkorb …")).on_hover_text("Nach Rückfrage in den Papierkorb legen").clicked() {
+            if ui.add_enabled(!busy, egui::Button::new(tr!("In den Papierkorb …"))).on_hover_text(tr!("Nach Rückfrage in den Papierkorb legen")).clicked() {
                 mu.confirm_delete = true;
             }
         }
@@ -376,27 +385,27 @@ impl App {
         let mut close = false;
         let mut delete = false;
         fotocore::ui_kit::dialog(ctx, "modelle-loeschen", 560.0, false, |ui| {
-            ui.label(RichText::new("Alte Modelldateien löschen").font(st::semibold(font::TITLE)));
+            ui.label(RichText::new(tr!("Alte Modelldateien löschen")).font(st::semibold(font::TITLE)));
             ui.add_space(space::S);
             let total: u64 = mu.leftovers.iter().map(|l| l.size).sum();
-            ui.label(format!(
-                "{} {} ({}) im Modellordner werden nicht mehr gebraucht und kommen in den Papierkorb:",
+            ui.label(trn!(
                 mu.leftovers.len(),
-                if mu.leftovers.len() == 1 { "Datei" } else { "Dateien" },
-                fotocore::size_text(total)
+                "{n} Datei ({size}) im Modellordner wird nicht mehr gebraucht und kommt in den Papierkorb:",
+                "{n} Dateien ({size}) im Modellordner werden nicht mehr gebraucht und kommen in den Papierkorb:",
+                size = fotocore::size_text(total)
             ));
             ui.add_space(space::XS);
             for l in &mu.leftovers {
                 ui.label(RichText::new(l.path.display().to_string()).monospace().size(font::SMALL));
             }
             ui.add_space(space::S);
-            ui.label(RichText::new("Andere Dateien im Ordner bleiben unangetastet. Die benutzten Modelle werden nicht gelöscht.").color(st::MUTED));
+            ui.label(RichText::new(tr!("Andere Dateien im Ordner bleiben unangetastet. Die benutzten Modelle werden nicht gelöscht.")).color(st::MUTED));
             ui.add_space(space::M);
             ui.horizontal(|ui| {
-                if ui.button(RichText::new("In den Papierkorb").strong()).clicked() {
+                if ui.button(RichText::new(tr!("In den Papierkorb")).strong()).clicked() {
                     delete = true;
                 }
-                if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     close = true;
                 }
             });
@@ -404,8 +413,8 @@ impl App {
         if delete {
             let paths: Vec<_> = mu.leftovers.iter().map(|l| l.path.clone()).collect();
             mu.result = match models::remove_leftovers(&paths) {
-                Ok(n) => vec![(Line::Ok, format!("{n} alte Modelldateien in den Papierkorb gelegt."))],
-                Err(e) => vec![(Line::Error, format!("Löschen fehlgeschlagen: {e:#}"))],
+                Ok(n) => vec![(Line::Ok, tr!("{n} alte Modelldateien in den Papierkorb gelegt.", n))],
+                Err(e) => vec![(Line::Error, tr!("Löschen fehlgeschlagen: {e}", e = format!("{e:#}")))],
             };
             mu.refresh();
             self.settings_win.usage_shown = false;

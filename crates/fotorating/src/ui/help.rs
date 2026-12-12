@@ -2,6 +2,7 @@
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
 use fotocore::theme::{font, radius, size, space};
+use fotocore::tr;
 
 use crate::style as st;
 
@@ -12,59 +13,59 @@ impl App {
         let screen = ctx.content_rect();
         let groups: [(&str, &[(&[&str], &str)]); 4] = [
             (
-                "Bewerten",
+                tr!("Bewerten"),
                 &[
-                    (&["0", "–", "5"], "Sterne setzen (0 = keine)"),
-                    (&["P", "Z"], "Pick an/aus"),
-                    (&["X"], "Reject an/aus"),
-                    (&["U"], "Flag entfernen"),
-                    (&["D"], "„zu löschen“ an/aus (toDelete)"),
-                    (&["6", "–", "9"], "Farbe Rot/Gelb/Grün/Blau an/aus"),
-                    (&["Rechtsklick"], "Stichwörter: vergeben, umbenennen, entfernen (auch Info-Spalte)"),
-                    (&["A"], "Auto-Weiter an/aus (nach P/X/D; Sterne siehe ⚙)"),
-                    (&["Rechtsklick"], "Menü mit Bewertung und Befehlen"),
+                    (&["0", "–", "5"], tr!("Sterne setzen (0 = keine)")),
+                    (&["P", "Z"], tr!("Pick an/aus")),
+                    (&["X"], tr!("Reject an/aus")),
+                    (&["U"], tr!("Flag entfernen")),
+                    (&["D"], tr!("„zu löschen“ an/aus (toDelete)")),
+                    (&["6", "–", "9"], tr!("Farbe Rot/Gelb/Grün/Blau an/aus")),
+                    (&[tr!("Rechtsklick")], tr!("Stichwörter: vergeben, umbenennen, entfernen (auch Info-Spalte)")),
+                    (&["A"], tr!("Auto-Weiter an/aus (nach P/X/D; Sterne siehe ⚙)")),
+                    (&[tr!("Rechtsklick")], tr!("Menü mit Bewertung und Befehlen")),
                 ],
             ),
             (
-                "Vergleich",
+                tr!("Vergleich"),
                 &[
-                    (&["C"], "Vergleich an/aus (zurück in die vorige Ansicht)"),
-                    (&["⇧", "C"], "Serie des Fotos vergleichen (bestes zuerst)"),
-                    (&["←", "→"], "aktives Bild wählen"),
-                    (&["↑", "↓"], "aktives Bild austauschen"),
-                    (&["Strg", "→", "←"], "Bild dazunehmen / letztes weg (2–9)"),
-                    (&["Leertaste"], "alle auf die Bildmitte zoomen ↔ Einpassen"),
-                    (&["Strg", "Leertaste"], "jedes auf seinen Fokuspunkt zoomen"),
-                    (&["L"], "Zoom/Schwenken synchron an/aus"),
-                    (&["Strg"], "+ Doppelklick/Ziehen/Rad: nur dieses Bild"),
+                    (&["C"], tr!("Vergleich an/aus (zurück in die vorige Ansicht)")),
+                    (&["⇧", "C"], tr!("Serie des Fotos vergleichen (bestes zuerst)")),
+                    (&["←", "→"], tr!("aktives Bild wählen")),
+                    (&["↑", "↓"], tr!("aktives Bild austauschen")),
+                    (&[tr!("Strg"), "→", "←"], tr!("Bild dazunehmen / letztes weg (2–9)")),
+                    (&[tr!("Leertaste")], tr!("alle auf die Bildmitte zoomen ↔ Einpassen")),
+                    (&[tr!("Strg"), tr!("Leertaste")], tr!("jedes auf seinen Fokuspunkt zoomen")),
+                    (&["L"], tr!("Zoom/Schwenken synchron an/aus")),
+                    (&[tr!("Strg")], tr!("+ Doppelklick/Ziehen/Rad: nur dieses Bild")),
                 ],
             ),
             (
-                "Navigation",
+                tr!("Navigation"),
                 &[
-                    (&["←", "→"], "vorheriges / nächstes Bild"),
-                    (&["↑", "↓"], "Galerie: Zeile hoch / runter"),
-                    (&["Pos1", "Ende"], "erstes / letztes Bild"),
-                    (&["Bild↑", "Bild↓"], "seitenweise"),
-                    (&["Strg", "⇧"], "+ Klick: Mehrfachauswahl"),
-                    (&["Strg", "A"], "alles auswählen"),
+                    (&["←", "→"], tr!("vorheriges / nächstes Bild")),
+                    (&["↑", "↓"], tr!("Galerie: Zeile hoch / runter")),
+                    (&[tr!("Pos1"), tr!("Ende")], tr!("erstes / letztes Bild")),
+                    (&[tr!("Bild↑"), tr!("Bild↓")], tr!("seitenweise")),
+                    (&[tr!("Strg"), "⇧"], tr!("+ Klick: Mehrfachauswahl")),
+                    (&[tr!("Strg"), "A"], tr!("alles auswählen")),
                 ],
             ),
             (
-                "Ansicht",
+                tr!("Ansicht"),
                 &[
-                    (&["Enter"], "Galerie ↔ Einzelbild"),
-                    (&["G", "Esc"], "zurück zur Galerie"),
-                    (&["Leertaste"], "Zoom auf den Fokuspunkt ↔ Einpassen"),
-                    (&["Doppelklick", "Rad"], "zoomen · Ziehen schwenkt (gezoomt)"),
-                    (&["Rahmen ziehen"], "auf den Ausschnitt zoomen (eingepasst)"),
-                    (&["Klick am Rand"], "Einzelbild: vorheriges / nächstes Bild"),
-                    (&["F"], "Fokusquadrat ein/aus"),
-                    (&["N"], "Personen (Gesichter) im Einzelbild ein/aus"),
-                    (&["I"], "Info: Aufnahmedaten (Brennweite, Belichtung …) ein/aus"),
-                    (&["R"], "JPG ↔ RAF (eingebettetes JPEG)"),
-                    (&["+", "−"], "Miniaturen größer / kleiner"),
-                    (&["?", "F1"], "diese Hilfe"),
+                    (&["Enter"], tr!("Galerie ↔ Einzelbild")),
+                    (&["G", "Esc"], tr!("zurück zur Galerie")),
+                    (&[tr!("Leertaste")], tr!("Zoom auf den Fokuspunkt ↔ Einpassen")),
+                    (&[tr!("Doppelklick"), tr!("Rad")], tr!("zoomen · Ziehen schwenkt (gezoomt)")),
+                    (&[tr!("Rahmen ziehen")], tr!("auf den Ausschnitt zoomen (eingepasst)")),
+                    (&[tr!("Klick am Rand")], tr!("Einzelbild: vorheriges / nächstes Bild")),
+                    (&["F"], tr!("Fokusquadrat ein/aus")),
+                    (&["N"], tr!("Personen (Gesichter) im Einzelbild ein/aus")),
+                    (&["I"], tr!("Info: Aufnahmedaten (Brennweite, Belichtung …) ein/aus")),
+                    (&["R"], tr!("JPG ↔ RAF (eingebettetes JPEG)")),
+                    (&["+", "−"], tr!("Miniaturen größer / kleiner")),
+                    (&["?", "F1"], tr!("diese Hilfe")),
                 ],
             ),
         ];
@@ -87,8 +88,8 @@ impl App {
             let p = ui.painter_at(card);
             // Titel
             let mut y = card.top() + pad;
-            p.text(Pos2::new(card.left() + pad, y), Align2::LEFT_TOP, "Tastenkürzel", st::semibold(font::TITLE), st::TEXT);
-            p.text(Pos2::new(card.right() - pad, y + 4.0), Align2::RIGHT_TOP, "schließen: ?  ·  Esc  ·  Klick", FontId::proportional(font::CAPTION), st::MUTED);
+            p.text(Pos2::new(card.left() + pad, y), Align2::LEFT_TOP, tr!("Tastenkürzel"), st::semibold(font::TITLE), st::TEXT);
+            p.text(Pos2::new(card.right() - pad, y + 4.0), Align2::RIGHT_TOP, tr!("schließen: ?  ·  Esc  ·  Klick"), FontId::proportional(font::CAPTION), st::MUTED);
             y += 44.0;
             for (col, idx) in [[0usize, 1], [2, 3]].into_iter().enumerate() {
                 let x0 = card.left() + pad + col as f32 * (col_w + pad);
@@ -117,8 +118,8 @@ impl App {
             let fy = card.bottom() - pad - 50.0;
             p.line_segment([Pos2::new(card.left() + pad, fy - space::M), Pos2::new(card.right() - pad, fy - space::M)], Stroke::new(1.0, st::BORDER));
             for (k, line) in [
-                "Bewertungen stehen in <Name>.xmp neben den Fotos – lesbar für Lightroom, digiKam, DxO und LightCraft.",
-                "digiKam: Sidecars „kompatibel mit kommerziellen Programmen“.  Lightroom / LightCraft: „Metadaten aus Datei(en) lesen“.",
+                tr!("Bewertungen stehen in <Name>.xmp neben den Fotos – lesbar für Lightroom, digiKam, DxO und LightCraft."),
+                tr!("digiKam: Sidecars „kompatibel mit kommerziellen Programmen“.  Lightroom / LightCraft: „Metadaten aus Datei(en) lesen“."),
             ]
             .iter()
             .enumerate()
@@ -128,8 +129,8 @@ impl App {
             // Knopf zur ausführlichen Hilfe (liegt über der Klickfläche zum Schließen)
             let btn = Rect::from_min_size(Pos2::new(card.right() - pad - 260.0, card.top() + pad + 34.0), Vec2::new(260.0, size::CONTROL));
             let manual = ui
-                .put(btn, egui::Button::new(RichText::new("📖 Ausführliche Hilfe im Browser").color(st::ACCENT)))
-                .on_hover_text("Anleitung mit Bildern zu allen Funktionen (offline)");
+                .put(btn, egui::Button::new(RichText::new(tr!("📖 Ausführliche Hilfe im Browser")).color(st::ACCENT)))
+                .on_hover_text(tr!("Anleitung mit Bildern zu allen Funktionen (offline)"));
             if manual.clicked() {
                 open_manual = true;
             } else if resp.clicked() {
@@ -147,7 +148,7 @@ impl App {
     /// Ausführliche Hilfe (eingebettete HTML-Seiten) im Standardbrowser öffnen.
     pub(super) fn open_manual(&mut self) {
         if let Err(e) = fotocore::help::open(fotocore::help::Page::Rating) {
-            self.set_status(format!("Hilfe öffnen: {e:#}"), true);
+            self.set_status(tr!("Hilfe öffnen: {e}", e = format!("{e:#}")), true);
         }
     }
 
@@ -158,17 +159,17 @@ impl App {
         }
         let mut choice = None;
         fotocore::ui_kit::dialog(ctx, "welcome", 460.0, false, |ui| {
-            ui.label(RichText::new(format!("Willkommen bei {}", crate::APP_NAME)).font(st::semibold(font::TITLE)));
+            ui.label(RichText::new(tr!("Willkommen bei {app}", app = crate::APP_NAME)).font(st::semibold(font::TITLE)));
             ui.add_space(space::S);
-            ui.label("Fotos sichten, vergleichen und bewerten – die Bewertungen landen in XMP-Dateien neben den Fotos und sind in Lightroom, digiKam, DxO und LightCraft lesbar.");
+            ui.label(tr!("Fotos sichten, vergleichen und bewerten – die Bewertungen landen in XMP-Dateien neben den Fotos und sind in Lightroom, digiKam, DxO und LightCraft lesbar."));
             ui.add_space(space::XS);
-            ui.label(RichText::new("Die Hilfe zeigt mit Bildern, was fotoLib, fotoViewer und fotoSync können. Später jederzeit über „?“ oder ⚙ erreichbar.").color(st::MUTED));
+            ui.label(RichText::new(tr!("Die Hilfe zeigt mit Bildern, was fotoLib, fotoViewer und fotoSync können. Später jederzeit über „?“ oder ⚙ erreichbar.")).color(st::MUTED));
             ui.add_space(space::M);
             ui.horizontal(|ui| {
-                if ui.button(RichText::new("📖 Hilfe öffnen").color(st::ACCENT)).clicked() {
+                if ui.button(RichText::new(tr!("📖 Hilfe öffnen")).color(st::ACCENT)).clicked() {
                     choice = Some(true);
                 }
-                if ui.button("Später").clicked() {
+                if ui.button(tr!("Später")).clicked() {
                     choice = Some(false);
                 }
             });

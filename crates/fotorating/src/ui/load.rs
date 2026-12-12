@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, TextureOptions};
 use fotocore::library::Library;
+use fotocore::tr;
 
 use crate::db::{self, Source};
 use crate::folder_tree;
@@ -156,7 +157,7 @@ impl App {
             }
             (a, b, c, d) => {
                 let e = [a.err(), b.err(), c.err(), d.err()].into_iter().flatten().next().map(|e| format!("{e:#}")).unwrap_or_default();
-                self.set_status(format!("Library lesen: {e}"), true);
+                self.set_status(tr!("Library lesen: {e}", e), true);
             }
         }
     }
@@ -227,14 +228,14 @@ impl App {
                 if gs.len() <= SYNC_INLINE
                     && let Err(e) = db::sync_labels(&self.lib, &mut gs)
                 {
-                    self.set_status(format!("Sidecars lesen: {e:#}"), true);
+                    self.set_status(tr!("Sidecars lesen: {e}", e = format!("{e:#}")), true);
                 }
                 self.groups = gs;
                 self.group_index.invalidate();
                 self.series_index.get_mut().invalidate();
             }
             Err(e) => {
-                self.set_status(format!("Quelle laden: {e:#}"), true);
+                self.set_status(tr!("Quelle laden: {e}", e = format!("{e:#}")), true);
                 self.groups.clear();
             }
         }
@@ -374,7 +375,7 @@ impl App {
         // Ergebnisse des Sidecar-Schreibers
         while let Ok(o) = self.writer.rx.try_recv() {
             if let Some(e) = o.error {
-                self.set_status(format!("{}: XMP schreiben fehlgeschlagen: {e}", o.stem), true);
+                self.set_status(tr!("{stem}: XMP schreiben fehlgeschlagen: {e}", stem = o.stem, e), true);
             }
         }
         // Ordner-Scans
@@ -385,7 +386,7 @@ impl App {
             if p.2 {
                 finished = true;
                 if let Some(e) = &p.3 {
-                    errors.push(format!("{} einlesen fehlgeschlagen: {e}", s.root.display()));
+                    errors.push(tr!("{folder} einlesen fehlgeschlagen: {e}", folder = s.root.display(), e));
                 }
             }
             !p.2
@@ -427,7 +428,7 @@ impl App {
                         self.reload_groups(None);
                     }
                     if new_import {
-                        self.set_status("Neuer Import in der Library", false);
+                        self.set_status(tr!("Neuer Import in der Library"), false);
                     }
                 }
             }
@@ -438,7 +439,7 @@ impl App {
             if self.groups.len() <= SYNC_INLINE {
                 if let Ok(n) = db::sync_labels(&self.lib, &mut self.groups) {
                     if n > 0 {
-                        self.set_status(format!("{n} Bewertungen aus Sidecars übernommen"), false);
+                        self.set_status(fotocore::trn!(n, "{n} Bewertung aus Sidecars übernommen", "{n} Bewertungen aus Sidecars übernommen"), false);
                     }
                 }
             } else if self.label_sync.is_none() {
@@ -487,7 +488,7 @@ impl App {
                 }
                 if n > 0 {
                     self.refresh_view(None);
-                    self.set_status(format!("{n} Bewertungen aus Sidecars übernommen"), false);
+                    self.set_status(fotocore::trn!(n, "{n} Bewertung aus Sidecars übernommen", "{n} Bewertungen aus Sidecars übernommen"), false);
                 }
             }
         }

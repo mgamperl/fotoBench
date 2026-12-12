@@ -10,6 +10,7 @@ use std::collections::HashSet;
 use eframe::egui::{self, Color32, Pos2, RichText, Sense, Stroke, Vec2};
 use fotocore::nsfw;
 use fotocore::theme::{font, space};
+use fotocore::{tr, trn};
 use fotocore::xmp::{ColorLabel, Extra};
 
 use super::App;
@@ -63,7 +64,7 @@ pub(super) fn color_picker(ui: &mut egui::Ui, current: Option<ColorLabel>, none_
         }
         let tip = match c {
             ColorLabel::None => none_tip.to_string(),
-            c if key_tips && !color_key(c).is_empty() => format!("{} (Taste {})", c.name_de(), color_key(c)),
+            c if key_tips && !color_key(c).is_empty() => tr!("{color} (Taste {key})", color = c.name_de(), key = color_key(c)),
             c => c.name_de().to_string(),
         };
         if resp.on_hover_text(tip).clicked() {
@@ -93,7 +94,7 @@ impl App {
             self.refresh_view(None);
         }
         if targets.len() == 1 {
-            self.set_status(if new == ColorLabel::None { "Farbe entfernt".to_string() } else { format!("Farbe {}", new.name_de()) }, false);
+            self.set_status(if new == ColorLabel::None { tr!("Farbe entfernt").to_string() } else { tr!("Farbe {color}", color = new.name_de()) }, false);
         }
     }
 
@@ -106,12 +107,11 @@ impl App {
         let add = !targets.iter().all(|&i| self.groups[i].nsfw());
         let n = targets.len();
         self.change_keywords(&targets, &[(nsfw::KEYWORD.to_string(), add)]);
-        let what = if n > 1 { format!("{n} Fotos") } else { "Foto".to_string() };
         self.set_status(
             match (add, nsfw::hidden()) {
-                (true, true) => format!("{what} als NSFW markiert und ausgeblendet"),
-                (true, false) => format!("{what} als NSFW markiert"),
-                (false, _) => format!("NSFW-Markierung aufgehoben ({what})"),
+                (true, true) => trn!(n, "Foto als NSFW markiert und ausgeblendet", "{n} Fotos als NSFW markiert und ausgeblendet"),
+                (true, false) => trn!(n, "Foto als NSFW markiert", "{n} Fotos als NSFW markiert"),
+                (false, _) => trn!(n, "NSFW-Markierung aufgehoben (Foto)", "NSFW-Markierung aufgehoben ({n} Fotos)"),
             },
             false,
         );
@@ -214,7 +214,7 @@ impl App {
         self.faces.reload_all();
         self.face_cache.clear();
         self.reload_groups(None);
-        self.set_status(if on { "NSFW-Fotos ausgeblendet" } else { "NSFW-Fotos werden wieder angezeigt" }, false);
+        self.set_status(if on { tr!("NSFW-Fotos ausgeblendet") } else { tr!("NSFW-Fotos werden wieder angezeigt") }, false);
     }
 
     /// Pfade NSFW-markierter Dateien neu lesen.
@@ -241,7 +241,7 @@ impl App {
         use egui::containers::menu::{MenuConfig, SubMenuButton};
         // Untermenü bleibt beim Tippen und Klicken offen (schließt nur bei Klick daneben)
         let cfg = MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
-        SubMenuButton::new("🏷 Stichwörter").config(cfg).ui(ui, |ui| {
+        SubMenuButton::new(tr!("🏷 Stichwörter")).config(cfg).ui(ui, |ui| {
             ui.set_min_width(280.0);
             ui.set_max_width(360.0);
             self.keywords_ui(ui, targets, super::keywords::Where::Menu);
@@ -250,9 +250,9 @@ impl App {
         let same = colors.first().copied().filter(|c| colors.iter().all(|x| x == c));
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            ui.label(RichText::new("Farbe").color(st::MUTED));
+            ui.label(RichText::new(tr!("Farbe")).color(st::MUTED));
             ui.add_space(space::S);
-            if let Some(c) = color_picker(ui, same, "Farbe entfernen", true) {
+            if let Some(c) = color_picker(ui, same, tr!("Farbe entfernen"), true) {
                 // Klick auf die schon gesetzte Farbe entfernt sie
                 self.set_color(c);
                 ui.close();
@@ -263,8 +263,8 @@ impl App {
             return;
         }
         let all_nsfw = targets.iter().all(|&i| self.groups[i].nsfw());
-        let text = if all_nsfw { "NSFW-Markierung aufheben" } else { "Als NSFW markieren" };
-        let tip = "Stichwort „nsfw“ (XMP dc:subject). Mit Ansicht → „NSFW ausblenden“ verschwinden markierte Fotos überall.";
+        let text = if all_nsfw { tr!("NSFW-Markierung aufheben") } else { tr!("Als NSFW markieren") };
+        let tip = tr!("Stichwort „nsfw“ (XMP dc:subject). Mit Ansicht → „NSFW ausblenden“ verschwinden markierte Fotos überall.");
         if ui.add(egui::Button::new(text).selected(all_nsfw)).on_hover_text(tip).clicked() {
             self.toggle_nsfw();
             ui.close();
@@ -276,9 +276,9 @@ impl App {
         let (color, is_nsfw) = (self.groups[gi].color, self.groups[gi].nsfw());
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            ui.label(RichText::new("Farbe").color(st::MUTED));
+            ui.label(RichText::new(tr!("Farbe")).color(st::MUTED));
             ui.add_space(space::M);
-            if let Some(c) = color_picker(ui, Some(color), "keine Farbe", true) {
+            if let Some(c) = color_picker(ui, Some(color), tr!("keine Farbe"), true) {
                 self.set_color(c);
             }
             if color != ColorLabel::None {
@@ -292,7 +292,7 @@ impl App {
         let mut on = is_nsfw;
         if ui
             .checkbox(&mut on, RichText::new("NSFW").color(if is_nsfw { NSFW_COLOR } else { st::TEXT }))
-            .on_hover_text("Stichwort „nsfw“ – mit Ansicht → „NSFW ausblenden“ überall ausgeblendet")
+            .on_hover_text(tr!("Stichwort „nsfw“ – mit Ansicht → „NSFW ausblenden“ überall ausgeblendet"))
             .changed()
         {
             self.toggle_nsfw();
@@ -301,11 +301,11 @@ impl App {
 
     /// Farbfilter in der Filterleiste.
     pub(super) fn color_filter(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.label(RichText::new("Farbe").color(st::MUTED));
+        ui.label(RichText::new(tr!("Farbe")).color(st::MUTED));
         let mut edited = false;
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
-            if let Some(c) = color_picker(ui, self.query.color, "nur Fotos ohne Farbe", false) {
+            if let Some(c) = color_picker(ui, self.query.color, tr!("nur Fotos ohne Farbe"), false) {
                 self.query.color = if self.query.color == Some(c) { None } else { Some(c) };
                 edited = true;
             }

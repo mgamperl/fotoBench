@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui::{self, Key, RichText};
 use fotocore::library::{path_under, Library};
 use fotocore::theme::{font, space};
+use fotocore::{tr, trn};
 use fotocore::xmp::{Labels, Pick};
 use rusqlite::params;
 
@@ -93,7 +94,7 @@ impl App {
         let shots = match Library::open_default().and_then(|lib| shots_under(&lib, folder)) {
             Ok(s) => s,
             Err(e) => {
-                self.set_status(format!("Ordner lesen: {e:#}"), true);
+                self.set_status(tr!("Ordner lesen: {e}", e = format!("{e:#}")), true);
                 return;
             }
         };
@@ -103,11 +104,11 @@ impl App {
         if shots.is_empty() {
             self.set_status(
                 if total == 0 {
-                    "In diesem Ordner liegen keine Aufnahmen".to_string()
+                    tr!("In diesem Ordner liegen keine Aufnahmen")
                 } else if mark {
-                    "Alle Aufnahmen in diesem Ordner sind schon zum Löschen vorgemerkt".to_string()
+                    tr!("Alle Aufnahmen in diesem Ordner sind schon zum Löschen vorgemerkt")
                 } else {
-                    "In diesem Ordner ist nichts zum Löschen vorgemerkt".to_string()
+                    tr!("In diesem Ordner ist nichts zum Löschen vorgemerkt")
                 },
                 false,
             );
@@ -121,30 +122,30 @@ impl App {
         let Some(d) = &self.mark_folder else { return };
         let mut action = 0; // 1 = ausführen, 2 = abbrechen
         fotocore::ui_kit::dialog(ctx, "mark-folder-dialog", 500.0, false, |ui| {
-            ui.label(RichText::new(if d.mark { "Ganzen Ordner zum Löschen vormerken?" } else { "Vormerkung im Ordner aufheben?" }).font(st::semibold(font::TITLE)));
+            ui.label(RichText::new(if d.mark { tr!("Ganzen Ordner zum Löschen vormerken?") } else { tr!("Vormerkung im Ordner aufheben?") }).font(st::semibold(font::TITLE)));
             ui.add_space(space::XS);
             ui.label(RichText::new(d.folder.display().to_string()).color(st::MUTED));
             ui.add_space(space::M);
             let n = d.shots.len();
-            let what = if n == 1 { "1 Aufnahme".to_string() } else { format!("{n} Aufnahmen") };
+            let what = trn!(n, "{n} Aufnahme", "{n} Aufnahmen");
             if d.mark {
-                ui.label(format!("{what} in diesem Ordner und allen Unterordnern werden zum Löschen vorgemerkt (von {} insgesamt).", d.total));
+                ui.label(tr!("{what} in diesem Ordner und allen Unterordnern werden zum Löschen vorgemerkt (von {total} insgesamt).", what, total = d.total));
                 ui.add_space(space::XS);
-                ui.label("Gelöscht wird noch nichts – das geschieht erst mit „Vorgemerkte jetzt löschen“. Bis dahin lässt sich die Markierung einzeln oder für den ganzen Ordner wieder aufheben.");
+                ui.label(tr!("Gelöscht wird noch nichts – das geschieht erst mit „Vorgemerkte jetzt löschen“. Bis dahin lässt sich die Markierung einzeln oder für den ganzen Ordner wieder aufheben."));
                 if d.rated > 0 {
                     ui.add_space(space::XS);
-                    ui.label(RichText::new(format!("Achtung: {} davon haben Sterne oder ein Pick.", d.rated)).strong().color(st::WARNING));
+                    ui.label(RichText::new(tr!("Achtung: {n} davon haben Sterne oder ein Pick.", n = d.rated)).strong().color(st::WARNING));
                 }
             } else {
-                ui.label(format!("Bei {what} in diesem Ordner und allen Unterordnern wird die Markierung „zu löschen“ entfernt."));
+                ui.label(tr!("Bei {what} in diesem Ordner und allen Unterordnern wird die Markierung „zu löschen“ entfernt.", what));
             }
             ui.add_space(space::M);
             ui.horizontal(|ui| {
-                let label = if d.mark { RichText::new("Vormerken").strong().color(st::DELETE) } else { RichText::new("Aufheben").strong() };
+                let label = if d.mark { RichText::new(tr!("Vormerken")).strong().color(st::DELETE) } else { RichText::new(tr!("Aufheben")).strong() };
                 if ui.button(label).clicked() {
                     action = 1;
                 }
-                if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     action = 2;
                 }
             });
@@ -174,9 +175,9 @@ impl App {
         for g in self.groups.iter_mut().filter(|g| path_under(&g.folder, &d.folder)) {
             g.labels.to_delete = d.mark;
         }
-        let what = if n == 1 { "1 Aufnahme".to_string() } else { format!("{n} Aufnahmen") };
-        log::info!("{} {what} in {}", if d.mark { "Zum Löschen vorgemerkt:" } else { "Vormerkung aufgehoben:" }, d.folder.display());
-        self.set_status(if d.mark { format!("{what} zum Löschen vorgemerkt") } else { format!("Vormerkung bei {what} aufgehoben") }, false);
+        log::info!("{} {n} Aufnahme(n) in {}", if d.mark { "Zum Löschen vorgemerkt:" } else { "Vormerkung aufgehoben:" }, d.folder.display());
+        let what = trn!(n, "{n} Aufnahme", "{n} Aufnahmen");
+        self.set_status(if d.mark { tr!("{what} zum Löschen vorgemerkt", what) } else { tr!("Vormerkung bei {what} aufgehoben", what) }, false);
     }
 
     /// Test: `FOTORATING_MARK_SHOT=<png>` + `FOTORATING_MARK_FOLDER=<ordner>` öffnet die

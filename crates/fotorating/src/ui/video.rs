@@ -8,6 +8,7 @@
 //! Galerie und ein laufendes Video auf und beendet das Programm (Prüfung ohne Maus/Tastatur).
 
 use super::*;
+use fotocore::tr;
 
 /// Farben der Videoansicht in fotoLib.
 const COLORS: fotovideo::Colors = fotovideo::Colors { accent: st::ACCENT, bar: st::PANEL, error: st::REJECT };
@@ -55,7 +56,7 @@ impl App {
     /// Fehler beim Starten in die Statuszeile.
     fn video_status(&mut self) {
         if let Some(e) = self.video.take_error() {
-            self.set_status(format!("Video kann nicht abgespielt werden: {e}"), true);
+            self.set_status(tr!("Video kann nicht abgespielt werden: {e}", e), true);
         }
     }
 
@@ -71,7 +72,7 @@ impl App {
     fn set_video_repeat(&mut self, on: bool) {
         self.video.repeat = on;
         self.save_video_settings();
-        self.set_status(if on { "Wiederholen an (L)" } else { "Wiederholen aus (L)" }, false);
+        self.set_status(if on { tr!("Wiederholen an (L)") } else { tr!("Wiederholen aus (L)") }, false);
     }
 
     /// Tasten in der Einzelansicht eines Videos (Leertaste, M, L). `true` = verarbeitet.
@@ -99,7 +100,7 @@ impl App {
         self.video.pause();
         let result = if with_vlc { fotovideo::open_in_vlc(path) } else { fotocore::os::open(path) };
         if let Err(e) = result {
-            self.set_status(format!("Öffnen nicht möglich: {e:#}"), true);
+            self.set_status(tr!("Öffnen nicht möglich: {e}", e = format!("{e:#}")), true);
         }
     }
 
@@ -127,20 +128,20 @@ impl App {
         }
         let p = path.to_path_buf();
         out.area.context_menu(|ui| {
-            if ui.button(if out.playing { "Pause (Leertaste)" } else { "Abspielen (Leertaste)" }).clicked() {
+            if ui.button(if out.playing { tr!("Pause (Leertaste)") } else { tr!("Abspielen (Leertaste)") }).clicked() {
                 self.video.toggle(&ctx, &p);
                 ui.close();
             }
             let mut rep = self.video.repeat;
-            if ui.checkbox(&mut rep, "Wiederholen (L)").clicked() {
+            if ui.checkbox(&mut rep, tr!("Wiederholen (L)")).clicked() {
                 self.set_video_repeat(rep);
                 ui.close();
             }
-            if fotovideo::vlc_exe().is_some() && ui.button("Mit VLC öffnen").clicked() {
+            if fotovideo::vlc_exe().is_some() && ui.button(tr!("Mit VLC öffnen")).clicked() {
                 self.open_video_external(&p, true);
                 ui.close();
             }
-            if ui.button("Im Standardplayer öffnen").clicked() {
+            if ui.button(tr!("Im Standardplayer öffnen")).clicked() {
                 self.open_video_external(&p, false);
                 ui.close();
             }

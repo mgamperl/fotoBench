@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
 use fotocore::theme::{font, radius, space};
+use fotocore::tr;
 use fotocore::xmp::Pick;
 
 use crate::loader::Level;
@@ -69,7 +70,7 @@ impl App {
                 }
             }
             None => {
-                let msg = self.tex.failed.get(&(path.clone(), Level::Screen)).map(|e| short_err(e)).unwrap_or_else(|| "lädt …".into());
+                let msg = self.tex.failed.get(&(path.clone(), Level::Screen)).map(|e| short_err(e)).unwrap_or_else(|| tr!("lädt …").into());
                 painter.text(rect.center(), Align2::CENTER_CENTER, msg, FontId::proportional(font::HEADING), st::MUTED);
             }
         }
@@ -283,10 +284,10 @@ impl App {
                 st::chip(&painter, r.left_top() + Vec2::new(0.0, -4.0), Align2::LEFT_BOTTOM, &lf.label, color, FontId::proportional(font::CAPTION + 0.5));
             }
             let hint = match f.state.as_str() {
-                STATE_CONFIRMED => "Klick: Zuordnung ändern",
-                STATE_SUGGESTED => "Vorschlag – Klick: bestätigen, ablehnen oder andere Person",
-                fotocore::faces::STATE_HIDDEN => "Erkanntes Gesicht – Klick: Person zuordnen (neu oder bestehend)",
-                _ => "Unbekannt – Klick: Person zuordnen (neu oder bestehend)",
+                STATE_CONFIRMED => tr!("Klick: Zuordnung ändern"),
+                STATE_SUGGESTED => tr!("Vorschlag – Klick: bestätigen, ablehnen oder andere Person"),
+                fotocore::faces::STATE_HIDDEN => tr!("Erkanntes Gesicht – Klick: Person zuordnen (neu oder bestehend)"),
+                _ => tr!("Unbekannt – Klick: Person zuordnen (neu oder bestehend)"),
             };
             let resp = resp.on_hover_text(hint);
             let opened = resp.clicked() || resp.secondary_clicked();

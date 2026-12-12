@@ -22,6 +22,7 @@ use eframe::egui::{self, Key, Pos2, Rect, RichText};
 use fotocore::backup_state::{self as bs, DriveInfo, Live, RunInfo};
 use fotocore::sync_config::{self as sc, BackupPair, Config, Covered};
 use fotocore::theme::{font, space};
+use fotocore::tr;
 
 use super::App;
 use crate::style as st;
@@ -154,27 +155,27 @@ fn save_job(pair: &BackupPair) -> anyhow::Result<()> {
 
 fn validate(p: &BackupPair, drive: Option<&DriveInfo>, others: &[BackupPair], has_drive: bool) -> Result<(), String> {
     if p.name.trim().is_empty() {
-        return Err("Bitte einen Namen eingeben.".into());
+        return Err(tr!("Bitte einen Namen eingeben.").into());
     }
     if p.source.trim().is_empty() || !Path::new(p.source.trim()).is_dir() {
-        return Err(format!("Quellordner „{}“ existiert nicht.", p.source.trim()));
+        return Err(tr!("Quellordner „{path}“ existiert nicht.", path = p.source.trim()));
     }
     if !has_drive {
-        return Err("Bitte eine Backup-Platte wählen.".into());
+        return Err(tr!("Bitte eine Backup-Platte wählen.").into());
     }
     let t = p.target_folder.trim().trim_matches('\\');
     if t.is_empty() || t.contains(':') || t.split('\\').any(|s| s == ".." || s == ".") {
-        return Err("Zielordner muss ein Ordner auf der Platte sein, z. B. „FotoBackup\\Catalog“.".into());
+        return Err(tr!("Zielordner muss ein Ordner auf der Platte sein, z. B. „FotoBackup\\Catalog“.").into());
     }
     if let Some(d) = drive {
         let target = PathBuf::from(format!("{}{t}", d.root));
         for (_, r) in p.roots() {
             if sc::within(&target, &r) || sc::within(&r, &target) {
-                return Err(format!("„{}“ und das Ziel dürfen nicht ineinander liegen.", r.display()));
+                return Err(tr!("„{path}“ und das Ziel dürfen nicht ineinander liegen.", path = r.display()));
             }
         }
         if others.iter().any(|o| o.id != p.id && !o.drive_id.is_empty() && d.id.as_deref() == Some(o.drive_id.as_str()) && o.target_folder.trim_matches('\\').eq_ignore_ascii_case(t)) {
-            return Err("Dieses Ziel nutzt bereits ein anderer Backup-Job.".into());
+            return Err(tr!("Dieses Ziel nutzt bereits ein anderer Backup-Job.").into());
         }
     }
     Ok(())
@@ -190,18 +191,18 @@ impl App {
         self.backup.refresh(false);
         let jobs = self.backup.jobs.clone();
         let covered: Vec<(String, Covered)> = jobs.iter().filter_map(|j| j.covers(path).map(|c| (j.name.clone(), c))).collect();
-        let title = if covered.is_empty() { "💾 Zu Backup hinzufügen".to_string() } else { format!("💾 Zu Backup hinzufügen  ✔ {}", covered.len()) };
+        let title = if covered.is_empty() { tr!("💾 Zu Backup hinzufügen").to_string() } else { tr!("💾 Zu Backup hinzufügen  ✔ {n}", n = covered.len()) };
         let hover = if covered.is_empty() {
-            "Ordner samt Unterordnern zusätzlich in einem fotoSync-Backup sichern".to_string()
+            tr!("Ordner samt Unterordnern zusätzlich in einem fotoSync-Backup sichern").to_string()
         } else {
-            let names: Vec<String> = covered.iter().map(|(n, _)| format!("„{n}“")).collect();
-            format!("Wird schon gesichert von {}", names.join(", "))
+            let names: Vec<String> = covered.iter().map(|(n, _)| tr!("„{n}“", n)).collect();
+            tr!("Wird schon gesichert von {names}", names = names.join(", "))
         };
         let r = ui
             .menu_button(title, |ui| {
                 ui.set_min_width(260.0);
                 if jobs.is_empty() {
-                    ui.label(RichText::new("Noch keine Backup-Jobs").color(st::FAINT));
+                    ui.label(RichText::new(tr!("Noch keine Backup-Jobs")).color(st::FAINT));
                 }
                 for j in &jobs {
                     let state = j.covers(path);
@@ -212,11 +213,11 @@ impl App {
                     let resp = match &state {
                         Some(Covered::Source) => ui
                             .add_enabled(false, egui::Button::new(label))
-                            .on_disabled_hover_text(format!("Liegt in der Quelle {} – wird schon gesichert", j.source)),
+                            .on_disabled_hover_text(tr!("Liegt in der Quelle {source} – wird schon gesichert", source = j.source)),
                         Some(Covered::Folder(f)) => ui
                             .add_enabled(false, egui::Button::new(label))
-                            .on_disabled_hover_text(format!("Wird schon gesichert (über {f})")),
-                        None => ui.button(label).on_hover_text(format!("Quelle: {}\nZiel: {} {}", j.source, j.drive_label, j.target_folder)),
+                            .on_disabled_hover_text(tr!("Wird schon gesichert (über {f})", f)),
+                        None => ui.button(label).on_hover_text(tr!("Quelle: {source}\nZiel: {drive} {folder}", source = j.source, drive = j.drive_label, folder = j.target_folder)),
                     };
                     if let Some(s) = &mut self.backup.shots {
                         s.rects.insert(format!("job:{}", j.id), resp.rect);
@@ -227,12 +228,12 @@ impl App {
                     }
                 }
                 ui.separator();
-                if ui.button("Neuer Backup-Job …").on_hover_text("Backup-Job mit diesem Ordner als Quelle anlegen").clicked() {
+                if ui.button(tr!("Neuer Backup-Job …")).on_hover_text(tr!("Backup-Job mit diesem Ordner als Quelle anlegen")).clicked() {
                     self.backup.open = true;
                     self.new_job_dialog(Some(path));
                     ui.close();
                 }
-                if ui.button("Backups verwalten …").clicked() {
+                if ui.button(tr!("Backups verwalten …")).clicked() {
                     self.backup.open = true;
                     self.backup.refresh(true);
                     ui.close();
@@ -246,7 +247,7 @@ impl App {
     }
 
     fn add_folder_to_job(&mut self, id: &str, path: &Path) {
-        let mut result: Result<(), String> = Err("Backup-Job nicht gefunden".into());
+        let mut result: Result<(), String> = Err(tr!("Backup-Job nicht gefunden").into());
         let mut name = String::new();
         let saved = Config::update(|c| {
             if let Some(p) = c.backups.iter_mut().find(|p| p.id == id) {
@@ -256,11 +257,11 @@ impl App {
         });
         match (saved, result) {
             (Ok(_), Ok(())) => self.set_status(
-                format!("„{}“ wird jetzt im Backup „{name}“ gesichert (ab dem nächsten Lauf)", folder_name(path)),
+                tr!("„{folder}“ wird jetzt im Backup „{name}“ gesichert (ab dem nächsten Lauf)", folder = folder_name(path), name),
                 false,
             ),
             (Ok(_), Err(e)) => self.set_status(e, true),
-            (Err(e), _) => self.set_status(format!("Backup-Einstellungen speichern: {e:#}"), true),
+            (Err(e), _) => self.set_status(tr!("Backup-Einstellungen speichern: {e}", e = format!("{e:#}")), true),
         }
         self.backup.refresh(true);
     }
@@ -295,7 +296,7 @@ impl App {
         ctx.request_repaint_after(Duration::from_secs(2));
         let mut open = true;
         let mut action: Option<Action> = None;
-        egui::Window::new("💾 Backups (fotoSync)")
+        egui::Window::new(tr!("💾 Backups (fotoSync)"))
             .id(egui::Id::unique("backup-window"))
             .open(&mut open)
             .default_size([660.0, 640.0])
@@ -333,7 +334,7 @@ impl App {
         let b = &self.backup;
         let mut action = None;
         ui.label(
-            RichText::new("fotoSync sichert diese Jobs automatisch, solange die Platte angeschlossen ist. Änderungen übernimmt der Dienst bei der nächsten Prüfung (spätestens nach einer Minute).")
+            RichText::new(tr!("fotoSync sichert diese Jobs automatisch, solange die Platte angeschlossen ist. Änderungen übernimmt der Dienst bei der nächsten Prüfung (spätestens nach einer Minute)."))
                 .color(st::MUTED),
         );
         ui.add_space(space::S);
@@ -341,35 +342,35 @@ impl App {
             let running = b.running().is_some();
             let busy = running || b.requested.is_some();
             if ui
-                .add_enabled(!busy && !b.jobs.is_empty(), egui::Button::new(RichText::new("▶ Backup jetzt starten").strong()))
-                .on_hover_text("Alle aktiven Jobs, deren Platte angeschlossen ist")
-                .on_disabled_hover_text(if running { "Es läuft bereits ein Backup" } else { "Angefordert – fotoSync startet gleich" })
+                .add_enabled(!busy && !b.jobs.is_empty(), egui::Button::new(RichText::new(tr!("▶ Backup jetzt starten")).strong()))
+                .on_hover_text(tr!("Alle aktiven Jobs, deren Platte angeschlossen ist"))
+                .on_disabled_hover_text(if running { tr!("Es läuft bereits ein Backup") } else { tr!("Angefordert – fotoSync startet gleich") })
                 .clicked()
             {
                 action = Some(Action::Now);
             }
-            if running && ui.button("■ Abbrechen").on_hover_text("Wird beim nächsten Lauf fortgesetzt").clicked() {
+            if running && ui.button(tr!("■ Abbrechen")).on_hover_text(tr!("Wird beim nächsten Lauf fortgesetzt")).clicked() {
                 action = Some(Action::Cancel);
             }
-            if ui.button("+ Neuer Backup-Job …").clicked() {
+            if ui.button(tr!("+ Neuer Backup-Job …")).clicked() {
                 action = Some(Action::New);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if b.service {
-                    ui.label(RichText::new("● fotoSync läuft").color(st::PICK));
+                    ui.label(RichText::new(tr!("● fotoSync läuft")).color(st::PICK));
                 } else {
-                    ui.label(RichText::new("● fotoSync läuft nicht").color(st::WARNING))
-                        .on_hover_text("Ohne den Dienst wird nicht gesichert – fotoSync starten");
+                    ui.label(RichText::new(tr!("● fotoSync läuft nicht")).color(st::WARNING))
+                        .on_hover_text(tr!("Ohne den Dienst wird nicht gesichert – fotoSync starten"));
                 }
             });
         });
         if let Some(l) = b.running() {
             ui.add_space(space::XS);
-            let wait = if l.paused { " (wartet auf SD-Sync)" } else { "" };
-            ui.label(RichText::new(format!("⟳ Läuft: {} – {}{wait}", l.name, l.text)).color(st::INFO));
+            let wait = if l.paused { tr!(" (wartet auf SD-Sync)") } else { "" };
+            ui.label(RichText::new(tr!("⟳ Läuft: {name} – {text}{wait}", name = l.name, text = l.text, wait)).color(st::INFO));
         } else if b.requested.is_some() {
             ui.add_space(space::XS);
-            ui.label(RichText::new("Angefordert – fotoSync startet das Backup in wenigen Sekunden").color(st::INFO));
+            ui.label(RichText::new(tr!("Angefordert – fotoSync startet das Backup in wenigen Sekunden")).color(st::INFO));
         }
         if let Some((m, ok)) = &b.message {
             ui.add_space(space::XS);
@@ -379,7 +380,7 @@ impl App {
         ui.separator();
         if b.jobs.is_empty() {
             ui.add_space(space::M);
-            ui.label(RichText::new("Noch keine Backup-Jobs. „+ Neuer Backup-Job …“ legt einen an – oder im Ordnerbaum per Rechtsklick „Zu Backup hinzufügen“.").color(st::FAINT));
+            ui.label(RichText::new(tr!("Noch keine Backup-Jobs. „+ Neuer Backup-Job …“ legt einen an – oder im Ordnerbaum per Rechtsklick „Zu Backup hinzufügen“.")).color(st::FAINT));
             return action;
         }
         egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
@@ -391,51 +392,51 @@ impl App {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
                         let (dot, state) = if !j.enabled {
-                            (st::FAINT, "deaktiviert".to_string())
+                            (st::FAINT, tr!("deaktiviert").to_string())
                         } else if live.is_some() {
-                            (st::INFO, "läuft".into())
+                            (st::INFO, tr!("läuft").into())
                         } else if info.last_end == 0 {
-                            (st::FAINT, "noch nicht gesichert".into())
+                            (st::FAINT, tr!("noch nicht gesichert").into())
                         } else if info.incomplete().is_some() {
-                            (st::WARNING, "nicht fertig".into())
+                            (st::WARNING, tr!("nicht fertig").into())
                         } else if info.ok {
                             (st::PICK, "OK".into())
                         } else {
-                            (st::REJECT, "Probleme".into())
+                            (st::REJECT, tr!("Probleme").into())
                         };
                         ui.label(RichText::new("●").color(dot));
                         ui.label(RichText::new(&j.name).font(st::semibold(font::BODY + 1.0)));
                         ui.label(RichText::new(state).color(dot));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("Entfernen …").clicked() {
+                            if ui.button(tr!("Entfernen …")).clicked() {
                                 action = Some(Action::Remove(j.id.clone()));
                             }
-                            if ui.button("Bearbeiten …").clicked() {
+                            if ui.button(tr!("Bearbeiten …")).clicked() {
                                 action = Some(Action::Edit(j.id.clone()));
                             }
                         });
                     });
                     let disk = match drive {
                         Some(d) if j.drive_id.is_empty() => {
-                            RichText::new(format!("{}{}  ·  wird bei der nächsten Prüfung als Backup-Platte eingerichtet", d.root, j.target_folder)).color(st::WARNING)
+                            RichText::new(tr!("{root}{folder}  ·  wird bei der nächsten Prüfung als Backup-Platte eingerichtet", root = d.root, folder = j.target_folder)).color(st::WARNING)
                         }
-                        Some(d) => RichText::new(format!("{}{}  ·  angeschlossen", d.root, j.target_folder)).color(st::TEXT),
+                        Some(d) => RichText::new(tr!("{root}{folder}  ·  angeschlossen", root = d.root, folder = j.target_folder)).color(st::TEXT),
                         None if j.drive_id.is_empty() && !j.bind_drive_letter.is_empty() => {
-                            RichText::new(format!("wartet auf Platte {} ({})", j.bind_drive_letter, j.target_folder)).color(st::WARNING)
+                            RichText::new(tr!("wartet auf Platte {drive} ({folder})", drive = j.bind_drive_letter, folder = j.target_folder)).color(st::WARNING)
                         }
-                        None => RichText::new(format!("{} · {}  ·  nicht angeschlossen", if j.drive_label.is_empty() { "Platte" } else { &j.drive_label }, j.target_folder)).color(st::MUTED),
+                        None => RichText::new(tr!("{drive} · {folder}  ·  nicht angeschlossen", drive = if j.drive_label.is_empty() { tr!("Platte") } else { &j.drive_label }, folder = j.target_folder)).color(st::MUTED),
                     };
                     egui::Grid::new(("job", &j.id)).num_columns(2).spacing([space::M, 2.0]).show(ui, |ui| {
-                        ui.label(RichText::new("Quelle").color(st::MUTED));
+                        ui.label(RichText::new(tr!("Quelle")).color(st::MUTED));
                         ui.label(&j.source);
                         ui.end_row();
                         if !j.folders.is_empty() {
-                            ui.label(RichText::new("Weitere Ordner").color(st::MUTED));
+                            ui.label(RichText::new(tr!("Weitere Ordner")).color(st::MUTED));
                             ui.vertical(|ui| {
                                 for f in &j.folders {
                                     ui.horizontal(|ui| {
                                         ui.label(f);
-                                        if ui.small_button("✕").on_hover_text("Nicht mehr sichern – die Kopien wandern beim nächsten Lauf nach „_entfernt“").clicked() {
+                                        if ui.small_button("✕").on_hover_text(tr!("Nicht mehr sichern – die Kopien wandern beim nächsten Lauf nach „_entfernt“")).clicked() {
                                             action = Some(Action::RemoveFolder(j.id.clone(), f.clone()));
                                         }
                                     });
@@ -443,49 +444,57 @@ impl App {
                             });
                             ui.end_row();
                         }
-                        ui.label(RichText::new("Ziel").color(st::MUTED));
+                        ui.label(RichText::new(tr!("Ziel")).color(st::MUTED));
                         ui.label(disk);
                         ui.end_row();
-                        ui.label(RichText::new("Letzter Lauf").color(st::MUTED));
+                        ui.label(RichText::new(tr!("Letzter Lauf")).color(st::MUTED));
                         if let Some(l) = live {
                             ui.label(RichText::new(&l.text).color(st::INFO));
                         } else if info.last_end > 0 {
-                            ui.label(format!("{} · {}", local(info.last_end, "%d.%m.%Y %H:%M"), info.summary));
+                            ui.label(format!("{} · {}", local(info.last_end, tr!("%d.%m.%Y %H:%M")), info.summary));
                         } else {
                             ui.label(RichText::new("–").color(st::FAINT));
                         }
                         ui.end_row();
                         if info.files > 0 {
-                            ui.label(RichText::new("Gesichert").color(st::MUTED));
-                            ui.label(format!("{} Dateien · {}", info.files, bs::format_bytes(info.bytes)));
+                            ui.label(RichText::new(tr!("Gesichert")).color(st::MUTED));
+                            ui.label(tr!("{n} Dateien · {size}", n = info.files, size = bs::format_bytes(info.bytes)));
                             ui.end_row();
                         }
-                        ui.label(RichText::new("Library-DB").color(st::MUTED));
+                        ui.label(RichText::new(tr!("Library-DB")).color(st::MUTED));
                         let db = if !j.library_db {
-                            RichText::new("wird nicht mitgesichert").color(st::FAINT)
+                            RichText::new(tr!("wird nicht mitgesichert")).color(st::FAINT)
                         } else if !info.db_backup_error.is_empty() {
                             RichText::new(&info.db_backup_error).color(st::WARNING)
                         } else if info.db_backup_at > 0 {
-                            RichText::new(format!("{} · {} · bis zu {} Stände", local(info.db_backup_at, "%d.%m.%Y %H:%M"), info.db_backup, j.library_db_keep))
+                            RichText::new(tr!("{when} · {file} · bis zu {keep} Stände", when = local(info.db_backup_at, tr!("%d.%m.%Y %H:%M")), file = info.db_backup, keep = j.library_db_keep))
                         } else {
-                            RichText::new(format!("noch nicht gesichert · bis zu {} Stände", j.library_db_keep)).color(st::FAINT)
+                            RichText::new(tr!("noch nicht gesichert · bis zu {keep} Stände", keep = j.library_db_keep)).color(st::FAINT)
                         };
-                        ui.label(db).on_hover_text(format!(
-                            "Kopie der Library-Datenbank (Alben, Personen, Gesichter, Bewertungs-Zwischenspeicher …) in „{}\\{}“ – ohne ausgeblendete Inhalte. Neue Kopie nur, wenn sich die Datenbank geändert hat.",
-                            j.target_folder,
-                            fotocore::library_backup::DB_DIR
+                        ui.label(db).on_hover_text(tr!(
+                            "Kopie der Library-Datenbank (Alben, Personen, Gesichter, Bewertungs-Zwischenspeicher …) in „{folder}\\{dir}“ – ohne ausgeblendete Inhalte. Neue Kopie nur, wenn sich die Datenbank geändert hat.",
+                            folder = j.target_folder,
+                            dir = fotocore::library_backup::DB_DIR
                         ));
                         ui.end_row();
                         if live.is_none()
                             && let Some(why) = info.incomplete()
                         {
-                            ui.label(RichText::new("Nicht fertig").color(st::WARNING));
+                            ui.label(RichText::new(tr!("Nicht fertig")).color(st::WARNING));
                             let p = info.pending_text();
                             ui.label(RichText::new(if p.is_empty() { why } else { format!("{why} – {p}") }).color(st::WARNING));
                             ui.end_row();
                         }
-                        ui.label(RichText::new("Zeitplan").color(st::MUTED));
-                        ui.label(RichText::new(format!("alle {} h · gelöschte Dateien {} Tage in „_entfernt“ · Prüfung aller Dateien in {} Tagen", j.interval_hours, j.grace_days, j.scrub_days)).color(st::FAINT));
+                        ui.label(RichText::new(tr!("Zeitplan")).color(st::MUTED));
+                        ui.label(
+                            RichText::new(tr!(
+                                "alle {hours} h · gelöschte Dateien {grace} Tage in „_entfernt“ · Prüfung aller Dateien in {scrub} Tagen",
+                                hours = j.interval_hours,
+                                grace = j.grace_days,
+                                scrub = j.scrub_days
+                            ))
+                            .color(st::FAINT),
+                        );
                         ui.end_row();
                     });
                 });
@@ -501,13 +510,13 @@ impl App {
             Action::Now => match bs::request_backup_now() {
                 Ok(()) => {
                     b.requested = Some(Instant::now());
-                    b.message = (!b.service).then(|| ("fotoSync läuft nicht – das Backup startet, sobald der Dienst läuft.".to_string(), false));
+                    b.message = (!b.service).then(|| (tr!("fotoSync läuft nicht – das Backup startet, sobald der Dienst läuft.").to_string(), false));
                 }
-                Err(e) => b.message = Some((format!("Anforderung fehlgeschlagen: {e}"), false)),
+                Err(e) => b.message = Some((tr!("Anforderung fehlgeschlagen: {e}", e), false)),
             },
             Action::Cancel => {
                 if let Err(e) = bs::request_cancel() {
-                    b.message = Some((format!("Abbrechen fehlgeschlagen: {e}"), false));
+                    b.message = Some((tr!("Abbrechen fehlgeschlagen: {e}", e), false));
                 }
             }
             Action::New => self.new_job_dialog(None),
@@ -524,8 +533,8 @@ impl App {
                     }
                 });
                 b.message = Some(match r {
-                    Ok(_) => (format!("{f} wird nicht mehr gesichert"), true),
-                    Err(e) => (format!("Speichern fehlgeschlagen: {e:#}"), false),
+                    Ok(_) => (tr!("{f} wird nicht mehr gesichert", f), true),
+                    Err(e) => (tr!("Speichern fehlgeschlagen: {e}", e = format!("{e:#}")), false),
                 });
                 b.refresh(true);
             }
@@ -537,26 +546,26 @@ impl App {
         let drives = &self.backup.drives;
         let mut action = 0; // 1 = speichern, 2 = abbrechen
         fotocore::ui_kit::dialog(ctx, "backup-job-edit", 560.0, false, |ui| {
-            ui.label(RichText::new(if e.new { "Neuer Backup-Job" } else { "Backup-Job bearbeiten" }).font(st::semibold(font::TITLE)));
+            ui.label(RichText::new(if e.new { tr!("Neuer Backup-Job") } else { tr!("Backup-Job bearbeiten") }).font(st::semibold(font::TITLE)));
             ui.add_space(space::M);
             let p = &mut e.pair;
             egui::Grid::new("backup-job-grid").num_columns(2).spacing([space::M, space::S]).show(ui, |ui| {
-                ui.label("Name");
+                ui.label(tr!("Name"));
                 ui.add(fotocore::ui_kit::text_field(&mut p.name).desired_width(400.0));
                 ui.end_row();
 
-                ui.label("Quelle");
+                ui.label(tr!("Quelle"));
                 ui.horizontal(|ui| {
                     ui.add(fotocore::ui_kit::text_field(&mut p.source).desired_width(360.0));
-                    if ui.button("…").on_hover_text("Ordner wählen").clicked()
-                        && let Some(f) = rfd::FileDialog::new().set_title("Quellordner wählen").pick_folder()
+                    if ui.button("…").on_hover_text(tr!("Ordner wählen")).clicked()
+                        && let Some(f) = rfd::FileDialog::new().set_title(tr!("Quellordner wählen")).pick_folder()
                     {
                         p.source = f.display().to_string();
                     }
                 });
                 ui.end_row();
 
-                ui.label("Weitere Ordner");
+                ui.label(tr!("Weitere Ordner"));
                 ui.vertical(|ui| {
                     let mut drop = None;
                     for (i, f) in p.folders.iter().enumerate() {
@@ -570,84 +579,84 @@ impl App {
                     if let Some(i) = drop {
                         p.folders.remove(i);
                     }
-                    if ui.button("+ Ordner …").on_hover_text("Ordner außerhalb der Quelle zusätzlich sichern").clicked()
-                        && let Some(f) = rfd::FileDialog::new().set_title("Ordner zum Backup hinzufügen").pick_folder()
+                    if ui.button(tr!("+ Ordner …")).on_hover_text(tr!("Ordner außerhalb der Quelle zusätzlich sichern")).clicked()
+                        && let Some(f) = rfd::FileDialog::new().set_title(tr!("Ordner zum Backup hinzufügen")).pick_folder()
                         && let Err(err) = p.add_folder(&f)
                     {
                         e.error = Some(err);
                     }
                     if p.folders.is_empty() {
-                        ui.label(RichText::new("keine – im Ordnerbaum per Rechtsklick „Zu Backup hinzufügen“").color(st::FAINT));
+                        ui.label(RichText::new(tr!("keine – im Ordnerbaum per Rechtsklick „Zu Backup hinzufügen“")).color(st::FAINT));
                     }
                 });
                 ui.end_row();
 
-                ui.label("Platte");
+                ui.label(tr!("Platte"));
                 let current = match &e.drive_root {
                     Some(r) => drives.iter().find(|d| &d.root == r).map(|d| d.text()).unwrap_or_else(|| r.clone()),
                     None if !p.drive_id.is_empty() => {
                         let at = drives.iter().find(|d| d.id.as_deref() == Some(p.drive_id.as_str()));
                         match at {
-                            Some(d) => format!("{} (angeschlossen)", d.text()),
-                            None => format!("{} (nicht angeschlossen)", if p.drive_label.is_empty() { "bisherige Platte" } else { &p.drive_label }),
+                            Some(d) => tr!("{drive} (angeschlossen)", drive = d.text()),
+                            None => tr!("{drive} (nicht angeschlossen)", drive = if p.drive_label.is_empty() { tr!("bisherige Platte") } else { &p.drive_label }),
                         }
                     }
-                    None if !p.bind_drive_letter.is_empty() => format!("Laufwerk {} (wird beim Anschließen verknüpft)", p.bind_drive_letter),
-                    None => "bitte wählen …".into(),
+                    None if !p.bind_drive_letter.is_empty() => tr!("Laufwerk {drive} (wird beim Anschließen verknüpft)", drive = p.bind_drive_letter),
+                    None => tr!("bitte wählen …").into(),
                 };
                 egui::ComboBox::from_id_salt("backup-drive").width(400.0).selected_text(current).show_ui(ui, |ui| {
                     for d in drives {
                         let mut text = d.text();
                         if d.id.is_some() {
-                            text.push_str("  · Backup-Platte");
+                            text.push_str(tr!("  · Backup-Platte"));
                         }
                         if ui.selectable_label(e.drive_root.as_deref() == Some(&d.root), text).clicked() {
                             e.drive_root = Some(d.root.clone());
                         }
                     }
                     if drives.is_empty() {
-                        ui.label(RichText::new("Keine externe Platte angeschlossen").color(st::FAINT));
+                        ui.label(RichText::new(tr!("Keine externe Platte angeschlossen")).color(st::FAINT));
                     }
                 });
                 ui.end_row();
 
-                ui.label("Zielordner");
+                ui.label(tr!("Zielordner"));
                 ui.add(fotocore::ui_kit::text_field(&mut p.target_folder).hint_text("FotoBackup\\Catalog").desired_width(400.0));
                 ui.end_row();
 
-                ui.label("Aktiv");
-                ui.checkbox(&mut p.enabled, "automatisch sichern");
+                ui.label(tr!("Aktiv"));
+                ui.checkbox(&mut p.enabled, tr!("automatisch sichern"));
                 ui.end_row();
 
-                ui.label("Intervall");
+                ui.label(tr!("Intervall"));
                 ui.add(egui::DragValue::new(&mut p.interval_hours).range(1..=168).suffix(" h"));
                 ui.end_row();
 
-                ui.label("Wartefrist");
-                ui.add(egui::DragValue::new(&mut p.grace_days).range(0..=3650).suffix(" Tage"))
-                    .on_hover_text("So lange bleiben im Katalog gelöschte Dateien im Backup unter „_entfernt“");
+                ui.label(tr!("Wartefrist"));
+                ui.add(egui::DragValue::new(&mut p.grace_days).range(0..=3650).suffix(tr!(" Tage")))
+                    .on_hover_text(tr!("So lange bleiben im Katalog gelöschte Dateien im Backup unter „_entfernt“"));
                 ui.end_row();
 
-                ui.label("Prüfzyklus");
-                ui.add(egui::DragValue::new(&mut p.scrub_days).range(1..=3650).suffix(" Tage"))
-                    .on_hover_text("In diesem Zeitraum wird jede gesicherte Datei einmal nachgelesen und geprüft");
+                ui.label(tr!("Prüfzyklus"));
+                ui.add(egui::DragValue::new(&mut p.scrub_days).range(1..=3650).suffix(tr!(" Tage")))
+                    .on_hover_text(tr!("In diesem Zeitraum wird jede gesicherte Datei einmal nachgelesen und geprüft"));
                 ui.end_row();
 
-                ui.label("Schutzgrenze");
+                ui.label(tr!("Schutzgrenze"));
                 ui.add(egui::DragValue::new(&mut p.max_removal_percent).range(0..=100).suffix(" %"))
-                    .on_hover_text("Fehlen mehr Dateien als dieser Anteil, wird nichts entfernt (z. B. Katalog nicht vollständig erreichbar)");
+                    .on_hover_text(tr!("Fehlen mehr Dateien als dieser Anteil, wird nichts entfernt (z. B. Katalog nicht vollständig erreichbar)"));
                 ui.end_row();
 
-                ui.label("Library-DB");
-                ui.checkbox(&mut p.library_db, "Library-Datenbank mitsichern").on_hover_text(format!(
-                    "Bei jedem Lauf eine geprüfte Kopie der Library-Datenbank in „{}“ im Zielordner ablegen (nur wenn sie sich geändert hat). Ausgeblendete Ordner, Alben und Personen werden daraus entfernt.",
-                    fotocore::library_backup::DB_DIR
+                ui.label(tr!("Library-DB"));
+                ui.checkbox(&mut p.library_db, tr!("Library-Datenbank mitsichern")).on_hover_text(tr!(
+                    "Bei jedem Lauf eine geprüfte Kopie der Library-Datenbank in „{dir}“ im Zielordner ablegen (nur wenn sie sich geändert hat). Ausgeblendete Ordner, Alben und Personen werden daraus entfernt.",
+                    dir = fotocore::library_backup::DB_DIR
                 ));
                 ui.end_row();
 
-                ui.label("Stände");
-                ui.add_enabled(p.library_db, egui::DragValue::new(&mut p.library_db_keep).range(1..=100).suffix(" Kopien"))
-                    .on_hover_text("So viele Kopien der Datenbank bleiben im Ziel; ältere werden gelöscht (nur die eigenen Datenbank-Kopien, nie Fotos)");
+                ui.label(tr!("Stände"));
+                ui.add_enabled(p.library_db, egui::DragValue::new(&mut p.library_db_keep).range(1..=100).suffix(tr!(" Kopien")))
+                    .on_hover_text(tr!("So viele Kopien der Datenbank bleiben im Ziel; ältere werden gelöscht (nur die eigenen Datenbank-Kopien, nie Fotos)"));
                 ui.end_row();
             });
             if let Some(err) = &e.error {
@@ -656,10 +665,10 @@ impl App {
             }
             ui.add_space(space::M);
             ui.horizontal(|ui| {
-                if ui.button(RichText::new("Speichern").strong()).clicked() {
+                if ui.button(RichText::new(tr!("Speichern")).strong()).clicked() {
                     action = 1;
                 }
-                if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     action = 2;
                 }
             });
@@ -707,16 +716,16 @@ impl App {
             Ok(()) => {
                 b.message = Some((
                     if p.drive_id.is_empty() {
-                        format!("„{}“ gespeichert. fotoSync richtet die Platte {} ein und startet das Backup, sobald es sie erkennt.", p.name, p.bind_drive_letter)
+                        tr!("„{name}“ gespeichert. fotoSync richtet die Platte {drive} ein und startet das Backup, sobald es sie erkennt.", name = p.name, drive = p.bind_drive_letter)
                     } else {
-                        format!("„{}“ gespeichert. fotoSync übernimmt die Änderung bei der nächsten Prüfung.", p.name)
+                        tr!("„{name}“ gespeichert. fotoSync übernimmt die Änderung bei der nächsten Prüfung.", name = p.name)
                     },
                     true,
                 ));
                 b.edit = None;
                 b.refresh(true);
             }
-            Err(err) => e.error = Some(format!("Speichern fehlgeschlagen: {err:#}")),
+            Err(err) => e.error = Some(tr!("Speichern fehlgeschlagen: {e}", e = format!("{err:#}"))),
         }
     }
 
@@ -728,16 +737,16 @@ impl App {
         };
         let mut action = 0;
         fotocore::ui_kit::dialog(ctx, "backup-job-remove", 460.0, false, |ui| {
-            ui.label(RichText::new(format!("Backup-Job „{}“ entfernen?", job.name)).font(st::semibold(font::TITLE)));
+            ui.label(RichText::new(tr!("Backup-Job „{name}“ entfernen?", name = job.name)).font(st::semibold(font::TITLE)));
             ui.add_space(space::S);
-            ui.label("fotoSync sichert diesen Job danach nicht mehr.");
-            ui.label(RichText::new("Bereits gesicherte Dateien auf der Backup-Platte bleiben unverändert.").strong());
+            ui.label(tr!("fotoSync sichert diesen Job danach nicht mehr."));
+            ui.label(RichText::new(tr!("Bereits gesicherte Dateien auf der Backup-Platte bleiben unverändert.")).strong());
             ui.add_space(space::M);
             ui.horizontal(|ui| {
-                if ui.button(RichText::new("Entfernen").strong().color(st::REJECT)).clicked() {
+                if ui.button(RichText::new(tr!("Entfernen")).strong().color(st::REJECT)).clicked() {
                     action = 1;
                 }
-                if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     action = 2;
                 }
             });
@@ -749,8 +758,8 @@ impl App {
         if action == 1 {
             let r = Config::update(|c| c.backups.retain(|p| p.id != id));
             self.backup.message = Some(match r {
-                Ok(_) => (format!("„{}“ entfernt", job.name), true),
-                Err(e) => (format!("Speichern fehlgeschlagen: {e:#}"), false),
+                Ok(_) => (tr!("„{name}“ entfernt", name = job.name), true),
+                Err(e) => (tr!("Speichern fehlgeschlagen: {e}", e = format!("{e:#}")), false),
             });
             self.backup.refresh(true);
         }

@@ -14,6 +14,7 @@ use std::time::Duration;
 use eframe::egui::{self, CursorIcon, FontId, Pos2, Rect, RichText, Stroke, StrokeKind, Vec2};
 use fotocore::resort::{self, Report, SrcGroup};
 use fotocore::theme::{font, space};
+use fotocore::{tr, trn};
 
 use super::resort::short_path;
 use super::App;
@@ -89,8 +90,11 @@ impl App {
         let n = d.groups.len();
         ctx.set_cursor_icon(if target.is_some() { CursorIcon::Copy } else { CursorIcon::Grabbing });
         let text = match &target {
-            Some(t) => format!("{n} {} nach „{}“", if n == 1 { "Foto" } else { "Fotos" }, t.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default()),
-            None => format!("{n} {} – auf einen Ordner ziehen", if n == 1 { "Foto" } else { "Fotos" }),
+            Some(t) => {
+                let dir = t.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+                trn!(n, "{n} Foto nach „{dir}“", "{n} Fotos nach „{dir}“", dir)
+            }
+            None => trn!(n, "{n} Foto – auf einen Ordner ziehen", "{n} Fotos – auf einen Ordner ziehen"),
         };
         let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("photo-drag")));
         let galley = painter.layout_no_wrap(text, FontId::proportional(font::BODY), st::TEXT);
@@ -115,7 +119,7 @@ impl App {
             })
             .collect();
         if shots.is_empty() {
-            self.set_status("Die Fotos liegen schon in diesem Ordner".to_string(), false);
+            self.set_status(tr!("Die Fotos liegen schon in diesem Ordner"), false);
             return;
         }
         self.move_dialog = Some(MoveDialog::Ask { dest, shots });
@@ -145,39 +149,41 @@ impl App {
         fotocore::ui_kit::dialog(ctx, "move-dialog", 520.0, false, |ui| match dlg {
             MoveDialog::Ask { dest, shots } => {
                 let n = shots.len();
-                ui.label(RichText::new(format!("{n} {} verschieben?", if n == 1 { "Aufnahme" } else { "Aufnahmen" })).font(st::semibold(font::TITLE)));
+                ui.label(RichText::new(trn!(n, "{n} Aufnahme verschieben?", "{n} Aufnahmen verschieben?")).font(st::semibold(font::TITLE)));
                 ui.add_space(space::XS);
-                ui.label(RichText::new(format!("nach {}", dest.display())).color(st::MUTED));
+                ui.label(RichText::new(tr!("nach {dir}", dir = dest.display())).color(st::MUTED));
                 let files: usize = shots.iter().map(|s| s.media.len()).sum();
                 let from: std::collections::BTreeSet<String> = shots.iter().map(|s| short_path(&s.folder, 2)).collect();
                 ui.add_space(space::S);
-                ui.label(format!(
-                    "{files} Dateien aus {} – alle Formate und Sidecars ziehen mit, Namen bleiben. Gibt es im Ziel schon eine Aufnahme gleichen Namens, bleibt diese liegen.",
-                    if from.len() == 1 { from.iter().next().unwrap().clone() } else { format!("{} Ordnern", from.len()) }
+                let src = if from.len() == 1 { from.iter().next().cloned().unwrap_or_default() } else { tr!("{n} Ordnern", n = from.len()) };
+                ui.label(tr!(
+                    "{files} Dateien aus {src} – alle Formate und Sidecars ziehen mit, Namen bleiben. Gibt es im Ziel schon eine Aufnahme gleichen Namens, bleibt diese liegen.",
+                    files,
+                    src
                 ));
                 ui.add_space(space::M);
                 ui.horizontal(|ui| {
-                    if ui.add(egui::Button::new(RichText::new("Verschieben").strong())).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    if ui.add(egui::Button::new(RichText::new(tr!("Verschieben")).strong())).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         start = true;
                     }
-                    if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         close = true;
                     }
                 });
             }
             MoveDialog::Running { progress, dest, .. } => {
                 let (n, t) = *progress.lock().unwrap();
-                ui.label(RichText::new(format!("Verschiebe nach {} …", short_path(dest, 2))).font(st::semibold(font::BODY)));
+                ui.label(RichText::new(tr!("Verschiebe nach {dir} …", dir = short_path(dest, 2))).font(st::semibold(font::BODY)));
                 ui.add_space(space::XS);
                 ui.add(egui::ProgressBar::new(if t > 0 { n as f32 / t as f32 } else { 0.0 }).text(format!("{n} / {t}")));
             }
             MoveDialog::Done { report, .. } => {
-                ui.label(RichText::new(format!("{} verschoben – mit Hinweisen", report.moved)).font(st::semibold(font::TITLE)));
+                ui.label(RichText::new(tr!("{n} verschoben – mit Hinweisen", n = report.moved)).font(st::semibold(font::TITLE)));
                 ui.add_space(space::S);
                 let lines: Vec<(fotocore::ui_kit::Status, String)> = report.errors.iter().map(|e| (fotocore::ui_kit::Status::Warn, e.clone())).collect();
                 fotocore::ui_kit::log_lines(ui, "move-errors", &lines, 240.0);
                 ui.add_space(space::M);
-                if ui.button("Schließen").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                if ui.button(tr!("Schließen")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                     close = true;
                 }
             }
@@ -212,7 +218,7 @@ impl App {
     fn after_move(&mut self, dest: &Path, report: &Report) {
         if report.moved > 0 {
             self.set_status(
-                format!("{} {} nach {} verschoben", report.moved, if report.moved == 1 { "Aufnahme" } else { "Aufnahmen" }, short_path(dest, 2)),
+                trn!(report.moved, "{n} Aufnahme nach {dir} verschoben", "{n} Aufnahmen nach {dir} verschoben", dir = short_path(dest, 2)),
                 false,
             );
         }

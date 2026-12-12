@@ -1,0 +1,629 @@
+# Übersetzungen Deutsch → Englisch: deutsch<TAB>englisch (\n, \t, \\ maskiert). Siehe fotocore::i18n.
+# Bereich: fotoLib – Dialoge und Einstellungen
+Suche	Search
+🔍 Text in Ordner, Datei, Stichwort	🔍 Text in folder, file, keyword
+Stichwort entfernen	Remove keyword
++ Stichwort	+ Keyword
+Person entfernen	Remove person
++ Person	+ Person
+Datum	Date
+von JJJJ-MM-TT	from YYYY-MM-DD
+bis JJJJ-MM-TT	to YYYY-MM-DD
+Jahr (2025), Monat (2025-12) oder Tag (2025-12-24), jeweils einschließlich	Year (2025), month (2025-12) or day (2025-12-24), each inclusive
+alle Kameras	all cameras
+alle Objektive	all lenses
+in {name}  ×	in {name}  ×
+Nur in {folder} (mit Unterordnern) – klicken zum Entfernen	Only in {folder} (with subfolders) – click to remove
++ Ordner	+ Folder
++ Ereignis	+ Event
++ Laufwerk	+ Drive
+Ordner dieses Namens irgendwo im Pfad (z. B. 2025, mit Unterordnern; * = beliebige Zeichen)	Folder with this name anywhere in the path (e.g. 2025, with subfolders; * = any characters)
+Ereignis im Ordnernamen (JJJJMMTT_Ereignis), z. B. Weihnachten	Event in the folder name (YYYYMMDD_Event), e.g. Christmas
+Nur Fotos auf diesem Laufwerk bzw. dieser Netzwerkfreigabe	Only photos on this drive or network share
+{tip} – klicken zum Entfernen	{tip} – click to remove
+Zurücksetzen	Reset
+Suche und Bewertungsfilter leeren	Clear search and rating filter
+In ganzer Bibliothek	In whole library
+Diese Suche über alle Fotos statt nur in der aktuellen Quelle	Run this search over all photos instead of only the current source
+Album „{name}“ aktualisieren	Update album “{name}”
+Album aktualisiert	Album updated
+Album speichern: {e}	Saving album: {e}
+Als dynamisches Album …	As dynamic album …
+Filter als Album speichern – zeigt immer alle passenden Fotos	Save the filter as an album – always shows all matching photos
+tippen zum Suchen …	type to search …
+Zuletzt verwendet	Recently used
+Am häufigsten	Most frequent
+Treffer	Matches
+noch keine vorhanden	none yet
+keine Treffer	no matches
+Bibliothek & Alben	Library & albums
+Alle Fotos	All photos
+Ganze Bibliothek – mit der Suche filtern (Strg+F)	Whole library – filter with the search (Ctrl+F)
+Dynamisch · {query}	Dynamic · {query}
+Statisches Album: Fotos über das Kontextmenü hinzufügen/entfernen	Static album: add/remove photos via the context menu
+Dynamisches Album: {query}	Dynamic album: {query}
+Öffnen	Open
+Umbenennen …	Rename …
+Exportieren …	Export …
+Fotos des Albums in einen Ordner kopieren (JPG/RAW, Videos, Sidecars); die Originale bleiben unverändert	Copy the album's photos to a folder (JPG/RAW, videos, sidecars); the originals remain unchanged
+Bildqualität neu berechnen …	Recompute image quality …
+Album „{name}“	Album “{name}”
+Mit aktuellem Filter überschreiben	Overwrite with current filter
+Album „{name}“: {query}	Album “{name}”: {query}
+Album löschen …	Delete album …
++ Album	+ Album
+Leeres Album	Empty album
+Album aus Auswahl ({n})	Album from selection ({n})
+Speichert den aktuellen Filter	Saves the current filter
+{n} Fotos zu Album hinzufügen	Add {n} photos to album
+Zu Album hinzufügen	Add to album
+ ({n} waren schon drin)	 ({n} were already in it)
+{k} zu „{name}“ hinzugefügt{more}	{k} added to “{name}”{more}
+Album: {e}	Album: {e}
+Neues Album …	New album …
+Aus Album „{name}“ entfernen	Remove from album “{name}”
+Nur aus dem Album – das Foto bleibt erhalten	Only from the album – the photo is kept
+{k} aus „{name}“ entfernt	{k} removed from “{name}”
+Dynamisches Album	Dynamic album
+Zeigt immer alle Fotos mit: {query}	Always shows all photos with: {query}
+Neues Album	New album
+Fotos später über das Kontextmenü hinzufügen.	Add photos later via the context menu.
+Mit {n} ausgewählten Foto.	With {n} selected photo.
+Mit {n} ausgewählten Fotos.	With {n} selected photos.
+Album umbenennen	Rename album
+Album „{name}“ löschen?	Delete album “{name}”?
+Nur das Album wird gelöscht – die Fotos bleiben, wo sie sind.	Only the album is deleted – the photos stay where they are.
+Trefferzahl unbekannt	Number of matches unknown
+Passt derzeit auf kein Foto	Currently matches no photo
+Passt derzeit auf {n} Foto	Currently matches {n} photo
+Passt derzeit auf {n} Fotos	Currently matches {n} photos
+Name, z. B. Urlaub Kreta	Name, e.g. Summer vacation
+Ein Album mit diesem Namen gibt es schon.	An album with this name already exists.
+Löschen	Delete
+Umbenennen	Rename
+Anlegen	Create
+Album „{name}“ gelöscht (Fotos unverändert)	Album “{name}” deleted (photos unchanged)
+Album „{name}“ angelegt	Album “{name}” created
+Stichwörter abgleichen: {done} / {total}	Syncing keywords: {done} / {total}
+Liest Stichwörter und Bewertungen aus den XMP-Sidecars, damit die Suche über die ganze Bibliothek funktioniert	Reads keywords and ratings from the XMP sidecars so that searching the whole library works
+Aufnahmedatum	Capture date
+Ordner im Pfad	Folder in path
+z. B. 2025 oder 2025\\12	e.g. 2025 or 2025\\12
+Ein Ordner dieses Namens kommt irgendwo im Pfad vor – Fotos in allen Unterordnern zählen mit. * = beliebige Zeichen, z. B. 2025*	A folder with this name occurs anywhere in the path – photos in all subfolders count too. * = any characters, e.g. 2025*
+Ereignis	Event
+z. B. Weihnachten	e.g. Christmas
+Ereignis im Ordnernamen (JJJJMMTT_Ereignis) enthält diesen Text	Event in the folder name (YYYYMMDD_Event) contains this text
+keine Ereignisse gefunden	no events found
+Ereignisse aus den Ordnernamen	Events from the folder names
+Laufwerk	Drive
+alle Laufwerke	all drives
+Bitte einen Namen eingeben.	Please enter a name.
+Quellordner „{path}“ existiert nicht.	Source folder “{path}” does not exist.
+Bitte eine Backup-Platte wählen.	Please choose a backup drive.
+Zielordner muss ein Ordner auf der Platte sein, z. B. „FotoBackup\\Catalog“.	The destination folder must be a folder on the drive, e.g. “FotoBackup\\Catalog”.
+„{path}“ und das Ziel dürfen nicht ineinander liegen.	“{path}” and the destination must not be inside each other.
+Dieses Ziel nutzt bereits ein anderer Backup-Job.	Another backup job already uses this destination.
+💾 Zu Backup hinzufügen	💾 Add to backup
+💾 Zu Backup hinzufügen  ✔ {n}	💾 Add to backup  ✔ {n}
+Ordner samt Unterordnern zusätzlich in einem fotoSync-Backup sichern	Also back up the folder and its subfolders in a fotoSync backup
+„{n}“	“{n}”
+Wird schon gesichert von {names}	Already backed up by {names}
+Noch keine Backup-Jobs	No backup jobs yet
+Liegt in der Quelle {source} – wird schon gesichert	Inside the source {source} – already backed up
+Wird schon gesichert (über {f})	Already backed up (via {f})
+Quelle: {source}\nZiel: {drive} {folder}	Source: {source}\nDestination: {drive} {folder}
+Neuer Backup-Job …	New backup job …
+Backup-Job mit diesem Ordner als Quelle anlegen	Create a backup job with this folder as source
+Backups verwalten …	Manage backups …
+Backup-Job nicht gefunden	Backup job not found
+„{folder}“ wird jetzt im Backup „{name}“ gesichert (ab dem nächsten Lauf)	“{folder}” is now backed up in backup “{name}” (from the next run)
+Backup-Einstellungen speichern: {e}	Saving backup settings: {e}
+💾 Backups (fotoSync)	💾 Backups (fotoSync)
+fotoSync sichert diese Jobs automatisch, solange die Platte angeschlossen ist. Änderungen übernimmt der Dienst bei der nächsten Prüfung (spätestens nach einer Minute).	fotoSync backs up these jobs automatically while the drive is connected. The service picks up changes at its next check (within a minute).
+▶ Backup jetzt starten	▶ Start backup now
+Alle aktiven Jobs, deren Platte angeschlossen ist	All active jobs whose drive is connected
+Es läuft bereits ein Backup	A backup is already running
+Angefordert – fotoSync startet gleich	Requested – fotoSync starts shortly
+■ Abbrechen	■ Cancel
+Wird beim nächsten Lauf fortgesetzt	Continues with the next run
++ Neuer Backup-Job …	+ New backup job …
+● fotoSync läuft	● fotoSync is running
+● fotoSync läuft nicht	● fotoSync is not running
+Ohne den Dienst wird nicht gesichert – fotoSync starten	Without the service nothing is backed up – start fotoSync
+ (wartet auf SD-Sync)	 (waiting for SD sync)
+⟳ Läuft: {name} – {text}{wait}	⟳ Running: {name} – {text}{wait}
+Angefordert – fotoSync startet das Backup in wenigen Sekunden	Requested – fotoSync starts the backup in a few seconds
+Noch keine Backup-Jobs. „+ Neuer Backup-Job …“ legt einen an – oder im Ordnerbaum per Rechtsklick „Zu Backup hinzufügen“.	No backup jobs yet. “+ New backup job …” creates one – or right-click “Add to backup” in the folder tree.
+deaktiviert	disabled
+läuft	running
+noch nicht gesichert	not backed up yet
+nicht fertig	not finished
+Probleme	Problems
+Entfernen …	Remove …
+Bearbeiten …	Edit …
+{root}{folder}  ·  wird bei der nächsten Prüfung als Backup-Platte eingerichtet	{root}{folder}  ·  will be set up as a backup drive at the next check
+{root}{folder}  ·  angeschlossen	{root}{folder}  ·  connected
+wartet auf Platte {drive} ({folder})	waiting for drive {drive} ({folder})
+{drive} · {folder}  ·  nicht angeschlossen	{drive} · {folder}  ·  not connected
+Platte	Drive
+Quelle	Source
+Weitere Ordner	Other folders
+Nicht mehr sichern – die Kopien wandern beim nächsten Lauf nach „_entfernt“	Stop backing up – the copies move to “_entfernt” with the next run
+Ziel	Destination
+Letzter Lauf	Last run
+%d.%m.%Y %H:%M	%Y-%m-%d %H:%M
+Gesichert	Backed up
+{n} Dateien · {size}	{n} files · {size}
+Library-DB	Library DB
+wird nicht mitgesichert	not backed up
+{when} · {file} · bis zu {keep} Stände	{when} · {file} · up to {keep} versions
+noch nicht gesichert · bis zu {keep} Stände	not backed up yet · up to {keep} versions
+Kopie der Library-Datenbank (Alben, Personen, Gesichter, Bewertungs-Zwischenspeicher …) in „{folder}\\{dir}“ – ohne ausgeblendete Inhalte. Neue Kopie nur, wenn sich die Datenbank geändert hat.	Copy of the library database (albums, people, faces, rating cache …) in “{folder}\\{dir}” – without hidden content. A new copy only if the database has changed.
+Nicht fertig	Not finished
+Zeitplan	Schedule
+alle {hours} h · gelöschte Dateien {grace} Tage in „_entfernt“ · Prüfung aller Dateien in {scrub} Tagen	every {hours} h · deleted files {grace} days in “_entfernt” · all files verified within {scrub} days
+fotoSync läuft nicht – das Backup startet, sobald der Dienst läuft.	fotoSync is not running – the backup starts as soon as the service runs.
+Anforderung fehlgeschlagen: {e}	Request failed: {e}
+Abbrechen fehlgeschlagen: {e}	Cancel failed: {e}
+{f} wird nicht mehr gesichert	{f} is no longer backed up
+Speichern fehlgeschlagen: {e}	Saving failed: {e}
+Neuer Backup-Job	New backup job
+Backup-Job bearbeiten	Edit backup job
+Name	Name
+Ordner wählen	Choose folder
+Quellordner wählen	Choose source folder
++ Ordner …	+ Folder …
+Ordner außerhalb der Quelle zusätzlich sichern	Also back up a folder outside the source
+Ordner zum Backup hinzufügen	Add folder to backup
+keine – im Ordnerbaum per Rechtsklick „Zu Backup hinzufügen“	none – right-click “Add to backup” in the folder tree
+{drive} (angeschlossen)	{drive} (connected)
+{drive} (nicht angeschlossen)	{drive} (not connected)
+bisherige Platte	previous drive
+Laufwerk {drive} (wird beim Anschließen verknüpft)	Drive {drive} (linked when connected)
+bitte wählen …	please choose …
+  · Backup-Platte	  · backup drive
+Keine externe Platte angeschlossen	No external drive connected
+Zielordner	Destination folder
+Aktiv	Active
+automatisch sichern	back up automatically
+Intervall	Interval
+Wartefrist	Grace period
+ Tage	 days
+So lange bleiben im Katalog gelöschte Dateien im Backup unter „_entfernt“	Files deleted from the catalog stay this long in the backup under “_entfernt”
+Prüfzyklus	Verification cycle
+In diesem Zeitraum wird jede gesicherte Datei einmal nachgelesen und geprüft	Within this period every backed-up file is read back and verified once
+Schutzgrenze	Safety limit
+Fehlen mehr Dateien als dieser Anteil, wird nichts entfernt (z. B. Katalog nicht vollständig erreichbar)	If more files than this share are missing, nothing is removed (e.g. catalog not fully reachable)
+Library-Datenbank mitsichern	Also back up the library database
+Bei jedem Lauf eine geprüfte Kopie der Library-Datenbank in „{dir}“ im Zielordner ablegen (nur wenn sie sich geändert hat). Ausgeblendete Ordner, Alben und Personen werden daraus entfernt.	On every run, store a verified copy of the library database in “{dir}” in the destination folder (only if it has changed). Hidden folders, albums and people are removed from it.
+Stände	Versions
+ Kopien	 copies
+So viele Kopien der Datenbank bleiben im Ziel; ältere werden gelöscht (nur die eigenen Datenbank-Kopien, nie Fotos)	This many copies of the database stay at the destination; older ones are deleted (only its own database copies, never photos)
+Speichern	Save
+„{name}“ gespeichert. fotoSync richtet die Platte {drive} ein und startet das Backup, sobald es sie erkennt.	“{name}” saved. fotoSync sets up drive {drive} and starts the backup as soon as it detects it.
+„{name}“ gespeichert. fotoSync übernimmt die Änderung bei der nächsten Prüfung.	“{name}” saved. fotoSync picks up the change at its next check.
+Backup-Job „{name}“ entfernen?	Remove backup job “{name}”?
+fotoSync sichert diesen Job danach nicht mehr.	fotoSync will no longer back up this job.
+Bereits gesicherte Dateien auf der Backup-Platte bleiben unverändert.	Files already backed up on the backup drive remain unchanged.
+Entfernen	Remove
+„{name}“ entfernt	“{name}” removed
+Abbrechen	Cancel
+Suche abgebrochen	Search aborted
+Kaputte Dateien	Broken files
+Leere Dateien, Dateien mit Nullen am Anfang und Dateien ohne gültigen Dateikopf – sie lassen sich in keinem Programm öffnen. Geprüft werden alle Bilder und Videos der Library; es wird nichts verändert.	Empty files, files starting with zeros and files without a valid header – no program can open them. All images and videos in the library are checked; nothing is changed.
+Lese die Library …	Reading the library …
+Prüfe {done} von {total} Dateien …	Checking {done} of {total} files …
+Suche beenden und das bis dahin Gefundene zeigen	Stop searching and show what was found so far
+Suche nicht möglich: {e}	Search not possible: {e}
+Keine kaputten Dateien unter {checked} geprüften.	No broken files among {checked} checked.
+{n} kaputte Datei unter {checked} geprüften.	{n} broken file among {checked} checked.
+{n} kaputte Dateien unter {checked} geprüften.	{n} broken files among {checked} checked.
+{head} Dazu {n} Datei mit falscher Endung (heil).	{head} Plus {n} file with a wrong extension (intact).
+{head} Dazu {n} Dateien mit falscher Endung (heil).	{head} Plus {n} files with a wrong extension (intact).
+(abgebrochen)	(aborted)
+Neu suchen	Search again
+Keine auswählen	Select none
+Alle kaputten auswählen	Select all broken
+Ausgewählte in den Papierkorb ({n}) …	Move selected to Recycle Bin ({n}) …
+Mit Rückfrage. Hat die Aufnahme noch heile Formate, kommt nur die kaputte Datei weg – XMP, Bewertung und Stichwörter bleiben bei den heilen.	With confirmation. If the shot still has intact formats, only the broken file is removed – XMP, rating and keywords stay with the intact ones.
+Kaputte Dateien, die sich nicht öffnen lassen. Bei {kept} davon bleiben die heilen Formate der Aufnahme samt XMP und Bewertung erhalten.	Broken files that cannot be opened. For {kept} of them, the intact formats of the shot are kept along with XMP and rating.
+Kaputte Dateien, die sich nicht öffnen lassen.	Broken files that cannot be opened.
+Kaputte Dateien löschen?	Delete broken files?
+Die Datei ist in Ordnung, nur die Endung passt nicht – wird nicht gelöscht	The file is fine, only the extension does not match – it will not be deleted
+Im Ordner zeigen	Show in folder
+{names} heil	{names} intact
+Diese Formate der Aufnahme sind in Ordnung und bleiben beim Löschen samt XMP und Bewertung erhalten	These formats of the shot are fine and are kept along with XMP and rating when deleting
+Person: {name}	Person: {name}
+In der Auswahl ist nichts zum Löschen vorgemerkt	Nothing in the selection is marked for deletion
+Hier ist nichts zum Löschen vorgemerkt	Nothing here is marked for deletion
+Vorgemerkte Aufnahmen in der Auswahl	Marked shots in the selection
+Alle vorgemerkten Aufnahmen in der aktuellen Ansicht	All marked shots in the current view
+Vorgemerkte jetzt löschen?	Delete marked now?
+{groups} mit {files} ({media} Bild-/Videodateien, {sidecars}) werden gelöscht und aus fotoLib entfernt – samt Bewertungen, Stichwörtern, Gesichtern und Albumeinträgen.	{groups} with {files} ({media} image/video files, {sidecars}) will be deleted and removed from fotoLib – including ratings, keywords, faces and album entries.
+{n} Datei	{n} file
+{n} Dateien	{n} files
+{n} Sidecar	{n} sidecar
+{n} Sidecars	{n} sidecars
+Dadurch werden {free} frei, sobald der Papierkorb geleert ist.	This frees {free} once the Recycle Bin is emptied.
+Dadurch werden {free} frei.	This frees {free}.
+Dadurch werden {free} frei (der Anteil im Papierkorb erst, wenn er geleert ist).	This frees {free} (the Recycle Bin share only once it is emptied).
+Die Dateien kommen in den Windows-Papierkorb und lassen sich von dort wiederherstellen.	The files go to the Windows Recycle Bin and can be restored from there.
+Achtung: {drives} hat keinen Papierkorb – alle {files} Dateien werden endgültig gelöscht!	Caution: {drives} has no Recycle Bin – all {files} files will be deleted permanently!
+Achtung: {n} von {files} Dateien liegen auf {drives} ohne Papierkorb und werden endgültig gelöscht! Die übrigen kommen in den Papierkorb.	Caution: {n} of {files} files are on {drives} without a Recycle Bin and will be deleted permanently! The rest go to the Recycle Bin.
+In den Papierkorb	Move to Recycle Bin
+Library öffnen: {e}	Opening library: {e}
+Prüfe, ob die Kopien byte-gleich sind …	Checking that the copies are byte-identical …
+Lösche vorgemerkte Aufnahmen …	Deleting marked shots …
+{n} Aufnahme gelöscht, {free} frei	{n} shot deleted, {free} freed
+{n} Aufnahmen gelöscht, {free} frei	{n} shots deleted, {free} freed
+ (Papierkorb)	 (Recycle Bin)
+ (endgültig)	 (permanently)
+ ({trashed} Dateien im Papierkorb, {permanent} endgültig)	 ({trashed} files in Recycle Bin, {permanent} permanently)
+{text} – {n} Fehler	{text} – {n} errors
+Nicht alles wurde gelöscht	Not everything was deleted
+{groups} Aufnahmen gelöscht. Bei {errors} Dateien gab es Fehler – betroffene Aufnahmen bleiben vorgemerkt in fotoLib.	{groups} shots deleted. {errors} files had errors – affected shots stay marked in fotoLib.
+Ereignis hinzufügen	Add event
+Ereignis ändern	Change event
+z. B. Weihnachtsmarkt	e.g. Christmas market
+Neuer Name:	New name:
+Video-Ordner auch umbenennen ({path})	Also rename video folder ({path})
+Ordner umbenannt: {name}	Folder renamed: {name}
+ (Video-Ordner ebenso)	 (video folder too)
+{msg} – Video-Ordner nicht: {e}	{msg} – video folder not: {e}
+Album nicht gefunden	Album not found
+Album lesen: {e}	Reading album: {e}
+Album „{name}“ ist leer	Album “{name}” is empty
+Album „{name}“ exportieren	Export album “{name}”
+{shots} · die Dateien werden kopiert, die Originale bleiben unverändert.	{shots} · the files are copied, the originals remain unchanged.
+Ordner wählen …	Choose folder …
+Wählen …	Choose …
+Zielordner auswählen; er darf leer sein oder schon Dateien enthalten	Choose the destination folder; it may be empty or already contain files
+Formate	Formats
+Fehlt das Format: ein anderes nehmen	If the format is missing: use another
+Hat eine Aufnahme z. B. nur RAF, aber „nur JPG“ ist gewählt, wird stattdessen das RAF (bzw. HIF) kopiert. Sonst bleibt die Aufnahme weg.	If a shot has e.g. only RAF but “JPG only” is selected, the RAF (or HIF) is copied instead. Otherwise the shot is left out.
+Videos mitnehmen	Include videos
+XMP-Sidecars (Bewertung, Stichwörter, Personen)	XMP sidecars (rating, keywords, people)
+Die .xmp-Dateien neben den Fotos – damit sehen Lightroom, digiKam usw. Sterne und Stichwörter auch in der Kopie	The .xmp files next to the photos – so Lightroom, digiKam etc. also see stars and keywords in the copy
+Weitere Sidecars (DxO .dop, RawTherapee .pp3, Greycard .gcd)	Other sidecars (DxO .dop, RawTherapee .pp3, Greycard .gcd)
+Bearbeitungsstände anderer Programme mitkopieren	Also copy the edit states of other programs
+Schon im Ziel	Already at destination
+gleiche überspringen	skip identical
+Liegt eine gleich große Datei mit gleichem Datum schon im Ziel (früherer Export), wird sie nicht noch einmal kopiert. Andere Dateien gleichen Namens werden nie überschrieben: die Aufnahme bekommt ein Suffix (_2).	If a file of the same size and date is already at the destination (earlier export), it is not copied again. Other files with the same name are never overwritten: the shot gets a suffix (_2).
+immer daneben legen (_2)	always place alongside (_2)
+Jede Aufnahme, deren Name im Ziel schon vorkommt, wird mit Suffix _2, _3 … daneben kopiert	Every shot whose name already exists at the destination is copied alongside with suffix _2, _3 …
+Album „{name}“ exportieren nach	Export album “{name}” to
+Exportieren	Export
+{done} von {total}	{done} of {total}
+Datei {n} von {total}: {name}	File {n} of {total}: {name}
+Schon kopierte Dateien bleiben im Zielordner, die gerade begonnene Kopie wird entfernt	Files already copied stay in the destination folder, the copy just started is removed
+Abgebrochen.	Cancelled.
+Fertig.	Done.
+Fertig, mit Fehlern.	Done, with errors.
+{n} Datei kopiert und geprüft ({size}).	{n} file copied and verified ({size}).
+{n} Dateien kopiert und geprüft ({size}).	{n} files copied and verified ({size}).
+{n} Datei lag schon im Ziel und wurde übersprungen.	{n} file was already at the destination and was skipped.
+{n} Dateien lagen schon im Ziel und wurden übersprungen.	{n} files were already at the destination and were skipped.
+{n} Fehler – nicht kopiert:	{n} errors – not copied:
+Zielordner öffnen	Open destination folder
+Bitte einen Zielordner wählen.	Please choose a destination folder.
+Dateien werden gezählt …	Counting files …
+{n} Foto-Datei	{n} photo file
+{n} Foto-Dateien	{n} photo files
+{n} Video	{n} video
+{n} Videos	{n} videos
+{n} XMP	{n} XMP
+{n} weiterer Sidecar	{n} other sidecar
+{n} weitere Sidecars	{n} other sidecars
+{files} aus {shots} – {size}	{files} from {shots} – {size}
+Frei am Ziel: {size}	Free at destination: {size}
+Freien Platz am Ziel nicht ermittelbar	Free space at destination cannot be determined
+Nicht genug Platz im Zielordner.	Not enough space in the destination folder.
+{n} Datei liegt schon im Ziel und wird übersprungen.	{n} file is already at the destination and will be skipped.
+{n} Dateien liegen schon im Ziel und werden übersprungen.	{n} files are already at the destination and will be skipped.
+{n} Aufnahme bekommt ein Suffix (_2 …), weil der Name im Ziel oder im Album schon vorkommt – samt Sidecars.	{n} shot gets a suffix (_2 …) because the name already exists at the destination or in the album – including sidecars.
+{n} Aufnahmen bekommen ein Suffix (_2 …), weil der Name im Ziel oder im Album schon vorkommt – samt Sidecars.	{n} shots get a suffix (_2 …) because the name already exists at the destination or in the album – including sidecars.
+{n} Aufnahme ohne „{what}“: {sub} davon mit anderem Format.	{n} shot without “{what}”: {sub} of them with another format.
+{n} Aufnahmen ohne „{what}“: {sub} davon mit anderem Format.	{n} shots without “{what}”: {sub} of them with another format.
+{n} Aufnahme ohne „{what}“ wird übersprungen (siehe Liste).	{n} shot without “{what}” will be skipped (see list).
+{n} Aufnahmen ohne „{what}“ werden übersprungen (siehe Liste).	{n} shots without “{what}” will be skipped (see list).
+{n} Datei nicht erreichbar (Laufwerk fehlt oder Datei gelöscht).	{n} file not reachable (drive missing or file deleted).
+{n} Dateien nicht erreichbar (Laufwerk fehlt oder Datei gelöscht).	{n} files not reachable (drive missing or file deleted).
+Nichts zu exportieren.	Nothing to export.
+Betroffene Aufnahmen	Affected shots
+Format fehlt: {m}	Format missing: {m}
+nicht erreichbar: {path}	not reachable: {path}
+Library lesen: {e}	Reading library: {e}
+Sidecars lesen: {e}	Reading sidecars: {e}
+Quelle laden: {e}	Loading source: {e}
+{stem}: XMP schreiben fehlgeschlagen: {e}	{stem}: writing XMP failed: {e}
+{folder} einlesen fehlgeschlagen: {e}	Scanning {folder} failed: {e}
+Neuer Import in der Library	New import in the library
+{n} Bewertung aus Sidecars übernommen	{n} rating taken from sidecars
+{n} Bewertungen aus Sidecars übernommen	{n} ratings taken from sidecars
+Ordner lesen: {e}	Reading folder: {e}
+In diesem Ordner liegen keine Aufnahmen	There are no shots in this folder
+Alle Aufnahmen in diesem Ordner sind schon zum Löschen vorgemerkt	All shots in this folder are already marked for deletion
+In diesem Ordner ist nichts zum Löschen vorgemerkt	Nothing in this folder is marked for deletion
+Ganzen Ordner zum Löschen vormerken?	Mark whole folder for deletion?
+Vormerkung im Ordner aufheben?	Unmark folder?
+{what} in diesem Ordner und allen Unterordnern werden zum Löschen vorgemerkt (von {total} insgesamt).	{what} in this folder and all subfolders will be marked for deletion (of {total} in total).
+Gelöscht wird noch nichts – das geschieht erst mit „Vorgemerkte jetzt löschen“. Bis dahin lässt sich die Markierung einzeln oder für den ganzen Ordner wieder aufheben.	Nothing is deleted yet – that only happens with “Delete marked now”. Until then the mark can be removed individually or for the whole folder.
+Achtung: {n} davon haben Sterne oder ein Pick.	Caution: {n} of them have stars or a pick.
+Bei {what} in diesem Ordner und allen Unterordnern wird die Markierung „zu löschen“ entfernt.	The “to delete” mark will be removed from {what} in this folder and all subfolders.
+Vormerken	Mark
+Aufheben	Unmark
+{what} zum Löschen vorgemerkt	{what} marked for deletion
+Vormerkung bei {what} aufgehoben	Unmarked {what}
+Abgebrochen – die übrigen Modelle bleiben, wie sie waren.	Cancelled – the remaining models stay as they were.
+{model}: neu geladen, Prüfsumme stimmt.	{model}: downloaded again, checksum matches.
+{model}: neu geladen. Die alte Datei ist gerade in Benutzung und wird beim nächsten Start von fotoLib ersetzt.	{model}: downloaded again. The old file is in use right now and will be replaced the next time fotoLib starts.
+{model}: abgebrochen, die bisherige Datei bleibt.	{model}: cancelled, the existing file stays.
+KI-Bewertung: neue Modellfassung – die Hintergrundarbeit rechnet die Fotos damit neu.	AI rating: new model version – the background work recomputes the photos with it.
+KI-Bewertung: gleiche Modellfassung (Kennung {id}) – vorhandene Bewertungen bleiben gültig, nichts muss neu gerechnet werden.	AI rating: same model version (ID {id}) – existing ratings remain valid, nothing needs to be recomputed.
+Gesichter: neue Modellfassung – die Gesichtersuche läuft für die Fotos neu.	Faces: new model version – face detection runs again for the photos.
+Gesichter: gleiche Modellfassung (Kennung {id}) – gefundene Gesichter und Personen bleiben gültig.	Faces: same model version (ID {id}) – found faces and people remain valid.
+Download unerwartet beendet.	Download ended unexpectedly.
+KI-Modelle	AI models
+Modelle für Gesichtserkennung und KI-Bewertung. Welche Fassung gilt, legt die Programmversion fest (Adresse und Prüfsumme sind fest hinterlegt) – eine neuere Fassung kommt mit einem Programm-Update. „Neu herunterladen“ ersetzt eine beschädigte oder veraltete Datei.	Models for face detection and AI rating. The program version determines which version applies (address and checksum are built in) – a newer version comes with a program update. “Download again” replaces a damaged or outdated file.
+Modell	Model
+Zweck	Purpose
+Dateigröße	File size
+Zustand	Status
+Größe stimmt; „Prüfen“ rechnet zusätzlich die Prüfsumme nach	Size matches; “Check” also recomputes the checksum
+Datei vollständig und unverändert	File complete and unchanged
+Wird beim ersten Gebrauch automatisch geladen – oder jetzt mit „Herunterladen“	Downloaded automatically on first use – or now with “Download”
+Die Datei weicht von der erwarteten ab – bitte neu herunterladen	The file differs from the expected one – please download again
+Datei einer früheren Programmversion – bitte neu herunterladen	File from an earlier program version – please download again
+Die alte Datei war beim Herunterladen in Benutzung; die neue wird beim nächsten Start von fotoLib eingesetzt	The old file was in use during the download; the new one is put in place the next time fotoLib starts
+wird geprüft …	checking …
+Herunterladen	Download
+Neu herunterladen	Download again
+{name} ({size}) aus dem Internet laden, Prüfsumme prüfen und die vorhandene Datei ersetzen	Download {name} ({size}) from the internet, verify the checksum and replace the existing file
+Prüfen	Check
+Prüfsummen (SHA-256) aller Modelle nachrechnen – erkennt beschädigte und veraltete Dateien. Dauert einige Sekunden.	Recompute the checksums (SHA-256) of all models – detects damaged and outdated files. Takes a few seconds.
+Fehlende und beschädigte laden	Download missing and damaged
+Lädt alle Modelle, die fehlen, beschädigt oder veraltet sind	Downloads all models that are missing, damaged or outdated
+Alle neu herunterladen	Download all again
+Lädt alle Modelle neu ({size})	Downloads all models again ({size})
+✔ geprüft	✔ checked
+{model} ({n} von {count}): {got} von {total}	{model} ({n} of {count}): {got} of {total}
+{model}: {got} von {total}	{model}: {got} of {total}
+Die vorhandenen Modelldateien bleiben unverändert	The existing model files remain unchanged
+Nicht mehr benutzte Dateien im Modellordner: {n} ({size})	Files no longer used in the model folder: {n} ({size})
+In den Papierkorb …	Move to Recycle Bin …
+Nach Rückfrage in den Papierkorb legen	Move to the Recycle Bin after confirmation
+Alte Modelldateien löschen	Delete old model files
+{n} Datei ({size}) im Modellordner wird nicht mehr gebraucht und kommt in den Papierkorb:	{n} file ({size}) in the model folder is no longer needed and goes to the Recycle Bin:
+{n} Dateien ({size}) im Modellordner werden nicht mehr gebraucht und kommen in den Papierkorb:	{n} files ({size}) in the model folder are no longer needed and go to the Recycle Bin:
+Andere Dateien im Ordner bleiben unangetastet. Die benutzten Modelle werden nicht gelöscht.	Other files in the folder remain untouched. The models in use are not deleted.
+{n} alte Modelldateien in den Papierkorb gelegt.	{n} old model files moved to the Recycle Bin.
+Löschen fehlgeschlagen: {e}	Deleting failed: {e}
+Datei ist noch vorhanden	File still exists
+konnte nicht in den Papierkorb verschoben werden	could not be moved to the Recycle Bin
+Klassische Messung (Schärfe, Belichtung, Rauschen, Verwacklung) und KI-Bewertung (Qualität, Schärfe, Szene) im Hintergrund neu berechnen – vorgemerkte Fotos kommen zuerst dran. Die bisherigen Werte bleiben bis dahin stehen.	Recompute the classic measurement (sharpness, exposure, noise, camera shake) and the AI rating (quality, sharpness, scene) in the background – queued photos go first. The current values remain until then.
+Klassische Messung (Schärfe, Belichtung, Rauschen, Verwacklung) neu berechnen. Die KI-Bewertung ist in den Einstellungen ausgeschaltet – sie wird vorgemerkt und beim Einschalten zuerst gerechnet.	Recompute the classic measurement (sharpness, exposure, noise, camera shake). The AI rating is turned off in the settings – it is queued and computed first when turned on.
+Neu berechnen: {e}	Recompute: {e}
+{label}: keine Fotos zum Berechnen	{label}: no photos to compute
+ – KI-Bewertung ist ausgeschaltet, nur die klassische Messung läuft	 – AI rating is turned off, only the classic measurement runs
+{label}: {photos} vorgemerkt{more}	{label}: {photos} queued{more}
+ (KI-Bewertung folgt, sobald sie eingeschaltet ist)	 (AI rating follows once it is turned on)
+{label}: Bildqualität von {photos} neu berechnet{more}	{label}: image quality of {photos} recomputed{more}
+Neu berechnen {done} / {total}	Recomputing {done} / {total}
+Bildqualität neu berechnen: {labels}\nKlassisch noch {classic}, KI noch {ai}.	Recompute image quality: {labels}\nClassic remaining {classic}, AI remaining {ai}.
+\nDie KI-Bewertung ist ausgeschaltet (⚙ Einstellungen) – sie bleibt vorgemerkt.	\nThe AI rating is turned off (⚙ Settings) – it stays queued.
+Bildqualität neu berechnen?	Recompute image quality?
+{photos} werden zur Neuberechnung vorgemerkt: klassische Messung und KI-Bewertung. Sie kommen vor allen anderen dran; die bisherigen Werte bleiben bis dahin stehen.	{photos} will be queued for recomputation: classic measurement and AI rating. They go before all others; the current values remain until then.
+Die KI braucht dafür etwa {min} Minuten (im Hintergrund, mit niedriger Priorität).	The AI needs about {min} minutes for this (in the background, at low priority).
+Die KI rechnet im Hintergrund mit niedriger Priorität; das kann bei vielen Fotos eine Weile dauern.	The AI computes in the background at low priority; with many photos this can take a while.
+Die KI-Bewertung ist in den Einstellungen ausgeschaltet: Jetzt läuft nur die klassische Messung, die KI-Werte folgen beim Einschalten.	The AI rating is turned off in the settings: only the classic measurement runs now, the AI values follow when it is turned on.
+Neu berechnen	Recompute
+{n} Foto	{n} photo
+{n} Fotos	{n} photos
+Aus Library entfernen?	Remove from library?
+{n} Aufnahme	{n} shot
+{n} Aufnahmen	{n} shots
+{what} aus diesem Ordner und allen Unterordnern verschwinden aus fotoLib – samt Bewertungen in der Library, Stichwörtern, Gesichtern und Albumeinträgen.	{what} from this folder and all subfolders will disappear from fotoLib – including ratings in the library, keywords, faces and album entries.
+Die Dateien und Sidecars auf der Platte bleiben unverändert.	The files and sidecars on disk remain unchanged.
+Der Library-Ordner wird künftig nicht mehr eingelesen.	The library folder will no longer be scanned.
+Der Ordner wird beim Einlesen des Library-Ordners künftig übersprungen.	The folder will be skipped when the library folder is scanned.
+„{name}“ aus der Library entfernt (Dateien unverändert)	“{name}” removed from the library (files unchanged)
+Ordner umsortieren	Reorganize folder
+Prüfe Aufnahmen und Ziele (Duplikate werden Byte für Byte verglichen) …	Checking shots and destinations (duplicates are compared byte by byte) …
+Sortiere um …	Reorganizing …
+Vorlage	Template
+(neu)	(new)
+● geändert	● changed
+Änderungen in dieser Vorlage speichern	Save changes to this template
+Als neue Vorlage …	As new template …
+Diese Vorlage entfernen	Remove this template
+Name:	Name:
+z. B. Handy-Fotos	e.g. Phone photos
+z. B. D:\\Fotos\\Catalog	e.g. D:\\Photos\\Catalog
+Zielordner wählen	Choose destination folder
+kommt in die Library	is added to the library
+Ordner-Muster	Folder pattern
+Dateiname	File name
++ Endung	+ extension
+Videos nach	Videos to
+leer = wie Fotos	empty = same as photos
+Zielordner für Videos wählen	Choose destination folder for videos
+Aus Namen entfernen	Remove from name
+Reguläre Ausdrücke, je Zeile einer – wirken auf {{name}}	Regular expressions, one per line – applied to {{name}}
+leer = je Ordner aus dem bisherigen Ordnernamen	empty = per folder from the current folder name
+leer = ohne Ereignis	empty = no event
+gilt für alle Fotos dieses Laufs	applies to all photos of this run
+Unterordner einbeziehen	Include subfolders
+Unterordner erhalten	Keep subfolders
+Fotos aus Unterordnern (z. B. „auswahl\\gruppe“) landen im gleichen Unterordner unter ihrem neuen Zielordner – sonst direkt im Zielordner	Photos from subfolders (e.g. “selection\\group”) end up in the same subfolder under their new destination folder – otherwise directly in the destination folder
+Ereignis aus dem Ordnernamen übernehmen	Take event from folder name
+Leere Ordner danach entfernen	Remove empty folders afterwards
+Platzhalter	Placeholders
+Beispiel:	Example:
+Prüfen …	Check …
+Ziele berechnen und Konflikte suchen – noch wird nichts verschoben	Compute destinations and look for conflicts – nothing is moved yet
+Bevorzugte Ordner prüfen: {e}	Checking preferred folders: {e}
+{total} Aufnahmen · {correct} schon richtig · {moves} zu verschieben · {conf} Konflikte, davon {dups} Duplikate (byte-gleich)	{total} shots · {correct} already correct · {moves} to move · {conf} conflicts, of which {dups} duplicates (byte-identical)
+Konflikte ({conf})	Conflicts ({conf})
+Verschieben ({moves})	Move ({moves})
+Alle:	All:
+{tip}\n\nAlle {total} stehen schon so.	{tip}\n\nAll {total} are already set this way.
+{tip}\n\nÄndert {change} von {total}.	{tip}\n\nChanges {change} of {total}.
+Alle stehen schon so	All are already set this way
+Duplikate: vorhandene behalten	Duplicates: keep existing
+Byte-gleiche Aufnahmen: die neue kommt in den Papierkorb, fehlende Formate wandern zur vorhandenen. Das ist schon der Vorschlag.	Byte-identical shots: the new one goes to the Recycle Bin, missing formats move to the existing one. This is already the suggestion.
+Verschiedene: vorhandene behalten	Different: keep existing
+Gleicher Name, aber anderer Inhalt: die neue Aufnahme kommt trotzdem in den Papierkorb. Nur wählen, wenn die vorhandenen sicher die richtigen sind.	Same name but different content: the new shot still goes to the Recycle Bin. Only choose this if the existing ones are definitely the right ones.
+Verschiedene: beide behalten	Different: keep both
+Gleicher Name, anderer Inhalt: die neue bekommt einen Namen mit _1, _2 … (Vorschlag).	Same name, different content: the new one gets a name with _1, _2 … (suggestion).
+Alle überspringen	Skip all
+Die neuen Aufnahmen bleiben, wo sie sind.	The new shots stay where they are.
+Nichts zu verschieben	Nothing to move
+Keine Konflikte – alle Ziele sind frei.	No conflicts – all destinations are free.
+{n} Aufnahmen werden einsortiert{renamed}{skipped} · {trash} Dateien kommen in den Papierkorb	{n} shots will be sorted in{renamed}{skipped} · {trash} files go to the Recycle Bin
+ ({both} unter neuem Namen)	 ({both} under a new name)
+ · {skip} übersprungen	 · {skip} skipped
+Achtung: {permanent} Dateien liegen auf einem Laufwerk ohne Papierkorb und werden endgültig gelöscht!	Caution: {permanent} files are on a drive without a Recycle Bin and will be deleted permanently!
+Umsortieren starten	Start reorganizing
+Zurück	Back
+liegt in: {path}	located in: {path}
+kommt ebenfalls an dieses Ziel, aus: {path}	also goes to this destination, from: {path}
+bevorzugter Ordner: {path}	preferred folder: {path}
+liegt noch in: {src}\nsoll nach: {dest}	still located in: {src}\nshould go to: {dest}
+Wird einsortiert (noch nicht verschoben)	Will be sorted in (not moved yet)
+Wird ebenfalls einsortiert	Will also be sorted in
+★ Schon im bevorzugten Ordner	★ Already in preferred folder
+Schon am Ziel	Already at destination
+= identisch	= identical
+≠ verschieden	≠ different
++ {formats} nur neu	+ {formats} only new
+Im bevorzugten Ordner behalten	Keep in preferred folder
+Im bevorzugten Ordner behalten (+{formats} ergänzen)	Keep in preferred folder (add +{formats})
+Die neue Aufnahme kommt in den Papierkorb, fehlende Formate wandern in den bevorzugten Ordner	The new shot goes to the Recycle Bin, missing formats move to the preferred folder
+Trotzdem einsortieren	Sort in anyway
+Als {name} einsortieren – dann gibt es das Foto zweimal	Sort in as {name} – then the photo exists twice
+Überspringen	Skip
+Die neue Aufnahme bleibt, wo sie ist	The new shot stays where it is
+Vorhandene behalten (+{formats} ergänzen)	Keep existing (add +{formats})
+Vorhandene behalten	Keep existing
+Die neue Aufnahme kommt in den Papierkorb	The new shot goes to the Recycle Bin
+Neue behalten	Keep new
+Ersetzt die vorhandene ({name}) – diese kommt in den Papierkorb	Replaces the existing one ({name}) – it goes to the Recycle Bin
+Beide behalten ({name})	Keep both ({name})
+Fertig	Done
+Fertig – mit Fehlern	Done – with errors
+{moved} Aufnahmen einsortiert{renamed} · {dropped} verworfen · {skipped} übersprungen · {sidecars} Sidecars mitgenommen	{moved} shots sorted in{renamed} · {dropped} discarded · {skipped} skipped · {sidecars} sidecars taken along
+{trashed} Dateien im Papierkorb{deleted}	{trashed} files in Recycle Bin{deleted}
+, {n} endgültig gelöscht	, {n} deleted permanently
+{n} leerer Ordner entfernt	{n} empty folder removed
+{n} leere Ordner entfernt	{n} empty folders removed
+Der Zielordner wird jetzt in der Library eingelesen (Fortschritt links unten).	The destination folder is now being scanned into the library (progress at bottom left).
+Protokoll: {path}	Log: {path}
+Schließen	Close
+Index aller Fotos mit Alben, Personen, Gesichtern und Messwerten. Bewertungen und Stichwörter stehen zusätzlich in den XMP-Dateien. Umziehen geht nur, wenn fotoSync, fotoViewer und weitere fotoLib-Fenster beendet sind; fotoLib startet dafür neu.	Index of all photos with albums, people, faces and measurements. Ratings and keywords are also stored in the XMP files. Moving is only possible when fotoSync, fotoViewer and other fotoLib windows are closed; fotoLib restarts for it.
+Miniaturen, Vorschauen und Gesichtsausschnitte. Lässt sich jederzeit neu erzeugen; ein schnelles Laufwerk (SSD) macht die Galerie flott.	Thumbnails, previews and face crops. Can be regenerated at any time; a fast drive (SSD) keeps the gallery snappy.
+KI-Modelle für Gesichtserkennung und KI-Bewertung (zusammen etwa 410 MB), werden beim ersten Gebrauch geladen.	AI models for face detection and AI rating (about 410 MB together), downloaded on first use.
+Protokolle aller Programme sowie Listen von Umbenennen und Umsortieren. Laufende Programme schreiben bis zu ihrem nächsten Start in den alten Ordner.	Logs of all programs as well as lists from renaming and reorganizing. Running programs keep writing to the old folder until their next start.
+Der Umzug der Datenbank hat nicht geklappt – sie liegt unverändert am alten Ort. {e}	Moving the database did not work – it remains unchanged at the old location. {e}
+Einstellungen	Settings
+Allgemein	General
+Bewertungen, Bedienung, Hintergrundarbeit	Ratings, controls, background work
+Pfade und Speicherorte	Paths and storage locations
+Wo Datenbank, Vorschau-Cache, Modelle und Protokolle liegen	Where the database, preview cache, models and logs are stored
+Backups	Backups
+Backup-Jobs von fotoSync	Backup jobs of fotoSync
+Sprache	Language
+Bewertungen und Sidecars	Ratings and sidecars
+Bewertung zusätzlich in JPGs einbetten	Also embed rating in JPGs
+Für Lightroom (JPG als eigenes Foto), DxO und LightCraft. Verändert die Kamera-JPGs (nur den XMP-Block).	For Lightroom (JPG as a separate photo), DxO and LightCraft. Modifies the camera JPGs (only the XMP block).
+Sidecar auch als <Bild>.RAF.xmp (Greycard)	Sidecar also as <image>.RAF.xmp (Greycard)
+Liegt neben einem RAW ein JPG/HIF, liest Greycard <Bild>.xmp nicht. fotoLib legt dann zusätzlich <Bild>.RAF.xmp mit demselben Inhalt an (liest auch darktable).	If there is a JPG/HIF next to a RAW, Greycard does not read <image>.xmp. fotoLib then also creates <image>.RAF.xmp with the same content (darktable reads it too).
+Ereignis des Ordners als Stichwort	Folder event as keyword
+Fotos in einem Ordner wie „20130828_Hamburg“ bekommen „Hamburg“ als Stichwort (in der XMP-Sidecar) – nach Import, Umsortieren, Ereignis ändern und für den Bestand im Hintergrund. Es wird nur ergänzt, nie entfernt.	Photos in a folder like “20130828_Seaside” get “Seaside” as a keyword (in the XMP sidecar) – after import, reorganizing, changing the event and in the background for existing photos. Keywords are only added, never removed.
+Bedienung	Controls
+Auto-Weiter auch nach Sternen	Auto-advance after stars too
+Aus: Auto-Weiter springt nur nach Pick, Reject und „zu löschen“ weiter – Sterne kannst du in Ruhe ändern.	Off: auto-advance only moves on after Pick, Reject and “to delete” – you can change stars at your leisure.
+Zoom mit Leertaste	Zoom with Space
+Miniaturen	Thumbnails
+Seitenleiste mit Quellen anzeigen	Show sidebar with sources
+Ordner, Importe, Alben links	Folders, imports, albums on the left
+Hintergrundarbeit	Background work
+KI-Bewertung (Qualität, Schärfe)	AI rating (quality, sharpness)
+Bewertet alle Fotos im Hintergrund mit einem KI-Modell (SigLIP): Gesamteindruck und Schärfe, filterbar und Teil des Qualitätswerts. Lädt einmalig 372 MB, rechnet mit niedriger Priorität (Grafikkarte, falls möglich) und pausiert während eines Backups. Aus = keine Rechenlast.	Rates all photos in the background with an AI model (SigLIP): overall impression and sharpness, filterable and part of the quality score. Downloads 372 MB once, computes at low priority (graphics card if possible) and pauses during a backup. Off = no computing load.
+Hilfe	Help
+📖 Hilfe im Browser öffnen	📖 Open help in browser
+Ausführliche Anleitung zu fotoLib, fotoViewer und fotoSync	Detailed guide to fotoLib, fotoViewer and fotoSync
+Tastenkürzel	Keyboard shortcuts
+Übersicht der Tasten (auch mit ? oder F1)	Overview of the keys (also with ? or F1)
+Hier legst du fest, wo fotoSync, fotoLib und fotoViewer ihre Daten ablegen. Alle Programme verwenden dieselben Ordner. Beim Ändern bietet fotoLib an, die vorhandenen Dateien mitzunehmen – geprüft, ohne etwas zu überschreiben.	Here you set where fotoSync, fotoLib and fotoViewer store their data. All programs use the same folders. When changing, fotoLib offers to take the existing files along – verified, without overwriting anything.
+Vorgemerkt: Die Datenbank zieht beim nächsten Start von fotoLib nach {path} um.	Scheduled: the database moves to {path} the next time fotoLib starts.
+eigener Ordner	custom folder
+Standard	Default
+Belegt: {usage}	Used: {usage}
+Gezählt werden nur die Dateien dieses Speicherorts; andere Dateien im selben Ordner nicht. Frei: Platz auf dem Laufwerk.	Only the files of this storage location are counted, not other files in the same folder. Free: space on the drive.
+Belegung wird berechnet …	Calculating usage …
+Festgelegt über die Umgebungsvariable FOTOFACES_MODELS – hier nicht änderbar.	Set by the environment variable FOTOFACES_MODELS – cannot be changed here.
+Ändern …	Change …
+Neuen Ordner wählen; danach fragt fotoLib, ob die Dateien mitkommen	Choose a new folder; fotoLib then asks whether the files come along
+{kind} – neuer Ordner	{kind} – new folder
+Im {fm} zeigen	Show in {fm}
+Auf Standard zurücksetzen	Reset to default
+Belegung neu zählen	Recount usage
+Belegung und freien Platz aller Speicherorte neu ermitteln (wird beim Öffnen des Tabs und nach einem Umzug von selbst gezählt)	Determine usage and free space of all storage locations again (counted automatically when the tab opens and after a move)
+Fest bleiben Einstellungen, Sperr- und Statusdateien in {path} – daran finden sich die Programme gegenseitig.	Settings, lock and status files stay fixed in {path} – that is how the programs find each other.
+Umzug abgebrochen	Move aborted
+fotoSync hat sich nicht beendet (läuft ein Sync oder Backup?). Bitte später erneut versuchen oder fotoSync über das Tray-Symbol beenden.	fotoSync did not quit (is a sync or backup running?). Please try again later or quit fotoSync via the tray icon.
+{kind} verlegen	Move {kind}
+Bisher	Current
+Neu	New
+Prüfe den Ordner …	Checking the folder …
+Vorhandene Dateien: {size} · frei am Ziel: {free}	Existing files: {size} · free at destination: {free}
+Vorhandene Vorschauen mitnehmen (verschieben)	Take existing previews along (move)
+Neu erzeugen – alten Cache löschen (geht schneller, Galerie lädt erst langsamer)	Regenerate – delete old cache (faster, gallery loads slower at first)
+Vorhandene Dateien mitnehmen (verschieben)	Take existing files along (move)
+Die Datenbank am Ziel übernehmen (die bisherige bleibt liegen)	Use the database at the destination (the current one stays where it is)
+Bisherige Datenbank mitnehmen	Take the current database along
+Geht nur, wenn am Ziel keine library.sqlite liegt – sie wird nie überschrieben	Only possible if there is no library.sqlite at the destination – it is never overwritten
+Die Datenbank wird kopiert, geprüft (Prüfsumme und SQLite-Prüfung) und erst dann am alten Ort in den Papierkorb gelegt.	The database is copied, verified (checksum and SQLite check) and only then moved to the Recycle Bin at the old location.
+Bitte zuerst beenden: {programs} (sie haben die Datenbank offen).	Please quit first: {programs} (they have the database open).
+fotoSync läuft: Es wird für den Umzug beendet (sobald kein Sync oder Backup läuft) und danach wieder gestartet.	fotoSync is running: it is quit for the move (as soon as no sync or backup is running) and restarted afterwards.
+fotoLib startet dafür neu.	fotoLib restarts for this.
+Umziehen und fotoLib neu starten	Move and restart fotoLib
+Umziehen	Move
+Umstellen	Switch
+Schon verschobene Dateien bleiben am neuen Ort; der Rest bleibt am alten – nichts geht verloren	Files already moved stay at the new location; the rest stays at the old one – nothing is lost
+Warte, bis sich fotoSync beendet (nach einem laufenden Sync oder Backup) …	Waiting for fotoSync to quit (after a running sync or backup) …
+fotoSync ließ sich nicht anhalten: {e}	fotoSync could not be stopped: {e}
+Einstellung nicht gespeichert: {e}	Setting not saved: {e}
+Neustart nicht möglich: {e}	Restart not possible: {e}
+Umgestellt. Alter Cache gelöscht ({n} Dateien); Vorschauen entstehen neu, sobald sie gebraucht werden.	Switched. Old cache deleted ({n} files); previews are recreated when needed.
+Umgestellt. Die bisherigen Dateien bleiben in {path}.	Switched. The existing files remain in {path}.
+Umgestellt. {n} Dateien ({size}) verschoben.	Switched. {n} files ({size}) moved.
+ Abgebrochen – die übrigen Dateien liegen noch am alten Ort.	 Cancelled – the remaining files are still at the old location.
+ {n} Dateien blieben am alten Ort (siehe unten) – nichts ging verloren.	 {n} files stayed at the old location (see below) – nothing was lost.
+ Laufende Programme schreiben bis zu ihrem nächsten Start in den alten Ordner.	 Running programs keep writing to the old folder until their next start.
+Umgestellt, aber die Dateien wurden nicht verschoben: {e}	Switched, but the files were not moved: {e}
+Videos	Videos
+Sonstige	Other
+{year}: {n} Aufnahmen · {size}	{year}: {n} shots · {size}
+{year}: keine Aufnahmen	{year}: no shots
+Berechnung abgebrochen	Calculation aborted
+Library-Statistik	Library statistics
+Zähle Fotos, Personen und Orte …	Counting photos, people and places …
+Statistik nicht verfügbar: {e}	Statistics not available: {e}
+Umfang	Scope
+Aufnahmen	Shots
+Dateien	Files
+{files} in {folders} Ordnern	{files} in {folders} folders
+Speicherplatz	Disk space
+Zeitraum	Time span
+{from} bis {to}	{from} to {to}
+keine Aufnahmen mit Datum	no shots with a date
+{n} Aufnahmen ohne Aufnahmedatum	{n} shots without capture date
+Personen	People
+{persons} Personen auf {shots} Aufnahmen	{persons} people in {shots} shots
+Kameras	Cameras
+Orte	Places
+Ereignisnamen der Ordner	Event names of folders
+Aus Ordnernamen mit Datum vorn, z. B. 20130828_Hamburg → Hamburg. Gleich benannte Ereignisse werden zusammengezählt. GPS-Positionen stehen nicht im Index.	From folder names starting with a date, e.g. 20130828_Seaside → Seaside. Events with the same name are counted together. GPS positions are not in the index.
+Keine Ordner mit Ereignisnamen	No folders with event names
+Bewertungen	Ratings

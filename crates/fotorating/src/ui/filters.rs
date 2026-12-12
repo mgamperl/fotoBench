@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Key, Margin, RichText};
 use fotocore::filter::{self, Cond, Field, Kind};
 use fotocore::theme::{font, radius, space};
+use fotocore::{i18n, tr};
 
 use super::App;
 use crate::style as st;
@@ -116,7 +117,7 @@ fn cond_chip(ui: &mut egui::Ui, text: &str, tip: &str) -> (bool, bool) {
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = space::XS;
             edit = ui.add(egui::Button::new(RichText::new(text).color(st::TEXT)).frame(false)).on_hover_text(tip).clicked();
-            remove = ui.add(egui::Button::new(RichText::new("×").color(st::MUTED)).frame(false)).on_hover_text("Bedingung entfernen").clicked();
+            remove = ui.add(egui::Button::new(RichText::new("×").color(st::MUTED)).frame(false)).on_hover_text(tr!("Bedingung entfernen")).clicked();
         });
     (edit, remove)
 }
@@ -129,7 +130,7 @@ impl App {
         let (mut edit, mut remove) = (None, None);
         for (i, c) in self.query.conds.iter().enumerate() {
             let Some(f) = c.field() else { continue };
-            let (e, r) = cond_chip(ui, &c.describe(), &format!("{} – klicken zum Ändern", f.help));
+            let (e, r) = cond_chip(ui, &c.describe(), &tr!("{help} – klicken zum Ändern", help = f.help_text()));
             if e {
                 edit = Some((f, i));
             }
@@ -145,7 +146,7 @@ impl App {
             self.field_edit = Some(FieldEdit::new(self, f, Some(i)));
         }
         let mut open = None;
-        let menu = ui.menu_button("+ Bilddaten", |ui| {
+        let menu = ui.menu_button(tr!("+ Bilddaten"), |ui| {
             ui.set_min_width(220.0);
             let fields = filter::fields();
             let mut groups: Vec<&str> = Vec::new();
@@ -158,9 +159,9 @@ impl App {
                 if gi > 0 {
                     ui.separator();
                 }
-                ui.label(RichText::new(g.to_uppercase()).font(st::semibold(font::CAPTION)).color(st::MUTED));
+                ui.label(RichText::new(filter::group_title(g).to_uppercase()).font(st::semibold(font::CAPTION)).color(st::MUTED));
                 for f in fields.iter().filter(|f| f.group == *g) {
-                    if ui.button(f.label).on_hover_text(f.help).clicked() {
+                    if ui.button(f.title()).on_hover_text(f.help_text()).clicked() {
                         open = Some(*f);
                         ui.close();
                     }
@@ -168,7 +169,7 @@ impl App {
             }
         })
         .response
-        .on_hover_text("Nach Aufnahmedaten (Blende, Belichtungszeit, ISO, Brennweite, Objektiv, Blitz …), Bildqualität, Motiv (Porträt, Personen) und KI-Szene (Landschaft, Tier, Essen …) filtern");
+        .on_hover_text(tr!("Nach Aufnahmedaten (Blende, Belichtungszeit, ISO, Brennweite, Objektiv, Blitz …), Bildqualität, Motiv (Porträt, Personen) und KI-Szene (Landschaft, Tier, Essen …) filtern"));
         if self.picker_open.as_deref() == Some(MENU_SHOT) {
             // Screenshot-Hook: Menü wie nach einem Klick öffnen
             self.picker_open = None;
@@ -258,44 +259,44 @@ impl App {
         let (mut apply, mut cancel, mut remove) = (false, false, false);
         let f = d.field;
         fotocore::ui_kit::dialog(ctx, "filter-field", 460.0, false, |ui| {
-            ui.label(RichText::new(format!("Filter: {}", f.label)).font(st::semibold(font::HEADING)));
-            ui.label(RichText::new(f.help).color(st::MUTED));
+            ui.label(RichText::new(tr!("Filter: {f}", f = f.title())).font(st::semibold(font::HEADING)));
+            ui.label(RichText::new(f.help_text()).color(st::MUTED));
             ui.add_space(space::M);
             match f.kind {
                 Kind::Range { log, .. } => range_editor(ui, &mut d, log),
                 Kind::Choice => choice_editor(ui, &mut d),
                 Kind::Bool { yes, no } => {
                     ui.horizontal(|ui| {
-                        ui.radio_value(&mut d.is, true, yes);
-                        ui.radio_value(&mut d.is, false, no);
+                        ui.radio_value(&mut d.is, true, i18n::t(yes));
+                        ui.radio_value(&mut d.is, false, i18n::t(no));
                     });
                 }
             }
             ui.add_space(space::M);
             let shown = match (&cond, &d.count) {
-                (None, _) => RichText::new("Noch keine Bedingung gewählt").color(st::FAINT),
-                (Some(c), Some((old, Some(n)))) if old == c => RichText::new(format!("{n} Aufnahmen passen (in der ganzen Bibliothek, mit den übrigen Filtern)")).color(st::MUTED),
-                (Some(_), Some((_, Some(n)))) => RichText::new(format!("{n} Aufnahmen passen … wird neu gezählt")).color(st::FAINT),
-                (Some(_), _) if d.counting.is_some() || d.count.is_none() => RichText::new("Wird gezählt …").color(st::FAINT),
+                (None, _) => RichText::new(tr!("Noch keine Bedingung gewählt")).color(st::FAINT),
+                (Some(c), Some((old, Some(n)))) if old == c => RichText::new(tr!("{n} Aufnahmen passen (in der ganzen Bibliothek, mit den übrigen Filtern)", n = fotocore::count_text(*n as u64))).color(st::MUTED),
+                (Some(_), Some((_, Some(n)))) => RichText::new(tr!("{n} Aufnahmen passen … wird neu gezählt", n = fotocore::count_text(*n as u64))).color(st::FAINT),
+                (Some(_), _) if d.counting.is_some() || d.count.is_none() => RichText::new(tr!("Wird gezählt …")).color(st::FAINT),
                 _ => RichText::new("").color(st::MUTED),
             };
             ui.label(shown);
             if d.exif_pending {
                 ui.label(
-                    RichText::new("Aufnahmedaten werden im Hintergrund noch für ältere Fotos ausgelesen – die Trefferzahl wächst noch.")
+                    RichText::new(tr!("Aufnahmedaten werden im Hintergrund noch für ältere Fotos ausgelesen – die Trefferzahl wächst noch."))
                         .font(st::body(font::SMALL))
                         .color(st::FAINT),
                 );
             }
             ui.add_space(space::M);
             ui.horizontal(|ui| {
-                if ui.add_enabled(cond.is_some(), egui::Button::new(RichText::new("Übernehmen").strong())).clicked() || ui.input(|i| i.key_pressed(Key::Enter)) && cond.is_some() {
+                if ui.add_enabled(cond.is_some(), egui::Button::new(RichText::new(tr!("Übernehmen")).strong())).clicked() || ui.input(|i| i.key_pressed(Key::Enter)) && cond.is_some() {
                     apply = true;
                 }
-                if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     cancel = true;
                 }
-                if d.index.is_some() && ui.button("Bedingung entfernen").clicked() {
+                if d.index.is_some() && ui.button(tr!("Bedingung entfernen")).clicked() {
                     remove = true;
                 }
             });
@@ -480,10 +481,10 @@ impl App {
 fn range_editor(ui: &mut egui::Ui, d: &mut FieldEdit, log: bool) {
     let f = d.field;
     let Some((lo, hi)) = d.bounds else {
-        ui.label(RichText::new("Für dieses Feld liegen noch keine Werte vor.").color(st::FAINT));
+        ui.label(RichText::new(tr!("Für dieses Feld liegen noch keine Werte vor.")).color(st::FAINT));
         return;
     };
-    ui.label(RichText::new(format!("Vorhanden: {} – {}", f.format(lo), f.format(hi))).color(st::MUTED));
+    ui.label(RichText::new(tr!("Vorhanden: {lo} – {hi}", lo = f.format(lo), hi = f.format(hi))).color(st::MUTED));
     ui.add_space(space::S);
     // logarithmisch nur bei positiven Grenzen sinnvoll
     let log = log && lo > 0.0;
@@ -492,11 +493,11 @@ fn range_editor(ui: &mut egui::Ui, d: &mut FieldEdit, log: bool) {
     egui::Grid::new("filter-range").num_columns(3).spacing([space::S, space::S]).show(ui, |ui| {
         for side in 0..2 {
             let (on, v, text, label) = if side == 0 {
-                (&mut d.use_min, &mut d.min, &mut d.min_text, "ab")
+                (&mut d.use_min, &mut d.min, &mut d.min_text, tr!("ab"))
             } else {
-                (&mut d.use_max, &mut d.max, &mut d.max_text, "bis")
+                (&mut d.use_max, &mut d.max, &mut d.max_text, tr!("bis"))
             };
-            ui.checkbox(on, label).on_hover_text(if side == 0 { "Untergrenze verwenden" } else { "Obergrenze verwenden" });
+            ui.checkbox(on, label).on_hover_text(if side == 0 { tr!("Untergrenze verwenden") } else { tr!("Obergrenze verwenden") });
             let slider = egui::Slider::new(v, lo..=hi)
                 .logarithmic(log)
                 .show_value(false)
@@ -543,20 +544,23 @@ fn snap(f: &Field, v: f64) -> f64 {
 /// Liste der vorhandenen Werte zum Ankreuzen (eine davon muss passen), mit Suchfeld.
 fn choice_editor(ui: &mut egui::Ui, d: &mut FieldEdit) {
     if d.choices.is_empty() {
-        ui.label(RichText::new("Für dieses Feld liegen noch keine Werte vor.").color(st::FAINT));
+        ui.label(RichText::new(tr!("Für dieses Feld liegen noch keine Werte vor.")).color(st::FAINT));
         return;
     }
-    ui.add(fotocore::ui_kit::text_field(&mut d.search).hint_text("🔍 Werte durchsuchen …").desired_width(f32::INFINITY));
+    ui.add(fotocore::ui_kit::text_field(&mut d.search).hint_text(tr!("🔍 Werte durchsuchen …")).desired_width(f32::INFINITY));
     ui.add_space(space::XS);
     let typed = d.search.trim().to_lowercase();
     // Mindesthöhe für die Treffer (bis 300): sonst übernimmt das Fenster die Höhe des zuvor
     // offenen, kleineren Dialogs und schneidet die letzten Werte ab
-    let rows = d.choices.iter().filter(|(v, _)| typed.is_empty() || v.to_lowercase().contains(&typed)).count();
+    // Gesucht wird im gespeicherten (deutschen) und im angezeigten Wert
+    let hit = |v: &str| typed.is_empty() || v.to_lowercase().contains(&typed) || filter::choice_text(v).to_lowercase().contains(&typed);
+    let rows = d.choices.iter().filter(|(v, _)| hit(v)).count();
     let row_h = ui.spacing().interact_size.y + ui.spacing().item_spacing.y;
     egui::ScrollArea::vertical().max_height(300.0).min_scrolled_height((rows as f32 * row_h).min(300.0)).auto_shrink([false, true]).show(ui, |ui| {
-        for (v, n) in d.choices.iter().filter(|(v, _)| typed.is_empty() || v.to_lowercase().contains(&typed)) {
+        for (v, n) in d.choices.iter().filter(|(v, _)| hit(v)) {
             let mut on = d.selected.iter().any(|s| s.eq_ignore_ascii_case(v));
-            if ui.checkbox(&mut on, format!("{v}   ({n})")).changed() {
+            // Angezeigt übersetzt, gespeichert bleibt der deutsche Wert
+            if ui.checkbox(&mut on, format!("{}   ({n})", filter::choice_text(v))).changed() {
                 if on {
                     d.selected.push(v.clone());
                 } else {
@@ -565,5 +569,5 @@ fn choice_editor(ui: &mut egui::Ui, d: &mut FieldEdit) {
             }
         }
     });
-    ui.label(RichText::new("Mehrere angekreuzt: eines davon muss passen.").font(st::body(font::SMALL)).color(st::FAINT));
+    ui.label(RichText::new(tr!("Mehrere angekreuzt: eines davon muss passen.")).font(st::body(font::SMALL)).color(st::FAINT));
 }

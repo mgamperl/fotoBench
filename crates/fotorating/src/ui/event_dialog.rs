@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use eframe::egui::{self, Key, RichText};
 use fotocore::theme::{font, space};
+use fotocore::tr;
 
 use crate::db::Source;
 use crate::event;
@@ -45,11 +46,11 @@ impl App {
         let Some(d) = &mut self.event_dialog else { return };
         let mut action = 0; // 1 = umbenennen, 2 = abbrechen
         fotocore::ui_kit::dialog(ctx, "event-dialog", 460.0, false, |ui| {
-            ui.label(RichText::new(if d.original.is_empty() { "Ereignis hinzufügen" } else { "Ereignis ändern" }).font(st::semibold(font::TITLE)));
+            ui.label(RichText::new(if d.original.is_empty() { tr!("Ereignis hinzufügen") } else { tr!("Ereignis ändern") }).font(st::semibold(font::TITLE)));
             ui.add_space(space::XS);
             ui.label(RichText::new(d.folder.display().to_string()).color(st::MUTED));
             ui.add_space(space::M);
-            let r = ui.add(fotocore::ui_kit::text_field(&mut d.event).hint_text("z. B. Weihnachtsmarkt").desired_width(f32::INFINITY));
+            let r = ui.add(fotocore::ui_kit::text_field(&mut d.event).hint_text(tr!("z. B. Weihnachtsmarkt")).desired_width(f32::INFINITY));
             if d.focus {
                 r.request_focus();
                 d.focus = false;
@@ -73,11 +74,11 @@ impl App {
             ui.add_space(space::M);
             let new = event::new_name(&d.base, &d.event);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Neuer Name:").color(st::MUTED));
+                ui.label(RichText::new(tr!("Neuer Name:")).color(st::MUTED));
                 ui.label(RichText::new(&new).strong());
             });
             if let Some(v) = &d.video {
-                ui.checkbox(&mut d.with_video, format!("Video-Ordner auch umbenennen ({})", v.display()));
+                ui.checkbox(&mut d.with_video, tr!("Video-Ordner auch umbenennen ({path})", path = v.display()));
             }
             if let Some(e) = &d.error {
                 ui.add_space(space::XS);
@@ -86,10 +87,10 @@ impl App {
             ui.add_space(space::M);
             ui.horizontal(|ui| {
                 let unchanged = d.folder.file_name().is_some_and(|n| n.to_string_lossy() == new);
-                if ui.add_enabled(!unchanged, egui::Button::new(RichText::new("Umbenennen").strong())).clicked() {
+                if ui.add_enabled(!unchanged, egui::Button::new(RichText::new(tr!("Umbenennen")).strong())).clicked() {
                     action = 1;
                 }
-                if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     action = 2;
                 }
             });
@@ -124,15 +125,15 @@ impl App {
         };
         self.event_dialog = None;
         self.after_folder_rename(&old, &new);
-        let mut msg = format!("Ordner umbenannt: {}", new.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+        let mut msg = tr!("Ordner umbenannt: {name}", name = new.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
         if let Some(v) = video {
             match event::rename_folder(Some(&self.lib), &v, &name) {
                 Ok(nv) => {
                     self.after_folder_rename(&v, &nv);
-                    msg.push_str(" (Video-Ordner ebenso)");
+                    msg.push_str(tr!(" (Video-Ordner ebenso)"));
                 }
                 Err(e) => {
-                    self.set_status(format!("{msg} – Video-Ordner nicht: {e:#}"), true);
+                    self.set_status(tr!("{msg} – Video-Ordner nicht: {e}", msg, e = format!("{e:#}")), true);
                     return;
                 }
             }

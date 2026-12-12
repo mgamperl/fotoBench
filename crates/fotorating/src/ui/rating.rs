@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, RichText};
 use fotocore::theme::font;
+use fotocore::{i18n, tr, trn};
 use fotocore::xmp::{Labels, Pick};
 
 use crate::style as st;
@@ -72,33 +73,33 @@ impl App {
         let n = targets.len();
         let labels: Vec<Labels> = targets.iter().map(|&i| self.groups[i].labels).collect();
         let all = |f: &dyn Fn(&Labels) -> bool| labels.iter().all(f);
-        let title = if n > 1 { format!("{n} Fotos") } else { self.groups[first].stem.clone() };
+        let title = if n > 1 { trn!(n, "{n} Foto", "{n} Fotos") } else { self.groups[first].stem.clone() };
         ui.label(RichText::new(title).font(st::semibold(font::CAPTION + 0.5)).color(st::MUTED));
         ui.separator();
         let item = |ui: &mut egui::Ui, text: String, key: &str, on: bool| {
             ui.add(egui::Button::new(text).shortcut_text(key).selected(on)).clicked()
         };
         for r in (0..=5u8).rev() {
-            let text = if r == 0 { "Keine Sterne".to_string() } else { st::stars(r) };
+            let text = if r == 0 { tr!("Keine Sterne").to_string() } else { st::stars(r) };
             if item(ui, text, &r.to_string(), all(&|l| l.rating == r)) {
                 self.set_rating(r);
                 ui.close();
             }
         }
         ui.separator();
-        if item(ui, "✔ Pick (ausgewählt)".into(), "P", all(&|l| l.pick == Pick::Accepted)) {
+        if item(ui, tr!("✔ Pick (ausgewählt)").into(), "P", all(&|l| l.pick == Pick::Accepted)) {
             self.toggle_pick(Pick::Accepted);
             ui.close();
         }
-        if item(ui, "✖ Reject (abgelehnt)".into(), "X", all(&|l| l.pick == Pick::Rejected)) {
+        if item(ui, tr!("✖ Reject (abgelehnt)").into(), "X", all(&|l| l.pick == Pick::Rejected)) {
             self.toggle_pick(Pick::Rejected);
             ui.close();
         }
-        if item(ui, "Markierung entfernen".into(), "U", false) {
+        if item(ui, tr!("Markierung entfernen").into(), "U", false) {
             self.apply(false, |_| Box::new(|l: &mut Labels| l.pick = Pick::None));
             ui.close();
         }
-        if item(ui, "🗑 Zum Löschen vormerken".into(), "D", all(&|l| l.to_delete)) {
+        if item(ui, tr!("🗑 Zum Löschen vormerken").into(), "D", all(&|l| l.to_delete)) {
             self.toggle_delete();
             ui.close();
         }
@@ -106,28 +107,32 @@ impl App {
         self.marks_menu(ui, &targets);
         let (marked, in_sel) = self.marked_for_purge();
         if !marked.is_empty() {
-            let text = format!("Vorgemerkte jetzt löschen ({}{}) …", marked.len(), if in_sel { " in der Auswahl" } else { "" });
-            if ui.button(RichText::new(text).color(st::REJECT)).on_hover_text("In den Papierkorb verschieben – mit Rückfrage").clicked() {
+            let text = if in_sel {
+                tr!("Vorgemerkte jetzt löschen ({n} in der Auswahl) …", n = marked.len())
+            } else {
+                tr!("Vorgemerkte jetzt löschen ({n}) …", n = marked.len())
+            };
+            if ui.button(RichText::new(text).color(st::REJECT)).on_hover_text(tr!("In den Papierkorb verschieben – mit Rückfrage")).clicked() {
                 self.ask_purge();
                 ui.close();
             }
         }
         ui.separator();
         if self.mode == Mode::Compare {
-            if item(ui, "Vergleich beenden".into(), "C", false) {
+            if item(ui, tr!("Vergleich beenden").into(), "C", false) {
                 self.leave_compare();
                 ui.close();
             }
-        } else if item(ui, if n > 1 { format!("{n} Fotos vergleichen") } else { "Vergleichen".into() }, "C", false) {
+        } else if item(ui, if n > 1 { tr!("{n} Fotos vergleichen", n) } else { tr!("Vergleichen").into() }, "C", false) {
             self.enter_compare();
             ui.close();
         }
         if self.mode == Mode::Grid {
-            if item(ui, "In der Lupe ansehen".into(), "Enter", false) {
+            if item(ui, tr!("In der Lupe ansehen").into(), "Enter", false) {
                 self.mode = Mode::Loupe;
                 ui.close();
             }
-        } else if item(ui, "Zur Rasteransicht".into(), "G", false) {
+        } else if item(ui, tr!("Zur Rasteransicht").into(), "G", false) {
             if self.mode == Mode::Compare {
                 self.leave_compare();
             }
@@ -135,7 +140,7 @@ impl App {
             ui.close();
         }
         if let Some((std_label, alt_label)) = self.groups[first].switch_labels() {
-            let t = format!("{} anzeigen", if self.raw_mode { std_label } else { alt_label });
+            let t = tr!("{what} anzeigen", what = i18n::t(if self.raw_mode { std_label } else { alt_label }));
             if item(ui, t.into(), "R", false) {
                 self.raw_mode = !self.raw_mode;
                 ui.close();
@@ -143,16 +148,16 @@ impl App {
         }
         ui.separator();
         self.album_menu(ui, &targets);
-        let text = if n > 1 { format!("Bildqualität von {n} Fotos neu berechnen") } else { "Bildqualität neu berechnen".into() };
+        let text = if n > 1 { tr!("Bildqualität von {n} Fotos neu berechnen", n) } else { tr!("Bildqualität neu berechnen").into() };
         self.recompute_button(ui, &text, |app| {
             let items = targets.iter().filter_map(|&i| app.groups.get(i)).map(|g| (g.folder.to_string_lossy().to_string(), g.stem.clone())).collect();
-            let label = if n > 1 { format!("{n} ausgewählte Fotos") } else { app.groups[first].stem.clone() };
+            let label = if n > 1 { tr!("{n} ausgewählte Fotos", n) } else { app.groups[first].stem.clone() };
             (fotocore::quality_redo::Scope::Groups(items), label)
         });
         ui.separator();
         let path = self.display_path(first);
         if let Some(p) = &path {
-            if ui.button(format!("Im {} zeigen", fotocore::os::FILE_MANAGER)).clicked() {
+            if ui.button(tr!("Im {fm} zeigen", fm = fotocore::os::FILE_MANAGER)).clicked() {
                 if let Err(e) = fotocore::os::reveal(p) {
                     log::warn!("{e:#}");
                 }
@@ -160,15 +165,15 @@ impl App {
             }
             let viewer = fotocore::os::sibling_exe("fotoviewer").filter(|v| v.is_file());
             if let Some(v) = viewer {
-                if ui.button("In fotoViewer öffnen").clicked() {
+                if ui.button(tr!("In fotoViewer öffnen")).clicked() {
                     let _ = std::process::Command::new(v).arg(p).spawn();
                     ui.close();
                 }
             }
-            if ui.button(if n > 1 { "Pfade kopieren" } else { "Pfad kopieren" }).clicked() {
+            if ui.button(if n > 1 { tr!("Pfade kopieren") } else { tr!("Pfad kopieren") }).clicked() {
                 let text = targets.iter().filter_map(|&i| self.display_path(i)).map(|p| p.display().to_string()).collect::<Vec<_>>().join("\r\n");
                 ui.ctx().copy_text(text);
-                self.set_status(if n > 1 { format!("{n} Pfade kopiert") } else { "Pfad kopiert".into() }, false);
+                self.set_status(if n > 1 { tr!("{n} Pfade kopiert", n) } else { tr!("Pfad kopiert").into() }, false);
                 ui.close();
             }
         }

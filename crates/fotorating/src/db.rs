@@ -196,12 +196,12 @@ pub fn source_title(lib: &Library, src: &Source) -> String {
             .trim()
             .to_string(),
         Source::Folder(p) => p.display().to_string(),
-        Source::All => "Alle Fotos".into(),
+        Source::All => fotocore::tr!("Alle Fotos").into(),
         Source::Album(id) => match album::get(&lib.conn, *id) {
             Ok(Some(a)) => format!("Album {}", a.name),
             _ => format!("Album {id}"),
         },
-        Source::Person(id) => format!("Person: {}", fotocore::faces::person_name(lib, *id).ok().flatten().unwrap_or_else(|| id.to_string())),
+        Source::Person(id) => fotocore::tr!("Person: {name}", name = fotocore::faces::person_name(lib, *id).ok().flatten().unwrap_or_else(|| id.to_string())),
     }
 }
 

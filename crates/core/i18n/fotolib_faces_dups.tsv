@@ -1,0 +1,266 @@
+# Übersetzungen Deutsch → Englisch: deutsch<TAB>englisch (\n, \t, \\ maskiert). Siehe fotocore::i18n.
+# Bereich: fotoLib – Duplikate (ui/dups.rs) und Personen/Gesichter (faces/)
++ Neue Person „{name}“	+ New person “{name}”
++ {n} weitere	+ {n} more
+, {n} unverändert übersprungen	, {n} unchanged skipped
+Abschnitte nach dem bevorzugten Ordner der behaltenen Aufnahme	Sections by the preferred folder of the kept shot
+Aktualisieren	Refresh
+Aktueller Ordner: {name}	Current folder: {name}
+Alben: {albums}	Albums: {albums}
+Alle Abschnitte zuklappen – eingeklappte zählen nicht zu den angezeigten Vorschlägen	Collapse all sections – collapsed ones don't count as displayed suggestions
+Alle Fotos in fotoLib zeigen	Show all photos in fotoLib
+Alle Personen	All people
+Alle Vorschläge ab {pct} % Ähnlichkeit übernehmen.	Accept all suggestions from {pct} % similarity.
+Alle Vorschläge übernehmen ({count}) …	Apply all suggestions ({count}) …
+Alle ablehnen	Reject all
+Alle ausklappen	Expand all
+Alle einklappen	Collapse all
+Alle löschbaren Kopien der angezeigten Gruppen in den Papierkorb – vorher wird gefragt	Move all deletable copies of the displayed groups to the Recycle Bin – asks first
+Alle löschbaren Kopien dieses Abschnitts in den Papierkorb – vorher wird gefragt	Move all deletable copies of this section to the Recycle Bin – asks first
+Alle zeigen	Show all
+Alle übernehmen	Accept all
+Alle übernehmen ({count}) …	Apply all ({count}) …
+Als Personenbild verwenden	Use as person picture
+Andere Person …	Other person …
+Angezeigte Vorschläge übernehmen ({count}) …	Apply displayed suggestions ({count}) …
+Aufnahmen in diesen Ordnern werden bevorzugt behalten. Markieren über „★ Ordner“ an einer Aufnahme.	Shots in these folders are kept first. Mark them via “★ Folder” on a shot.
+Ausblenden	Hide
+Ausgeblendete Personen bekommen keine Vorschläge und stehen nicht in der Liste	Hidden people get no suggestions and are not in the list
+Ausgeblendete zeigen	Show hidden
+Auswahl	Selection
+Auswahl aufheben	Clear selection
+Behalten	Keep
+Behaltene Aufnahmen liegen in diesem bevorzugten Ordner	Kept shots are in this preferred folder
+Bei Duplikaten wird die Aufnahme in einem dieser Ordner (oder darunter) behalten. Weiter oben = wichtiger. Fehlt ihr ein Format (z. B. RAW), wandert es vor dem Löschen aus der Kopie dorthin – es geht nie eine Datei verloren.	For duplicates, the shot in one of these folders (or below) is kept. Higher up = more important. If it lacks a format (e.g. RAW), that format moves there from the copy before deleting – no file is ever lost.
+Beim ersten „Gesichter suchen“ werden die Erkennungsmodelle geladen (YuNet + SFace, ca. 39 MB).	The first “Find faces” downloads the detection models (YuNet + SFace, about 39 MB).
+Bekommt bessere Fassung	Gets better version
+Bessere Fassung hierher	Bring better version here
+Bessere Fassung in ★-Ordner ({size} frei)	Better version to ★ folder ({size} freed)
+Bessere Fassung übernehmen?	Take over better version?
+Bessere Fassungen kommen in die bevorzugten Ordner	Better versions move to the preferred folders
+Bessere Fassungen übernehmen?	Take over better versions?
+Bevorzugt behalten, was liegt in …	Keep first what is in …
+Bevorzugte Ordner	Preferred folders
+Bevorzugte Ordner speichern fehlgeschlagen: {e}	Saving preferred folders failed: {e}
+Bevorzugter Ordner	Preferred folder
+Bild automatisch	Automatic picture
+Bleibt – weitere Dateien	Stays – other files
+Danach „Vorschläge aktualisieren“: ähnliche Gesichter werden den Personen vorgeschlagen.	Then “Update suggestions”: similar faces are suggested for the people.
+Die Personen bleiben erhalten und stehen dann unter „Ohne Ordner“	The people are kept and then appear under “No folder”
+Die behaltene Aufnahme liegt in keinem bevorzugten Ordner	The kept shot is in no preferred folder
+Die bessere Fassung kommt in den bevorzugten Ordner und behält dort Namen und XMP; die schlechtere Datei und der Rest der anderen Kopie kommen in den Papierkorb (mit Rückfrage)	The better version moves to the preferred folder and keeps the name and XMP there; the worse file and the rest of the other copy go to the Recycle Bin (asks first)
+Die vorgeschlagene Person wird für diese Gesichter nicht mehr vorgeschlagen (X)	The suggested person is no longer suggested for these faces (X)
+Diese Gruppe künftig nicht mehr anzeigen	Don't show this group again
+Diese Person wird für das Gesicht nicht mehr vorgeschlagen	This person is no longer suggested for the face
+Diese behalten	Keep this one
+Doppelte Kopien aus {n} Gruppen – je Gruppe bleibt die vorgeschlagene Aufnahme und übernimmt Bewertung und Alben	Duplicate copies from {n} groups – in each group the suggested shot stays and takes over rating and albums
+Duplikate in Ordner	Duplicates in folder
+Duplikate löschen?	Delete duplicates?
+Duplikate mit denselben Ordnern stehen zusammen und lassen sich gesamt übernehmen	Duplicates with the same folders are grouped and can be applied together
+Duplikate suchen	Find duplicates
+Duplikate von {shot} – die behaltene Aufnahme bleibt und übernimmt Bewertung und Alben	Duplicates of {shot} – the kept shot stays and takes over rating and albums
+Entfernen	Remove
+Erkanntes Gesicht	Detected face
+Ersetzt hier {formats} durch die bessere Fassung aus {source} ({source_info} statt {own_info}).\nDie bessere Datei bekommt den Namen von hier; Ordner, XMP, Personen und Stichwörter von hier bleiben, Bewertung und Alben der anderen Kopie werden übernommen.\nDie schlechtere Datei und der Rest der anderen Kopie kommen in den Papierkorb (mit Rückfrage).	Replaces {formats} here with the better version from {source} ({source_info} instead of {own_info}).\nThe better file gets the name from here; folder, XMP, people and keywords from here stay, rating and albums of the other copy are taken over.\nThe worse file and the rest of the other copy go to the Recycle Bin (asks first).
+Es läuft bereits eine Gesichtersuche	A face search is already running
+Foto zeigen	Show photo
+Ganze Library	Whole library
+Gemessen an deinen bestätigten Gesichtern: {prec} % (etwa 1 Fehler auf {one_in}) richtig; erkennt {cover} % der bekannten Gesichter.	Measured on your confirmed faces: {prec} % correct (about 1 error in {one_in}); recognizes {cover} % of known faces.
+Gesicht ignorieren	Ignore face
+Gesichter markieren (Klick, Strg+Klick, Umschalt+Klick), dann hier eine Person wählen oder eine neue anlegen.	Select faces (click, Ctrl+click, Shift+click), then choose a person here or create a new one.
+Gesichter suchen	Find faces
+Gesichter werden sortiert …	Sorting faces …
+Gesichtersuche abgebrochen	Face search canceled
+Gesichtersuche fehlgeschlagen: {e}	Face search failed: {e}
+Gesichtersuche fertig: {done} Aufnahmen untersucht, {faces} Gesichter gefunden, {imported} Namen aus Sidecars	Face search done: {done} shots examined, {faces} faces found, {imported} names from sidecars
+Gleich heißt byte-gleich oder – mit „≈“ markiert – gleiches Bild in einer anderen Datei. Vorgeschlagen wird je Gruppe die Aufnahme mit der höchsten Auflösung, im Ordner mit Ereignis, in einem bevorzugten Ordner, mit allen Formaten, im Originalordner und mit Namensschema; gelöscht werden nur Kopien, deren Dateien in der behaltenen liegen – fehlende Formate wandern vorher dorthin. Bewertung und Alben werden übernommen, Personen und Stichwörter der gelöschten Kopien nicht.	Identical means byte-identical or – marked “≈” – the same image in a different file. For each group, the suggestion is the shot with the highest resolution, in a folder with an event, in a preferred folder, with all formats, in the original folder and with the naming scheme; only copies whose files are in the kept shot are deleted – missing formats move there first. Rating and albums are taken over, people and keywords of the deleted copies are not.
+Gruppieren:	Group:
+Ignorieren	Ignore
+Ignorieren fehlgeschlagen: {e}	Ignoring failed: {e}
+In Ordner verschieben	Move to folder
+In {n} Gruppe kommt die bessere Fassung in den bevorzugten Ordner und behält dort Namen, XMP, Personen und Stichwörter; die schlechtere Datei und der Rest der anderen Kopie kommen weg, Bewertung und Alben werden übernommen	In {n} group the better version moves to the preferred folder and keeps the name, XMP, people and keywords there; the worse file and the rest of the other copy are removed, rating and albums are taken over
+In {n} Gruppen kommt die bessere Fassung in den bevorzugten Ordner und behält dort Namen, XMP, Personen und Stichwörter; die schlechtere Datei und der Rest der anderen Kopie kommen weg, Bewertung und Alben werden übernommen	In {n} groups the better version moves to the preferred folder and keeps the name, XMP, people and keywords there; the worse file and the rest of the other copy are removed, rating and albums are taken over
+Ist das {name}?	Is this {name}?
+Ja, löschen	Yes, delete
+Jedes Gesicht wird der vorgeschlagenen Person zugeordnet (A)	Each face is assigned to the suggested person (A)
+Kein Personenbezug, kommt in keinen Vorschlägen mehr vor (I)	Not a person of interest, no longer appears in suggestions (I)
+Kein Personenbezug, kommt in keinen Vorschlägen mehr vor (z. B. Fremde, Fehlerkennungen)	Not a person of interest, no longer appears in suggestions (e.g. strangers, false detections)
+Keine Duplikate in diesem Ordner	No duplicates in this folder
+Keine Person ausgewählt	No person selected
+Keine doppelten Fotos gefunden	No duplicate photos found
+Keine offenen Vorschläge	No open suggestions
+Keine unbekannten Gesichter	No unknown faces
+Klick = auswählen · Strg/Umschalt+Klick = mehrere · Rechtsklick = Person zuordnen · Doppelklick = Foto im Einzelbild zeigen	Click = select · Ctrl/Shift+click = multiple · Right-click = assign person · Double-click = show photo in single view
+Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick Bereich · Strg+A alle · Esc keine · A/Enter übernehmen · X/Entf ablehnen · I ignorieren · O Foto zeigen · Rechtsklick: andere Person	Click selects · Ctrl+click adds · Shift+click range · Ctrl+A all · Esc none · A/Enter accept · X/Del reject · I ignore · O show photo · Right-click: other person
+Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick wählt einen Bereich · Strg+A alle · Esc keine · Rechtsklick: zuordnen · Doppelklick: Foto zeigen	Click selects · Ctrl+click adds · Shift+click selects a range · Ctrl+A all · Esc none · Right-click: assign · Double-click: show photo
+Klick: auf-/zuklappen · Doppelklick: umbenennen · ▲▼ oder ziehen: Reihenfolge	Click: expand/collapse · Double-click: rename · ▲▼ or drag: order
+Klick: ausklappen	Click: expand
+Klick: einklappen – eingeklappte Abschnitte zählen nicht zu den angezeigten Vorschlägen	Click: collapse – collapsed sections don't count as displayed suggestions
+Klick: im Explorer zeigen · Doppelklick: öffnen	Click: show in Explorer · Double-click: open
+Kommt in ★-Ordner	Moves to ★ folder
+Kopien dieser Gruppe in den Papierkorb (mit Rückfrage)	Move copies of this group to the Recycle Bin (asks first)
+Library öffnen fehlgeschlagen: {e}	Opening library failed: {e}
+Mit den zugeordneten Gesichtern Vorschläge für die übrigen berechnen.\nVorgeschlagene Gesichter wandern in den Reiter „Vorschläge“ – dort übernehmen, ablehnen oder ignorieren;\ndas fließt in die nächsten Vorschläge ein. Die Liste hier wird danach neu sortiert.	Compute suggestions for the rest from the assigned faces.\nSuggested faces move to the “Suggestions” tab – accept, reject or ignore them there;\nthis feeds into the next suggestions. The list here is re-sorted afterwards.
+Mit „Gesichter suchen“ oben rechts Fotos untersuchen – oder unter „Vorschläge“ weitermachen.	Examine photos with “Find faces” at the top right – or continue under “Suggestions”.
+Nach Ordner filtern …	Filter by folder …
+Nach Ordnern	By folders
+Nach bevorzugtem Ordner	By preferred folder
+Name	Name
+Name des Ordners, Enter	Folder name, Enter
+Name eingeben …	Enter name …
+Neu suchen	Search again
+Neue Vorschläge entstehen, wenn Personen benannt oder neue Fotos untersucht werden.	New suggestions appear when people are named or new photos are examined.
+Neue und geänderte Fotos untersuchen; schon untersuchte werden übersprungen.\nNamen aus Lightroom/digiKam (XMP) werden übernommen.	Examine new and changed photos; already examined ones are skipped.\nNames from Lightroom/digiKam (XMP) are imported.
+Nicht mehr bevorzugen	No longer prefer
+Nicht mehr bevorzugen: {folder}	No longer prefer: {folder}
+Nicht {name}	Not {name}
+Nichts zu löschen	Nothing to delete
+Noch keine Ordner – oben „+ Ordner“	No folders yet – “+ Folder” at the top
+Noch keine Personen	No people yet
+Noch keine Personen – Namen eingeben	No people yet – enter a name
+Noch keine – an einer Aufnahme über „★ Ordner“ markieren.	None yet – mark one via “★ Folder” on a shot.
+Nur Duplikate aus diesem Ordner zeigen	Show only duplicates from this folder
+Nur Duplikate aus diesem Ordner zeigen oder den Ordner (bzw. einen Elternordner) als bevorzugt markieren – Aufnahmen darin werden bei allen Duplikaten zuerst behalten	Show only duplicates from this folder or mark the folder (or a parent folder) as preferred – shots in it are kept first for all duplicates
+Nur Duplikate zeigen, von denen mindestens eine Aufnahme in diesem Ordner (oder darunter) liegt. Ein Teil des Pfads genügt, z. B. „2025\\06“.	Show only duplicates with at least one shot in this folder (or below). Part of the path is enough, e.g. “2025\\06”.
+Nur Gruppen, deren behaltene Aufnahme in einem bevorzugten Ordner (★) liegt und bei denen keine zu löschende Kopie in einem bevorzugten Ordner liegt (außer im gleichnamigen Ordner ohne Ereignis, z. B. 20160701 neben 20160701_Geburt). Liegt im bevorzugten Ordner die schlechtere Fassung, kommt die bessere dorthin und behält Namen und XMP von dort – vorher wird gefragt	Only groups whose kept shot is in a preferred folder (★) and where no copy to delete is in a preferred folder (except the folder of the same name without an event, e.g. 20160701 next to 20160701_Birth). If the preferred folder holds the worse version, the better one moves there and keeps the name and XMP from there – asks first
+Ohne Ordner	No folder
+Ohne bevorzugten Ordner	No preferred folder
+Ordner anlegen	Create folder
+Ordner anlegen, z. B. „Familie“ – Personen per Drag & Drop einordnen	Create a folder, e.g. “Family” – sort people into it by drag & drop
+Ordner hinzufügen …	Add folder …
+Ordner löschen	Delete folder
+Ordner umbenennen	Rename folder
+Ordner verschieben	Move folder
+Ordner wählen …	Choose folder …
+Ordner: {name}	Folder: {name}
+Person (ähnlichste zuerst)	Person (most similar first)
+Person gelöscht – ihre Gesichter sind wieder unbekannt	Person deleted – their faces are unknown again
+Person löschen …	Delete person …
+Person verschieben	Move person
+Person wählen …	Choose person …
+Personen ({n})	People ({n})
+Personen laden fehlgeschlagen: {e}	Loading people failed: {e}
+Personen verwalten	Manage people
+Personen zusammengeführt	People merged
+Personenbild festgelegt	Person picture set
+Personenbild wieder automatisch	Person picture automatic again
+Personenbild wieder automatisch wählen (größtes Gesicht)	Choose the person picture automatically again (largest face)
+Prüfsummen und Bildvergleich im Hintergrund: {ready} von {total} ({pct} %)	Checksums and image comparison in the background: {ready} of {total} ({pct} %)
+Prüfsummen und Bildvergleich vollständig – die Suche geht schnell	Checksums and image comparison complete – the search is fast
+Rechtsklick auf ein Gesicht: als Personenbild verwenden, anderer Person zuordnen …	Right-click a face: use as person picture, assign to another person …
+Schließen	Close
+Schwelle für „Sichere übernehmen“	Threshold for “Accept safe ones”
+Sichere übernehmen ({count}) …	Apply safe ones ({count}) …
+Stattdessen zuordnen zu … (ähnlichste zuerst)	Assign instead to … (most similar first)
+Stichwörter	Keywords
+Stichwörter gespeichert ({n} Foto wird aktualisiert)	Keywords saved ({n} photo is being updated)
+Stichwörter gespeichert ({n} Fotos werden aktualisiert)	Keywords saved ({n} photos are being updated)
+Umbenannt in „{name}“	Renamed to “{name}”
+Umbenennen	Rename
+Umfang	Scope
+Unbekannt	Unknown
+Unbekannte Gesichter	Unknown faces
+Unbekannte Gesichter nach Ähnlichkeit – markieren und Personen zuordnen	Unknown faces by similarity – select and assign people
+Unbekanntes Gesicht	Unknown face
+Unter „Unbekannt“ Gesichter benennen – oder zuerst „Gesichter suchen“.	Name faces under “Unknown” – or “Find faces” first.
+Vorgeschlagen: {who}	Suggested: {who}
+Vorgeschlagene Gesichter übernehmen oder ablehnen	Accept or reject suggested faces
+Vorschlag: {name}{pct}	Suggestion: {name}{pct}
+Vorschläge	Suggestions
+Vorschläge ({n})	Suggestions ({n})
+Vorschläge aktualisieren	Update suggestions
+Vorschläge aktualisieren ({n} neu zugeordnet)	Update suggestions ({n} newly assigned)
+Vorschläge markieren (Klick, Strg+Klick, Umschalt+Klick, Strg+A), dann hier gemeinsam übernehmen, ablehnen oder einer anderen Person zuordnen.	Select suggestions (click, Ctrl+click, Shift+click, Ctrl+A), then accept, reject or assign them to another person here together.
+Vorschläge neu berechnen	Recompute suggestions
+Vorschläge prüfen ({n})	Review suggestions ({n})
+Werden zusätzlich zum Namen in alle Fotos der Person geschrieben	Written to all photos of the person in addition to the name
+Wichtiger	More important
+Wieder einblenden	Show again
+XMP schreiben fehlgeschlagen: {e}	Writing XMP failed: {e}
+XMP wird geschrieben … ({n})	Writing XMP … ({n})
+Ziehen: umsortieren oder auf einen Ordner legen	Drag: reorder or drop onto a folder
+Zuordnen	Assign
+Zuordnen fehlgeschlagen: {e}	Assigning failed: {e}
+Zuordnen zu …	Assign to …
+Zuordnung aufheben (Entf)	Remove assignment (Del)
+Zuordnung aufheben; wird für diese Gesichter nicht mehr vorgeschlagen	Remove assignment; no longer suggested for these faces
+Zuordnung aufheben; wird für dieses Gesicht nicht mehr vorgeschlagen	Remove assignment; no longer suggested for this face
+Zusammenführen	Merge
+ab {pct} %	from {pct} %
+ausgeblendet	hidden
+behalten: {r}	keep: {r}
+fotoSync (oder fotoLib, solange es offen ist) berechnet Prüfsummen und Fingerabdrücke des Bildinhalts ständig im Hintergrund vor – die Suche selbst liest dann nur noch neue Dateien.	fotoSync (or fotoLib while it is open) continuously precomputes checksums and image-content fingerprints in the background – the search itself then only reads new files.
+gesucht um {t}	searched at {t}
+leer – Personen hierher ziehen	empty – drag people here
+mit Unterordnern	with subfolders
+nicht byte-gleich mit der behaltenen Aufnahme	not byte-identical with the kept shot
+von Hand gewählt	chosen by hand
+wird sortiert …	sorting …
+z. B. Familie, Schule	e.g. family, school
+zeigt nicht mehr dasselbe Bild wie die behaltene Aufnahme	no longer shows the same image as the kept shot
+{count} löschen ({size})	Delete {count} ({size})
+{formats} → behaltene Aufnahme	{formats} → kept shot
+{groups} · {copies} · {size} frei	{groups} · {copies} · {size} freed
+{n} Aufnahme	{n} shot
+{n} Aufnahmen	{n} shots
+{n} Datei	{n} file
+{n} Dateien	{n} files
+{n} Foto bestätigt	{n} photo confirmed
+{n} Fotos bestätigt	{n} photos confirmed
+{n} Gesicht	{n} face
+{n} Gesicht ausgewählt	{n} face selected
+{n} Gesicht → {name}	{n} face → {name}
+{n} Gesichter	{n} faces
+{n} Gesichter ausgewählt	{n} faces selected
+{n} Gesichter ignorieren	Ignore {n} faces
+{n} Gesichter zuordnen zu …	Assign {n} faces to …
+{n} Gesichter → {name}	{n} faces → {name}
+{n} Gruppe	{n} group
+{n} Gruppen	{n} groups
+{n} Kopie	{n} copy
+{n} Kopie hat sich seit der Suche geändert und wird nicht gelöscht – bitte neu suchen	{n} copy has changed since the search and will not be deleted – please search again
+{n} Kopien	{n} copies
+{n} Kopien haben sich seit der Suche geändert und werden nicht gelöscht – bitte neu suchen	{n} copies have changed since the search and will not be deleted – please search again
+{n} Sidecar aktualisiert	{n} sidecar updated
+{n} Sidecars aktualisiert	{n} sidecars updated
+{n} Stichwort	{n} keyword
+{n} Stichwörter	{n} keywords
+{n} Vorschlag	{n} suggestion
+{n} Vorschlag ausgewählt	{n} suggestion selected
+{n} Vorschläge	{n} suggestions
+{n} Vorschläge ausgewählt	{n} suggestions selected
+{n} abgelehnt	{n} rejected
+{n} ausgewählte: nicht {name}	{n} selected: not {name}
+{n} ignoriert	{n} ignored
+{n} löschbare Kopie	{n} deletable copy
+{n} löschbare Kopien	{n} deletable copies
+{n} · nach Ähnlichkeit sortiert	{n} · sorted by similarity
+{n} übernommen	{n} accepted
+{rate} Fotos/s	{rate} photos/s
+{shown} von {n} Gruppe	{shown} of {n} group
+{shown} von {n} Gruppen	{shown} of {n} groups
+{subtitle}. Davon {n} nur dem Bild nach gleich (andere Datei, z. B. neu gespeichert)	{subtitle}. Of these, {n} only identical by image (different file, e.g. re-saved)
+{subtitle}. In {n} Gruppe kommt die bessere Fassung in den bevorzugten Ordner und behält dort Namen und XMP; die schlechtere Datei kommt weg	{subtitle}. In {n} group the better version moves to the preferred folder and keeps the name and XMP there; the worse file is removed
+{subtitle}. In {n} Gruppen kommt die bessere Fassung in den bevorzugten Ordner und behält dort Namen und XMP; die schlechtere Datei kommt weg	{subtitle}. In {n} groups the better version moves to the preferred folder and keeps the name and XMP there; the worse file is removed
+{target}{target_dims} wird durch die bessere Fassung aus {source}{source_dims} ersetzt und behält Namen, XMP, Personen und Stichwörter. Bewertung und Alben werden übernommen; die schlechtere Datei und der Rest der anderen Kopie kommen weg	{target}{target_dims} is replaced by the better version from {source}{source_dims} and keeps the name, XMP, people and keywords. Rating and albums are taken over; the worse file and the rest of the other copy are removed
+{why} – bleibt erhalten, bitte neu suchen	{why} – kept, please search again
+Öffnet die Fotos dieser Person im Hauptfenster	Opens this person's photos in the main window
+Übernehmen (A)	Accept (A)
+„{name}“ in die gewählte Person übernehmen (Gesichter und Stichwörter); „{name}“ verschwindet	Merge “{name}” into the chosen person (faces and keywords); “{name}” disappears
+„{name}“ wirklich löschen? Die Gesichter werden wieder unbekannt.	Really delete “{name}”? The faces become unknown again.
+… und {n} weitere	… and {n} more
+↑ Nach oben	↑ Move up
+↓ Nach unten	↓ Move down
+≈ Gleiches Bild, andere Datei	≈ Same image, different file
+≈ gleiches Bild, andere Datei	≈ same image, different file
+★ Bevorzugte Ordner ({np}) …	★ Preferred folders ({np}) …
+★ Ordner	★ Folder
+★ bevorzugter Ordner	★ preferred folder
+★ bevorzugter Ordner (Rang {rank})	★ preferred folder (rank {rank})
+✓ Personenbild	✓ Person picture
+✓ Sichere übernehmen ({n})	✓ Accept safe ones ({n})
+✔ Ist {name}	✔ Is {name}
+✔ Übernehmen ({n})	✔ Accept ({n})
+✖ Ablehnen ({n})	✖ Reject ({n})
+✖ Ist nicht {name}	✖ Is not {name}
+🔍 Person suchen …	🔍 Search person …

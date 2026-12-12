@@ -10,6 +10,7 @@ use eframe::egui::{self, Key, RichText};
 use fotocore::album::{self, AlbumKind, Query};
 use fotocore::library::Library;
 use fotocore::theme::{font, space};
+use fotocore::{tr, trn};
 
 use super::{App, Filter};
 use crate::db::Source;
@@ -237,11 +238,11 @@ impl App {
         let mut edited = false;
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(space::S, space::XS);
-            ui.label(RichText::new("Suche").font(st::semibold(font::BODY)).color(st::TEXT));
+            ui.label(RichText::new(tr!("Suche")).font(st::semibold(font::BODY)).color(st::TEXT));
 
             let r = ui.add(
                 fotocore::ui_kit::text_field(&mut self.query.text)
-                    .hint_text("🔍 Text in Ordner, Datei, Stichwort")
+                    .hint_text(tr!("🔍 Text in Ordner, Datei, Stichwort"))
                     .desired_width(210.0),
             );
             if r.changed() {
@@ -251,7 +252,7 @@ impl App {
             // Stichwörter
             let mut remove_kw = None;
             for (i, k) in self.query.keywords.iter().enumerate() {
-                if ui.button(format!("#{k}  ×")).on_hover_text("Stichwort entfernen").clicked() {
+                if ui.button(format!("#{k}  ×")).on_hover_text(tr!("Stichwort entfernen")).clicked() {
                     remove_kw = Some(i);
                 }
             }
@@ -261,7 +262,7 @@ impl App {
             }
             let kws: Vec<(String, i64)> = self.filter_keywords.clone();
             let recent = self.settings.recent_keywords.clone();
-            if let Some(k) = self.picker(ui, "+ Stichwort", PICKER_KEYWORD, &kws, &self.query.keywords.clone(), Some(&recent)) {
+            if let Some(k) = self.picker(ui, tr!("+ Stichwort"), PICKER_KEYWORD, &kws, &self.query.keywords.clone(), Some(&recent)) {
                 fotocore::keywords::remember_recent(&mut self.settings.recent_keywords, &k);
                 self.settings.save();
                 self.query.keywords.push(k);
@@ -271,7 +272,7 @@ impl App {
             // Personen
             let mut remove_p = None;
             for (i, p) in self.query.persons.iter().enumerate() {
-                if ui.button(format!("👤 {p}  ×")).on_hover_text("Person entfernen").clicked() {
+                if ui.button(format!("👤 {p}  ×")).on_hover_text(tr!("Person entfernen")).clicked() {
                     remove_p = Some(i);
                 }
             }
@@ -280,7 +281,7 @@ impl App {
                 edited = true;
             }
             let persons: Vec<(String, i64)> = self.all_persons.iter().map(|p| (p.clone(), -1)).collect();
-            if let Some(p) = self.picker(ui, "+ Person", "picker-person", &persons, &self.query.persons.clone(), None) {
+            if let Some(p) = self.picker(ui, tr!("+ Person"), "picker-person", &persons, &self.query.persons.clone(), None) {
                 self.query.persons.push(p);
                 edited = true;
             }
@@ -291,17 +292,17 @@ impl App {
             }
 
             ui.add_space(space::S);
-            ui.label(RichText::new("Datum").color(st::MUTED));
-            for (v, hint) in [(&mut self.query.date_from, "von JJJJ-MM-TT"), (&mut self.query.date_to, "bis JJJJ-MM-TT")] {
-                let tip = "Jahr (2025), Monat (2025-12) oder Tag (2025-12-24), jeweils einschließlich";
+            ui.label(RichText::new(tr!("Datum")).color(st::MUTED));
+            for (v, hint) in [(&mut self.query.date_from, tr!("von JJJJ-MM-TT")), (&mut self.query.date_to, tr!("bis JJJJ-MM-TT"))] {
+                let tip = tr!("Jahr (2025), Monat (2025-12) oder Tag (2025-12-24), jeweils einschließlich");
                 if ui.add(fotocore::ui_kit::text_field(v).hint_text(hint).desired_width(118.0)).on_hover_text(tip).changed() {
                     edited = true;
                 }
             }
 
             for (label, id, list, value) in [
-                ("alle Kameras", "cam", self.cameras.clone(), &mut self.query.camera),
-                ("alle Objektive", "lens", self.lenses.clone(), &mut self.query.lens),
+                (tr!("alle Kameras"), "cam", self.cameras.clone(), &mut self.query.camera),
+                (tr!("alle Objektive"), "lens", self.lenses.clone(), &mut self.query.lens),
             ] {
                 let shown = if value.is_empty() { label.to_string() } else { value.clone() };
                 let before = value.clone();
@@ -323,7 +324,7 @@ impl App {
 
             if !self.query.folder.is_empty() {
                 let name = Path::new(&self.query.folder).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| self.query.folder.clone());
-                if ui.button(format!("in {name}  ×")).on_hover_text(format!("Nur in {} (mit Unterordnern) – klicken zum Entfernen", self.query.folder)).clicked() {
+                if ui.button(tr!("in {name}  ×", name)).on_hover_text(tr!("Nur in {folder} (mit Unterordnern) – klicken zum Entfernen", folder = self.query.folder)).clicked() {
                     self.query.folder.clear();
                     edited = true;
                 }
@@ -333,9 +334,9 @@ impl App {
             let hints = self.path_hints();
             let (parts, events, drives) = (hints.parts.clone(), hints.events.clone(), hints.drives.clone());
             for (which, add, chip, tip, entries) in [
-                (0, "+ Ordner", "📁", "Ordner dieses Namens irgendwo im Pfad (z. B. 2025, mit Unterordnern; * = beliebige Zeichen)", parts),
-                (1, "+ Ereignis", "📅", "Ereignis im Ordnernamen (JJJJMMTT_Ereignis), z. B. Weihnachten", events),
-                (2, "+ Laufwerk", "💾", "Nur Fotos auf diesem Laufwerk bzw. dieser Netzwerkfreigabe", drives),
+                (0, tr!("+ Ordner"), "📁", tr!("Ordner dieses Namens irgendwo im Pfad (z. B. 2025, mit Unterordnern; * = beliebige Zeichen)"), parts),
+                (1, tr!("+ Ereignis"), "📅", tr!("Ereignis im Ordnernamen (JJJJMMTT_Ereignis), z. B. Weihnachten"), events),
+                (2, tr!("+ Laufwerk"), "💾", tr!("Nur Fotos auf diesem Laufwerk bzw. dieser Netzwerkfreigabe"), drives),
             ] {
                 let value = match which {
                     0 => self.query.path_part.clone(),
@@ -344,7 +345,7 @@ impl App {
                 };
                 let new = if value.trim().is_empty() {
                     self.picker(ui, add, &format!("picker-path-{which}"), &entries, &[], None)
-                } else if ui.button(format!("{chip} {}  ×", value.trim())).on_hover_text(format!("{tip} – klicken zum Entfernen")).clicked() {
+                } else if ui.button(format!("{chip} {}  ×", value.trim())).on_hover_text(tr!("{tip} – klicken zum Entfernen", tip)).clicked() {
                     Some(String::new())
                 } else {
                     None
@@ -361,13 +362,13 @@ impl App {
 
             ui.add_space(space::S);
             let active = self.query_criteria() > 0 || self.filter != Filter::All;
-            if ui.add_enabled(active, egui::Button::new("Zurücksetzen")).on_hover_text("Suche und Bewertungsfilter leeren").clicked() {
+            if ui.add_enabled(active, egui::Button::new(tr!("Zurücksetzen"))).on_hover_text(tr!("Suche und Bewertungsfilter leeren")).clicked() {
                 self.query = Query { folder: String::new(), ..Query::default() };
                 self.filter = Filter::All;
                 edited = true;
             }
             if !matches!(self.source, Some(Source::All)) && !self.wide() && self.query_criteria() > 0
-                && ui.button("In ganzer Bibliothek").on_hover_text("Diese Suche über alle Fotos statt nur in der aktuellen Quelle").clicked()
+                && ui.button(tr!("In ganzer Bibliothek")).on_hover_text(tr!("Diese Suche über alle Fotos statt nur in der aktuellen Quelle")).clicked()
             {
                 self.open(Source::All);
             }
@@ -375,17 +376,17 @@ impl App {
             if let Some(Source::Album(id)) = self.source.clone()
                 && let Some(a) = self.albums.iter().find(|a| a.id == id && a.kind == AlbumKind::Dynamic)
                 && a.query != self.effective_query()
-                && ui.button(RichText::new(format!("Album „{}“ aktualisieren", a.name)).strong()).clicked()
+                && ui.button(RichText::new(tr!("Album „{name}“ aktualisieren", name = a.name)).strong()).clicked()
             {
                 match album::set_query(&self.lib.conn, id, &self.effective_query()) {
                     Ok(()) => {
-                        self.set_status("Album aktualisiert", false);
+                        self.set_status(tr!("Album aktualisiert"), false);
                         self.reload_albums();
                     }
-                    Err(e) => self.set_status(format!("Album speichern: {e:#}"), true),
+                    Err(e) => self.set_status(tr!("Album speichern: {e}", e = format!("{e:#}")), true),
                 }
             }
-            if ui.button("Als dynamisches Album …").on_hover_text("Filter als Album speichern – zeigt immer alle passenden Fotos").clicked() {
+            if ui.button(tr!("Als dynamisches Album …")).on_hover_text(tr!("Filter als Album speichern – zeigt immer alle passenden Fotos")).clicked() {
                 let mut q = self.effective_query();
                 if q.folder.is_empty()
                     && let Some(Source::Folder(f)) = &self.source
@@ -410,7 +411,7 @@ impl App {
             ui.set_min_width(260.0);
             // Pfeiltasten gehören der Liste, nicht dem Textfeld
             let (down, up) = ui.input_mut(|i| (i.consume_key(egui::Modifiers::NONE, Key::ArrowDown), i.consume_key(egui::Modifiers::NONE, Key::ArrowUp)));
-            let r = ui.add(fotocore::ui_kit::text_field(&mut self.picker_text).hint_text("tippen zum Suchen …").desired_width(f32::INFINITY).id_salt(id));
+            let r = ui.add(fotocore::ui_kit::text_field(&mut self.picker_text).hint_text(tr!("tippen zum Suchen …")).desired_width(f32::INFINITY).id_salt(id));
             r.request_focus();
             if r.changed() {
                 self.picker_sel = 0;
@@ -419,7 +420,7 @@ impl App {
             let sections: Vec<(Option<&str>, Vec<(String, i64)>)> = match recent {
                 Some(recent) => {
                     let s = fotocore::keywords::sections(entries, recent, &typed, taken, RECENT_SHOWN, FREQUENT_SHOWN);
-                    vec![(Some("Zuletzt verwendet"), s.recent), (Some(if typed.is_empty() { "Am häufigsten" } else { "Treffer" }), s.others)]
+                    vec![(Some(tr!("Zuletzt verwendet")), s.recent), (Some(if typed.is_empty() { tr!("Am häufigsten") } else { tr!("Treffer") }), s.others)]
                 }
                 None => vec![(
                     None,
@@ -447,7 +448,7 @@ impl App {
             }
             ui.separator();
             if total == 0 {
-                ui.label(RichText::new(if entries.is_empty() { "noch keine vorhanden" } else { "keine Treffer" }).color(st::FAINT));
+                ui.label(RichText::new(if entries.is_empty() { tr!("noch keine vorhanden") } else { tr!("keine Treffer") }).color(st::FAINT));
             }
             egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
                 let mut i = 0;
@@ -497,13 +498,13 @@ impl App {
     // -----------------------------------------------------------------------
 
     pub(super) fn ui_albums_section(&mut self, ui: &mut egui::Ui, open: &mut Option<Source>) {
-        if !self.section_header(ui, "alben", "Bibliothek & Alben", None) {
+        if !self.section_header(ui, "alben", tr!("Bibliothek & Alben"), None) {
             return;
         }
         let total: i64 = self.folders.iter().map(|f| f.groups).sum();
         let sel = self.source == Some(Source::All);
         let sub = if sel && self.query_criteria() > 0 { Some(self.query.describe()) } else { None };
-        if super::sidebar::source_row(ui, sel, "Alle Fotos", sub.as_deref(), total as usize).on_hover_text("Ganze Bibliothek – mit der Suche filtern (Strg+F)").clicked() {
+        if super::sidebar::source_row(ui, sel, tr!("Alle Fotos"), sub.as_deref(), total as usize).on_hover_text(tr!("Ganze Bibliothek – mit der Suche filtern (Strg+F)")).clicked() {
             *open = Some(Source::All);
         }
         let mut action: Option<AlbumDialogKind> = None;
@@ -512,40 +513,40 @@ impl App {
             let sel = self.source == Some(Source::Album(a.id));
             let (sub, count) = match a.kind {
                 AlbumKind::Static => ("Album".to_string(), a.items),
-                AlbumKind::Dynamic => (format!("Dynamisch · {}", a.query.describe()), self.album_counts.get(&a.id).copied().unwrap_or(0)),
+                AlbumKind::Dynamic => (tr!("Dynamisch · {query}", query = a.query.describe()), self.album_counts.get(&a.id).copied().unwrap_or(0)),
             };
             let r = super::sidebar::source_row(ui, sel, &a.name, Some(&sub), count as usize);
             let r = r.on_hover_text(match a.kind {
-                AlbumKind::Static => "Statisches Album: Fotos über das Kontextmenü hinzufügen/entfernen".to_string(),
-                AlbumKind::Dynamic => format!("Dynamisches Album: {}", a.query.describe()),
+                AlbumKind::Static => tr!("Statisches Album: Fotos über das Kontextmenü hinzufügen/entfernen").to_string(),
+                AlbumKind::Dynamic => tr!("Dynamisches Album: {query}", query = a.query.describe()),
             });
             if r.clicked() {
                 *open = Some(Source::Album(a.id));
             }
             r.context_menu(|ui| {
-                if ui.button("Öffnen").clicked() {
+                if ui.button(tr!("Öffnen")).clicked() {
                     *open = Some(Source::Album(a.id));
                     ui.close();
                 }
-                if ui.button("Umbenennen …").clicked() {
+                if ui.button(tr!("Umbenennen …")).clicked() {
                     action = Some(AlbumDialogKind::Rename(a.id));
                     ui.close();
                 }
-                if ui.button("Exportieren …").on_hover_text("Fotos des Albums in einen Ordner kopieren (JPG/RAW, Videos, Sidecars); die Originale bleiben unverändert").clicked() {
+                if ui.button(tr!("Exportieren …")).on_hover_text(tr!("Fotos des Albums in einen Ordner kopieren (JPG/RAW, Videos, Sidecars); die Originale bleiben unverändert")).clicked() {
                     export = Some(a.id);
                     ui.close();
                 }
-                self.recompute_button(ui, "Bildqualität neu berechnen …", |_| (fotocore::quality_redo::Scope::Album(a.id), format!("Album „{}“", a.name)));
-                if a.kind == AlbumKind::Dynamic && ui.button("Mit aktuellem Filter überschreiben").clicked() {
+                self.recompute_button(ui, tr!("Bildqualität neu berechnen …"), |_| (fotocore::quality_redo::Scope::Album(a.id), tr!("Album „{name}“", name = a.name)));
+                if a.kind == AlbumKind::Dynamic && ui.button(tr!("Mit aktuellem Filter überschreiben")).clicked() {
                     match album::set_query(&self.lib.conn, a.id, &self.effective_query()) {
-                        Ok(()) => self.set_status(format!("Album „{}“: {}", a.name, self.effective_query().describe()), false),
-                        Err(e) => self.set_status(format!("Album speichern: {e:#}"), true),
+                        Ok(()) => self.set_status(tr!("Album „{name}“: {query}", name = a.name, query = self.effective_query().describe()), false),
+                        Err(e) => self.set_status(tr!("Album speichern: {e}", e = format!("{e:#}")), true),
                     }
                     self.reload_albums();
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Album löschen …").clicked() {
+                if ui.button(tr!("Album löschen …")).clicked() {
                     action = Some(AlbumDialogKind::Delete(a.id));
                     ui.close();
                 }
@@ -553,18 +554,18 @@ impl App {
         }
         ui.add_space(space::XS);
         ui.horizontal(|ui| {
-            ui.menu_button("+ Album", |ui| {
+            ui.menu_button(tr!("+ Album"), |ui| {
                 ui.set_min_width(260.0);
                 let items = self.selection_items();
-                if ui.button("Leeres Album").clicked() {
+                if ui.button(tr!("Leeres Album")).clicked() {
                     action = Some(AlbumDialogKind::New { query: None, items: Vec::new() });
                     ui.close();
                 }
-                if ui.add_enabled(!items.is_empty(), egui::Button::new(format!("Album aus Auswahl ({})", items.len()))).clicked() {
+                if ui.add_enabled(!items.is_empty(), egui::Button::new(tr!("Album aus Auswahl ({n})", n = items.len()))).clicked() {
                     action = Some(AlbumDialogKind::New { query: None, items });
                     ui.close();
                 }
-                if ui.button(format!("Dynamisches Album: {}", self.effective_query().describe())).on_hover_text("Speichert den aktuellen Filter").clicked() {
+                if ui.button(tr!("Dynamisches Album: {query}", query = self.effective_query().describe())).on_hover_text(tr!("Speichert den aktuellen Filter")).clicked() {
                     action = Some(AlbumDialogKind::New { query: Some(self.effective_query()), items: Vec::new() });
                     ui.close();
                 }
@@ -592,14 +593,17 @@ impl App {
         let items: Vec<(String, String)> =
             targets.iter().filter_map(|&i| self.groups.get(i)).map(|g| (g.folder.to_string_lossy().to_string(), g.stem.clone())).collect();
         let n = items.len();
-        ui.menu_button(if n > 1 { format!("{n} Fotos zu Album hinzufügen") } else { "Zu Album hinzufügen".into() }, |ui| {
+        ui.menu_button(if n > 1 { tr!("{n} Fotos zu Album hinzufügen", n) } else { tr!("Zu Album hinzufügen").into() }, |ui| {
             ui.set_min_width(220.0);
             let statics: Vec<(i64, String)> = self.albums.iter().filter(|a| a.kind == AlbumKind::Static).map(|a| (a.id, a.name.clone())).collect();
             for (id, name) in statics {
                 if ui.button(&name).clicked() {
                     match album::add_items(&self.lib.conn, id, &items) {
-                        Ok(k) => self.set_status(format!("{k} zu „{name}“ hinzugefügt{}", if k < n { format!(" ({} waren schon drin)", n - k) } else { String::new() }), false),
-                        Err(e) => self.set_status(format!("Album: {e:#}"), true),
+                        Ok(k) => {
+                            let more = if k < n { tr!(" ({n} waren schon drin)", n = n - k) } else { String::new() };
+                            self.set_status(tr!("{k} zu „{name}“ hinzugefügt{more}", k, name, more), false)
+                        }
+                        Err(e) => self.set_status(tr!("Album: {e}", e = format!("{e:#}")), true),
                     }
                     // Ausgeblendetes Album: Vorschauen der neuen Fotos aus dem gemeinsamen Cache nehmen
                     super::relocate_private_previews();
@@ -610,18 +614,18 @@ impl App {
             if !self.albums.is_empty() {
                 ui.separator();
             }
-            if ui.button("Neues Album …").clicked() {
+            if ui.button(tr!("Neues Album …")).clicked() {
                 self.album_dialog = Some(AlbumDialog::new(AlbumDialogKind::New { query: None, items: items.clone() }, String::new()));
                 ui.close();
             }
         });
         if let Some(Source::Album(id)) = self.source.clone()
             && let Some(a) = self.albums.iter().find(|a| a.id == id && a.kind == AlbumKind::Static).cloned()
-            && ui.button(format!("Aus Album „{}“ entfernen", a.name)).on_hover_text("Nur aus dem Album – das Foto bleibt erhalten").clicked()
+            && ui.button(tr!("Aus Album „{name}“ entfernen", name = a.name)).on_hover_text(tr!("Nur aus dem Album – das Foto bleibt erhalten")).clicked()
         {
             match album::remove_items(&self.lib.conn, id, &items) {
-                Ok(k) => self.set_status(format!("{k} aus „{}“ entfernt", a.name), false),
-                Err(e) => self.set_status(format!("Album: {e:#}"), true),
+                Ok(k) => self.set_status(tr!("{k} aus „{name}“ entfernt", k, name = a.name), false),
+                Err(e) => self.set_status(tr!("Album: {e}", e = format!("{e:#}")), true),
             }
             self.reload_albums();
             self.reload_groups(None);
@@ -651,11 +655,11 @@ impl App {
         let names: Vec<String> = self.albums.iter().map(|a| a.name.to_lowercase()).collect();
         fotocore::ui_kit::dialog(ctx, "album-dialog", 440.0, false, |ui| {
             let (title, hint) = match &d.kind {
-                AlbumDialogKind::New { query: Some(q), .. } => ("Dynamisches Album".to_string(), format!("Zeigt immer alle Fotos mit: {}", q.describe())),
-                AlbumDialogKind::New { items, .. } if items.is_empty() => ("Neues Album".to_string(), "Fotos später über das Kontextmenü hinzufügen.".to_string()),
-                AlbumDialogKind::New { items, .. } => ("Neues Album".to_string(), format!("Mit {} ausgewählten Fotos.", items.len())),
-                AlbumDialogKind::Rename(_) => ("Album umbenennen".to_string(), String::new()),
-                AlbumDialogKind::Delete(_) => (format!("Album „{}“ löschen?", d.name), "Nur das Album wird gelöscht – die Fotos bleiben, wo sie sind.".to_string()),
+                AlbumDialogKind::New { query: Some(q), .. } => (tr!("Dynamisches Album").to_string(), tr!("Zeigt immer alle Fotos mit: {query}", query = q.describe())),
+                AlbumDialogKind::New { items, .. } if items.is_empty() => (tr!("Neues Album").to_string(), tr!("Fotos später über das Kontextmenü hinzufügen.").to_string()),
+                AlbumDialogKind::New { items, .. } => (tr!("Neues Album").to_string(), trn!(items.len(), "Mit {n} ausgewählten Foto.", "Mit {n} ausgewählten Fotos.")),
+                AlbumDialogKind::Rename(_) => (tr!("Album umbenennen").to_string(), String::new()),
+                AlbumDialogKind::Delete(_) => (tr!("Album „{name}“ löschen?", name = d.name), tr!("Nur das Album wird gelöscht – die Fotos bleiben, wo sie sind.").to_string()),
             };
             ui.label(RichText::new(title).font(st::semibold(font::TITLE)));
             if !hint.is_empty() {
@@ -668,10 +672,9 @@ impl App {
                 if let Some((_, n)) = &d.count {
                     ui.add_space(space::XS);
                     let (text, color) = match *n {
-                        n if n < 0 => ("Trefferzahl unbekannt".to_string(), st::FAINT),
-                        0 => ("Passt derzeit auf kein Foto".to_string(), st::WARNING),
-                        1 => ("Passt derzeit auf 1 Foto".to_string(), st::MUTED),
-                        n => (format!("Passt derzeit auf {n} Fotos"), st::MUTED),
+                        n if n < 0 => (tr!("Trefferzahl unbekannt").to_string(), st::FAINT),
+                        0 => (tr!("Passt derzeit auf kein Foto").to_string(), st::WARNING),
+                        n => (trn!(n, "Passt derzeit auf {n} Foto", "Passt derzeit auf {n} Fotos"), st::MUTED),
                     };
                     ui.label(RichText::new(text).color(color));
                 }
@@ -679,7 +682,7 @@ impl App {
             ui.add_space(space::M);
             let deleting = matches!(d.kind, AlbumDialogKind::Delete(_));
             if !deleting {
-                let r = ui.add(fotocore::ui_kit::text_field(&mut d.name).hint_text("Name, z. B. Urlaub Kreta").desired_width(f32::INFINITY));
+                let r = ui.add(fotocore::ui_kit::text_field(&mut d.name).hint_text(tr!("Name, z. B. Urlaub Kreta")).desired_width(f32::INFINITY));
                 if d.focus {
                     r.request_focus();
                     d.focus = false;
@@ -691,18 +694,18 @@ impl App {
             let name = d.name.trim().to_lowercase();
             let dup = !deleting && matches!(d.kind, AlbumDialogKind::New { .. }) && names.contains(&name);
             if dup {
-                ui.label(RichText::new("Ein Album mit diesem Namen gibt es schon.").color(st::WARNING));
+                ui.label(RichText::new(tr!("Ein Album mit diesem Namen gibt es schon.")).color(st::WARNING));
             }
             if let Some(e) = &d.error {
                 ui.label(RichText::new(e).color(st::REJECT));
             }
             ui.add_space(space::M);
             ui.horizontal(|ui| {
-                let ok_text = if deleting { "Löschen" } else if matches!(d.kind, AlbumDialogKind::Rename(_)) { "Umbenennen" } else { "Anlegen" };
+                let ok_text = if deleting { tr!("Löschen") } else if matches!(d.kind, AlbumDialogKind::Rename(_)) { tr!("Umbenennen") } else { tr!("Anlegen") };
                 if ui.add_enabled(deleting || !name.is_empty(), egui::Button::new(RichText::new(ok_text).strong())).clicked() {
                     action = 1;
                 }
-                if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     action = 2;
                 }
             });
@@ -730,7 +733,7 @@ impl App {
             Ok(new) => {
                 self.reload_albums();
                 if let AlbumDialogKind::Delete(id) = d.kind {
-                    self.set_status(format!("Album „{}“ gelöscht (Fotos unverändert)", d.name), false);
+                    self.set_status(tr!("Album „{name}“ gelöscht (Fotos unverändert)", name = d.name), false);
                     if self.source == Some(Source::Album(id)) {
                         self.source = None;
                         self.query = Query::default();
@@ -738,7 +741,7 @@ impl App {
                         self.open(Source::All);
                     }
                 } else if let Some(id) = new {
-                    self.set_status(format!("Album „{}“ angelegt", d.name.trim()), false);
+                    self.set_status(tr!("Album „{name}“ angelegt", name = d.name.trim()), false);
                     self.settings.collapsed_sections.retain(|s| s != "alben");
                     if matches!(d.kind, AlbumDialogKind::New { query: Some(_), .. }) {
                         // eigener Filter ist jetzt das Album
@@ -819,8 +822,8 @@ impl App {
         }
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(RichText::new(format!("Stichwörter abgleichen: {done} / {total}")).color(st::MUTED))
-                .on_hover_text("Liest Stichwörter und Bewertungen aus den XMP-Sidecars, damit die Suche über die ganze Bibliothek funktioniert");
+            ui.label(RichText::new(tr!("Stichwörter abgleichen: {done} / {total}", done, total)).color(st::MUTED))
+                .on_hover_text(tr!("Liest Stichwörter und Bewertungen aus den XMP-Sidecars, damit die Suche über die ganze Bibliothek funktioniert"));
         });
     }
 }
@@ -840,29 +843,29 @@ fn album_path_fields(ui: &mut egui::Ui, q: &mut Query, hints: &PathHints) {
         ui.label(RichText::new(t).color(st::MUTED));
     };
     egui::Grid::new("album-path-fields").num_columns(2).spacing(egui::vec2(space::S, space::XS)).show(ui, |ui| {
-        label(ui, "Aufnahmedatum");
+        label(ui, tr!("Aufnahmedatum"));
         ui.horizontal(|ui| {
-            let tip = "Jahr (2025), Monat (2025-12) oder Tag (2025-12-24), jeweils einschließlich";
-            ui.add(fotocore::ui_kit::text_field(&mut q.date_from).hint_text("von JJJJ-MM-TT").desired_width(118.0)).on_hover_text(tip);
+            let tip = tr!("Jahr (2025), Monat (2025-12) oder Tag (2025-12-24), jeweils einschließlich");
+            ui.add(fotocore::ui_kit::text_field(&mut q.date_from).hint_text(tr!("von JJJJ-MM-TT")).desired_width(118.0)).on_hover_text(tip);
             ui.label("–");
-            ui.add(fotocore::ui_kit::text_field(&mut q.date_to).hint_text("bis JJJJ-MM-TT").desired_width(118.0)).on_hover_text(tip);
+            ui.add(fotocore::ui_kit::text_field(&mut q.date_to).hint_text(tr!("bis JJJJ-MM-TT")).desired_width(118.0)).on_hover_text(tip);
         });
         ui.end_row();
 
-        label(ui, "Ordner im Pfad");
-        ui.add(fotocore::ui_kit::text_field(&mut q.path_part).hint_text(r"z. B. 2025 oder 2025\12").desired_width(260.0))
-            .on_hover_text("Ein Ordner dieses Namens kommt irgendwo im Pfad vor – Fotos in allen Unterordnern zählen mit. * = beliebige Zeichen, z. B. 2025*");
+        label(ui, tr!("Ordner im Pfad"));
+        ui.add(fotocore::ui_kit::text_field(&mut q.path_part).hint_text(tr!("z. B. 2025 oder 2025\\12")).desired_width(260.0))
+            .on_hover_text(tr!("Ein Ordner dieses Namens kommt irgendwo im Pfad vor – Fotos in allen Unterordnern zählen mit. * = beliebige Zeichen, z. B. 2025*"));
         ui.end_row();
 
-        label(ui, "Ereignis");
+        label(ui, tr!("Ereignis"));
         ui.horizontal(|ui| {
-            ui.add(fotocore::ui_kit::text_field(&mut q.event).hint_text("z. B. Weihnachten").desired_width(226.0))
-                .on_hover_text("Ereignis im Ordnernamen (JJJJMMTT_Ereignis) enthält diesen Text");
+            ui.add(fotocore::ui_kit::text_field(&mut q.event).hint_text(tr!("z. B. Weihnachten")).desired_width(226.0))
+                .on_hover_text(tr!("Ereignis im Ordnernamen (JJJJMMTT_Ereignis) enthält diesen Text"));
             let typed = q.event.trim().to_lowercase();
             ui.menu_button("▾", |ui| {
                 let shown: Vec<&(String, i64)> = hints.events.iter().filter(|(e, _)| typed.is_empty() || e.to_lowercase().contains(&typed)).take(300).collect();
                 if shown.is_empty() {
-                    ui.label(RichText::new("keine Ereignisse gefunden").color(st::FAINT));
+                    ui.label(RichText::new(tr!("keine Ereignisse gefunden")).color(st::FAINT));
                 }
                 egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
                     for (e, n) in shown {
@@ -874,14 +877,14 @@ fn album_path_fields(ui: &mut egui::Ui, q: &mut Query, hints: &PathHints) {
                 });
             })
             .response
-            .on_hover_text("Ereignisse aus den Ordnernamen");
+            .on_hover_text(tr!("Ereignisse aus den Ordnernamen"));
         });
         ui.end_row();
 
-        label(ui, "Laufwerk");
-        let shown = if q.drive.trim().is_empty() { "alle Laufwerke".to_string() } else { album::normalize_drive(&q.drive) };
+        label(ui, tr!("Laufwerk"));
+        let shown = if q.drive.trim().is_empty() { tr!("alle Laufwerke").to_string() } else { album::normalize_drive(&q.drive) };
         egui::ComboBox::from_id_salt("album-drive").width(260.0).selected_text(shown).show_ui(ui, |ui| {
-            ui.selectable_value(&mut q.drive, String::new(), "alle Laufwerke");
+            ui.selectable_value(&mut q.drive, String::new(), tr!("alle Laufwerke"));
             for (d, n) in &hints.drives {
                 ui.selectable_value(&mut q.drive, d.clone(), format!("{d}   ({n})"));
             }

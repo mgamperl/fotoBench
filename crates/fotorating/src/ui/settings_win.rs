@@ -26,6 +26,7 @@ use eframe::egui::{self, Key, RichText, Vec2};
 use fotocore::paths::{self, Kind};
 use fotocore::relocate::{self, TargetCheck};
 use fotocore::theme::{font, space};
+use fotocore::tr;
 
 use super::App;
 use crate::style as st;
@@ -94,11 +95,11 @@ struct Done {
 fn kind_help(kind: Kind) -> &'static str {
     match kind {
         Kind::Library => {
-            "Index aller Fotos mit Alben, Personen, Gesichtern und Messwerten. Bewertungen und Stichwörter stehen zusätzlich in den XMP-Dateien. Umziehen geht nur, wenn fotoSync, fotoViewer und weitere fotoLib-Fenster beendet sind; fotoLib startet dafür neu."
+            tr!("Index aller Fotos mit Alben, Personen, Gesichtern und Messwerten. Bewertungen und Stichwörter stehen zusätzlich in den XMP-Dateien. Umziehen geht nur, wenn fotoSync, fotoViewer und weitere fotoLib-Fenster beendet sind; fotoLib startet dafür neu.")
         }
-        Kind::Previews => "Miniaturen, Vorschauen und Gesichtsausschnitte. Lässt sich jederzeit neu erzeugen; ein schnelles Laufwerk (SSD) macht die Galerie flott.",
-        Kind::Models => "KI-Modelle für Gesichtserkennung und KI-Bewertung (zusammen etwa 410 MB), werden beim ersten Gebrauch geladen.",
-        Kind::Logs => "Protokolle aller Programme sowie Listen von Umbenennen und Umsortieren. Laufende Programme schreiben bis zu ihrem nächsten Start in den alten Ordner.",
+        Kind::Previews => tr!("Miniaturen, Vorschauen und Gesichtsausschnitte. Lässt sich jederzeit neu erzeugen; ein schnelles Laufwerk (SSD) macht die Galerie flott."),
+        Kind::Models => tr!("KI-Modelle für Gesichtserkennung und KI-Bewertung (zusammen etwa 410 MB), werden beim ersten Gebrauch geladen."),
+        Kind::Logs => tr!("Protokolle aller Programme sowie Listen von Umbenennen und Umsortieren. Laufende Programme schreiben bis zu ihrem nächsten Start in den alten Ordner."),
     }
 }
 
@@ -132,7 +133,7 @@ impl App {
                 use_existing: false,
                 stage: Stage::Done(match r {
                     Ok(t) => Done { ok: true, text: t, details: Vec::new() },
-                    Err(e) => Done { ok: false, text: format!("Der Umzug der Datenbank hat nicht geklappt – sie liegt unverändert am alten Ort. {e}"), details: Vec::new() },
+                    Err(e) => Done { ok: false, text: tr!("Der Umzug der Datenbank hat nicht geklappt – sie liegt unverändert am alten Ort. {e}", e), details: Vec::new() },
                 }),
             });
         }
@@ -146,9 +147,9 @@ impl App {
         let mut close = false;
         fotocore::ui_kit::dialog_sized(ctx, "settings-window", Vec2::new(780.0, 820.0), |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Einstellungen").font(st::semibold(font::TITLE)));
+                ui.label(RichText::new(tr!("Einstellungen")).font(st::semibold(font::TITLE)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Schließen").clicked() || (self.settings_win.change.is_none() && ui.input(|i| i.key_pressed(Key::Escape))) {
+                    if ui.button(tr!("Schließen")).clicked() || (self.settings_win.change.is_none() && ui.input(|i| i.key_pressed(Key::Escape))) {
                         close = true;
                     }
                 });
@@ -156,9 +157,9 @@ impl App {
             ui.add_space(space::S);
             ui.horizontal(|ui| {
                 for (t, label, tip) in [
-                    (Tab::General, "Allgemein", "Bewertungen, Bedienung, Hintergrundarbeit"),
-                    (Tab::Paths, "Pfade und Speicherorte", "Wo Datenbank, Vorschau-Cache, Modelle und Protokolle liegen"),
-                    (Tab::Backups, "Backups", "Backup-Jobs von fotoSync"),
+                    (Tab::General, tr!("Allgemein"), tr!("Bewertungen, Bedienung, Hintergrundarbeit")),
+                    (Tab::Paths, tr!("Pfade und Speicherorte"), tr!("Wo Datenbank, Vorschau-Cache, Modelle und Protokolle liegen")),
+                    (Tab::Backups, tr!("Backups"), tr!("Backup-Jobs von fotoSync")),
                 ] {
                     if ui.selectable_label(self.settings_win.tab == t, RichText::new(label).font(st::semibold(font::BODY))).on_hover_text(tip).clicked() {
                         self.settings_win.tab = t;
@@ -240,42 +241,42 @@ impl App {
             ui.label(RichText::new(t).font(st::semibold(font::BODY)).color(st::ACCENT));
             ui.add_space(space::XS);
         };
-        section(ui, "Sprache");
+        section(ui, tr!("Sprache"));
         fotocore::ui_kit::language_choice(ui);
 
-        section(ui, "Bewertungen und Sidecars");
+        section(ui, tr!("Bewertungen und Sidecars"));
         if ui
-            .checkbox(&mut self.settings.embed_jpeg, "Bewertung zusätzlich in JPGs einbetten")
-            .on_hover_text("Für Lightroom (JPG als eigenes Foto), DxO und LightCraft. Verändert die Kamera-JPGs (nur den XMP-Block).")
+            .checkbox(&mut self.settings.embed_jpeg, tr!("Bewertung zusätzlich in JPGs einbetten"))
+            .on_hover_text(tr!("Für Lightroom (JPG als eigenes Foto), DxO und LightCraft. Verändert die Kamera-JPGs (nur den XMP-Block)."))
             .changed()
         {
             self.settings.save();
         }
         if ui
-            .checkbox(&mut self.settings.greycard_xmp, "Sidecar auch als <Bild>.RAF.xmp (Greycard)")
-            .on_hover_text("Liegt neben einem RAW ein JPG/HIF, liest Greycard <Bild>.xmp nicht. fotoLib legt dann zusätzlich <Bild>.RAF.xmp mit demselben Inhalt an (liest auch darktable).")
+            .checkbox(&mut self.settings.greycard_xmp, tr!("Sidecar auch als <Bild>.RAF.xmp (Greycard)"))
+            .on_hover_text(tr!("Liegt neben einem RAW ein JPG/HIF, liest Greycard <Bild>.xmp nicht. fotoLib legt dann zusätzlich <Bild>.RAF.xmp mit demselben Inhalt an (liest auch darktable)."))
             .changed()
         {
             self.settings.save();
         }
         if ui
-            .checkbox(&mut self.settings.event_keywords, "Ereignis des Ordners als Stichwort")
-            .on_hover_text("Fotos in einem Ordner wie „20130828_Hamburg“ bekommen „Hamburg“ als Stichwort (in der XMP-Sidecar) – nach Import, Umsortieren, Ereignis ändern und für den Bestand im Hintergrund. Es wird nur ergänzt, nie entfernt.")
+            .checkbox(&mut self.settings.event_keywords, tr!("Ereignis des Ordners als Stichwort"))
+            .on_hover_text(tr!("Fotos in einem Ordner wie „20130828_Hamburg“ bekommen „Hamburg“ als Stichwort (in der XMP-Sidecar) – nach Import, Umsortieren, Ereignis ändern und für den Bestand im Hintergrund. Es wird nur ergänzt, nie entfernt."))
             .changed()
         {
             self.settings.save();
         }
 
-        section(ui, "Bedienung");
+        section(ui, tr!("Bedienung"));
         if ui
-            .checkbox(&mut self.settings.advance_on_stars, "Auto-Weiter auch nach Sternen")
-            .on_hover_text("Aus: Auto-Weiter springt nur nach Pick, Reject und „zu löschen“ weiter – Sterne kannst du in Ruhe ändern.")
+            .checkbox(&mut self.settings.advance_on_stars, tr!("Auto-Weiter auch nach Sternen"))
+            .on_hover_text(tr!("Aus: Auto-Weiter springt nur nach Pick, Reject und „zu löschen“ weiter – Sterne kannst du in Ruhe ändern."))
             .changed()
         {
             self.settings.save();
         }
         ui.horizontal(|ui| {
-            ui.label("Zoom mit Leertaste");
+            ui.label(tr!("Zoom mit Leertaste"));
             for (z, l) in [(1.0, "100 %"), (2.0, "200 %")] {
                 if ui.selectable_label(self.settings.zoom == z, l).clicked() {
                     self.settings.zoom = z;
@@ -284,19 +285,19 @@ impl App {
             }
         });
         ui.horizontal(|ui| {
-            ui.label("Miniaturen");
+            ui.label(tr!("Miniaturen"));
             if ui.add(egui::Slider::new(&mut self.settings.thumb_size, 100.0..=420.0).suffix(" px")).changed() {
                 self.settings.save();
             }
         });
-        if ui.checkbox(&mut self.settings.show_sources, "Seitenleiste mit Quellen anzeigen").on_hover_text("Ordner, Importe, Alben links").changed() {
+        if ui.checkbox(&mut self.settings.show_sources, tr!("Seitenleiste mit Quellen anzeigen")).on_hover_text(tr!("Ordner, Importe, Alben links")).changed() {
             self.settings.save();
         }
-        section(ui, "Hintergrundarbeit");
+        section(ui, tr!("Hintergrundarbeit"));
         if ui
-            .checkbox(&mut self.settings.ai_quality, "KI-Bewertung (Qualität, Schärfe)")
+            .checkbox(&mut self.settings.ai_quality, tr!("KI-Bewertung (Qualität, Schärfe)"))
             .on_hover_text(
-                "Bewertet alle Fotos im Hintergrund mit einem KI-Modell (SigLIP): Gesamteindruck und Schärfe, filterbar und Teil des Qualitätswerts. Lädt einmalig 372 MB, rechnet mit niedriger Priorität (Grafikkarte, falls möglich) und pausiert während eines Backups. Aus = keine Rechenlast.",
+                tr!("Bewertet alle Fotos im Hintergrund mit einem KI-Modell (SigLIP): Gesamteindruck und Schärfe, filterbar und Teil des Qualitätswerts. Lädt einmalig 372 MB, rechnet mit niedriger Priorität (Grafikkarte, falls möglich) und pausiert während eines Backups. Aus = keine Rechenlast."),
             )
             .changed()
         {
@@ -304,12 +305,12 @@ impl App {
             self.ai.enabled.store(self.settings.ai_quality, Ordering::Relaxed);
         }
 
-        section(ui, "Hilfe");
+        section(ui, tr!("Hilfe"));
         ui.horizontal(|ui| {
-            if ui.button("📖 Hilfe im Browser öffnen").on_hover_text("Ausführliche Anleitung zu fotoLib, fotoViewer und fotoSync").clicked() {
+            if ui.button(tr!("📖 Hilfe im Browser öffnen")).on_hover_text(tr!("Ausführliche Anleitung zu fotoLib, fotoViewer und fotoSync")).clicked() {
                 self.open_manual();
             }
-            if ui.button("Tastenkürzel").on_hover_text("Übersicht der Tasten (auch mit ? oder F1)").clicked() {
+            if ui.button(tr!("Tastenkürzel")).on_hover_text(tr!("Übersicht der Tasten (auch mit ? oder F1)")).clicked() {
                 self.show_help = true;
                 self.settings_win.open = false;
             }
@@ -329,13 +330,13 @@ impl App {
         let models_busy = self.settings_win.models.busy();
         ui.add_space(space::S);
         ui.label(
-            RichText::new("Hier legst du fest, wo fotoSync, fotoLib und fotoViewer ihre Daten ablegen. Alle Programme verwenden dieselben Ordner. Beim Ändern bietet fotoLib an, die vorhandenen Dateien mitzunehmen – geprüft, ohne etwas zu überschreiben.")
+            RichText::new(tr!("Hier legst du fest, wo fotoSync, fotoLib und fotoViewer ihre Daten ablegen. Alle Programme verwenden dieselben Ordner. Beim Ändern bietet fotoLib an, die vorhandenen Dateien mitzunehmen – geprüft, ohne etwas zu überschreiben."))
                 .color(st::MUTED),
         );
         let cfg = paths::config();
         if let Some(p) = &cfg.pending_library_move {
             ui.add_space(space::S);
-            ui.label(RichText::new(format!("Vorgemerkt: Die Datenbank zieht beim nächsten Start von fotoLib nach {} um.", p.to.display())).color(st::WARNING));
+            ui.label(RichText::new(tr!("Vorgemerkt: Die Datenbank zieht beim nächsten Start von fotoLib nach {path} um.", path = p.to.display())).color(st::WARNING));
         }
         let env_models = std::env::var_os("FOTOFACES_MODELS").is_some();
         let mut start: Option<(Kind, PathBuf)> = None;
@@ -348,31 +349,31 @@ impl App {
                 let custom = cfg.get(kind).is_some_and(|p| p.is_absolute());
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(kind.label()).font(st::semibold(font::BODY)));
-                    ui.label(RichText::new(if custom { "eigener Ordner" } else { "Standard" }).color(if custom { st::ACCENT } else { st::MUTED }));
+                    ui.label(RichText::new(if custom { tr!("eigener Ordner") } else { tr!("Standard") }).color(if custom { st::ACCENT } else { st::MUTED }));
                 });
                 ui.add(egui::Label::new(RichText::new(dir.display().to_string()).monospace()).truncate()).on_hover_text(dir.display().to_string());
                 ui.horizontal(|ui| match usage {
                     Some(u) => {
-                        ui.label(RichText::new(format!("Belegt: {}", u.text())))
-                            .on_hover_text("Gezählt werden nur die Dateien dieses Speicherorts; andere Dateien im selben Ordner nicht. Frei: Platz auf dem Laufwerk.");
+                        ui.label(RichText::new(tr!("Belegt: {usage}", usage = u.text())))
+                            .on_hover_text(tr!("Gezählt werden nur die Dateien dieses Speicherorts; andere Dateien im selben Ordner nicht. Frei: Platz auf dem Laufwerk."));
                     }
                     None => {
                         ui.spinner();
-                        ui.label(RichText::new("Belegung wird berechnet …").color(st::MUTED));
+                        ui.label(RichText::new(tr!("Belegung wird berechnet …")).color(st::MUTED));
                     }
                 });
                 if kind == Kind::Models && env_models {
-                    ui.label(RichText::new("Festgelegt über die Umgebungsvariable FOTOFACES_MODELS – hier nicht änderbar.").color(st::WARNING));
+                    ui.label(RichText::new(tr!("Festgelegt über die Umgebungsvariable FOTOFACES_MODELS – hier nicht änderbar.")).color(st::WARNING));
                 }
                 ui.label(RichText::new(kind_help(kind)).color(st::MUTED).size(font::SMALL));
                 ui.horizontal(|ui| {
                     let editable = !(kind == Kind::Models && (env_models || models_busy)) && cfg.pending_library_move.is_none();
-                    if ui.add_enabled(editable, egui::Button::new("Ändern …")).on_hover_text("Neuen Ordner wählen; danach fragt fotoLib, ob die Dateien mitkommen").clicked()
-                        && let Some(to) = rfd::FileDialog::new().set_title(format!("{} – neuer Ordner", kind.label())).set_directory(&dir).pick_folder()
+                    if ui.add_enabled(editable, egui::Button::new(tr!("Ändern …"))).on_hover_text(tr!("Neuen Ordner wählen; danach fragt fotoLib, ob die Dateien mitkommen")).clicked()
+                        && let Some(to) = rfd::FileDialog::new().set_title(tr!("{kind} – neuer Ordner", kind = kind.label())).set_directory(&dir).pick_folder()
                     {
                         start = Some((kind, to));
                     }
-                    if ui.button(format!("Im {} zeigen", fotocore::os::FILE_MANAGER)).clicked() {
+                    if ui.button(tr!("Im {fm} zeigen", fm = fotocore::os::FILE_MANAGER)).clicked() {
                         let _ = std::fs::create_dir_all(&dir);
                         if let Err(e) = fotocore::os::open(&dir) {
                             log::warn!("Ordner öffnen: {e:#}");
@@ -380,7 +381,7 @@ impl App {
                     }
                     if custom
                         && ui
-                            .add_enabled(editable, egui::Button::new("Auf Standard zurücksetzen"))
+                            .add_enabled(editable, egui::Button::new(tr!("Auf Standard zurücksetzen")))
                             .on_hover_text(paths::default_dir(kind).display().to_string())
                             .clicked()
                     {
@@ -391,8 +392,8 @@ impl App {
         }
         ui.add_space(space::S);
         if ui
-            .add_enabled(self.settings_win.usage_rx.is_none(), egui::Button::new("Belegung neu zählen"))
-            .on_hover_text("Belegung und freien Platz aller Speicherorte neu ermitteln (wird beim Öffnen des Tabs und nach einem Umzug von selbst gezählt)")
+            .add_enabled(self.settings_win.usage_rx.is_none(), egui::Button::new(tr!("Belegung neu zählen")))
+            .on_hover_text(tr!("Belegung und freien Platz aller Speicherorte neu ermitteln (wird beim Öffnen des Tabs und nach einem Umzug von selbst gezählt)"))
             .clicked()
         {
             self.settings_win.usage_shown = false;
@@ -400,9 +401,9 @@ impl App {
         self.ui_settings_models(ui);
         ui.add_space(space::M);
         ui.label(
-            RichText::new(format!(
-                "Fest bleiben Einstellungen, Sperr- und Statusdateien in {} – daran finden sich die Programme gegenseitig.",
-                paths::app_dir().display()
+            RichText::new(tr!(
+                "Fest bleiben Einstellungen, Sperr- und Statusdateien in {path} – daran finden sich die Programme gegenseitig.",
+                path = paths::app_dir().display()
             ))
             .color(st::MUTED)
             .size(font::SMALL),
@@ -455,7 +456,7 @@ impl App {
             match rx.try_recv() {
                 Ok(d) => c.stage = Stage::Done(d),
                 Err(mpsc::TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(100)),
-                Err(mpsc::TryRecvError::Disconnected) => c.stage = Stage::Done(Done { ok: false, text: "Umzug abgebrochen".into(), details: Vec::new() }),
+                Err(mpsc::TryRecvError::Disconnected) => c.stage = Stage::Done(Done { ok: false, text: tr!("Umzug abgebrochen").into(), details: Vec::new() }),
             }
         }
         if let Stage::WaitFotosync { since } = c.stage {
@@ -465,20 +466,20 @@ impl App {
                 relocate::clear_fotosync_quit_request();
                 c.stage = Stage::Done(Done {
                     ok: false,
-                    text: "fotoSync hat sich nicht beendet (läuft ein Sync oder Backup?). Bitte später erneut versuchen oder fotoSync über das Tray-Symbol beenden.".into(),
+                    text: tr!("fotoSync hat sich nicht beendet (läuft ein Sync oder Backup?). Bitte später erneut versuchen oder fotoSync über das Tray-Symbol beenden.").into(),
                     details: Vec::new(),
                 });
             }
         }
         fotocore::ui_kit::dialog(ctx, "path-change", 620.0, false, |ui| {
-            ui.label(RichText::new(format!("{} verlegen", c.kind.label())).font(st::semibold(font::TITLE)));
+            ui.label(RichText::new(tr!("{kind} verlegen", kind = c.kind.label())).font(st::semibold(font::TITLE)));
             ui.add_space(space::S);
             if !matches!(&c.stage, Stage::Done(_)) || !c.from.as_os_str().is_empty() {
                 egui::Grid::new(ui.scope_id().with("von-nach")).num_columns(2).spacing([space::M, space::XS]).show(ui, |ui| {
-                    ui.label(RichText::new("Bisher").color(st::MUTED));
+                    ui.label(RichText::new(tr!("Bisher")).color(st::MUTED));
                     ui.add(egui::Label::new(RichText::new(c.from.display().to_string()).monospace()).truncate());
                     ui.end_row();
-                    ui.label(RichText::new("Neu").color(st::MUTED));
+                    ui.label(RichText::new(tr!("Neu")).color(st::MUTED));
                     ui.add(egui::Label::new(RichText::new(c.to.display().to_string()).monospace()).truncate());
                     ui.end_row();
                 });
@@ -489,15 +490,15 @@ impl App {
                     let Some(chk) = &c.check else {
                         ui.horizontal(|ui| {
                             ui.spinner();
-                            ui.label("Prüfe den Ordner …");
+                            ui.label(tr!("Prüfe den Ordner …"));
                         });
-                        if ui.button("Abbrechen").clicked() {
+                        if ui.button(tr!("Abbrechen")).clicked() {
                             finish = true;
                         }
                         return;
                     };
                     let free = chk.free.map(bytes).unwrap_or_else(|| "?".into());
-                    ui.label(format!("Vorhandene Dateien: {} · frei am Ziel: {free}", bytes(chk.needed)));
+                    ui.label(tr!("Vorhandene Dateien: {size} · frei am Ziel: {free}", size = bytes(chk.needed), free));
                     for e in &chk.errors {
                         ui.label(RichText::new(format!("✖ {e}")).color(st::REJECT));
                     }
@@ -508,45 +509,45 @@ impl App {
                     let mut blocked = !chk.ok();
                     match c.kind {
                         Kind::Previews => {
-                            ui.radio_value(&mut c.take_files, true, "Vorhandene Vorschauen mitnehmen (verschieben)");
-                            ui.radio_value(&mut c.take_files, false, "Neu erzeugen – alten Cache löschen (geht schneller, Galerie lädt erst langsamer)");
+                            ui.radio_value(&mut c.take_files, true, tr!("Vorhandene Vorschauen mitnehmen (verschieben)"));
+                            ui.radio_value(&mut c.take_files, false, tr!("Neu erzeugen – alten Cache löschen (geht schneller, Galerie lädt erst langsamer)"));
                         }
                         Kind::Models | Kind::Logs => {
-                            ui.checkbox(&mut c.take_files, "Vorhandene Dateien mitnehmen (verschieben)");
+                            ui.checkbox(&mut c.take_files, tr!("Vorhandene Dateien mitnehmen (verschieben)"));
                         }
                         Kind::Library => {
                             if chk.existing_library {
-                                ui.radio_value(&mut c.use_existing, true, "Die Datenbank am Ziel übernehmen (die bisherige bleibt liegen)");
-                                ui.radio_value(&mut c.use_existing, false, "Bisherige Datenbank mitnehmen")
-                                    .on_hover_text("Geht nur, wenn am Ziel keine library.sqlite liegt – sie wird nie überschrieben");
+                                ui.radio_value(&mut c.use_existing, true, tr!("Die Datenbank am Ziel übernehmen (die bisherige bleibt liegen)"));
+                                ui.radio_value(&mut c.use_existing, false, tr!("Bisherige Datenbank mitnehmen"))
+                                    .on_hover_text(tr!("Geht nur, wenn am Ziel keine library.sqlite liegt – sie wird nie überschrieben"));
                                 if !c.use_existing {
                                     blocked = true;
                                 }
                             } else {
-                                ui.label("Die Datenbank wird kopiert, geprüft (Prüfsumme und SQLite-Prüfung) und erst dann am alten Ort in den Papierkorb gelegt.");
+                                ui.label(tr!("Die Datenbank wird kopiert, geprüft (Prüfsumme und SQLite-Prüfung) und erst dann am alten Ort in den Papierkorb gelegt."));
                             }
                             let blockers: Vec<&str> = others.iter().copied().filter(|p| *p != "fotoSync").collect();
                             if !blockers.is_empty() {
                                 blocked = true;
-                                ui.label(RichText::new(format!("Bitte zuerst beenden: {} (sie haben die Datenbank offen).", blockers.join(", "))).color(st::WARNING));
+                                ui.label(RichText::new(tr!("Bitte zuerst beenden: {programs} (sie haben die Datenbank offen).", programs = blockers.join(", "))).color(st::WARNING));
                             }
                             if others.contains(&"fotoSync") {
-                                ui.label(RichText::new("fotoSync läuft: Es wird für den Umzug beendet (sobald kein Sync oder Backup läuft) und danach wieder gestartet.").color(st::MUTED));
+                                ui.label(RichText::new(tr!("fotoSync läuft: Es wird für den Umzug beendet (sobald kein Sync oder Backup läuft) und danach wieder gestartet.")).color(st::MUTED));
                             }
-                            ui.label(RichText::new("fotoLib startet dafür neu.").color(st::MUTED));
+                            ui.label(RichText::new(tr!("fotoLib startet dafür neu.")).color(st::MUTED));
                         }
                     }
                     ui.add_space(space::M);
                     ui.horizontal(|ui| {
                         let label = match c.kind {
-                            Kind::Library => "Umziehen und fotoLib neu starten",
-                            _ if c.take_files => "Umziehen",
-                            _ => "Umstellen",
+                            Kind::Library => tr!("Umziehen und fotoLib neu starten"),
+                            _ if c.take_files => tr!("Umziehen"),
+                            _ => tr!("Umstellen"),
                         };
                         if ui.add_enabled(!blocked, egui::Button::new(RichText::new(label).strong())).clicked() {
                             confirm = true;
                         }
-                        if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                        if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                             finish = true;
                         }
                     });
@@ -554,18 +555,18 @@ impl App {
                 Stage::Running { progress, cancel, .. } => {
                     let (done, total) = *progress.lock().unwrap_or_else(|e| e.into_inner());
                     let f = if total > 0 { done as f32 / total as f32 } else { 0.0 };
-                    ui.add(egui::ProgressBar::new(f).text(format!("{} von {}", bytes(done), bytes(total))));
+                    ui.add(egui::ProgressBar::new(f).text(tr!("{done} von {total}", done = bytes(done), total = bytes(total))));
                     ui.add_space(space::S);
-                    if ui.add_enabled(!cancel.load(Ordering::Relaxed), egui::Button::new("Abbrechen")).on_hover_text("Schon verschobene Dateien bleiben am neuen Ort; der Rest bleibt am alten – nichts geht verloren").clicked() {
+                    if ui.add_enabled(!cancel.load(Ordering::Relaxed), egui::Button::new(tr!("Abbrechen"))).on_hover_text(tr!("Schon verschobene Dateien bleiben am neuen Ort; der Rest bleibt am alten – nichts geht verloren")).clicked() {
                         cancel.store(true, Ordering::Relaxed);
                     }
                 }
                 Stage::WaitFotosync { .. } => {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label("Warte, bis sich fotoSync beendet (nach einem laufenden Sync oder Backup) …");
+                        ui.label(tr!("Warte, bis sich fotoSync beendet (nach einem laufenden Sync oder Backup) …"));
                     });
-                    if ui.button("Abbrechen").clicked() {
+                    if ui.button(tr!("Abbrechen")).clicked() {
                         relocate::clear_fotosync_quit_request();
                         finish = true;
                     }
@@ -602,7 +603,7 @@ impl App {
         if c.kind == Kind::Library {
             if others.contains(&"fotoSync") {
                 if let Err(e) = relocate::request_fotosync_quit() {
-                    c.stage = Stage::Done(Done { ok: false, text: format!("fotoSync ließ sich nicht anhalten: {e}"), details: Vec::new() });
+                    c.stage = Stage::Done(Done { ok: false, text: tr!("fotoSync ließ sich nicht anhalten: {e}", e), details: Vec::new() });
                     return;
                 }
                 c.stage = Stage::WaitFotosync { since: Instant::now() };
@@ -617,7 +618,7 @@ impl App {
         let mut cfg = paths::config();
         cfg.set(kind, Some(to.clone()), &paths::default_dir(kind));
         if let Err(e) = paths::save_config(&cfg) {
-            c.stage = Stage::Done(Done { ok: false, text: format!("Einstellung nicht gespeichert: {e:#}"), details: Vec::new() });
+            c.stage = Stage::Done(Done { ok: false, text: tr!("Einstellung nicht gespeichert: {e}", e = format!("{e:#}")), details: Vec::new() });
             return;
         }
         log::info!("{} verlegt: {} → {}", kind.label(), from.display(), to.display());
@@ -659,7 +660,7 @@ impl App {
                 if restart_fotosync {
                     relocate::start_fotosync();
                 }
-                c.stage = Stage::Done(Done { ok: false, text: format!("Neustart nicht möglich: {e:#}"), details: Vec::new() });
+                c.stage = Stage::Done(Done { ok: false, text: tr!("Neustart nicht möglich: {e}", e = format!("{e:#}")), details: Vec::new() });
             }
         }
     }
@@ -788,29 +789,29 @@ fn move_files(kind: Kind, from: &Path, to: &Path, take: bool, cancel: &AtomicBoo
     if !take {
         if kind == Kind::Previews {
             let n = relocate::delete_cache(from);
-            return Done { ok: true, text: format!("Umgestellt. Alter Cache gelöscht ({n} Dateien); Vorschauen entstehen neu, sobald sie gebraucht werden."), details: Vec::new() };
+            return Done { ok: true, text: tr!("Umgestellt. Alter Cache gelöscht ({n} Dateien); Vorschauen entstehen neu, sobald sie gebraucht werden.", n), details: Vec::new() };
         }
-        return Done { ok: true, text: format!("Umgestellt. Die bisherigen Dateien bleiben in {}.", from.display()), details: Vec::new() };
+        return Done { ok: true, text: tr!("Umgestellt. Die bisherigen Dateien bleiben in {path}.", path = from.display()), details: Vec::new() };
     }
     match relocate::move_dir_contents(kind, from, to, &|| cancel.load(Ordering::Relaxed), &mut |d, t| {
         *progress.lock().unwrap_or_else(|e| e.into_inner()) = (d, t);
     }) {
         Ok(r) => {
-            let mut text = format!("Umgestellt. {} Dateien ({}) verschoben.", r.moved, bytes(r.bytes));
+            let mut text = tr!("Umgestellt. {n} Dateien ({size}) verschoben.", n = r.moved, size = bytes(r.bytes));
             if r.cancelled {
-                text.push_str(" Abgebrochen – die übrigen Dateien liegen noch am alten Ort.");
+                text.push_str(tr!(" Abgebrochen – die übrigen Dateien liegen noch am alten Ort."));
             }
             if !r.skipped.is_empty() {
-                text.push_str(&format!(" {} Dateien blieben am alten Ort (siehe unten) – nichts ging verloren.", r.skipped.len()));
+                text.push_str(&tr!(" {n} Dateien blieben am alten Ort (siehe unten) – nichts ging verloren.", n = r.skipped.len()));
             }
             if kind == Kind::Logs {
-                text.push_str(" Laufende Programme schreiben bis zu ihrem nächsten Start in den alten Ordner.");
+                text.push_str(tr!(" Laufende Programme schreiben bis zu ihrem nächsten Start in den alten Ordner."));
             }
             let mut details = r.skipped;
             details.truncate(200);
             Done { ok: true, text, details }
         }
-        Err(e) => Done { ok: false, text: format!("Umgestellt, aber die Dateien wurden nicht verschoben: {e:#}"), details: Vec::new() },
+        Err(e) => Done { ok: false, text: tr!("Umgestellt, aber die Dateien wurden nicht verschoben: {e}", e = format!("{e:#}")), details: Vec::new() },
     }
 }
 

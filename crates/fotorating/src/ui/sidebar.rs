@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use fotocore::theme::{font, radius, space};
+use fotocore::tr;
 
 use crate::db::{FolderInfo, Source};
 use crate::event;
@@ -80,14 +81,14 @@ impl App {
 
     /// Kontextmenü eines Ordners in der Seitenleiste.
     pub(super) fn folder_menu(&mut self, ui: &mut egui::Ui, path: &Path, own: i64, open: Option<&mut Option<Source>>) {
-        if own > 0 && ui.button("Öffnen").clicked() {
+        if own > 0 && ui.button(tr!("Öffnen")).clicked() {
             if let Some(o) = open {
                 *o = Some(Source::Folder(path.to_path_buf()));
             }
             ui.close();
         }
         let fav = self.is_favorite(path);
-        if ui.button(if fav { "☆ Aus Favoriten entfernen" } else { "★ Zu Favoriten hinzufügen" }).clicked() {
+        if ui.button(if fav { tr!("☆ Aus Favoriten entfernen") } else { tr!("★ Zu Favoriten hinzufügen") }).clicked() {
             self.toggle_favorite(path);
             ui.close();
         }
@@ -97,60 +98,60 @@ impl App {
             ui.separator();
             let mut keys = Vec::new();
             folder_tree::all_parents(&node, &mut keys);
-            if ui.button("Alle Unterordner aufklappen").clicked() {
+            if ui.button(tr!("Alle Unterordner aufklappen")).clicked() {
                 self.set_expanded(&keys, true);
                 ui.close();
             }
-            if ui.button("Alle Unterordner zuklappen").clicked() {
+            if ui.button(tr!("Alle Unterordner zuklappen")).clicked() {
                 self.set_expanded(&keys, false);
                 ui.close();
             }
         }
         ui.separator();
         let has_event = path.file_name().is_some_and(|n| !event::split_name(&n.to_string_lossy()).1.is_empty());
-        if ui.button(if has_event { "Ereignis ändern …" } else { "Ereignis hinzufügen …" }).clicked() {
+        if ui.button(if has_event { tr!("Ereignis ändern …") } else { tr!("Ereignis hinzufügen …") }).clicked() {
             self.open_event_dialog(path);
             ui.close();
         }
-        if ui.button("In diesem Ordner suchen …").on_hover_text("Filter über diesen Ordner und alle Unterordner").clicked() {
+        if ui.button(tr!("In diesem Ordner suchen …")).on_hover_text(tr!("Filter über diesen Ordner und alle Unterordner")).clicked() {
             self.search_in_folder(path);
             ui.close();
         }
         if ui
-            .button("Umsortieren …")
-            .on_hover_text("Fotos dieses Ordners nach einem Schema (wie fotoSync) in einen Zielordner einsortieren – mit Prüfung auf Konflikte und Duplikate")
+            .button(tr!("Umsortieren …"))
+            .on_hover_text(tr!("Fotos dieses Ordners nach einem Schema (wie fotoSync) in einen Zielordner einsortieren – mit Prüfung auf Konflikte und Duplikate"))
             .clicked()
         {
             self.open_resort(path);
             ui.close();
         }
-        if ui.button("Neu einlesen").clicked() {
+        if ui.button(tr!("Neu einlesen")).clicked() {
             self.start_scan(path.to_path_buf());
             ui.close();
         }
         let name = path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().to_string());
-        self.recompute_button(ui, "Bildqualität neu berechnen …", |_| {
-            (fotocore::quality_redo::Scope::Folder(path.to_string_lossy().to_string()), format!("Ordner „{name}“ samt Unterordnern"))
+        self.recompute_button(ui, tr!("Bildqualität neu berechnen …"), |_| {
+            (fotocore::quality_redo::Scope::Folder(path.to_string_lossy().to_string()), tr!("Ordner „{name}“ samt Unterordnern", name))
         });
         ui.separator();
         if ui
-            .button("Ganzen Ordner zum Löschen vormerken …")
-            .on_hover_text("Alle Aufnahmen dieses Ordners und seiner Unterordner vormerken – gelöscht wird erst mit „Vorgemerkte jetzt löschen“")
+            .button(tr!("Ganzen Ordner zum Löschen vormerken …"))
+            .on_hover_text(tr!("Alle Aufnahmen dieses Ordners und seiner Unterordner vormerken – gelöscht wird erst mit „Vorgemerkte jetzt löschen“"))
             .clicked()
         {
             self.ask_mark_folder(path, true);
             ui.close();
         }
-        if ui.button("Vormerkung im Ordner aufheben …").clicked() {
+        if ui.button(tr!("Vormerkung im Ordner aufheben …")).clicked() {
             self.ask_mark_folder(path, false);
             ui.close();
         }
         ui.separator();
-        if ui.button("Gesichter in diesem Ordner suchen").on_hover_text("Mit Unterordnern, im Hintergrund – Fortschritt unten in der Statusleiste").clicked() {
+        if ui.button(tr!("Gesichter in diesem Ordner suchen")).on_hover_text(tr!("Mit Unterordnern, im Hintergrund – Fortschritt unten in der Statusleiste")).clicked() {
             self.faces.scan_folder(path);
             ui.close();
         }
-        if ui.button(format!("Im {} öffnen", fotocore::os::FILE_MANAGER)).clicked() {
+        if ui.button(tr!("Im {fm} öffnen", fm = fotocore::os::FILE_MANAGER)).clicked() {
             if let Err(e) = fotocore::os::open(path) {
                 log::warn!("{e:#}");
             }
@@ -160,8 +161,8 @@ impl App {
         self.backup_folder_menu(ui, path);
         ui.separator();
         if ui
-            .button("Aus Library entfernen …")
-            .on_hover_text("Ordner samt Unterordnern aus fotoLib entfernen – die Dateien auf der Platte bleiben unverändert")
+            .button(tr!("Aus Library entfernen …"))
+            .on_hover_text(tr!("Ordner samt Unterordnern aus fotoLib entfernen – die Dateien auf der Platte bleiben unverändert"))
             .clicked()
         {
             self.ask_remove_folder(path);
@@ -178,8 +179,8 @@ impl App {
             self.ui_albums_section(ui, &mut open);
 
             // Ordnerbaum (Favoriten stehen als eigene, aufklappbare Wurzeln oben)
-            if self.section_header(ui, "ordner", "Ordner", None) {
-                ui.add(fotocore::ui_kit::text_field(&mut self.folder_filter).hint_text("🔍 Ordner filtern …").desired_width(f32::INFINITY));
+            if self.section_header(ui, "ordner", tr!("Ordner"), None) {
+                ui.add(fotocore::ui_kit::text_field(&mut self.folder_filter).hint_text(tr!("🔍 Ordner filtern …")).desired_width(f32::INFINITY));
                 ui.add_space(space::XS);
                 let filter = self.folder_filter.to_lowercase();
                 if !filter.is_empty() {
@@ -205,7 +206,7 @@ impl App {
                     }
                 } else {
                     if self.folder_tree.is_empty() {
-                        ui.label(RichText::new("Noch keine Ordner – „+ Ordner“ nimmt einen Ordner auf").color(st::FAINT));
+                        ui.label(RichText::new(tr!("Noch keine Ordner – „+ Ordner“ nimmt einen Ordner auf")).color(st::FAINT));
                     }
                     let expanded: HashSet<String> = self.settings.expanded_folders.iter().cloned().collect();
                     // Favoriten als zusätzliche Wurzeln (eigener Aufklapp-Zustand), danach der ganze Baum
@@ -270,9 +271,9 @@ impl App {
             }
 
             // Importe
-            if self.section_header(ui, "importe", "Importe", Some(self.imports.len())) {
+            if self.section_header(ui, "importe", tr!("Importe"), Some(self.imports.len())) {
                 if self.imports.is_empty() {
-                    ui.label(RichText::new("Noch keine Importe").color(st::FAINT));
+                    ui.label(RichText::new(tr!("Noch keine Importe")).color(st::FAINT));
                 }
                 for imp in self.imports.iter().take(60) {
                     let sel = self.source == Some(Source::Import(imp.id));
@@ -286,7 +287,7 @@ impl App {
             }
 
             // Library-Ordner und laufende Scans
-            if (!self.roots.is_empty() || !self.scans.is_empty()) && self.section_header(ui, "library", "Library-Ordner", None) {
+            if (!self.roots.is_empty() || !self.scans.is_empty()) && self.section_header(ui, "library", tr!("Library-Ordner"), None) {
                 self.ui_library_roots(ui);
             }
             let mut cancel = None;
@@ -294,13 +295,17 @@ impl App {
                 let p = s.progress.lock().unwrap();
                 ui.horizontal(|ui| {
                     let text = if !s.started {
-                        if ui.small_button("×").on_hover_text("Aus der Warteschlange nehmen").clicked() {
+                        if ui.small_button("×").on_hover_text(tr!("Aus der Warteschlange nehmen")).clicked() {
                             cancel = Some(i);
                         }
-                        format!("{}: wartet", s.root.display())
+                        tr!("{dir}: wartet", dir = s.root.display())
                     } else {
                         ui.spinner();
-                        if p.0 == 0 { format!("{}: suche Fotos …", s.root.display()) } else { format!("{}: {} geprüft, {} neu", s.root.display(), p.0, p.1) }
+                        if p.0 == 0 {
+                            tr!("{dir}: suche Fotos …", dir = s.root.display())
+                        } else {
+                            tr!("{dir}: {checked} geprüft, {new} neu", dir = s.root.display(), checked = p.0, new = p.1)
+                        }
                     };
                     ui.add(egui::Label::new(RichText::new(text).color(st::MUTED)).truncate()).on_hover_text(s.root.display().to_string());
                 });

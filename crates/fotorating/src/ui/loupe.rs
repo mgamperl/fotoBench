@@ -12,6 +12,7 @@
 
 use eframe::egui::{self, Align, Align2, Color32, FontId, Layout, Pos2, Rect, RichText, Sense, Stroke, UiBuilder, Vec2};
 use fotocore::theme::{font, radius, space};
+use fotocore::{tr, trn};
 use fotocore::xmp::Pick;
 
 use super::marks::{self, color_picker};
@@ -156,19 +157,19 @@ pub(super) fn zoom_bar(ui: &mut egui::Ui, rect: Rect, id: egui::Id, pct: f32, fi
             ui.add(egui::Label::new(RichText::new(&text).font(pct_font).color(st::TEXT)).selectable(false));
             ui.add_space(space::XS);
             let btn = |ui: &mut egui::Ui, t: &str, on: bool, tip: &str| ui.add(egui::Button::new(RichText::new(t).size(font::CAPTION)).selected(on)).on_hover_text(tip).clicked();
-            if btn(ui, "Einpassen", fit, "Ganzes Bild ins Fenster (Leertaste bzw. Doppelklick wechselt)") {
+            if btn(ui, tr!("Einpassen"), fit, tr!("Ganzes Bild ins Fenster (Leertaste bzw. Doppelklick wechselt)")) {
                 cmd = Some(ZoomCmd::Fit);
             }
             for (z, label) in QUICK {
                 let on = !fit && (pct - z * 100.0).abs() < 0.5;
-                if btn(ui, label, on, &format!("{label}: ein Bildpixel auf {z} Bildschirmpixel")) {
+                if btn(ui, label, on, &tr!("{label}: ein Bildpixel auf {z} Bildschirmpixel", label, z)) {
                     cmd = Some(ZoomCmd::Set(z));
                 }
             }
-            if btn(ui, "−", false, "Verkleinern – auch kleiner als eingepasst, mit Rand") {
+            if btn(ui, "−", false, tr!("Verkleinern – auch kleiner als eingepasst, mit Rand")) {
                 cmd = Some(ZoomCmd::Step(false));
             }
-            if btn(ui, "+", false, "Vergrößern (auch Mausrad, Doppelklick, Rahmen aufziehen)") {
+            if btn(ui, "+", false, tr!("Vergrößern (auch Mausrad, Doppelklick, Rahmen aufziehen)")) {
                 cmd = Some(ZoomCmd::Step(true));
             }
         })
@@ -187,7 +188,7 @@ impl App {
     /// Kontextmenü neben dem Bild: Hintergrund wählen.
     pub(super) fn bg_menu(&mut self, ui: &mut egui::Ui) {
         ui.set_min_width(180.0);
-        ui.label(RichText::new("Hintergrund").font(st::semibold(font::CAPTION + 0.5)).color(st::MUTED));
+        ui.label(RichText::new(tr!("Hintergrund")).font(st::semibold(font::CAPTION + 0.5)).color(st::MUTED));
         ui.separator();
         for b in ImageBg::ALL {
             let on = self.settings.image_bg == b;
@@ -285,7 +286,11 @@ impl App {
         let mut resps = Vec::new();
         for k in 1..=5u8 {
             let (r, resp) = ui.allocate_exact_size(Vec2::new(24.0, 30.0), Sense::click());
-            let tip = if k == rating { format!("{k} Stern{} – Klick entfernt die Sterne (Taste 0)", if k == 1 { "" } else { "e" }) } else { format!("{k} Stern{} (Taste {k})", if k == 1 { "" } else { "e" }) };
+            let tip = if k == rating {
+                trn!(k, "{n} Stern – Klick entfernt die Sterne (Taste 0)", "{n} Sterne – Klick entfernt die Sterne (Taste 0)")
+            } else {
+                trn!(k, "{n} Stern (Taste {n})", "{n} Sterne (Taste {n})")
+            };
             resps.push(resp.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand));
             rects.push(r);
         }
@@ -304,22 +309,22 @@ impl App {
             let text = RichText::new(t).font(st::semibold(font::BODY)).color(if on { c } else { st::MUTED });
             ui.add(egui::Button::new(text).selected(on)).on_hover_text(tip).clicked()
         };
-        if flag(ui, "✔ Pick", PICK_GREEN, pick == Pick::Accepted, "Ausgewählt (Taste P) – nochmal klicken hebt auf") {
+        if flag(ui, "✔ Pick", PICK_GREEN, pick == Pick::Accepted, tr!("Ausgewählt (Taste P) – nochmal klicken hebt auf")) {
             self.toggle_pick(Pick::Accepted);
         }
-        if flag(ui, "✖ Reject", REJECT_RED, pick == Pick::Rejected, "Abgelehnt (Taste X) – nochmal klicken hebt auf") {
+        if flag(ui, "✖ Reject", REJECT_RED, pick == Pick::Rejected, tr!("Abgelehnt (Taste X) – nochmal klicken hebt auf")) {
             self.toggle_pick(Pick::Rejected);
         }
-        if flag(ui, "🗑 löschen", DELETE_PURPLE, del, "Zum Löschen vormerken (Taste D) – gelöscht wird erst über „Vorgemerkte löschen“, mit Rückfrage") {
+        if flag(ui, tr!("🗑 löschen"), DELETE_PURPLE, del, tr!("Zum Löschen vormerken (Taste D) – gelöscht wird erst über „Vorgemerkte löschen“, mit Rückfrage")) {
             self.toggle_delete();
         }
-        if self.settings.nsfw_controls && flag(ui, "NSFW", marks::NSFW_COLOR, nsfw, "Als NSFW markieren (Stichwort „nsfw“) – mit Ansicht → „NSFW ausblenden“ überall ausgeblendet") {
+        if self.settings.nsfw_controls && flag(ui, "NSFW", marks::NSFW_COLOR, nsfw, tr!("Als NSFW markieren (Stichwort „nsfw“) – mit Ansicht → „NSFW ausblenden“ überall ausgeblendet")) {
             self.toggle_nsfw();
         }
         ui.add_space(space::S);
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
-            if let Some(c) = color_picker(ui, Some(color), "Farbe entfernen", true) {
+            if let Some(c) = color_picker(ui, Some(color), tr!("Farbe entfernen"), true) {
                 // Klick auf die gesetzte Farbe entfernt sie (set_color schaltet um)
                 self.set_color(c);
             }

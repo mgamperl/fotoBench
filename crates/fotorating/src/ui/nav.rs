@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::time::Instant;
 
+use fotocore::tr;
 use fotocore::xmp::Pick;
 
 use super::{App, Mode, View};
@@ -100,7 +101,7 @@ impl App {
     pub(super) fn enter_compare_with(&mut self, mut items: Vec<usize>) {
         items.truncate(MAX_COMPARE);
         if items.len() < 2 {
-            self.set_status("Für den Vergleich mindestens zwei Bilder", true);
+            self.set_status(tr!("Für den Vergleich mindestens zwei Bilder"), true);
             return;
         }
         self.cmp_active = items.iter().position(|&i| Some(i) == self.current_idx()).unwrap_or(0);
@@ -116,11 +117,11 @@ impl App {
     /// Strg+→: das nächste Bild der Reihenfolge (nach dem letzten verglichenen) dazunehmen.
     pub(super) fn compare_add(&mut self) {
         if self.cmp_items.len() >= MAX_COMPARE {
-            self.set_status(format!("Im Vergleich höchstens {MAX_COMPARE} Bilder"), true);
+            self.set_status(tr!("Im Vergleich höchstens {max} Bilder", max = MAX_COMPARE), true);
             return;
         }
         let Some(gi) = next_to_add(&self.view, &self.cmp_items) else {
-            self.set_status("Kein weiteres Bild zum Vergleichen", true);
+            self.set_status(tr!("Kein weiteres Bild zum Vergleichen"), true);
             return;
         };
         // Neues Bild im gleichen Zoom wie die anderen zeigen
@@ -137,7 +138,7 @@ impl App {
     /// Strg+←: das zuletzt hinzugekommene Bild aus dem Vergleich nehmen (mindestens zwei bleiben).
     pub(super) fn compare_remove(&mut self) {
         if self.cmp_items.len() <= 2 {
-            self.set_status("Im Vergleich mindestens zwei Bilder", true);
+            self.set_status(tr!("Im Vergleich mindestens zwei Bilder"), true);
             return;
         }
         self.cmp_items.pop();
@@ -167,9 +168,9 @@ impl App {
         }
         self.set_status(
             match next {
-                None => "Vergleich: eingepasst",
-                Some(CmpZoom::Center) => "Vergleich: alle Bilder auf die Mitte gezoomt",
-                Some(CmpZoom::Focus) => "Vergleich: jedes Bild auf seinen Fokuspunkt gezoomt",
+                None => tr!("Vergleich: eingepasst"),
+                Some(CmpZoom::Center) => tr!("Vergleich: alle Bilder auf die Mitte gezoomt"),
+                Some(CmpZoom::Focus) => tr!("Vergleich: jedes Bild auf seinen Fokuspunkt gezoomt"),
             },
             false,
         );

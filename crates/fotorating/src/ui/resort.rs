@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Align2, Color32, FontId, Key, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
 use fotocore::resort::{self, Action, Existing, Plan, Preset, Report};
 use fotocore::theme::{font, radius, space};
+use fotocore::{tr, trn};
 
 use super::App;
 use crate::loader::Level;
@@ -117,7 +118,7 @@ fn describe(files: &[PathBuf]) -> String {
         .iter()
         .filter_map(|f| std::fs::metadata(f).and_then(|m| m.modified()).ok())
         .min()
-        .map(|t| chrono::DateTime::<chrono::Local>::from(t).format("%d.%m.%Y %H:%M").to_string())
+        .map(|t| chrono::DateTime::<chrono::Local>::from(t).format(tr!("%d.%m.%Y %H:%M")).to_string())
         .unwrap_or_default();
     let mut s = format!("{} · {} · {mtime}", fmts.join("+"), fotocore::size_text(size));
     if let Some(f) = files.first() {
@@ -210,14 +211,14 @@ impl App {
         let h = (screen.height() - 120.0).clamp(420.0, 860.0);
         let body = |this: &mut Self, ui: &mut egui::Ui, close: &mut bool| {
             let Some(d) = &this.resort else { return };
-            ui.label(RichText::new("Ordner umsortieren").font(st::semibold(font::TITLE)));
+            ui.label(RichText::new(tr!("Ordner umsortieren")).font(st::semibold(font::TITLE)));
             ui.label(RichText::new(d.source.display().to_string()).color(st::MUTED));
             ui.add_space(space::S);
             match &this.resort.as_ref().unwrap().stage {
                 Stage::Setup => *close = this.ui_resort_setup(ui),
                 Stage::Planning { progress, .. } => {
                     let (n, t) = *progress.lock().unwrap();
-                    ui.label("Prüfe Aufnahmen und Ziele (Duplikate werden Byte für Byte verglichen) …");
+                    ui.label(tr!("Prüfe Aufnahmen und Ziele (Duplikate werden Byte für Byte verglichen) …"));
                     ui.add_space(space::XS);
                     ui.add(egui::ProgressBar::new(if t > 0 { n as f32 / t as f32 } else { 0.0 }).text(format!("{n} / {t}")));
                 }
@@ -227,7 +228,7 @@ impl App {
                 }
                 Stage::Running { progress, .. } => {
                     let (n, t, f) = progress.lock().unwrap().clone();
-                    ui.label("Sortiere um …");
+                    ui.label(tr!("Sortiere um …"));
                     ui.add_space(space::XS);
                     ui.add(egui::ProgressBar::new(if t > 0 { n as f32 / t as f32 } else { 0.0 }).text(format!("{n} / {t}")));
                     ui.add(egui::Label::new(RichText::new(f).color(st::FAINT).size(font::CAPTION)).truncate());
@@ -257,11 +258,11 @@ impl App {
         let d = self.resort.as_mut().unwrap();
         // Vorlagen
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Vorlage").color(st::MUTED));
-            let cur = d.sel.and_then(|i| presets.get(i)).map(|p| p.name.clone()).unwrap_or_else(|| "(neu)".into());
+            ui.label(RichText::new(tr!("Vorlage")).color(st::MUTED));
+            let cur = d.sel.and_then(|i| presets.get(i)).map(|p| fotocore::i18n::t(&p.name).to_string()).unwrap_or_else(|| tr!("(neu)").into());
             egui::ComboBox::from_id_salt("resort-preset").width(220.0).selected_text(cur).show_ui(ui, |ui| {
                 for (i, p) in presets.iter().enumerate() {
-                    if ui.selectable_label(d.sel == Some(i), &p.name).clicked() {
+                    if ui.selectable_label(d.sel == Some(i), fotocore::i18n::t(&p.name)).clicked() {
                         d.sel = Some(i);
                         d.preset = p.clone();
                         d.patterns_text = p.remove_patterns.join("\n");
@@ -273,21 +274,21 @@ impl App {
             let saved = d.sel.and_then(|i| presets.get(i));
             let dirty = saved != Some(&d.preset);
             if dirty {
-                ui.label(RichText::new("● geändert").color(st::WARNING));
+                ui.label(RichText::new(tr!("● geändert")).color(st::WARNING));
             }
             if let Some(i) = d.sel
-                && ui.add_enabled(dirty, egui::Button::new("Speichern")).on_hover_text("Änderungen in dieser Vorlage speichern").clicked()
+                && ui.add_enabled(dirty, egui::Button::new(tr!("Speichern"))).on_hover_text(tr!("Änderungen in dieser Vorlage speichern")).clicked()
             {
                 let mut v = presets.clone();
                 v[i] = d.preset.clone();
                 save_presets = Some((v, i));
             }
-            if ui.button("Als neue Vorlage …").clicked() {
+            if ui.button(tr!("Als neue Vorlage …")).clicked() {
                 d.new_name = Some(String::new());
             }
             if let Some(i) = d.sel
                 && presets.len() > 1
-                && ui.button(RichText::new("Löschen").color(st::REJECT)).on_hover_text("Diese Vorlage entfernen").clicked()
+                && ui.button(RichText::new(tr!("Löschen")).color(st::REJECT)).on_hover_text(tr!("Diese Vorlage entfernen")).clicked()
             {
                 let mut v = presets.clone();
                 v.remove(i);
@@ -301,11 +302,11 @@ impl App {
         if let Some(mut name) = d.new_name.take() {
             let mut keep = true;
             ui.horizontal(|ui| {
-                ui.label("Name:");
-                let r = ui.add(fotocore::ui_kit::text_field(&mut name).hint_text("z. B. Handy-Fotos").desired_width(220.0));
+                ui.label(tr!("Name:"));
+                let r = ui.add(fotocore::ui_kit::text_field(&mut name).hint_text(tr!("z. B. Handy-Fotos")).desired_width(220.0));
                 r.request_focus();
                 let ok = !name.trim().is_empty();
-                if ui.add_enabled(ok, egui::Button::new("Anlegen")).clicked() || (ok && r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))) {
+                if ui.add_enabled(ok, egui::Button::new(tr!("Anlegen"))).clicked() || (ok && r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))) {
                     let mut p = d.preset.clone();
                     p.name = name.trim().to_string();
                     let mut v = presets.clone();
@@ -314,7 +315,7 @@ impl App {
                     d.sel = Some(v.len() - 1);
                     save_presets = Some((v.clone(), v.len() - 1));
                     keep = false;
-                } else if ui.button("Abbrechen").clicked() {
+                } else if ui.button(tr!("Abbrechen")).clicked() {
                     keep = false;
                 }
             });
@@ -325,36 +326,36 @@ impl App {
         ui.add_space(space::S);
         // Felder
         let pick = |ui: &mut egui::Ui, v: &mut String, title: &str| {
-            if ui.small_button("…").on_hover_text("Ordner wählen").clicked()
+            if ui.small_button("…").on_hover_text(tr!("Ordner wählen")).clicked()
                 && let Some(f) = rfd::FileDialog::new().set_title(title).pick_folder()
             {
                 *v = f.display().to_string();
             }
         };
         egui::Grid::new("resort-fields").num_columns(2).spacing([space::M, space::S]).show(ui, |ui| {
-            ui.label("Zielordner");
+            ui.label(tr!("Zielordner"));
             ui.horizontal(|ui| {
-                ui.add(fotocore::ui_kit::text_field(&mut d.preset.target).hint_text(r"z. B. D:\Fotos\Catalog").desired_width(520.0));
-                pick(ui, &mut d.preset.target, "Zielordner wählen");
-                ui.label(RichText::new("kommt in die Library").color(st::FAINT).size(font::CAPTION));
+                ui.add(fotocore::ui_kit::text_field(&mut d.preset.target).hint_text(tr!("z. B. D:\\Fotos\\Catalog")).desired_width(520.0));
+                pick(ui, &mut d.preset.target, tr!("Zielordner wählen"));
+                ui.label(RichText::new(tr!("kommt in die Library")).color(st::FAINT).size(font::CAPTION));
             });
             ui.end_row();
-            ui.label("Ordner-Muster");
+            ui.label(tr!("Ordner-Muster"));
             ui.add(fotocore::ui_kit::text_field(&mut d.preset.folder).font(egui::TextStyle::Monospace).desired_width(520.0));
             ui.end_row();
-            ui.label("Dateiname");
+            ui.label(tr!("Dateiname"));
             ui.horizontal(|ui| {
                 ui.add(fotocore::ui_kit::text_field(&mut d.preset.file_name).font(egui::TextStyle::Monospace).desired_width(520.0));
-                ui.label(RichText::new("+ Endung").color(st::FAINT).size(font::CAPTION));
+                ui.label(RichText::new(tr!("+ Endung")).color(st::FAINT).size(font::CAPTION));
             });
             ui.end_row();
-            ui.label("Videos nach");
+            ui.label(tr!("Videos nach"));
             ui.horizontal(|ui| {
-                ui.add(fotocore::ui_kit::text_field(&mut d.preset.video_target).hint_text("leer = wie Fotos").desired_width(520.0));
-                pick(ui, &mut d.preset.video_target, "Zielordner für Videos wählen");
+                ui.add(fotocore::ui_kit::text_field(&mut d.preset.video_target).hint_text(tr!("leer = wie Fotos")).desired_width(520.0));
+                pick(ui, &mut d.preset.video_target, tr!("Zielordner für Videos wählen"));
             });
             ui.end_row();
-            ui.label("Aus Namen entfernen").on_hover_text("Reguläre Ausdrücke, je Zeile einer – wirken auf {name}");
+            ui.label(tr!("Aus Namen entfernen")).on_hover_text(tr!("Reguläre Ausdrücke, je Zeile einer – wirken auf {{name}}"));
             ui.add(fotocore::ui_kit::text_area(&mut d.patterns_text).font(egui::TextStyle::Monospace).desired_rows(2).desired_width(520.0));
             ui.end_row();
         });
@@ -362,14 +363,14 @@ impl App {
         if d.preset.uses_event() {
             ui.add_space(space::S);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Ereignis").strong());
-                let hint = if d.preset.keep_event { "leer = je Ordner aus dem bisherigen Ordnernamen" } else { "leer = ohne Ereignis" };
+                ui.label(RichText::new(tr!("Ereignis")).strong());
+                let hint = if d.preset.keep_event { tr!("leer = je Ordner aus dem bisherigen Ordnernamen") } else { tr!("leer = ohne Ereignis") };
                 let r = ui.add(fotocore::ui_kit::text_field(&mut d.event).hint_text(hint).desired_width(360.0));
                 if d.event_focus {
                     r.request_focus();
                     d.event_focus = false;
                 }
-                ui.label(RichText::new("gilt für alle Fotos dieses Laufs").color(st::FAINT).size(font::CAPTION));
+                ui.label(RichText::new(tr!("gilt für alle Fotos dieses Laufs")).color(st::FAINT).size(font::CAPTION));
             });
             let typed = d.event.trim().to_lowercase();
             let matches: Vec<String> = d
@@ -393,13 +394,13 @@ impl App {
         }
         ui.add_space(space::XS);
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut d.preset.subfolders, "Unterordner einbeziehen");
-            ui.add_enabled(d.preset.subfolders, egui::Checkbox::new(&mut d.preset.keep_subfolders, "Unterordner erhalten"))
-                .on_hover_text("Fotos aus Unterordnern (z. B. „auswahl\\gruppe“) landen im gleichen Unterordner unter ihrem neuen Zielordner – sonst direkt im Zielordner");
-            ui.checkbox(&mut d.preset.keep_event, "Ereignis aus dem Ordnernamen übernehmen");
-            ui.checkbox(&mut d.preset.remove_empty_dirs, "Leere Ordner danach entfernen");
+            ui.checkbox(&mut d.preset.subfolders, tr!("Unterordner einbeziehen"));
+            ui.add_enabled(d.preset.subfolders, egui::Checkbox::new(&mut d.preset.keep_subfolders, tr!("Unterordner erhalten")))
+                .on_hover_text(tr!("Fotos aus Unterordnern (z. B. „auswahl\\gruppe“) landen im gleichen Unterordner unter ihrem neuen Zielordner – sonst direkt im Zielordner"));
+            ui.checkbox(&mut d.preset.keep_event, tr!("Ereignis aus dem Ordnernamen übernehmen"));
+            ui.checkbox(&mut d.preset.remove_empty_dirs, tr!("Leere Ordner danach entfernen"));
         });
-        ui.collapsing("Platzhalter", |ui| {
+        egui::CollapsingHeader::new(tr!("Platzhalter")).id_salt("resort-placeholders").show(ui, |ui| {
             ui.label(RichText::new(fotocore::naming::PLACEHOLDER_HELP).color(st::MUTED).size(font::CAPTION));
         });
         ui.add_space(space::S);
@@ -407,7 +408,7 @@ impl App {
         match &example {
             Ok(e) => {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Beispiel:").color(st::MUTED));
+                    ui.label(RichText::new(tr!("Beispiel:")).color(st::MUTED));
                     // umbrechen statt das Fenster zu verbreitern
                     ui.add(egui::Label::new(RichText::new(e).monospace()).wrap_mode(egui::TextWrapMode::Wrap));
                 });
@@ -421,10 +422,10 @@ impl App {
         }
         ui.add_space(space::M);
         ui.horizontal(|ui| {
-            if ui.add_enabled(example.is_ok(), egui::Button::new(RichText::new("Prüfen …").strong())).on_hover_text("Ziele berechnen und Konflikte suchen – noch wird nichts verschoben").clicked() {
+            if ui.add_enabled(example.is_ok(), egui::Button::new(RichText::new(tr!("Prüfen …")).strong())).on_hover_text(tr!("Ziele berechnen und Konflikte suchen – noch wird nichts verschoben")).clicked() {
                 start = true;
             }
-            if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+            if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                 close = true;
             }
         });
@@ -457,7 +458,7 @@ impl App {
                 match found {
                     Ok(n) if n > 0 => log::info!("Umsortieren: {n} Duplikate in bevorzugten Ordnern"),
                     Ok(_) => {}
-                    Err(e) => plan.errors.push(format!("Bevorzugte Ordner prüfen: {e:#}")),
+                    Err(e) => plan.errors.push(tr!("Bevorzugte Ordner prüfen: {e}", e = format!("{e:#}"))),
                 }
                 plan
             });
@@ -477,20 +478,24 @@ impl App {
         let Stage::Review { plan, tab } = &mut d.stage else { return false };
         let moves = plan.items.iter().filter(|i| i.conflict.is_none()).count();
         let (conf, dups) = (plan.conflicts(), plan.duplicates());
-        ui.label(format!(
-            "{} Aufnahmen · {} schon richtig · {} zu verschieben · {} Konflikte, davon {} Duplikate (byte-gleich)",
-            plan.total, plan.correct, moves, conf, dups
+        ui.label(tr!(
+            "{total} Aufnahmen · {correct} schon richtig · {moves} zu verschieben · {conf} Konflikte, davon {dups} Duplikate (byte-gleich)",
+            total = plan.total,
+            correct = plan.correct,
+            moves,
+            conf,
+            dups
         ));
         for e in plan.errors.iter().take(3) {
             ui.label(RichText::new(e).color(st::REJECT).size(font::CAPTION));
         }
         ui.add_space(space::XS);
         ui.horizontal(|ui| {
-            ui.selectable_value(tab, ReviewTab::Conflicts, format!("Konflikte ({conf})"));
-            ui.selectable_value(tab, ReviewTab::Moves, format!("Verschieben ({moves})"));
+            ui.selectable_value(tab, ReviewTab::Conflicts, tr!("Konflikte ({conf})", conf));
+            ui.selectable_value(tab, ReviewTab::Moves, tr!("Verschieben ({moves})", moves));
             if *tab == ReviewTab::Conflicts && conf > 0 {
                 ui.separator();
-                ui.label(RichText::new("Alle:").color(st::MUTED));
+                ui.label(RichText::new(tr!("Alle:")).color(st::MUTED));
                 // Knopf je Gruppe (Duplikate/verschiedene/alle) und Aktion; gesperrt, wenn schon alle so stehen
                 let mut bulk = |ui: &mut egui::Ui, label: &str, tip: &str, which: fn(&resort::Conflict) -> bool, a: Action| {
                     let hit = |it: &resort::Item| it.conflict.as_ref().is_some_and(which);
@@ -499,17 +504,35 @@ impl App {
                     if total == 0 {
                         return;
                     }
-                    let tip = if change == 0 { format!("{tip}\n\nAlle {total} stehen schon so.") } else { format!("{tip}\n\nÄndert {change} von {total}.") };
-                    if ui.add_enabled(change > 0, egui::Button::new(format!("{label} ({total})")).small()).on_hover_text(tip).on_disabled_hover_text("Alle stehen schon so").clicked() {
+                    let tip = if change == 0 { tr!("{tip}\n\nAlle {total} stehen schon so.", tip, total) } else { tr!("{tip}\n\nÄndert {change} von {total}.", tip, change, total) };
+                    if ui.add_enabled(change > 0, egui::Button::new(format!("{label} ({total})")).small()).on_hover_text(tip).on_disabled_hover_text(tr!("Alle stehen schon so")).clicked() {
                         for it in plan.items.iter_mut().filter(|it| it.conflict.as_ref().is_some_and(which)) {
                             it.action = a;
                         }
                     }
                 };
-                bulk(ui, "Duplikate: vorhandene behalten", "Byte-gleiche Aufnahmen: die neue kommt in den Papierkorb, fehlende Formate wandern zur vorhandenen. Das ist schon der Vorschlag.", |c| c.identical, Action::KeepExisting);
-                bulk(ui, "Verschiedene: vorhandene behalten", "Gleicher Name, aber anderer Inhalt: die neue Aufnahme kommt trotzdem in den Papierkorb. Nur wählen, wenn die vorhandenen sicher die richtigen sind.", |c| !c.identical, Action::KeepExisting);
-                bulk(ui, "Verschiedene: beide behalten", "Gleicher Name, anderer Inhalt: die neue bekommt einen Namen mit _1, _2 … (Vorschlag).", |c| !c.identical, Action::KeepBoth);
-                bulk(ui, "Alle überspringen", "Die neuen Aufnahmen bleiben, wo sie sind.", |_| true, Action::Skip);
+                bulk(
+                    ui,
+                    tr!("Duplikate: vorhandene behalten"),
+                    tr!("Byte-gleiche Aufnahmen: die neue kommt in den Papierkorb, fehlende Formate wandern zur vorhandenen. Das ist schon der Vorschlag."),
+                    |c| c.identical,
+                    Action::KeepExisting,
+                );
+                bulk(
+                    ui,
+                    tr!("Verschiedene: vorhandene behalten"),
+                    tr!("Gleicher Name, aber anderer Inhalt: die neue Aufnahme kommt trotzdem in den Papierkorb. Nur wählen, wenn die vorhandenen sicher die richtigen sind."),
+                    |c| !c.identical,
+                    Action::KeepExisting,
+                );
+                bulk(
+                    ui,
+                    tr!("Verschiedene: beide behalten"),
+                    tr!("Gleicher Name, anderer Inhalt: die neue bekommt einen Namen mit _1, _2 … (Vorschlag)."),
+                    |c| !c.identical,
+                    Action::KeepBoth,
+                );
+                bulk(ui, tr!("Alle überspringen"), tr!("Die neuen Aufnahmen bleiben, wo sie sind."), |_| true, Action::Skip);
             }
         });
         ui.add_space(space::XS);
@@ -527,10 +550,10 @@ impl App {
                 }
             });
             if rows.is_empty() {
-                ui.label(RichText::new("Nichts zu verschieben").color(st::FAINT));
+                ui.label(RichText::new(tr!("Nichts zu verschieben")).color(st::FAINT));
             }
         } else if conflicts.is_empty() {
-            ui.label(RichText::new("Keine Konflikte – alle Ziele sind frei.").color(st::FAINT));
+            ui.label(RichText::new(tr!("Keine Konflikte – alle Ziele sind frei.")).color(st::FAINT));
         } else {
             self.ui_resort_conflicts(ui, &conflicts, list_h);
         }
@@ -544,25 +567,25 @@ impl App {
         let work = plan.items.iter().filter(|i| i.action != Action::Skip).count();
         ui.add_space(space::S);
         ui.separator();
-        ui.label(format!(
-            "{} Aufnahmen werden einsortiert{}{} · {} Dateien kommen in den Papierkorb",
-            moves + both + plan.items.iter().filter(|i| i.action == Action::KeepIncoming).count(),
-            if both > 0 { format!(" ({both} unter neuem Namen)") } else { String::new() },
-            if skip > 0 { format!(" · {skip} übersprungen") } else { String::new() },
-            trash.len() - permanent
+        ui.label(tr!(
+            "{n} Aufnahmen werden einsortiert{renamed}{skipped} · {trash} Dateien kommen in den Papierkorb",
+            n = moves + both + plan.items.iter().filter(|i| i.action == Action::KeepIncoming).count(),
+            renamed = if both > 0 { tr!(" ({both} unter neuem Namen)", both) } else { String::new() },
+            skipped = if skip > 0 { tr!(" · {skip} übersprungen", skip) } else { String::new() },
+            trash = trash.len() - permanent
         ));
         if permanent > 0 {
-            ui.label(RichText::new(format!("Achtung: {permanent} Dateien liegen auf einem Laufwerk ohne Papierkorb und werden endgültig gelöscht!")).strong().color(st::REJECT));
+            ui.label(RichText::new(tr!("Achtung: {permanent} Dateien liegen auf einem Laufwerk ohne Papierkorb und werden endgültig gelöscht!", permanent)).strong().color(st::REJECT));
         }
         ui.add_space(space::S);
         ui.horizontal(|ui| {
-            if ui.add_enabled(work > 0, egui::Button::new(RichText::new("Umsortieren starten").strong())).clicked() {
+            if ui.add_enabled(work > 0, egui::Button::new(RichText::new(tr!("Umsortieren starten")).strong())).clicked() {
                 run = true;
             }
-            if ui.button("Zurück").clicked() {
+            if ui.button(tr!("Zurück")).clicked() {
                 back = true;
             }
-            if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+            if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                 close = true;
             }
         });
@@ -582,7 +605,7 @@ impl App {
         egui::ScrollArea::vertical().id_salt("resort-conflicts").max_height(list_h).auto_shrink([false, true]).show_rows(ui, ROW, rows.len(), |ui, range| {
             for &k in &rows[range] {
                 // Daten der Zeile
-                let (existing_files, incoming_files, identical, only, both_stem, dest_stem, src_label, dest_label, action) = {
+                let (existing_files, incoming_files, identical, only, both_stem, dest_stem, src_label, dest_label, which, action) = {
                     let d = self.resort.as_ref().unwrap();
                     let Stage::Review { plan, .. } = &d.stage else { return };
                     let it = &plan.items[k];
@@ -592,13 +615,17 @@ impl App {
                         Existing::Planned(j) => plan.items[*j].src.media.clone(),
                         Existing::Preferred { files, .. } => files.clone(),
                     };
-                    let dest_label = match &c.existing {
-                        Existing::Disk(_) => format!("liegt in: {}", short_path(&it.dest_folder.join(&it.dest_stem), 3)),
-                        Existing::Planned(j) => format!(
-                            "kommt ebenfalls an dieses Ziel, aus: {}",
-                            short_path(&plan.items[*j].src.folder.join(&plan.items[*j].src.stem), 3)
+                    // Art der vorhandenen Seite: 0 = am Ziel, 1 = ebenfalls geplant, 2 = bevorzugter Ordner
+                    let (dest_label, which) = match &c.existing {
+                        Existing::Disk(_) => (tr!("liegt in: {path}", path = short_path(&it.dest_folder.join(&it.dest_stem), 3)), 0),
+                        Existing::Planned(j) => (
+                            tr!(
+                                "kommt ebenfalls an dieses Ziel, aus: {path}",
+                                path = short_path(&plan.items[*j].src.folder.join(&plan.items[*j].src.stem), 3)
+                            ),
+                            1,
                         ),
-                        Existing::Preferred { folder, stem, .. } => format!("bevorzugter Ordner: {}", short_path(&folder.join(stem), 3)),
+                        Existing::Preferred { folder, stem, .. } => (tr!("bevorzugter Ordner: {path}", path = short_path(&folder.join(stem), 3)), 2),
                     };
                     (
                         existing,
@@ -607,13 +634,13 @@ impl App {
                         c.only_incoming.clone(),
                         c.both_stem.clone(),
                         it.dest_stem.clone(),
-                        format!(
-                            "liegt noch in: {}
-soll nach: {}",
-                            short_path(&it.src.folder.join(&it.src.stem), 3),
-                            short_path(&it.dest_folder.join(&it.dest_stem), 3)
+                        tr!(
+                            "liegt noch in: {src}\nsoll nach: {dest}",
+                            src = short_path(&it.src.folder.join(&it.src.stem), 3),
+                            dest = short_path(&it.dest_folder.join(&it.dest_stem), 3)
                         ),
                         dest_label,
+                        which,
                         it.action,
                     )
                 };
@@ -633,13 +660,13 @@ soll nach: {}",
                     let width = half - THUMB - 24.0;
                     let p = ui.painter_at(Rect::from_min_size(Pos2::new(tx, rect.top()), Vec2::new(width, ROW)));
                     let title = if side == 1 {
-                        "Wird einsortiert (noch nicht verschoben)"
-                    } else if label.starts_with("kommt") {
-                        "Wird ebenfalls einsortiert"
-                    } else if label.starts_with("bevorzugt") {
-                        "★ Schon im bevorzugten Ordner"
+                        tr!("Wird einsortiert (noch nicht verschoben)")
+                    } else if which == 1 {
+                        tr!("Wird ebenfalls einsortiert")
+                    } else if which == 2 {
+                        tr!("★ Schon im bevorzugten Ordner")
                     } else {
-                        "Schon am Ziel"
+                        tr!("Schon am Ziel")
                     };
                     p.text(Pos2::new(tx, rect.top() + 10.0), Align2::LEFT_TOP, title, st::semibold(font::BODY), st::TEXT);
                     let g = ui.painter().layout(label.clone(), FontId::proportional(font::CAPTION), st::MUTED, width);
@@ -648,29 +675,37 @@ soll nach: {}",
                 }
                 // Mitte: gleich / verschieden
                 let mid = Pos2::new(rect.left() + 8.0 + half + 75.0, rect.top() + 50.0);
-                let (txt, col) = if identical { ("= identisch", st::PICK) } else { ("≠ verschieden", st::WARNING) };
+                let (txt, col) = if identical { (tr!("= identisch"), st::PICK) } else { (tr!("≠ verschieden"), st::WARNING) };
                 ui.painter().text(mid, Align2::CENTER_CENTER, txt, st::semibold(font::BODY), col);
                 if identical && !only.is_empty() {
-                    ui.painter().text(mid + Vec2::new(0.0, 20.0), Align2::CENTER_CENTER, format!("+ {} nur neu", only.join(", ")), FontId::proportional(font::CAPTION), st::MUTED);
+                    ui.painter().text(mid + Vec2::new(0.0, 20.0), Align2::CENTER_CENTER, tr!("+ {formats} nur neu", formats = only.join(", ")), FontId::proportional(font::CAPTION), st::MUTED);
                 }
                 // Auswahl
                 let bar = Rect::from_min_size(Pos2::new(rect.left() + 8.0, rect.bottom() - 28.0), Vec2::new(rect.width() - 16.0, 24.0));
                 let mut a = action;
-                let preferred = dest_label.starts_with("bevorzugt");
+                let preferred = which == 2;
                 ui.scope_builder(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center)), |ui| {
                     if preferred {
-                        let keep_txt = if only.is_empty() { "Im bevorzugten Ordner behalten".to_string() } else { format!("Im bevorzugten Ordner behalten (+{} ergänzen)", only.join(", ")) };
+                        let keep_txt = if only.is_empty() {
+                            tr!("Im bevorzugten Ordner behalten").to_string()
+                        } else {
+                            tr!("Im bevorzugten Ordner behalten (+{formats} ergänzen)", formats = only.join(", "))
+                        };
                         ui.radio_value(&mut a, Action::KeepExisting, keep_txt)
-                            .on_hover_text("Die neue Aufnahme kommt in den Papierkorb, fehlende Formate wandern in den bevorzugten Ordner");
-                        ui.radio_value(&mut a, Action::KeepBoth, "Trotzdem einsortieren").on_hover_text(format!("Als {dest_stem} einsortieren – dann gibt es das Foto zweimal"));
-                        ui.radio_value(&mut a, Action::Skip, "Überspringen").on_hover_text("Die neue Aufnahme bleibt, wo sie ist");
+                            .on_hover_text(tr!("Die neue Aufnahme kommt in den Papierkorb, fehlende Formate wandern in den bevorzugten Ordner"));
+                        ui.radio_value(&mut a, Action::KeepBoth, tr!("Trotzdem einsortieren")).on_hover_text(tr!("Als {name} einsortieren – dann gibt es das Foto zweimal", name = dest_stem));
+                        ui.radio_value(&mut a, Action::Skip, tr!("Überspringen")).on_hover_text(tr!("Die neue Aufnahme bleibt, wo sie ist"));
                         return;
                     }
-                    let keep_txt = if identical && !only.is_empty() { format!("Vorhandene behalten (+{} ergänzen)", only.join(", ")) } else { "Vorhandene behalten".into() };
-                    ui.radio_value(&mut a, Action::KeepExisting, keep_txt).on_hover_text("Die neue Aufnahme kommt in den Papierkorb");
-                    ui.radio_value(&mut a, Action::KeepIncoming, "Neue behalten").on_hover_text(format!("Ersetzt die vorhandene ({dest_stem}) – diese kommt in den Papierkorb"));
-                    ui.radio_value(&mut a, Action::KeepBoth, format!("Beide behalten ({both_stem})"));
-                    ui.radio_value(&mut a, Action::Skip, "Überspringen").on_hover_text("Die neue Aufnahme bleibt, wo sie ist");
+                    let keep_txt = if identical && !only.is_empty() {
+                        tr!("Vorhandene behalten (+{formats} ergänzen)", formats = only.join(", "))
+                    } else {
+                        tr!("Vorhandene behalten").into()
+                    };
+                    ui.radio_value(&mut a, Action::KeepExisting, keep_txt).on_hover_text(tr!("Die neue Aufnahme kommt in den Papierkorb"));
+                    ui.radio_value(&mut a, Action::KeepIncoming, tr!("Neue behalten")).on_hover_text(tr!("Ersetzt die vorhandene ({name}) – diese kommt in den Papierkorb", name = dest_stem));
+                    ui.radio_value(&mut a, Action::KeepBoth, tr!("Beide behalten ({name})", name = both_stem));
+                    ui.radio_value(&mut a, Action::Skip, tr!("Überspringen")).on_hover_text(tr!("Die neue Aufnahme bleibt, wo sie ist"));
                 });
                 if a != action
                     && let Some(d) = self.resort.as_mut()
@@ -759,25 +794,29 @@ soll nach: {}",
         let d = self.resort.as_ref().unwrap();
         let Stage::Done(r) = &d.stage else { return false };
         let mut close = false;
-        ui.label(RichText::new(if r.errors.is_empty() { "Fertig" } else { "Fertig – mit Fehlern" }).font(st::semibold(font::BODY)));
+        ui.label(RichText::new(if r.errors.is_empty() { tr!("Fertig") } else { tr!("Fertig – mit Fehlern") }).font(st::semibold(font::BODY)));
         ui.add_space(space::XS);
-        ui.label(format!(
-            "{} Aufnahmen einsortiert{} · {} verworfen · {} übersprungen · {} Sidecars mitgenommen",
-            r.moved,
-            if r.renamed_both > 0 { format!(" ({} unter neuem Namen)", r.renamed_both) } else { String::new() },
-            r.dropped,
-            r.skipped,
-            r.sidecars
+        ui.label(tr!(
+            "{moved} Aufnahmen einsortiert{renamed} · {dropped} verworfen · {skipped} übersprungen · {sidecars} Sidecars mitgenommen",
+            moved = r.moved,
+            renamed = if r.renamed_both > 0 { tr!(" ({both} unter neuem Namen)", both = r.renamed_both) } else { String::new() },
+            dropped = r.dropped,
+            skipped = r.skipped,
+            sidecars = r.sidecars
         ));
         if r.trashed + r.deleted > 0 {
-            ui.label(format!("{} Dateien im Papierkorb{}", r.trashed, if r.deleted > 0 { format!(", {} endgültig gelöscht", r.deleted) } else { String::new() }));
+            ui.label(tr!(
+                "{trashed} Dateien im Papierkorb{deleted}",
+                trashed = r.trashed,
+                deleted = if r.deleted > 0 { tr!(", {n} endgültig gelöscht", n = r.deleted) } else { String::new() }
+            ));
         }
         if r.removed_dirs > 0 {
-            ui.label(format!("{} leere Ordner entfernt", r.removed_dirs));
+            ui.label(trn!(r.removed_dirs, "{n} leerer Ordner entfernt", "{n} leere Ordner entfernt"));
         }
-        ui.label(RichText::new("Der Zielordner wird jetzt in der Library eingelesen (Fortschritt links unten).").color(st::MUTED));
+        ui.label(RichText::new(tr!("Der Zielordner wird jetzt in der Library eingelesen (Fortschritt links unten).")).color(st::MUTED));
         if let Some(f) = &r.log_file {
-            ui.label(RichText::new(format!("Protokoll: {}", f.display())).color(st::FAINT).size(font::CAPTION));
+            ui.label(RichText::new(tr!("Protokoll: {path}", path = f.display())).color(st::FAINT).size(font::CAPTION));
         }
         if !r.errors.is_empty() {
             ui.add_space(space::S);
@@ -785,7 +824,7 @@ soll nach: {}",
             fotocore::ui_kit::log_lines(ui, "resort-errors", &lines, 220.0);
         }
         ui.add_space(space::M);
-        if ui.button("Schließen").clicked() || ui.input(|i| i.key_pressed(Key::Escape) || i.key_pressed(Key::Enter)) {
+        if ui.button(tr!("Schließen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape) || i.key_pressed(Key::Enter)) {
             close = true;
         }
         close

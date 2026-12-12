@@ -1,6 +1,7 @@
 //! Tastenkürzel aller Ansichten (Galerie, Einzelbild, Vergleich).
 
 use eframe::egui::{self, Key, Modifiers};
+use fotocore::tr;
 use fotocore::xmp::{ColorLabel, Labels, Pick};
 
 use super::nav::CmpZoom;
@@ -95,17 +96,17 @@ impl App {
                     self.raw_mode = !self.raw_mode;
                     let video = self.current().is_some_and(|g| g.video_still().is_some());
                     let text = match (video, self.raw_mode) {
-                        (true, true) => "Ansicht: PNG (Standbild statt Video)",
-                        (true, false) => "Ansicht: Video",
-                        (false, true) => "Ansicht: RAF (eingebettetes JPEG)",
-                        (false, false) => "Ansicht: JPG",
+                        (true, true) => tr!("Ansicht: PNG (Standbild statt Video)"),
+                        (true, false) => tr!("Ansicht: Video"),
+                        (false, true) => tr!("Ansicht: RAF (eingebettetes JPEG)"),
+                        (false, false) => tr!("Ansicht: JPG"),
                     };
                     self.set_status(text, false);
                 }
                 Key::A => {
                     self.settings.auto_advance = !self.settings.auto_advance;
                     self.settings.save();
-                    self.set_status(if self.settings.auto_advance { "Auto-Weiter an" } else { "Auto-Weiter aus" }, false);
+                    self.set_status(if self.settings.auto_advance { tr!("Auto-Weiter an") } else { tr!("Auto-Weiter aus") }, false);
                 }
                 Key::F => {
                     self.settings.show_focus = !self.settings.show_focus;
@@ -118,11 +119,11 @@ impl App {
                 Key::N => {
                     self.settings.show_faces = !self.settings.show_faces;
                     self.settings.save();
-                    self.set_status(if self.settings.show_faces { "Personen im Einzelbild an" } else { "Personen im Einzelbild aus" }, false);
+                    self.set_status(if self.settings.show_faces { tr!("Personen im Einzelbild an") } else { tr!("Personen im Einzelbild aus") }, false);
                 }
                 Key::L => {
                     self.linked = !self.linked;
-                    self.set_status(if self.linked { "Vergleich: Zoom/Schwenken synchron" } else { "Vergleich: unabhängig" }, false);
+                    self.set_status(if self.linked { tr!("Vergleich: Zoom/Schwenken synchron") } else { tr!("Vergleich: unabhängig") }, false);
                 }
                 Key::G => self.mode = Mode::Grid,
                 Key::Enter => {

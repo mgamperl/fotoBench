@@ -103,7 +103,7 @@ impl Worker {
                                     }
                                     Err(e) => {
                                         log::error!("{what}: {e:#}");
-                                        errs.push(format!("{what}: {e:#}"));
+                                        errs.push(format!("{}: {e:#}", fotocore::i18n::t(&what)));
                                     }
                                 }
                             }

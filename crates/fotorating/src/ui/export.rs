@@ -14,6 +14,7 @@ use fotocore::export::{self, Existing, Formats, Options, Plan, Progress, Report,
 use fotocore::size_text;
 use fotocore::theme::{font, space};
 use fotocore::ui_kit::Status;
+use fotocore::{tr, trn};
 
 use super::App;
 use crate::style as st;
@@ -72,24 +73,20 @@ impl ExportDialog {
     }
 }
 
-fn plural(n: usize, one: &str, many: &str) -> String {
-    if n == 1 { format!("1 {one}") } else { format!("{n} {many}") }
-}
-
 impl App {
     /// Export-Dialog für ein Album öffnen (Aufnahmen wie in der Ansicht sichtbar).
     pub(super) fn open_export(&mut self, ctx: &egui::Context, album_id: i64) {
         let album = match fotocore::album::get(&self.lib.conn, album_id) {
             Ok(Some(a)) => a,
-            Ok(None) => return self.set_status("Album nicht gefunden", true),
-            Err(e) => return self.set_status(format!("Album lesen: {e:#}"), true),
+            Ok(None) => return self.set_status(tr!("Album nicht gefunden"), true),
+            Err(e) => return self.set_status(tr!("Album lesen: {e}", e = format!("{e:#}")), true),
         };
         let shots = match export::album_shots(&self.lib.conn, &album, fotocore::hidden::revealed(), fotocore::nsfw::hidden()) {
             Ok(s) => s,
-            Err(e) => return self.set_status(format!("Album lesen: {e:#}"), true),
+            Err(e) => return self.set_status(tr!("Album lesen: {e}", e = format!("{e:#}")), true),
         };
         if shots.is_empty() {
-            return self.set_status(format!("Album „{}“ ist leer", album.name), false);
+            return self.set_status(tr!("Album „{name}“ ist leer", name = album.name), false);
         }
         let mut d = ExportDialog {
             name: album.name,
@@ -121,10 +118,10 @@ impl App {
         let mut start = false;
         let mut changed = false;
         fotocore::ui_kit::dialog_sized(ctx, "album-export", egui::vec2(620.0, 540.0), |ui| {
-            ui.label(RichText::new(format!("Album „{}“ exportieren", d.name)).font(st::semibold(font::TITLE)));
+            ui.label(RichText::new(tr!("Album „{name}“ exportieren", name = d.name)).font(st::semibold(font::TITLE)));
             ui.add_space(space::XS);
             ui.label(
-                RichText::new(format!("{} · die Dateien werden kopiert, die Originale bleiben unverändert.", plural(d.shots.len(), "Aufnahme", "Aufnahmen")))
+                RichText::new(tr!("{shots} · die Dateien werden kopiert, die Originale bleiben unverändert.", shots = trn!(d.shots.len(), "{n} Aufnahme", "{n} Aufnahmen")))
                     .color(st::MUTED),
             );
             ui.add_space(space::M);
@@ -132,17 +129,17 @@ impl App {
                 Stage::Setup => {
                     let mut pick = false;
                     egui::Grid::new(egui::Id::unique("export-grid")).num_columns(2).spacing([space::M, space::S]).show(ui, |ui| {
-                        ui.label("Zielordner");
+                        ui.label(tr!("Zielordner"));
                         ui.horizontal(|ui| {
                             let w = (ui.available_width() - 90.0).max(160.0);
-                            if ui.add(egui::TextEdit::singleline(&mut d.target).desired_width(w).hint_text("Ordner wählen …")).lost_focus() {
+                            if ui.add(egui::TextEdit::singleline(&mut d.target).desired_width(w).hint_text(tr!("Ordner wählen …"))).lost_focus() {
                                 changed = true;
                             }
-                            pick = ui.button("Wählen …").on_hover_text("Zielordner auswählen; er darf leer sein oder schon Dateien enthalten").clicked();
+                            pick = ui.button(tr!("Wählen …")).on_hover_text(tr!("Zielordner auswählen; er darf leer sein oder schon Dateien enthalten")).clicked();
                         });
                         ui.end_row();
 
-                        ui.label("Formate");
+                        ui.label(tr!("Formate"));
                         ui.horizontal_wrapped(|ui| {
                             for f in Formats::CHOICES {
                                 if ui.radio_value(&mut d.opts.formats, f, f.label()).on_hover_text(f.hint()).changed() {
@@ -156,37 +153,37 @@ impl App {
                         ui.vertical(|ui| {
                             if d.opts.formats != Formats::All {
                                 changed |= ui
-                                    .checkbox(&mut d.opts.substitute, "Fehlt das Format: ein anderes nehmen")
-                                    .on_hover_text("Hat eine Aufnahme z. B. nur RAF, aber „nur JPG“ ist gewählt, wird stattdessen das RAF (bzw. HIF) kopiert. Sonst bleibt die Aufnahme weg.")
+                                    .checkbox(&mut d.opts.substitute, tr!("Fehlt das Format: ein anderes nehmen"))
+                                    .on_hover_text(tr!("Hat eine Aufnahme z. B. nur RAF, aber „nur JPG“ ist gewählt, wird stattdessen das RAF (bzw. HIF) kopiert. Sonst bleibt die Aufnahme weg."))
                                     .changed();
                             }
-                            changed |= ui.checkbox(&mut d.opts.videos, "Videos mitnehmen").changed();
+                            changed |= ui.checkbox(&mut d.opts.videos, tr!("Videos mitnehmen")).changed();
                             changed |= ui
-                                .checkbox(&mut d.opts.xmp, "XMP-Sidecars (Bewertung, Stichwörter, Personen)")
-                                .on_hover_text("Die .xmp-Dateien neben den Fotos – damit sehen Lightroom, digiKam usw. Sterne und Stichwörter auch in der Kopie")
+                                .checkbox(&mut d.opts.xmp, tr!("XMP-Sidecars (Bewertung, Stichwörter, Personen)"))
+                                .on_hover_text(tr!("Die .xmp-Dateien neben den Fotos – damit sehen Lightroom, digiKam usw. Sterne und Stichwörter auch in der Kopie"))
                                 .changed();
                             changed |= ui
-                                .checkbox(&mut d.opts.sidecars, "Weitere Sidecars (DxO .dop, RawTherapee .pp3, Greycard .gcd)")
-                                .on_hover_text("Bearbeitungsstände anderer Programme mitkopieren")
+                                .checkbox(&mut d.opts.sidecars, tr!("Weitere Sidecars (DxO .dop, RawTherapee .pp3, Greycard .gcd)"))
+                                .on_hover_text(tr!("Bearbeitungsstände anderer Programme mitkopieren"))
                                 .changed();
                         });
                         ui.end_row();
 
-                        ui.label("Schon im Ziel");
+                        ui.label(tr!("Schon im Ziel"));
                         ui.horizontal_wrapped(|ui| {
                             changed |= ui
-                                .radio_value(&mut d.opts.existing, Existing::Skip, "gleiche überspringen")
-                                .on_hover_text("Liegt eine gleich große Datei mit gleichem Datum schon im Ziel (früherer Export), wird sie nicht noch einmal kopiert. Andere Dateien gleichen Namens werden nie überschrieben: die Aufnahme bekommt ein Suffix (_2).")
+                                .radio_value(&mut d.opts.existing, Existing::Skip, tr!("gleiche überspringen"))
+                                .on_hover_text(tr!("Liegt eine gleich große Datei mit gleichem Datum schon im Ziel (früherer Export), wird sie nicht noch einmal kopiert. Andere Dateien gleichen Namens werden nie überschrieben: die Aufnahme bekommt ein Suffix (_2)."))
                                 .changed();
                             changed |= ui
-                                .radio_value(&mut d.opts.existing, Existing::Rename, "immer daneben legen (_2)")
-                                .on_hover_text("Jede Aufnahme, deren Name im Ziel schon vorkommt, wird mit Suffix _2, _3 … daneben kopiert")
+                                .radio_value(&mut d.opts.existing, Existing::Rename, tr!("immer daneben legen (_2)"))
+                                .on_hover_text(tr!("Jede Aufnahme, deren Name im Ziel schon vorkommt, wird mit Suffix _2, _3 … daneben kopiert"))
                                 .changed();
                         });
                         ui.end_row();
                     });
                     if pick {
-                        let mut dlg = rfd::FileDialog::new().set_title(format!("Album „{}“ exportieren nach", d.name));
+                        let mut dlg = rfd::FileDialog::new().set_title(tr!("Album „{name}“ exportieren nach", name = d.name));
                         if Path::new(d.target.trim()).is_dir() {
                             dlg = dlg.set_directory(d.target.trim());
                         }
@@ -201,10 +198,10 @@ impl App {
                     let ready = summary(ui, d);
                     ui.add_space(space::M);
                     ui.horizontal(|ui| {
-                        if ui.add_enabled(ready, egui::Button::new(RichText::new("Exportieren").strong())).clicked() {
+                        if ui.add_enabled(ready, egui::Button::new(RichText::new(tr!("Exportieren")).strong())).clicked() {
                             start = true;
                         }
-                        if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                        if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                             close = true;
                         }
                     });
@@ -212,13 +209,13 @@ impl App {
                 Stage::Running { progress, cancel, .. } => {
                     let p = progress.lock().unwrap_or_else(|e| e.into_inner()).clone();
                     let f = if p.bytes_total > 0 { p.bytes_done as f32 / p.bytes_total as f32 } else { 0.0 };
-                    ui.add(egui::ProgressBar::new(f).text(format!("{} von {}", size_text(p.bytes_done), size_text(p.bytes_total))));
+                    ui.add(egui::ProgressBar::new(f).text(tr!("{done} von {total}", done = size_text(p.bytes_done), total = size_text(p.bytes_total))));
                     ui.add_space(space::XS);
-                    ui.label(RichText::new(format!("Datei {} von {}: {}", (p.files_done + 1).min(p.files_total), p.files_total, p.current)).color(st::MUTED));
+                    ui.label(RichText::new(tr!("Datei {n} von {total}: {name}", n = (p.files_done + 1).min(p.files_total), total = p.files_total, name = p.current)).color(st::MUTED));
                     ui.add_space(space::M);
                     if ui
-                        .add_enabled(!cancel.load(Ordering::Relaxed), egui::Button::new("Abbrechen"))
-                        .on_hover_text("Schon kopierte Dateien bleiben im Zielordner, die gerade begonnene Kopie wird entfernt")
+                        .add_enabled(!cancel.load(Ordering::Relaxed), egui::Button::new(tr!("Abbrechen")))
+                        .on_hover_text(tr!("Schon kopierte Dateien bleiben im Zielordner, die gerade begonnene Kopie wird entfernt"))
                         .clicked()
                     {
                         cancel.store(true, Ordering::Relaxed);
@@ -226,26 +223,25 @@ impl App {
                 }
                 Stage::Done(r) => {
                     let ok = r.errors.is_empty() && !r.cancelled;
-                    let head = if r.cancelled { "Abgebrochen." } else if ok { "Fertig." } else { "Fertig, mit Fehlern." };
+                    let head = if r.cancelled { tr!("Abgebrochen.") } else if ok { tr!("Fertig.") } else { tr!("Fertig, mit Fehlern.") };
                     ui.label(RichText::new(head).strong().color(if ok { st::PICK } else if r.errors.is_empty() { st::WARNING } else { st::REJECT }));
                     ui.add_space(space::XS);
-                    ui.label(format!("{} kopiert und geprüft ({}).", plural(r.copied, "Datei", "Dateien"), size_text(r.bytes)));
+                    ui.label(trn!(r.copied, "{n} Datei kopiert und geprüft ({size}).", "{n} Dateien kopiert und geprüft ({size}).", size = size_text(r.bytes)));
                     if r.skipped > 0 {
-                        let verb = if r.skipped == 1 { "lag schon im Ziel und wurde" } else { "lagen schon im Ziel und wurden" };
-                        ui.label(format!("{} {verb} übersprungen.", plural(r.skipped, "Datei", "Dateien")));
+                        ui.label(trn!(r.skipped, "{n} Datei lag schon im Ziel und wurde übersprungen.", "{n} Dateien lagen schon im Ziel und wurden übersprungen."));
                     }
                     if !r.errors.is_empty() {
                         ui.add_space(space::S);
-                        ui.label(RichText::new(format!("{} – nicht kopiert:", plural(r.errors.len(), "Fehler", "Fehler"))).color(st::REJECT));
+                        ui.label(RichText::new(tr!("{n} Fehler – nicht kopiert:", n = r.errors.len())).color(st::REJECT));
                         let lines: Vec<(Status, String)> = r.errors.iter().map(|e| (Status::Error, e.clone())).collect();
                         fotocore::ui_kit::log_lines(ui, "export-errors", &lines, 180.0);
                     }
                     ui.add_space(space::M);
                     ui.horizontal(|ui| {
-                        if ui.button("Zielordner öffnen").clicked() {
+                        if ui.button(tr!("Zielordner öffnen")).clicked() {
                             let _ = fotocore::os::open(Path::new(d.target.trim()));
                         }
-                        if ui.button(RichText::new("Schließen").strong()).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                        if ui.button(RichText::new(tr!("Schließen")).strong()).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                             close = true;
                         }
                     });
@@ -375,14 +371,14 @@ impl App {
 /// Zusammenfassung des Plans; gibt zurück, ob der Export starten kann.
 fn summary(ui: &mut egui::Ui, d: &ExportDialog) -> bool {
     if d.target.trim().is_empty() {
-        ui.label(RichText::new("Bitte einen Zielordner wählen.").color(st::MUTED));
+        ui.label(RichText::new(tr!("Bitte einen Zielordner wählen.")).color(st::MUTED));
         return false;
     }
     let plan = match (&d.plan, d.planning()) {
         (_, true) | (None, _) => {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("Dateien werden gezählt …");
+                ui.label(tr!("Dateien werden gezählt …"));
             });
             return false;
         }
@@ -392,39 +388,50 @@ fn summary(ui: &mut egui::Ui, d: &ExportDialog) -> bool {
         }
         (Some(Ok(p)), _) => p,
     };
-    let mut parts = vec![plural(plan.files(Role::Photo), "Foto-Datei", "Foto-Dateien")];
-    for (role, one, many) in [(Role::Video, "Video", "Videos"), (Role::Xmp, "XMP", "XMP"), (Role::Sidecar, "weiterer Sidecar", "weitere Sidecars")] {
+    let mut parts = vec![trn!(plan.files(Role::Photo), "{n} Foto-Datei", "{n} Foto-Dateien")];
+    for role in [Role::Video, Role::Xmp, Role::Sidecar] {
         let n = plan.files(role);
         if n > 0 {
-            parts.push(plural(n, one, many));
+            parts.push(match role {
+                Role::Video => trn!(n, "{n} Video", "{n} Videos"),
+                Role::Xmp => tr!("{n} XMP", n),
+                _ => trn!(n, "{n} weiterer Sidecar", "{n} weitere Sidecars"),
+            });
         }
     }
-    ui.label(RichText::new(format!("{} aus {} – {}", plural(plan.items.len(), "Datei", "Dateien"), plural(plan.exported_shots, "Aufnahme", "Aufnahmen"), size_text(plan.bytes))).strong());
+    ui.label(
+        RichText::new(tr!(
+            "{files} aus {shots} – {size}",
+            files = trn!(plan.items.len(), "{n} Datei", "{n} Dateien"),
+            shots = trn!(plan.exported_shots, "{n} Aufnahme", "{n} Aufnahmen"),
+            size = size_text(plan.bytes)
+        ))
+        .strong(),
+    );
     ui.label(RichText::new(parts.join(" · ")).color(st::MUTED));
     match plan.free {
         Some(free) => {
             let col = if plan.space_ok() { st::MUTED } else { st::REJECT };
-            ui.label(RichText::new(format!("Frei am Ziel: {}", size_text(free))).color(col));
+            ui.label(RichText::new(tr!("Frei am Ziel: {size}", size = size_text(free))).color(col));
         }
         None => {
-            ui.label(RichText::new("Freien Platz am Ziel nicht ermittelbar").color(st::WARNING));
+            ui.label(RichText::new(tr!("Freien Platz am Ziel nicht ermittelbar")).color(st::WARNING));
         }
     }
     let mut notes: Vec<(Status, String)> = Vec::new();
     if !plan.space_ok() {
-        notes.push((Status::Error, "Nicht genug Platz im Zielordner.".into()));
+        notes.push((Status::Error, tr!("Nicht genug Platz im Zielordner.").into()));
     }
     if plan.already > 0 {
-        let verb = if plan.already == 1 { "liegt schon im Ziel und wird" } else { "liegen schon im Ziel und werden" };
-        notes.push((Status::Info, format!("{} {verb} übersprungen.", plural(plan.already, "Datei", "Dateien"))));
+        notes.push((Status::Info, trn!(plan.already, "{n} Datei liegt schon im Ziel und wird übersprungen.", "{n} Dateien liegen schon im Ziel und werden übersprungen.")));
     }
     if plan.renamed > 0 {
         notes.push((
             Status::Info,
-            format!(
-                "{} {} ein Suffix (_2 …), weil der Name im Ziel oder im Album schon vorkommt – samt Sidecars.",
-                plural(plan.renamed, "Aufnahme", "Aufnahmen"),
-                if plan.renamed == 1 { "bekommt" } else { "bekommen" }
+            trn!(
+                plan.renamed,
+                "{n} Aufnahme bekommt ein Suffix (_2 …), weil der Name im Ziel oder im Album schon vorkommt – samt Sidecars.",
+                "{n} Aufnahmen bekommen ein Suffix (_2 …), weil der Name im Ziel oder im Album schon vorkommt – samt Sidecars."
             ),
         ));
     }
@@ -432,26 +439,26 @@ fn summary(ui: &mut egui::Ui, d: &ExportDialog) -> bool {
     if missing > 0 {
         let what = d.opts.formats.label();
         let text = if plan.substituted > 0 {
-            format!("{} ohne „{what}“: {} davon mit anderem Format.", plural(missing, "Aufnahme", "Aufnahmen"), plan.substituted)
+            trn!(missing, "{n} Aufnahme ohne „{what}“: {sub} davon mit anderem Format.", "{n} Aufnahmen ohne „{what}“: {sub} davon mit anderem Format.", what, sub = plan.substituted)
         } else {
-            format!("{} ohne „{what}“ {} übersprungen (siehe Liste).", plural(missing, "Aufnahme", "Aufnahmen"), if missing == 1 { "wird" } else { "werden" })
+            trn!(missing, "{n} Aufnahme ohne „{what}“ wird übersprungen (siehe Liste).", "{n} Aufnahmen ohne „{what}“ werden übersprungen (siehe Liste).", what)
         };
         notes.push((Status::Warn, text));
     }
     if !plan.unreachable.is_empty() {
-        notes.push((Status::Warn, format!("{} nicht erreichbar (Laufwerk fehlt oder Datei gelöscht).", plural(plan.unreachable.len(), "Datei", "Dateien"))));
+        notes.push((Status::Warn, trn!(plan.unreachable.len(), "{n} Datei nicht erreichbar (Laufwerk fehlt oder Datei gelöscht).", "{n} Dateien nicht erreichbar (Laufwerk fehlt oder Datei gelöscht).")));
     }
     if plan.items.is_empty() && plan.already == 0 {
-        notes.push((Status::Error, "Nichts zu exportieren.".into()));
+        notes.push((Status::Error, tr!("Nichts zu exportieren.").into()));
     }
     if !notes.is_empty() {
         ui.add_space(space::S);
         fotocore::ui_kit::log_lines(ui, "export-notes", &notes, 120.0);
     }
     if missing > 0 || !plan.unreachable.is_empty() {
-        egui::CollapsingHeader::new("Betroffene Aufnahmen").id_salt("export-missing").show(ui, |ui| {
-            let mut lines: Vec<(Status, String)> = plan.missing_format.iter().map(|m| (Status::Warn, format!("Format fehlt: {m}"))).collect();
-            lines.extend(plan.unreachable.iter().map(|p| (Status::Error, format!("nicht erreichbar: {}", p.display()))));
+        egui::CollapsingHeader::new(tr!("Betroffene Aufnahmen")).id_salt("export-missing").show(ui, |ui| {
+            let mut lines: Vec<(Status, String)> = plan.missing_format.iter().map(|m| (Status::Warn, tr!("Format fehlt: {m}", m))).collect();
+            lines.extend(plan.unreachable.iter().map(|p| (Status::Error, tr!("nicht erreichbar: {path}", path = p.display()))));
             lines.truncate(500);
             fotocore::ui_kit::log_lines(ui, "export-missing-list", &lines, 160.0);
         });

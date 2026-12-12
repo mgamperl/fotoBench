@@ -8,6 +8,7 @@ use std::sync::mpsc;
 use eframe::egui::{self, Key, RichText, Sense, Vec2};
 use fotocore::stats::{Count, Stats};
 use fotocore::theme::{font, radius, space};
+use fotocore::tr;
 
 use super::App;
 use crate::style as st;
@@ -18,22 +19,16 @@ pub(super) enum StatsDialog {
     Failed(String),
 }
 
-/// „63.414“
+/// „63.414“ bzw. „63,414“ (Tausendertrenner je Sprache)
 fn num(n: i64) -> String {
-    let s = n.abs().to_string();
-    let mut out = String::new();
-    for (i, ch) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i) % 3 == 0 {
-            out.push('.');
-        }
-        out.push(ch);
-    }
+    let out = fotocore::count_text(n.unsigned_abs());
     if n < 0 { format!("-{out}") } else { out }
 }
 
-/// „2001-11-03T16:15:04“ → „03.11.2001“
+/// „2001-11-03T16:15:04“ → „03.11.2001“ (Englisch „2001-11-03“)
 fn date(iso: &str) -> String {
     match (iso.get(0..4), iso.get(5..7), iso.get(8..10)) {
+        (Some(y), Some(m), Some(d)) if fotocore::i18n::lang() == fotocore::i18n::Lang::En => format!("{y}-{m}-{d}"),
         (Some(y), Some(m), Some(d)) => format!("{d}.{m}.{y}"),
         _ => iso.to_string(),
     }
@@ -45,8 +40,8 @@ fn kind_name(k: &str) -> String {
         "jpeg" => "JPG".into(),
         "heif" => "HEIF".into(),
         "png" => "PNG".into(),
-        "video" => "Videos".into(),
-        "other" => "Sonstige".into(),
+        "video" => tr!("Videos").into(),
+        "other" => tr!("Sonstige").into(),
         o => o.to_uppercase(),
     }
 }
@@ -103,8 +98,8 @@ fn year_chart(ui: &mut egui::Ui, years: &[Count]) {
             st::MUTED,
         );
         let tip = match c {
-            Some(c) => format!("{year}: {} Aufnahmen · {}", num(c.count), fotocore::size_text(c.bytes as u64)),
-            None => format!("{year}: keine Aufnahmen"),
+            Some(c) => tr!("{year}: {n} Aufnahmen · {size}", year, n = num(c.count), size = fotocore::size_text(c.bytes as u64)),
+            None => tr!("{year}: keine Aufnahmen", year),
         };
         ui.interact(col, ui.scope_id().with(("jahr", year)), Sense::hover()).on_hover_text(tip);
     }
@@ -144,15 +139,15 @@ impl App {
                 Ok(Ok(s)) => *d = StatsDialog::Ready(Box::new(s)),
                 Ok(Err(e)) => *d = StatsDialog::Failed(e),
                 Err(mpsc::TryRecvError::Empty) => ctx.request_repaint_after(std::time::Duration::from_millis(100)),
-                Err(mpsc::TryRecvError::Disconnected) => *d = StatsDialog::Failed("Berechnung abgebrochen".into()),
+                Err(mpsc::TryRecvError::Disconnected) => *d = StatsDialog::Failed(tr!("Berechnung abgebrochen").into()),
             }
         }
         let mut close = false;
         fotocore::ui_kit::dialog_sized(ctx, "library-stats", Vec2::new(760.0, 860.0), |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Library-Statistik").font(st::semibold(font::TITLE)));
+                ui.label(RichText::new(tr!("Library-Statistik")).font(st::semibold(font::TITLE)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Schließen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                    if ui.button(tr!("Schließen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                         close = true;
                     }
                 });
@@ -162,12 +157,12 @@ impl App {
                     ui.add_space(space::L);
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label("Zähle Fotos, Personen und Orte …");
+                        ui.label(tr!("Zähle Fotos, Personen und Orte …"));
                     });
                 }
                 StatsDialog::Failed(e) => {
                     ui.add_space(space::M);
-                    ui.label(RichText::new(format!("Statistik nicht verfügbar: {e}")).color(st::REJECT));
+                    ui.label(RichText::new(tr!("Statistik nicht verfügbar: {e}", e)).color(st::REJECT));
                 }
                 StatsDialog::Ready(s) => {
                     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| stats_body(ui, s));
@@ -214,48 +209,48 @@ impl App {
 }
 
 fn stats_body(ui: &mut egui::Ui, s: &Stats) {
-    section(ui, "Umfang");
+    section(ui, tr!("Umfang"));
     egui::Grid::new(ui.scope_id().with("umfang")).num_columns(2).spacing([space::L, space::XS]).show(ui, |ui| {
-        pair(ui, "Aufnahmen", num(s.groups));
-        pair(ui, "Dateien", format!("{} in {} Ordnern", num(s.files), num(s.folders)));
-        pair(ui, "Speicherplatz", fotocore::size_text(s.bytes as u64));
+        pair(ui, tr!("Aufnahmen"), num(s.groups));
+        pair(ui, tr!("Dateien"), tr!("{files} in {folders} Ordnern", files = num(s.files), folders = num(s.folders)));
+        pair(ui, tr!("Speicherplatz"), fotocore::size_text(s.bytes as u64));
         for k in &s.kinds {
-            pair(ui, &kind_name(&k.name), format!("{} Dateien · {}", num(k.count), fotocore::size_text(k.bytes as u64)));
+            pair(ui, &kind_name(&k.name), tr!("{n} Dateien · {size}", n = num(k.count), size = fotocore::size_text(k.bytes as u64)));
         }
     });
 
-    section(ui, "Zeitraum");
+    section(ui, tr!("Zeitraum"));
     let span = match (&s.first, &s.last) {
-        (Some(a), Some(b)) => format!("{} bis {}", date(a), date(b)),
-        _ => "keine Aufnahmen mit Datum".into(),
+        (Some(a), Some(b)) => tr!("{from} bis {to}", from = date(a), to = date(b)),
+        _ => tr!("keine Aufnahmen mit Datum").into(),
     };
     ui.label(span);
     if s.undated > 0 {
-        ui.label(RichText::new(format!("{} Aufnahmen ohne Aufnahmedatum", num(s.undated))).color(st::MUTED));
+        ui.label(RichText::new(tr!("{n} Aufnahmen ohne Aufnahmedatum", n = num(s.undated))).color(st::MUTED));
     }
     ui.add_space(space::S);
     year_chart(ui, &s.years);
 
     ui.columns(2, |cols| {
         let ui = &mut cols[0];
-        section(ui, "Personen");
-        ui.label(format!("{} Personen auf {} Aufnahmen", num(s.persons), num(s.with_persons)));
+        section(ui, tr!("Personen"));
+        ui.label(tr!("{persons} Personen auf {shots} Aufnahmen", persons = num(s.persons), shots = num(s.with_persons)));
         ui.add_space(space::XS);
         bars(ui, &s.top_persons, 120.0, |c| num(c.count));
-        section(ui, "Kameras");
+        section(ui, tr!("Kameras"));
         bars(ui, &s.cameras, 120.0, |c| num(c.count));
 
         let ui = &mut cols[1];
-        section(ui, "Orte");
-        ui.label(RichText::new("Ereignisnamen der Ordner").color(st::MUTED)).on_hover_text(
-            "Aus Ordnernamen mit Datum vorn, z. B. 20130828_Hamburg → Hamburg. Gleich benannte Ereignisse werden zusammengezählt. GPS-Positionen stehen nicht im Index.",
+        section(ui, tr!("Orte"));
+        ui.label(RichText::new(tr!("Ereignisnamen der Ordner")).color(st::MUTED)).on_hover_text(
+            tr!("Aus Ordnernamen mit Datum vorn, z. B. 20130828_Hamburg → Hamburg. Gleich benannte Ereignisse werden zusammengezählt. GPS-Positionen stehen nicht im Index."),
         );
         ui.add_space(space::XS);
         if s.places.is_empty() {
-            ui.label(RichText::new("Keine Ordner mit Ereignisnamen").color(st::MUTED));
+            ui.label(RichText::new(tr!("Keine Ordner mit Ereignisnamen")).color(st::MUTED));
         }
         bars(ui, &s.places, 120.0, |c| num(c.count));
-        section(ui, "Bewertungen");
+        section(ui, tr!("Bewertungen"));
         egui::Grid::new(ui.scope_id().with("bewertung")).num_columns(2).spacing([space::L, space::XS]).show(ui, |ui| {
             for (i, n) in s.stars.iter().enumerate().rev() {
                 ui.label(RichText::new("★".repeat(i + 1)).color(st::RATING));

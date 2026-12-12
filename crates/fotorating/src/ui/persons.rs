@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use fotocore::library::Library;
+use fotocore::tr;
 
 use crate::db::Source;
 
@@ -39,7 +40,7 @@ impl App {
             self.face_scan_dirty = true;
             self.face_scan_at = None; // Ergebnis gleich zeigen
             if self.mode != Mode::Persons {
-                self.set_status(format!("Gesichtersuche: {text}"), err);
+                self.set_status(tr!("Gesichtersuche: {text}", text), err);
             }
         }
         self.poll_face_scan(ctx);
@@ -105,9 +106,9 @@ impl App {
 /// Text für den Tooltip einer Ordnerzeile zur Gesichtersuche.
 pub(super) fn face_scan_text(s: Option<(u32, u32)>) -> String {
     match s {
-        Some((total, done)) if total > 0 && done >= total => format!("Gesichter: alle {total} Aufnahmen untersucht"),
-        Some((total, done)) if total > 0 && done > 0 => format!("Gesichter: {done} von {total} Aufnahmen untersucht"),
-        Some((total, _)) if total > 0 => "Gesichter: noch nicht untersucht".to_string(),
+        Some((total, done)) if total > 0 && done >= total => tr!("Gesichter: alle {total} Aufnahmen untersucht", total),
+        Some((total, done)) if total > 0 && done > 0 => tr!("Gesichter: {done} von {total} Aufnahmen untersucht", done, total),
+        Some((total, _)) if total > 0 => tr!("Gesichter: noch nicht untersucht").to_string(),
         _ => String::new(),
     }
 }

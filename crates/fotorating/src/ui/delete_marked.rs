@@ -7,6 +7,7 @@ use std::sync::mpsc::{self, Receiver};
 use eframe::egui::{self, Key, RichText};
 use fotocore::library::Library;
 use fotocore::theme::{font, space};
+use fotocore::{tr, trn};
 
 use super::App;
 use crate::purge::{self, Item, Outcome, Summary};
@@ -75,13 +76,13 @@ impl App {
         }
         let (idx, from_selection) = self.marked_for_purge();
         if idx.is_empty() {
-            self.set_status(if from_selection { "In der Auswahl ist nichts zum Löschen vorgemerkt" } else { "Hier ist nichts zum Löschen vorgemerkt" }, false);
+            self.set_status(if from_selection { tr!("In der Auswahl ist nichts zum Löschen vorgemerkt") } else { tr!("Hier ist nichts zum Löschen vorgemerkt") }, false);
             return;
         }
         let items: Vec<Item> = idx.iter().filter_map(|&i| self.groups.get(i)).map(Item::of).collect();
         let summary = purge::summarize(&items, purge::method_for);
-        let subtitle = if from_selection { "Vorgemerkte Aufnahmen in der Auswahl" } else { "Alle vorgemerkten Aufnahmen in der aktuellen Ansicht" };
-        self.purge_dialog = Some(PurgeDialog { items, summary, title: "Vorgemerkte jetzt löschen?".into(), subtitle: subtitle.into(), before: None });
+        let subtitle = if from_selection { tr!("Vorgemerkte Aufnahmen in der Auswahl") } else { tr!("Alle vorgemerkten Aufnahmen in der aktuellen Ansicht") };
+        self.purge_dialog = Some(PurgeDialog { items, summary, title: tr!("Vorgemerkte jetzt löschen?").into(), subtitle: subtitle.into(), before: None });
     }
 
     /// Bestätigungsdialog für beliebige Aufnahmen (z. B. Duplikate).
@@ -108,47 +109,49 @@ impl App {
             ui.add_space(space::XS);
             ui.label(RichText::new(&d.subtitle).color(st::MUTED));
             ui.add_space(space::M);
-            let groups = if s.groups == 1 { "1 Aufnahme".to_string() } else { format!("{} Aufnahmen", s.groups) };
+            let groups = trn!(s.groups, "{n} Aufnahme", "{n} Aufnahmen");
             let files = s.media + s.sidecars;
-            ui.label(format!(
-                "{groups} mit {files} {} ({} Bild-/Videodateien, {} {}) werden gelöscht und aus fotoLib entfernt – samt Bewertungen, Stichwörtern, Gesichtern und Albumeinträgen.",
-                if files == 1 { "Datei" } else { "Dateien" },
-                s.media,
-                s.sidecars,
-                if s.sidecars == 1 { "Sidecar" } else { "Sidecars" }
+            ui.label(tr!(
+                "{groups} mit {files} ({media} Bild-/Videodateien, {sidecars}) werden gelöscht und aus fotoLib entfernt – samt Bewertungen, Stichwörtern, Gesichtern und Albumeinträgen.",
+                groups,
+                files = trn!(files, "{n} Datei", "{n} Dateien"),
+                media = s.media,
+                sidecars = trn!(s.sidecars, "{n} Sidecar", "{n} Sidecars"),
             ));
             ui.add_space(space::XS);
             let free = fotocore::size_text(s.bytes);
             let free_text = if s.permanent == 0 {
-                format!("Dadurch werden {free} frei, sobald der Papierkorb geleert ist.")
+                tr!("Dadurch werden {free} frei, sobald der Papierkorb geleert ist.", free)
             } else if s.permanent == files {
-                format!("Dadurch werden {free} frei.")
+                tr!("Dadurch werden {free} frei.", free)
             } else {
-                format!("Dadurch werden {free} frei (der Anteil im Papierkorb erst, wenn er geleert ist).")
+                tr!("Dadurch werden {free} frei (der Anteil im Papierkorb erst, wenn er geleert ist).", free)
             };
             ui.label(RichText::new(free_text).strong());
             ui.add_space(space::XS);
             if s.permanent == 0 {
-                ui.label(RichText::new("Die Dateien kommen in den Windows-Papierkorb und lassen sich von dort wiederherstellen.").strong());
+                ui.label(RichText::new(tr!("Die Dateien kommen in den Windows-Papierkorb und lassen sich von dort wiederherstellen.")).strong());
             } else {
                 let drives = s.permanent_drives.join(", ");
                 let text = if s.permanent == files {
-                    format!("Achtung: {drives} hat keinen Papierkorb – alle {files} Dateien werden endgültig gelöscht!")
+                    tr!("Achtung: {drives} hat keinen Papierkorb – alle {files} Dateien werden endgültig gelöscht!", drives, files)
                 } else {
-                    format!(
-                        "Achtung: {} von {files} Dateien liegen auf {drives} ohne Papierkorb und werden endgültig gelöscht! Die übrigen kommen in den Papierkorb.",
-                        s.permanent
+                    tr!(
+                        "Achtung: {n} von {files} Dateien liegen auf {drives} ohne Papierkorb und werden endgültig gelöscht! Die übrigen kommen in den Papierkorb.",
+                        n = s.permanent,
+                        files,
+                        drives
                     )
                 };
                 ui.label(RichText::new(text).strong().color(st::REJECT));
             }
             ui.add_space(space::M);
             ui.horizontal(|ui| {
-                let label = if s.permanent == 0 { "In den Papierkorb" } else { "Löschen" };
+                let label = if s.permanent == 0 { tr!("In den Papierkorb") } else { tr!("Löschen") };
                 if ui.button(RichText::new(label).strong().color(st::REJECT)).clicked() {
                     action = 1;
                 }
-                if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     action = 2;
                 }
             });
@@ -204,7 +207,7 @@ impl App {
                     out.errors.extend(notes);
                     out
                 }
-                Err(e) => Outcome { errors: vec![(Default::default(), format!("Library öffnen: {e:#}"))], ..Default::default() },
+                Err(e) => Outcome { errors: vec![(Default::default(), tr!("Library öffnen: {e}", e = format!("{e:#}")))], ..Default::default() },
             };
             let _ = tx.send(PurgeMsg::Done(out));
             ctx2.request_repaint();
@@ -229,7 +232,7 @@ impl App {
         }
         let (checking, done, total) = (job.checking, job.done, job.total);
         fotocore::ui_kit::dialog(ctx, "purge-progress", 360.0, false, |ui| {
-            let title = if checking { "Prüfe, ob die Kopien byte-gleich sind …" } else { "Lösche vorgemerkte Aufnahmen …" };
+            let title = if checking { tr!("Prüfe, ob die Kopien byte-gleich sind …") } else { tr!("Lösche vorgemerkte Aufnahmen …") };
             ui.label(RichText::new(title).font(st::semibold(font::BODY)));
             ui.add_space(space::XS);
             ui.add(egui::ProgressBar::new(if total > 0 { done as f32 / total as f32 } else { 0.0 }).text(format!("{done} / {total}")));
@@ -247,18 +250,18 @@ impl App {
         self.faces.reload_all();
         self.face_cache.clear();
         self.reload_groups(None);
-        let mut text = format!("{} {} gelöscht, {} frei", o.groups, if o.groups == 1 { "Aufnahme" } else { "Aufnahmen" }, fotocore::size_text(o.bytes));
+        let mut text = trn!(o.groups, "{n} Aufnahme gelöscht, {free} frei", "{n} Aufnahmen gelöscht, {free} frei", free = fotocore::size_text(o.bytes));
         if o.permanent == 0 {
-            text.push_str(" (Papierkorb)");
+            text.push_str(tr!(" (Papierkorb)"));
         } else if o.trashed == 0 {
-            text.push_str(" (endgültig)");
+            text.push_str(tr!(" (endgültig)"));
         } else {
-            text.push_str(&format!(" ({} Dateien im Papierkorb, {} endgültig)", o.trashed, o.permanent));
+            text.push_str(&tr!(" ({trashed} Dateien im Papierkorb, {permanent} endgültig)", trashed = o.trashed, permanent = o.permanent));
         }
         if o.errors.is_empty() {
             self.set_status(text, false);
         } else {
-            self.set_status(format!("{text} – {} Fehler", o.errors.len()), true);
+            self.set_status(tr!("{text} – {n} Fehler", text, n = o.errors.len()), true);
             self.purge_report = Some(PurgeReport { outcome: o });
         }
     }
@@ -267,18 +270,18 @@ impl App {
         let Some(r) = &self.purge_report else { return };
         let mut close = false;
         fotocore::ui_kit::dialog(ctx, "purge-report", 560.0, false, |ui| {
-            ui.label(RichText::new("Nicht alles wurde gelöscht").font(st::semibold(font::TITLE)));
+            ui.label(RichText::new(tr!("Nicht alles wurde gelöscht")).font(st::semibold(font::TITLE)));
             ui.add_space(space::XS);
-            ui.label(format!(
-                "{} Aufnahmen gelöscht. Bei {} Dateien gab es Fehler – betroffene Aufnahmen bleiben vorgemerkt in fotoLib.",
-                r.outcome.groups,
-                r.outcome.errors.len()
+            ui.label(tr!(
+                "{groups} Aufnahmen gelöscht. Bei {errors} Dateien gab es Fehler – betroffene Aufnahmen bleiben vorgemerkt in fotoLib.",
+                groups = r.outcome.groups,
+                errors = r.outcome.errors.len()
             ));
             ui.add_space(space::S);
             let lines: Vec<_> = r.outcome.errors.iter().map(|(p, e)| (fotocore::ui_kit::Status::Error, format!("{}: {e}", p.display()))).collect();
             fotocore::ui_kit::log_lines(ui, "purge-errors", &lines, 260.0);
             ui.add_space(space::M);
-            if ui.button("Schließen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+            if ui.button(tr!("Schließen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                 close = true;
             }
         });

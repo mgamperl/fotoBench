@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use eframe::egui::{self, RichText, Sense, Vec2};
 use fotocore::theme::{font, space};
+use fotocore::{i18n, tr, trn};
 use fotocore::xmp::{ColorLabel, Labels, Pick};
 
 use crate::style as st;
@@ -54,21 +55,21 @@ impl App {
                 if let Some(d) = g.display(self.raw_mode).and_then(|p| self.infos.get(p)).and_then(|i| i.duration) {
                     // Videos: Dauer statt Fokuspunkt
                     dot(ui);
-                    ui.label(RichText::new(format!("Video {}", fotocore::video::fmt_duration(d))).color(st::MUTED));
+                    ui.label(RichText::new(tr!("Video {d}", d = fotocore::video::fmt_duration(d))).color(st::MUTED));
                 } else if let Some(info) = g.display(self.raw_mode).and_then(|p| self.infos.get(p)) {
                     dot(ui);
                     ui.label(RichText::new(format!("{} × {}", info.size[0], info.size[1])).color(st::MUTED));
                     dot(ui);
                     ui.label(
                         RichText::new(match (info.focus, info.manual) {
-                            (None, _) => "kein Fokuspunkt".to_string(),
-                            (Some(_), true) => "Fokus: manuell".to_string(),
-                            (Some(_), false) => format!(
-                                "Fokus: {}",
-                                match info.af_mode {
-                                    Some(1) => "Einzelpunkt",
-                                    Some(256) => "Zone",
-                                    Some(512) => "Weit/Tracking",
+                            (None, _) => tr!("kein Fokuspunkt").to_string(),
+                            (Some(_), true) => tr!("Fokus: manuell").to_string(),
+                            (Some(_), false) => tr!(
+                                "Fokus: {mode}",
+                                mode = match info.af_mode {
+                                    Some(1) => tr!("Einzelpunkt"),
+                                    Some(256) => tr!("Zone"),
+                                    Some(512) => tr!("Weit/Tracking"),
                                     _ => "AF",
                                 }
                             ),
@@ -79,7 +80,7 @@ impl App {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = space::S;
-                let help = ui.add(egui::Label::new(RichText::new("?  Tastenkürzel").color(st::MUTED)).sense(Sense::click()));
+                let help = ui.add(egui::Label::new(RichText::new(tr!("?  Tastenkürzel")).color(st::MUTED)).sense(Sense::click()));
                 if help.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                     self.show_help = !self.show_help;
                 }
@@ -90,24 +91,24 @@ impl App {
                         .color(st::TEXT),
                 );
                 if self.selected.len() > 1 {
-                    ui.label(RichText::new(format!("{} ausgewählt", self.selected.len())).color(st::ACCENT));
+                    ui.label(RichText::new(tr!("{n} ausgewählt", n = self.selected.len())).color(st::ACCENT));
                 }
                 let busy = self.loader.busy();
                 if busy > 0 {
                     ui.add(egui::Spinner::new().size(12.0).color(st::MUTED));
-                    ui.label(RichText::new(format!("{busy} in Arbeit")).color(st::FAINT));
+                    ui.label(RichText::new(tr!("{busy} in Arbeit", busy)).color(st::FAINT));
                 }
                 if self.mode != Mode::Persons
                     && let Some(p) = self.faces.scan_progress().filter(|p| !p.finished)
                 {
                     let text = if p.total > 0 {
-                        format!("👤 Gesichtersuche {} / {}", p.done, p.total)
+                        tr!("👤 Gesichtersuche {done} / {total}", done = p.done, total = p.total)
                     } else {
-                        "👤 Gesichtersuche …".to_string()
+                        tr!("👤 Gesichtersuche …").to_string()
                     };
                     let r = ui
                         .add(egui::Label::new(RichText::new(text).color(st::ACCENT)).sense(Sense::click()))
-                        .on_hover_text(format!("{} · {} neue Gesichter – klicken öffnet „Personen“", p.stage, p.faces))
+                        .on_hover_text(tr!("{stage} · {n} neue Gesichter – klicken öffnet „Personen“", stage = i18n::t(&p.stage), n = p.faces))
                         .on_hover_cursor(egui::CursorIcon::PointingHand);
                     ui.add(egui::Spinner::new().size(12.0).color(st::ACCENT));
                     if r.clicked() {
@@ -124,24 +125,33 @@ impl App {
                 }
                 let ai = self.ai.progress();
                 if ai.running && ai.total > ai.done {
-                    let text = if ai.stage == "Bewerten" { format!("KI-Bewertung {} / {}", ai.done, ai.total) } else { format!("KI-Bewertung: {}", ai.stage) };
-                    let mut tip = format!("Qualität und Schärfe per KI ({}", if ai.device.is_empty() { "Gerät wird ermittelt" } else { &ai.device });
-                    if ai.secs_per_photo > 0.0 {
-                        tip += &format!(", {:.2} s je Foto", ai.secs_per_photo).replace('.', ",");
-                    }
-                    tip += "). Läuft mit niedriger Priorität; ausschalten unter ⚙ Einstellungen → „KI-Bewertung“.";
+                    // `stage` vergleicht den (deutschen) Wert aus fotofaces, angezeigt wird die Übersetzung
+                    let text = if ai.stage == "Bewerten" {
+                        tr!("KI-Bewertung {done} / {total}", done = ai.done, total = ai.total)
+                    } else {
+                        tr!("KI-Bewertung: {stage}", stage = i18n::t(&ai.stage))
+                    };
+                    let device = if ai.device.is_empty() { tr!("Gerät wird ermittelt") } else { ai.device.as_str() };
+                    let mut tip = if ai.secs_per_photo > 0.0 {
+                        tr!("Qualität und Schärfe per KI ({device}, {secs} s je Foto).", device, secs = i18n::decimal(ai.secs_per_photo as f64, 2))
+                    } else {
+                        tr!("Qualität und Schärfe per KI ({device}).", device)
+                    };
+                    tip += " ";
+                    tip += tr!("Läuft mit niedriger Priorität; ausschalten unter ⚙ Einstellungen → „KI-Bewertung“.");
                     if ai.queued > 0 {
-                        tip += &format!("\n{} zur Neuberechnung vorgemerkte Fotos kommen zuerst.", ai.queued);
+                        tip += "\n";
+                        tip += &tr!("{n} zur Neuberechnung vorgemerkte Fotos kommen zuerst.", n = ai.queued);
                     }
                     if ai.errors > 0 {
-                        tip += &format!("
-{} Fotos ließen sich nicht bewerten.", ai.errors);
+                        tip += "\n";
+                        tip += &trn!(ai.errors, "{n} Foto ließ sich nicht bewerten.", "{n} Fotos ließen sich nicht bewerten.");
                     }
                     ui.label(RichText::new(text).color(st::MUTED)).on_hover_text(tip);
                     ui.ctx().request_repaint_after(Duration::from_millis(1000));
                 } else if let Some(e) = &ai.error {
-                    ui.label(RichText::new("KI-Bewertung: Fehler").color(st::REJECT)).on_hover_text(format!("{e}
-Neuer Versuch in 10 Minuten."));
+                    ui.label(RichText::new(tr!("KI-Bewertung: Fehler")).color(st::REJECT))
+                        .on_hover_text(format!("{e}\n{}", tr!("Neuer Versuch in 10 Minuten.")));
                 }
                 if let Some((t, err, at)) = &self.status {
                     if !*err && at.elapsed() > Duration::from_secs(6) {
@@ -167,11 +177,11 @@ fn labels_widget(ui: &mut egui::Ui, l: &Labels, size: f32) {
             ui.label(RichText::new("✖ Reject").color(REJECT_RED));
         }
         Pick::Pending => {
-            ui.label(RichText::new("? offen").color(st::MUTED));
+            ui.label(RichText::new(tr!("? offen")).color(st::MUTED));
         }
         Pick::None => {}
     }
     if l.to_delete {
-        ui.label(RichText::new("🗑 zu löschen").color(DELETE_PURPLE));
+        ui.label(RichText::new(tr!("🗑 zu löschen")).color(DELETE_PURPLE));
     }
 }

@@ -72,7 +72,7 @@ impl App {
                 // Ergebnis je Foto ins Log (Prüfung der Einordnung)
                 for g in &self.groups {
                     if let Ok(Some(r)) = fotocore::quality_ai::get(&self.lib.conn, &g.folder.to_string_lossy(), &g.stem) {
-                        let sc = r.scene.map(|s| format!("{} {:.0} %", s.label, s.conf * 100.0)).unwrap_or_default();
+                        let sc = r.scene.map(|s| format!("{} {:.0} %", s.title(), s.conf * 100.0)).unwrap_or_default();
                         log::info!("KI-Szene {}: {sc}", g.stem);
                     }
                 }

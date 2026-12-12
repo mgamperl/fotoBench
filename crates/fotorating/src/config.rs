@@ -97,9 +97,9 @@ impl ImageBg {
 
     pub fn name_de(self) -> &'static str {
         match self {
-            ImageBg::Dark => "Dunkel",
-            ImageBg::Grey => "Grau",
-            ImageBg::White => "Weiß",
+            ImageBg::Dark => fotocore::tr!("Dunkel"),
+            ImageBg::Grey => fotocore::tr!("Grau"),
+            ImageBg::White => fotocore::tr!("Weiß"),
         }
     }
 }

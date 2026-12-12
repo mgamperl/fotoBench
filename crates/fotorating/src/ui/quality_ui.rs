@@ -13,6 +13,7 @@ use std::collections::HashMap;
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Vec2};
 use fotocore::quality::{Lead, Row, SCORE_GOOD, SCORE_POOR, SHAKE_FLAG, SharpSource, Standing, percent};
 use fotocore::theme::{font, space};
+use fotocore::{i18n, tr};
 
 use super::App;
 use super::nav::MAX_COMPARE;
@@ -79,7 +80,7 @@ pub(super) fn quality_color(score: f32) -> Color32 {
 }
 
 fn num1(v: f32) -> String {
-    format!("{v:.1}").replace('.', ",")
+    i18n::decimal(v as f64, 1)
 }
 
 /// Tabelle Bezeichnung / Wert mit Tooltip (Info-Spalte).
@@ -99,21 +100,24 @@ fn info_rows(ui: &mut egui::Ui, rows: &[(&str, String, &str)]) {
 /// Tooltip: Gesamtwert, Begründung, wichtigste Einzelwerte.
 pub(super) fn tooltip(q: &Row) -> String {
     let Some(m) = q.m else {
-        return "Qualität: Format nicht messbar".into();
+        return tr!("Qualität: Format nicht messbar").into();
     };
     let score = q.score().unwrap_or(m.score);
-    let mut t = format!("Qualität {score:.0} von 100\n{}", q.reasons());
-    let mut parts = vec![format!("Schärfe {:.0} {}", m.sharp, m.sharp_src.label())];
+    let mut t = tr!("Qualität {score} von 100", score = format!("{score:.0}"));
+    t += "\n";
+    t += &q.reasons();
+    let mut parts = vec![tr!("Schärfe {v} {src}", v = format!("{:.0}", m.sharp), src = m.sharp_src.label())];
     if m.sharp_src != SharpSource::Best {
-        parts.push(format!("schärfster Bereich {:.0}", m.sharp_max));
+        parts.push(tr!("schärfster Bereich {v}", v = format!("{:.0}", m.sharp_max)));
     }
-    parts.push(format!("Rauschen {}", num1(m.noise)));
+    parts.push(tr!("Rauschen {v}", v = num1(m.noise)));
     if let Some(k) = q.ki {
-        parts.push(format!("KI {k:.0}"));
+        parts.push(tr!("KI {v}", v = format!("{k:.0}")));
     }
     t += "\n";
     t += &parts.join(" · ");
-    t += "\nGesamtwert = Schärfe abzüglich Über-/Unterbelichtung, Rauschen und Verwacklung (Hilfe: Bildqualität)";
+    t += "\n";
+    t += tr!("Gesamtwert = Schärfe abzüglich Über-/Unterbelichtung, Rauschen und Verwacklung (Hilfe: Bildqualität)");
     t
 }
 
@@ -123,12 +127,12 @@ fn series_note(entries: &[SeriesEntry], gi: usize) -> Option<String> {
     let others = |pred: &dyn Fn(&SeriesEntry) -> bool| entries.iter().filter(|e| e.gi != Some(gi) && pred(e)).map(|e| e.stem.clone()).collect::<Vec<_>>().join(", ");
     let s = me.standing;
     Some(match (s.best, s.lead) {
-        (true, Lead::Chosen) => "Bestes der Serie: von dir gewählt (Pick, Sterne)".into(),
-        (true, Lead::Measured) => "Bestes der Serie: gemessen (schärfer bzw. besser belichtet als die anderen)".into(),
-        (true, Lead::Tie) => format!("Etwa gleich gut wie {} – selbst wählen (Pick oder Sterne)", others(&|e| e.standing.best)),
-        (false, Lead::Chosen) => format!("Bestes der Serie: {} (von dir gewählt)", others(&|e| e.standing.best)),
-        (false, Lead::Tie) => format!("Beste der Serie (gleichauf): {}", others(&|e| e.standing.best)),
-        (false, Lead::Measured) => format!("Bestes der Serie: {} (gemessen)", others(&|e| e.standing.best)),
+        (true, Lead::Chosen) => tr!("Bestes der Serie: von dir gewählt (Pick, Sterne)").into(),
+        (true, Lead::Measured) => tr!("Bestes der Serie: gemessen (schärfer bzw. besser belichtet als die anderen)").into(),
+        (true, Lead::Tie) => tr!("Etwa gleich gut wie {names} – selbst wählen (Pick oder Sterne)", names = others(&|e| e.standing.best)),
+        (false, Lead::Chosen) => tr!("Bestes der Serie: {names} (von dir gewählt)", names = others(&|e| e.standing.best)),
+        (false, Lead::Tie) => tr!("Beste der Serie (gleichauf): {names}", names = others(&|e| e.standing.best)),
+        (false, Lead::Measured) => tr!("Bestes der Serie: {names} (gemessen)", names = others(&|e| e.standing.best)),
     })
 }
 
@@ -216,7 +220,8 @@ impl App {
             tip += &n;
         }
         if q.series.is_some() {
-            tip += "\nUmschalt+C: alle Fotos der Serie vergleichen";
+            tip += "\n";
+            tip += tr!("Umschalt+C: alle Fotos der Serie vergleichen");
         }
         ui.interact(hit, ui.scope_id().with(("grid-quality", pos)), Sense::hover()).on_hover_text(tip);
         left
@@ -226,9 +231,10 @@ impl App {
     pub(super) fn quality_short(&self, gi: usize) -> Option<(String, Color32, String)> {
         let q = self.quality_of(gi)?;
         let score = q.score()?;
-        let mut text = format!("Qualität {score:.0}");
+        let mut text = tr!("Qualität {score}", score = format!("{score:.0}"));
         if let Some(s) = q.series_standing() {
-            text += &format!(" · Serie {}", s.short());
+            text += " · ";
+            text += &tr!("Serie {pos}", pos = s.short());
         }
         Some((text, quality_color(score), tooltip(&q)))
     }
@@ -240,34 +246,34 @@ impl App {
             return;
         }
         ui.add_space(space::M);
-        ui.label(RichText::new("QUALITÄT").font(st::semibold(font::CAPTION + 0.5)).color(st::MUTED));
+        ui.label(RichText::new(tr!("QUALITÄT")).font(st::semibold(font::CAPTION + 0.5)).color(st::MUTED));
         ui.separator();
         // Szene aus der KI-Berechnung (ein Primärschlüssel-Zugriff, daher je Bild direkt)
         let scene = fotocore::quality_ai::get(&self.lib.conn, &g.folder.to_string_lossy(), &g.stem).ok().flatten().and_then(|r| r.scene);
         let scene_row = scene.map(|s| {
             (
-                "Szene",
-                format!("{} ({:.0} %)", s.label, s.conf * 100.0),
-                "Wahrscheinlichste Szene laut KI-Modell, in Klammern wie sicher es ist (Filter unter „+ Bilddaten → Szene (KI)“)",
+                tr!("Szene"),
+                format!("{} ({:.0} %)", fotocore::filter::choice_text(&s.label), s.conf * 100.0),
+                tr!("Wahrscheinlichste Szene laut KI-Modell, in Klammern wie sicher es ist (Filter unter „+ Bilddaten → Szene (KI)“)"),
             )
         });
         let Some(q) = self.quality_of(gi) else {
-            ui.label(RichText::new("wird gemessen …").color(st::MUTED));
+            ui.label(RichText::new(tr!("wird gemessen …")).color(st::MUTED));
             info_rows(ui, scene_row.as_slice());
             return;
         };
         let Some(m) = q.m else {
-            ui.label(RichText::new("Format nicht messbar").color(st::MUTED));
+            ui.label(RichText::new(tr!("Format nicht messbar")).color(st::MUTED));
             info_rows(ui, scene_row.as_slice());
             return;
         };
         let score = q.score().unwrap_or(m.score);
         ui.horizontal(|ui| {
             ui.label(RichText::new(format!("{score:.0}")).font(st::semibold(font::BODY + 2.0)).color(quality_color(score)));
-            ui.label(RichText::new("von 100").color(st::MUTED));
+            ui.label(RichText::new(tr!("von 100")).color(st::MUTED));
         })
         .response
-        .on_hover_text("Gesamtwert = Schärfe abzüglich Über-/Unterbelichtung, Rauschen und Verwacklung; mit KI-Wert: 60 % gemessen, 40 % KI");
+        .on_hover_text(tr!("Gesamtwert = Schärfe abzüglich Über-/Unterbelichtung, Rauschen und Verwacklung; mit KI-Wert: 60 % gemessen, 40 % KI"));
         let reasons = q.reasons();
         if !reasons.is_empty() {
             ui.add(egui::Label::new(RichText::new(reasons).color(st::TEXT)).wrap());
@@ -275,35 +281,43 @@ impl App {
         ui.add_space(space::XS);
         let sharp = |v: Option<f32>| v.map(|v| format!("{v:.0}")).unwrap_or_else(|| "–".into());
         let mut rows: Vec<(&str, String, &str)> = vec![
-            ("Schärfe", format!("{:.0} {}", m.sharp, m.sharp_src.label()), "Schärfe 0–100 an der Hauptstelle: Gesicht vor Fokuspunkt vor schärfstem Bereich (Kantenbreite, unabhängig vom Kontrast)"),
-            ("am Gesicht", sharp(m.sharp_face), "Schärfstes der großen erkannten Gesichter"),
-            ("am Fokuspunkt", sharp(m.sharp_focus), "Am Fokuspunkt der Kamera (nur Fuji); – = kein Fokuspunkt oder dort keine Struktur"),
-            ("schärfster Bereich", format!("{:.0}", m.sharp_max), "Schärfstes Feld eines 8×6-Rasters"),
-            ("Ausgefressen", percent(m.clip_hi), "Anteil fast weißer Pixel ohne Zeichnung (ab 1 % Abzug)"),
-            ("Abgesoffen", percent(m.clip_lo), "Anteil fast schwarzer Pixel ohne Zeichnung (ab 3 % Abzug)"),
-            ("Helligkeit", percent(m.brightness), "Mittlere Helligkeit"),
-            ("Rauschen", num1(m.noise), "Geschätztes Rauschen in Helligkeitsstufen (ab 2,5 Abzug, ab 3,5 sichtbar)"),
             (
-                "Verwacklung",
-                if m.shake >= SHAKE_FLAG { format!("ja ({}°)", m.shake_dir) } else { format!("nein ({:.0} %)", m.shake * 100.0) },
-                "Sind Kanten in einer Richtung deutlich breiter als quer dazu, wurde die Kamera bewegt (0° = waagrecht)",
+                tr!("Schärfe"),
+                format!("{:.0} {}", m.sharp, m.sharp_src.label()),
+                tr!("Schärfe 0–100 an der Hauptstelle: Gesicht vor Fokuspunkt vor schärfstem Bereich (Kantenbreite, unabhängig vom Kontrast)"),
+            ),
+            (tr!("am Gesicht"), sharp(m.sharp_face), tr!("Schärfstes der großen erkannten Gesichter")),
+            (tr!("am Fokuspunkt"), sharp(m.sharp_focus), tr!("Am Fokuspunkt der Kamera (nur Fuji); – = kein Fokuspunkt oder dort keine Struktur")),
+            (tr!("schärfster Bereich"), format!("{:.0}", m.sharp_max), tr!("Schärfstes Feld eines 8×6-Rasters")),
+            (tr!("Ausgefressen"), percent(m.clip_hi), tr!("Anteil fast weißer Pixel ohne Zeichnung (ab 1 % Abzug)")),
+            (tr!("Abgesoffen"), percent(m.clip_lo), tr!("Anteil fast schwarzer Pixel ohne Zeichnung (ab 3 % Abzug)")),
+            (tr!("Helligkeit"), percent(m.brightness), tr!("Mittlere Helligkeit")),
+            (tr!("Rauschen"), num1(m.noise), tr!("Geschätztes Rauschen in Helligkeitsstufen (ab 2,5 Abzug, ab 3,5 sichtbar)")),
+            (
+                tr!("Verwacklung"),
+                if m.shake >= SHAKE_FLAG {
+                    tr!("ja ({deg}°)", deg = m.shake_dir)
+                } else {
+                    tr!("nein ({pct} %)", pct = format!("{:.0}", m.shake * 100.0))
+                },
+                tr!("Sind Kanten in einer Richtung deutlich breiter als quer dazu, wurde die Kamera bewegt (0° = waagrecht)"),
             ),
         ];
         if let Some(k) = q.ki {
-            rows.push(("KI-Wert", format!("{k:.0}"), "Gesamteindruck und Schärfe laut KI-Bewertung (0–100)"));
+            rows.push((tr!("KI-Wert"), format!("{k:.0}"), tr!("Gesamteindruck und Schärfe laut KI-Bewertung (0–100)")));
         }
         rows.extend(scene_row);
-        let series_tip = "Aufnahmen derselben Szene kurz hintereinander. Zuerst zählt deine Wahl (Pick ✓, Sterne; abgelehnt und „zu löschen“ \
-                          hinten), sonst die Messung; ≈ = die besten liegen nach Messung weniger als 3 Punkte auseinander";
+        let series_tip = tr!("Aufnahmen derselben Szene kurz hintereinander. Zuerst zählt deine Wahl (Pick ✓, Sterne; abgelehnt und „zu löschen“ \
+                          hinten), sonst die Messung; ≈ = die besten liegen nach Messung weniger als 3 Punkte auseinander");
         if let Some(s) = q.series_standing() {
             let how = match (s.best, s.lead) {
-                (true, Lead::Chosen) => " · von dir gewählt".to_string(),
-                (true, Lead::Measured) => " · gemessen".to_string(),
-                (true, Lead::Tie) => format!(" · ≈ gleichauf mit {}", s.ties - 1),
-                (false, _) if s.worse => " · deutlich schlechter".to_string(),
+                (true, Lead::Chosen) => format!(" · {}", tr!("von dir gewählt")),
+                (true, Lead::Measured) => format!(" · {}", tr!("gemessen")),
+                (true, Lead::Tie) => format!(" · {}", tr!("≈ gleichauf mit {n}", n = s.ties - 1)),
+                (false, _) if s.worse => format!(" · {}", tr!("deutlich schlechter")),
                 (false, _) => String::new(),
             };
-            rows.push(("Serie", format!("{}. von {}{how}", s.rank, s.size), series_tip));
+            rows.push((tr!("Serie"), tr!("{rank}. von {size}", rank = s.rank, size = s.size) + &how, series_tip));
         }
         info_rows(ui, &rows);
         if q.series.is_some()
@@ -313,7 +327,7 @@ impl App {
         }
         if q.series.is_some() {
             ui.add_space(space::XS);
-            if ui.button("Serie vergleichen").on_hover_text("Alle Fotos dieser Serie im Vergleich nebeneinander (Umschalt+C)").clicked() {
+            if ui.button(tr!("Serie vergleichen")).on_hover_text(tr!("Alle Fotos dieser Serie im Vergleich nebeneinander (Umschalt+C)")).clicked() {
                 self.compare_series();
             }
         }
@@ -332,9 +346,9 @@ impl App {
         let mut items = self.series_items(gi);
         if items.len() < 2 {
             let msg = if self.groups[gi].quality.and_then(|q| q.series).is_some() {
-                "Die anderen Fotos der Serie sind in dieser Ansicht ausgeblendet"
+                tr!("Die anderen Fotos der Serie sind in dieser Ansicht ausgeblendet")
             } else {
-                "Dieses Foto gehört zu keiner Serie"
+                tr!("Dieses Foto gehört zu keiner Serie")
             };
             self.set_status(msg, true);
             return;
@@ -350,6 +364,6 @@ impl App {
         }
         let n = items.len();
         self.enter_compare_with(items);
-        self.set_status(format!("Serie: {n} Fotos im Vergleich"), false);
+        self.set_status(tr!("Serie: {n} Fotos im Vergleich", n), false);
     }
 }

@@ -1,0 +1,452 @@
+# Übersetzungen Deutsch → Englisch: deutsch<TAB>englisch (\n, \t, \\ maskiert). Siehe fotocore::i18n.
+# Bereich: fotoLib – Hauptfenster und Ansichten
+# Obere Leiste
+Dunkel	Dark
+Grau	Gray
+Weiß	White
+Quellen ein-/ausblenden	Show/hide sources
+Galerie	Gallery
+Einzelbild	Single view
+Vergleich	Compare
+Personen	People
+Duplikate	Duplicates
+Gesichter erkennen und Personen zuordnen	Detect faces and assign people
+Doppelte Fotos in der ganzen Library finden	Find duplicate photos in the whole library
+Video	Video
+R: Video abspielen	R: play video
+R: Standbild (PNG gleichen Namens) zeigen	R: show still image (PNG with the same name)
+R: Kamera-JPG	R: camera JPG
+R: im RAF eingebettetes JPEG	R: JPEG embedded in the RAF
+Filter: {f}	Filter: {f}
+Suche ({n})	Search ({n})
+Suche	Search
+Strg+F: nach Stichwörtern, Personen, Datum, Kamera … filtern	Ctrl+F: filter by keywords, people, date, camera …
+Auto-Weiter	Auto-advance
+A: nach Pick/Reject/Löschen zum nächsten Bild (nach Sternen: einstellbar unter ⚙)	A: go to the next photo after Pick/Reject/Delete (after stars: configurable under ⚙)
+Abgelehnte überspringen	Skip rejects
+Im Einzelbild beim Blättern Fotos auslassen, die schon abgelehnt (Reject) waren, als du das Einzelbild geöffnet hast. Was du in dieser Runde ablehnst, bleibt erreichbar, bis du zur Galerie zurückgehst.	In single view, skip photos that were already rejected when you opened the single view. Photos you reject in this round stay reachable until you go back to the gallery.
+Ansicht	View
+Fokusquadrat	Focus square
+Taste F	Key F
+Personen (Gesichter mit Namen)	People (faces with names)
+Taste N – im Einzelbild; Klick auf ein Gesicht ordnet zu. Aus: Rahmen erscheint beim Darüberfahren	Key N – in single view; clicking a face assigns it. Off: the frame appears on hover
+Info (Aufnahmedaten)	Info (shooting data)
+Taste I – Kamera, Objektiv, Brennweite, Blende, Verschlusszeit, ISO …	Key I – camera, lens, focal length, aperture, shutter speed, ISO …
+keine	none
+pro Tag	per day
+pro Monat	per month
+Trenner: {d}	Dividers: {d}
+Fotos ohne Trennzeilen im Raster	Photos without divider rows in the grid
+Vor jedem neuen Aufnahmetag eine Trennzeile, z. B. „Samstag, 7. September 2013“	A divider row before each new capture day, e.g. “Saturday, September 7, 2013”
+Vor jedem neuen Aufnahmemonat eine Trennzeile, z. B. „September 2013“	A divider row before each new capture month, e.g. “September 2013”
+Galerie nach Aufnahmedatum gliedern: Trennzeilen pro Tag oder Monat. Fotos ohne Datum bilden eine eigene Gruppe. Gibt es nur einen Tag bzw. Monat, erscheint keine Trennzeile.	Group the gallery by capture date: divider rows per day or month. Photos without a date form their own group. If there is only one day or month, no divider appears.
+NSFW ausblenden	Hide NSFW
+Als NSFW markierte Fotos (Stichwort „nsfw“, Rechtsklick → „Als NSFW markieren“) überall ausblenden: Galerie, Alben, Personen, Suche, Duplikate	Hide photos marked as NSFW (keyword “nsfw”, right-click → “Mark as NSFW”) everywhere: gallery, albums, people, search, duplicates
+NSFW-Markierung setzen	NSFW marking
+Bedienelemente zum Markieren als NSFW zeigen: Kontextmenü, Bewertungsleiste im Einzelbild, Info-Spalte. Aus: nur die Knöpfe verschwinden – Markierungen und „NSFW ausblenden“ bleiben, wie sie sind.	Show controls for marking as NSFW: context menu, rating bar in single view, info panel. Off: only the buttons disappear – markings and “Hide NSFW” stay as they are.
+Hintergrund	Background
+Fläche hinter dem Bild in Einzelbild und Vergleich – auch per Rechtsklick neben das Bild	Area behind the photo in single view and compare – also via right-click next to the photo
+Library-Statistik …	Library statistics …
+Umfang, Speicherplatz, Zeitraum, Personen, Orte, Kameras und Bewertungen der ganzen Library	Size, storage, time span, people, places, cameras and ratings of the whole library
+Kaputte Dateien suchen …	Find broken files …
+Alle Bilder und Videos der Library kurz anlesen und Dateien auflisten, die sich nicht öffnen lassen (leer, nur Nullen, falscher Dateikopf)	Briefly read all photos and videos in the library and list files that cannot be opened (empty, only zeros, wrong file header)
+Einblendungen im Einzelbild: Fokusquadrat (F), Personen (N), Info (I)	Overlays in single view: focus square (F), people (N), info (I)
+🗑 Vorgemerkte löschen ({n})	🗑 Delete marked ({n})
+Zum Löschen vorgemerkte Aufnahmen der Auswahl samt Sidecars in den Papierkorb – mit Rückfrage	Move shots of the selection marked for deletion, including sidecars, to the Recycle Bin – with confirmation
+Zum Löschen vorgemerkte Aufnahmen dieser Ansicht samt Sidecars in den Papierkorb – mit Rückfrage	Move shots in this view marked for deletion, including sidecars, to the Recycle Bin – with confirmation
+Synchron	Synced
+L: Zoom und Schwenken gemeinsam · mit gehaltener Strg-Taste nur das Bild unter der Maus	L: zoom and pan together · hold Ctrl for only the photo under the mouse
+Tastenkürzel (? oder F1)	Keyboard shortcuts (? or F1)
+Einstellungen: Allgemein, Pfade und Speicherorte, Backups	Settings: General, Paths and storage locations, Backups
++ Ordner	+ Folder
+Bestehenden Ordner (z. B. den Katalog) in die Library aufnehmen	Add an existing folder (e.g. the catalog) to the library
+Ordner zur Library hinzufügen	Add folder to library
+Ereignis ändern	Change event
++ Ereignis	+ Event
+Ereignis an den Ordnernamen anhängen, z. B. 20261206 → 20261206_Weihnachtsmarkt	Append an event to the folder name, e.g. 20261206 → 20261206_ChristmasMarket
+# Statusleiste
+Video {d}	Video {d}
+kein Fokuspunkt	no focus point
+Fokus: manuell	Focus: manual
+Fokus: {mode}	Focus: {mode}
+Einzelpunkt	Single point
+Zone	Zone
+Weit/Tracking	Wide/tracking
+?  Tastenkürzel	?  Shortcuts
+{n} ausgewählt	{n} selected
+{busy} in Arbeit	{busy} in progress
+👤 Gesichtersuche {done} / {total}	👤 Face search {done} / {total}
+👤 Gesichtersuche …	👤 Face search …
+{stage} · {n} neue Gesichter – klicken öffnet „Personen“	{stage} · {n} new faces – click opens “People”
+KI-Bewertung {done} / {total}	AI rating {done} / {total}
+KI-Bewertung: {stage}	AI rating: {stage}
+Gerät wird ermittelt	detecting device
+Qualität und Schärfe per KI ({device}, {secs} s je Foto).	Quality and sharpness via AI ({device}, {secs} s per photo).
+Qualität und Schärfe per KI ({device}).	Quality and sharpness via AI ({device}).
+Läuft mit niedriger Priorität; ausschalten unter ⚙ Einstellungen → „KI-Bewertung“.	Runs at low priority; turn off under ⚙ Settings → “AI rating”.
+{n} zur Neuberechnung vorgemerkte Fotos kommen zuerst.	{n} photos queued for recomputation come first.
+{n} Foto ließ sich nicht bewerten.	{n} photo could not be rated.
+{n} Fotos ließen sich nicht bewerten.	{n} photos could not be rated.
+KI-Bewertung: Fehler	AI rating: error
+Neuer Versuch in 10 Minuten.	Retrying in 10 minutes.
+? offen	? open
+🗑 zu löschen	🗑 to delete
+# Seitenleiste
+Öffnen	Open
+☆ Aus Favoriten entfernen	☆ Remove from favorites
+★ Zu Favoriten hinzufügen	★ Add to favorites
+Alle Unterordner aufklappen	Expand all subfolders
+Alle Unterordner zuklappen	Collapse all subfolders
+Ereignis ändern …	Change event …
+Ereignis hinzufügen …	Add event …
+In diesem Ordner suchen …	Search in this folder …
+Filter über diesen Ordner und alle Unterordner	Filter on this folder and all subfolders
+Umsortieren …	Reorganize …
+Fotos dieses Ordners nach einem Schema (wie fotoSync) in einen Zielordner einsortieren – mit Prüfung auf Konflikte und Duplikate	Sort the photos of this folder into a destination folder by a scheme (like fotoSync) – with checks for conflicts and duplicates
+Neu einlesen	Rescan
+Bildqualität neu berechnen …	Recompute image quality …
+Ordner „{name}“ samt Unterordnern	Folder “{name}” including subfolders
+Ganzen Ordner zum Löschen vormerken …	Mark whole folder for deletion …
+Alle Aufnahmen dieses Ordners und seiner Unterordner vormerken – gelöscht wird erst mit „Vorgemerkte jetzt löschen“	Mark all shots in this folder and its subfolders – nothing is deleted until “Delete marked now”
+Vormerkung im Ordner aufheben …	Unmark folder …
+Gesichter in diesem Ordner suchen	Find faces in this folder
+Mit Unterordnern, im Hintergrund – Fortschritt unten in der Statusleiste	Including subfolders, in the background – progress in the status bar below
+Im {fm} öffnen	Open in {fm}
+Aus Library entfernen …	Remove from library …
+Ordner samt Unterordnern aus fotoLib entfernen – die Dateien auf der Platte bleiben unverändert	Remove the folder and its subfolders from fotoLib – the files on disk stay unchanged
+Ordner	Folders
+🔍 Ordner filtern …	🔍 Filter folders …
+Noch keine Ordner – „+ Ordner“ nimmt einen Ordner auf	No folders yet – “+ Folder” adds a folder
+Importe	Imports
+Noch keine Importe	No imports yet
+Library-Ordner	Library folders
+Aus der Warteschlange nehmen	Remove from queue
+{dir}: wartet	{dir}: waiting
+{dir}: suche Fotos …	{dir}: searching for photos …
+{dir}: {checked} geprüft, {new} neu	{dir}: {checked} checked, {new} new
+# Galerie, Einzelbild, Vergleich, Tasten
+{n} Foto – Klick wählt alle Fotos dieses Abschnitts aus.\nTrenner umstellen: Menü Ansicht → Trenner	{n} photo – click selects all photos in this section.\nChange dividers: View menu → Dividers
+{n} Fotos – Klick wählt alle Fotos dieses Abschnitts aus.\nTrenner umstellen: Menü Ansicht → Trenner	{n} photos – click selects all photos in this section.\nChange dividers: View menu → Dividers
+Farbmarkierung setzen (Tasten 6–9)	Set color label (keys 6–9)
+Farbmarkierung ändern oder entfernen (Tasten 6–9)	Change or remove color label (keys 6–9)
+Farbe entfernen	Remove color
+{n} Stern	{n} star
+{n} Sterne	{n} stars
+{n} – Klick entfernt die Sterne (nur dieses Foto)	{n} – click removes the stars (this photo only)
+Klick: {n} für dieses Foto (Taste {k} wirkt auf die Auswahl)	Click: {n} for this photo (key {k} applies to the selection)
+Keine Fotos	No photos
+Links einen Import oder Ordner wählen – oder mit „+ Ordner“ einen Ordner aufnehmen.	Choose an import or folder on the left – or add a folder with “+ Folder”.
+Keine Bilder für diesen Filter	No photos for this filter
+Filter oben auf „Alle“ stellen bzw. die Suche zurücksetzen.	Set the filter at the top to “All” or reset the search.
+Montag	Monday
+Dienstag	Tuesday
+Mittwoch	Wednesday
+Donnerstag	Thursday
+Freitag	Friday
+Samstag	Saturday
+Sonntag	Sunday
+Ohne Aufnahmedatum	No capture date
+Einpassen	Fit
+Ganzes Bild ins Fenster (Leertaste bzw. Doppelklick wechselt)	Whole photo in the window (Space or double-click toggles)
+{label}: ein Bildpixel auf {z} Bildschirmpixel	{label}: one image pixel per {z} screen pixels
+Verkleinern – auch kleiner als eingepasst, mit Rand	Zoom out – also smaller than fit, with border
+Vergrößern (auch Mausrad, Doppelklick, Rahmen aufziehen)	Zoom in (also mouse wheel, double-click, drag a rectangle)
+{n} Stern – Klick entfernt die Sterne (Taste 0)	{n} star – click removes the stars (key 0)
+{n} Sterne – Klick entfernt die Sterne (Taste 0)	{n} stars – click removes the stars (key 0)
+{n} Stern (Taste {n})	{n} star (key {n})
+{n} Sterne (Taste {n})	{n} stars (key {n})
+Ausgewählt (Taste P) – nochmal klicken hebt auf	Picked (key P) – click again to undo
+Abgelehnt (Taste X) – nochmal klicken hebt auf	Rejected (key X) – click again to undo
+🗑 löschen	🗑 delete
+Zum Löschen vormerken (Taste D) – gelöscht wird erst über „Vorgemerkte löschen“, mit Rückfrage	Mark for deletion (key D) – nothing is deleted until “Delete marked”, with confirmation
+Als NSFW markieren (Stichwort „nsfw“) – mit Ansicht → „NSFW ausblenden“ überall ausgeblendet	Mark as NSFW (keyword “nsfw”) – hidden everywhere with View → “Hide NSFW”
+lädt …	loading …
+Klick: Zuordnung ändern	Click: change assignment
+Vorschlag – Klick: bestätigen, ablehnen oder andere Person	Suggestion – click: confirm, reject or other person
+Erkanntes Gesicht – Klick: Person zuordnen (neu oder bestehend)	Detected face – click: assign a person (new or existing)
+Unbekannt – Klick: Person zuordnen (neu oder bestehend)	Unknown – click: assign a person (new or existing)
+Für den Vergleich mindestens zwei Bilder	Compare needs at least two photos
+Im Vergleich höchstens {max} Bilder	Compare shows at most {max} photos
+Kein weiteres Bild zum Vergleichen	No further photo to compare
+Im Vergleich mindestens zwei Bilder	Compare needs at least two photos
+Vergleich: eingepasst	Compare: fit
+Vergleich: alle Bilder auf die Mitte gezoomt	Compare: all photos zoomed to the center
+Vergleich: jedes Bild auf seinen Fokuspunkt gezoomt	Compare: each photo zoomed to its focus point
+Ansicht: PNG (Standbild statt Video)	View: PNG (still image instead of video)
+Ansicht: Video	View: video
+Ansicht: RAF (eingebettetes JPEG)	View: RAF (embedded JPEG)
+Ansicht: JPG	View: JPG
+Auto-Weiter an	Auto-advance on
+Auto-Weiter aus	Auto-advance off
+Personen im Einzelbild an	People in single view on
+Personen im Einzelbild aus	People in single view off
+Vergleich: Zoom/Schwenken synchron	Compare: zoom/pan synced
+Vergleich: unabhängig	Compare: independent
+# Tastenkürzel und Willkommen
+Bewerten	Rating
+Navigation	Navigation
+Sterne setzen (0 = keine)	Set stars (0 = none)
+Pick an/aus	Pick on/off
+Reject an/aus	Reject on/off
+Flag entfernen	Remove flag
+„zu löschen“ an/aus (toDelete)	“To delete” on/off (toDelete)
+Farbe Rot/Gelb/Grün/Blau an/aus	Color red/yellow/green/blue on/off
+Rechtsklick	Right-click
+Stichwörter: vergeben, umbenennen, entfernen (auch Info-Spalte)	Keywords: assign, rename, remove (also info panel)
+Auto-Weiter an/aus (nach P/X/D; Sterne siehe ⚙)	Auto-advance on/off (after P/X/D; stars see ⚙)
+Menü mit Bewertung und Befehlen	Menu with rating and commands
+Vergleich an/aus (zurück in die vorige Ansicht)	Compare on/off (back to the previous view)
+Serie des Fotos vergleichen (bestes zuerst)	Compare the photo's series (best first)
+aktives Bild wählen	choose active photo
+aktives Bild austauschen	replace active photo
+Strg	Ctrl
+Bild dazunehmen / letztes weg (2–9)	add photo / remove last (2–9)
+Leertaste	Space
+alle auf die Bildmitte zoomen ↔ Einpassen	zoom all to the center ↔ Fit
+jedes auf seinen Fokuspunkt zoomen	zoom each to its focus point
+Zoom/Schwenken synchron an/aus	Synced zoom/pan on/off
++ Doppelklick/Ziehen/Rad: nur dieses Bild	+ double-click/drag/wheel: this photo only
+vorheriges / nächstes Bild	previous / next photo
+Galerie: Zeile hoch / runter	Gallery: row up / down
+Pos1	Home
+Ende	End
+erstes / letztes Bild	first / last photo
+Bild↑	PgUp
+Bild↓	PgDn
+seitenweise	page by page
++ Klick: Mehrfachauswahl	+ click: multi-select
+alles auswählen	select all
+Galerie ↔ Einzelbild	Gallery ↔ Single view
+zurück zur Galerie	back to the gallery
+Zoom auf den Fokuspunkt ↔ Einpassen	zoom to the focus point ↔ Fit
+Doppelklick	Double-click
+Rad	Wheel
+zoomen · Ziehen schwenkt (gezoomt)	zoom · drag pans (when zoomed)
+Rahmen ziehen	Drag rectangle
+auf den Ausschnitt zoomen (eingepasst)	zoom to the area (when fitted)
+Klick am Rand	Click at edge
+Einzelbild: vorheriges / nächstes Bild	Single view: previous / next photo
+Fokusquadrat ein/aus	Focus square on/off
+Personen (Gesichter) im Einzelbild ein/aus	People (faces) in single view on/off
+Info: Aufnahmedaten (Brennweite, Belichtung …) ein/aus	Info: shooting data (focal length, exposure …) on/off
+JPG ↔ RAF (eingebettetes JPEG)	JPG ↔ RAF (embedded JPEG)
+Miniaturen größer / kleiner	Thumbnails larger / smaller
+diese Hilfe	this help
+Tastenkürzel	Keyboard shortcuts
+schließen: ?  ·  Esc  ·  Klick	close: ?  ·  Esc  ·  click
+Bewertungen stehen in <Name>.xmp neben den Fotos – lesbar für Lightroom, digiKam, DxO und LightCraft.	Ratings are stored in <name>.xmp next to the photos – readable by Lightroom, digiKam, DxO and LightCraft.
+digiKam: Sidecars „kompatibel mit kommerziellen Programmen“.  Lightroom / LightCraft: „Metadaten aus Datei(en) lesen“.	digiKam: sidecars “compatible with commercial programs”.  Lightroom / LightCraft: “Read metadata from file(s)”.
+📖 Ausführliche Hilfe im Browser	📖 Full help in browser
+Anleitung mit Bildern zu allen Funktionen (offline)	Guide with pictures for all features (offline)
+Hilfe öffnen: {e}	Opening help: {e}
+Willkommen bei {app}	Welcome to {app}
+Fotos sichten, vergleichen und bewerten – die Bewertungen landen in XMP-Dateien neben den Fotos und sind in Lightroom, digiKam, DxO und LightCraft lesbar.	Review, compare and rate photos – ratings are saved in XMP files next to the photos and can be read by Lightroom, digiKam, DxO and LightCraft.
+Die Hilfe zeigt mit Bildern, was fotoLib, fotoViewer und fotoSync können. Später jederzeit über „?“ oder ⚙ erreichbar.	The help shows with pictures what fotoLib, fotoViewer and fotoSync can do. Available anytime later via “?” or ⚙.
+📖 Hilfe öffnen	📖 Open help
+Später	Later
+# Info-Spalte und Kontextmenü
+Kein Bild ausgewählt	No photo selected
+STICHWÖRTER ({n} FOTOS)	KEYWORDS ({n} PHOTOS)
+STICHWÖRTER	KEYWORDS
+AUFNAHME	SHOT
+Kamera	Camera
+Objektiv	Lens
+Brennweite	Focal length
+Blende	Aperture
+Verschluss	Shutter
+Korrektur	Compensation
+Programm	Program
+Messung	Metering
+Weißabgleich	White balance
+Blitz	Flash
+Aufgenommen	Taken
+Keine Aufnahmedaten (EXIF) gefunden	No shooting data (EXIF) found
+DATEI	FILE
+Abmessungen	Dimensions
+fehlt	missing
+PERSONEN	PEOPLE
+Kopfdrehung	Head turn
+Kopfdrehung: 0° = Blick zur Kamera, 90° = Profil (grob geschätzt)	Head turn: 0° = looking at the camera, 90° = profile (rough estimate)
+Taste I blendet diese Spalte aus	Key I hides this panel
+{n} Foto	{n} photo
+{n} Fotos	{n} photos
+Keine Sterne	No stars
+✔ Pick (ausgewählt)	✔ Pick (picked)
+✖ Reject (abgelehnt)	✖ Reject (rejected)
+Markierung entfernen	Remove flag
+🗑 Zum Löschen vormerken	🗑 Mark for deletion
+Vorgemerkte jetzt löschen ({n} in der Auswahl) …	Delete marked now ({n} in selection) …
+Vorgemerkte jetzt löschen ({n}) …	Delete marked now ({n}) …
+In den Papierkorb verschieben – mit Rückfrage	Move to the Recycle Bin – with confirmation
+Vergleich beenden	Exit compare
+{n} Fotos vergleichen	Compare {n} photos
+Vergleichen	Compare
+In der Lupe ansehen	View in single view
+Zur Rasteransicht	To gallery
+{what} anzeigen	Show {what}
+Bildqualität von {n} Fotos neu berechnen	Recompute image quality of {n} photos
+Bildqualität neu berechnen	Recompute image quality
+{n} ausgewählte Fotos	{n} selected photos
+Im {fm} zeigen	Show in {fm}
+In fotoViewer öffnen	Open in fotoViewer
+Pfade kopieren	Copy paths
+Pfad kopieren	Copy path
+{n} Pfade kopiert	{n} paths copied
+Pfad kopiert	Path copied
+# Stichwörter
+keine Stichwörter	no keywords
+bei {cnt} von {n} Fotos – Klick: umbenennen	on {cnt} of {n} photos – click: rename
+Klick: umbenennen	Click: rename
+„{k}“ allen {n} Fotos geben	Give “{k}” to all {n} photos
+„{k}“ bei allen {n} Fotos entfernen	Remove “{k}” from all {n} photos
+„{k}“ entfernen	Remove “{k}”
+Stichwort für {n} Fotos …	Keyword for {n} photos …
+Stichwort hinzufügen …	Add keyword …
+Enter: neues Stichwort anlegen	Enter: create new keyword
+Stichwörter {summary} ({n} Fotos)	Keywords {summary} ({n} photos)
+Stichwörter {summary}	Keywords {summary}
+# Filter nach Bilddaten
+Bedingung entfernen	Remove condition
+{help} – klicken zum Ändern	{help} – click to change
++ Bilddaten	+ Photo data
+Nach Aufnahmedaten (Blende, Belichtungszeit, ISO, Brennweite, Objektiv, Blitz …), Bildqualität, Motiv (Porträt, Personen) und KI-Szene (Landschaft, Tier, Essen …) filtern	Filter by shooting data (aperture, shutter speed, ISO, focal length, lens, flash …), image quality, subject (portrait, people) and AI scene (landscape, animal, food …)
+Noch keine Bedingung gewählt	No condition chosen yet
+{n} Aufnahmen passen (in der ganzen Bibliothek, mit den übrigen Filtern)	{n} shots match (in the whole library, with the other filters)
+{n} Aufnahmen passen … wird neu gezählt	{n} shots match … recounting
+Wird gezählt …	Counting …
+Aufnahmedaten werden im Hintergrund noch für ältere Fotos ausgelesen – die Trefferzahl wächst noch.	Shooting data is still being read for older photos in the background – the number of matches is still growing.
+Übernehmen	Apply
+Abbrechen	Cancel
+Für dieses Feld liegen noch keine Werte vor.	There are no values for this field yet.
+Vorhanden: {lo} – {hi}	Available: {lo} – {hi}
+ab	from
+bis	to
+Untergrenze verwenden	Use lower limit
+Obergrenze verwenden	Use upper limit
+🔍 Werte durchsuchen …	🔍 Search values …
+Mehrere angekreuzt: eines davon muss passen.	Several checked: one of them must match.
+# Bildqualität
+Qualität: Format nicht messbar	Quality: format cannot be measured
+Qualität {score} von 100	Quality {score} of 100
+Schärfe {v} {src}	Sharpness {v} {src}
+schärfster Bereich {v}	sharpest area {v}
+Rauschen {v}	Noise {v}
+KI {v}	AI {v}
+Gesamtwert = Schärfe abzüglich Über-/Unterbelichtung, Rauschen und Verwacklung (Hilfe: Bildqualität)	Overall score = sharpness minus over-/underexposure, noise and camera shake (help: Image quality)
+Bestes der Serie: von dir gewählt (Pick, Sterne)	Best of series: chosen by you (Pick, stars)
+Bestes der Serie: gemessen (schärfer bzw. besser belichtet als die anderen)	Best of series: measured (sharper or better exposed than the others)
+Etwa gleich gut wie {names} – selbst wählen (Pick oder Sterne)	About as good as {names} – choose yourself (Pick or stars)
+Bestes der Serie: {names} (von dir gewählt)	Best of series: {names} (chosen by you)
+Beste der Serie (gleichauf): {names}	Best of series (tied): {names}
+Bestes der Serie: {names} (gemessen)	Best of series: {names} (measured)
+Umschalt+C: alle Fotos der Serie vergleichen	Shift+C: compare all photos of the series
+Qualität {score}	Quality {score}
+Serie {pos}	Series {pos}
+QUALITÄT	QUALITY
+Szene	Scene
+Wahrscheinlichste Szene laut KI-Modell, in Klammern wie sicher es ist (Filter unter „+ Bilddaten → Szene (KI)“)	Most likely scene according to the AI model, in parentheses how certain it is (filter under “+ Photo data → Scene (AI)”)
+wird gemessen …	measuring …
+Format nicht messbar	Format cannot be measured
+von 100	of 100
+Gesamtwert = Schärfe abzüglich Über-/Unterbelichtung, Rauschen und Verwacklung; mit KI-Wert: 60 % gemessen, 40 % KI	Overall score = sharpness minus over-/underexposure, noise and camera shake; with AI score: 60 % measured, 40 % AI
+Schärfe	Sharpness
+Schärfe 0–100 an der Hauptstelle: Gesicht vor Fokuspunkt vor schärfstem Bereich (Kantenbreite, unabhängig vom Kontrast)	Sharpness 0–100 at the main spot: face before focus point before sharpest area (edge width, independent of contrast)
+am Gesicht	at the face
+Schärfstes der großen erkannten Gesichter	Sharpest of the large detected faces
+am Fokuspunkt	at the focus point
+Am Fokuspunkt der Kamera (nur Fuji); – = kein Fokuspunkt oder dort keine Struktur	At the camera's focus point (Fuji only); – = no focus point or no structure there
+schärfster Bereich	sharpest area
+Schärfstes Feld eines 8×6-Rasters	Sharpest cell of an 8×6 grid
+Ausgefressen	Blown out
+Anteil fast weißer Pixel ohne Zeichnung (ab 1 % Abzug)	Share of almost white pixels without detail (deduction from 1 %)
+Abgesoffen	Crushed
+Anteil fast schwarzer Pixel ohne Zeichnung (ab 3 % Abzug)	Share of almost black pixels without detail (deduction from 3 %)
+Helligkeit	Brightness
+Mittlere Helligkeit	Mean brightness
+Rauschen	Noise
+Geschätztes Rauschen in Helligkeitsstufen (ab 2,5 Abzug, ab 3,5 sichtbar)	Estimated noise in brightness levels (deduction from 2.5, visible from 3.5)
+Verwacklung	Camera shake
+ja ({deg}°)	yes ({deg}°)
+nein ({pct} %)	no ({pct} %)
+Sind Kanten in einer Richtung deutlich breiter als quer dazu, wurde die Kamera bewegt (0° = waagrecht)	If edges in one direction are clearly wider than across, the camera moved (0° = horizontal)
+KI-Wert	AI score
+Gesamteindruck und Schärfe laut KI-Bewertung (0–100)	Overall impression and sharpness according to the AI rating (0–100)
+Aufnahmen derselben Szene kurz hintereinander. Zuerst zählt deine Wahl (Pick ✓, Sterne; abgelehnt und „zu löschen“ hinten), sonst die Messung; ≈ = die besten liegen nach Messung weniger als 3 Punkte auseinander	Shots of the same scene taken in quick succession. Your choice counts first (Pick ✓, stars; rejected and “to delete” last), otherwise the measurement; ≈ = the best are less than 3 points apart by measurement
+von dir gewählt	chosen by you
+gemessen	measured
+≈ gleichauf mit {n}	≈ tied with {n}
+deutlich schlechter	clearly worse
+Serie	Series
+{rank}. von {size}	{rank} of {size}
+Serie vergleichen	Compare series
+Alle Fotos dieser Serie im Vergleich nebeneinander (Umschalt+C)	All photos of this series side by side in compare (Shift+C)
+Die anderen Fotos der Serie sind in dieser Ansicht ausgeblendet	The other photos of the series are hidden in this view
+Dieses Foto gehört zu keiner Serie	This photo is not part of a series
+Serie: {n} Fotos im Vergleich	Series: {n} photos in compare
+# Video und Markierungen
+Video kann nicht abgespielt werden: {e}	Cannot play video: {e}
+Wiederholen an (L)	Repeat on (L)
+Wiederholen aus (L)	Repeat off (L)
+Öffnen nicht möglich: {e}	Cannot open: {e}
+Pause (Leertaste)	Pause (Space)
+Abspielen (Leertaste)	Play (Space)
+Wiederholen (L)	Repeat (L)
+Mit VLC öffnen	Open with VLC
+Im Standardplayer öffnen	Open in default player
+{color} (Taste {key})	{color} (key {key})
+Farbe entfernt	Color removed
+Farbe {color}	Color {color}
+Foto als NSFW markiert und ausgeblendet	Photo marked as NSFW and hidden
+{n} Fotos als NSFW markiert und ausgeblendet	{n} photos marked as NSFW and hidden
+Foto als NSFW markiert	Photo marked as NSFW
+{n} Fotos als NSFW markiert	{n} photos marked as NSFW
+NSFW-Markierung aufgehoben (Foto)	NSFW marking removed (photo)
+NSFW-Markierung aufgehoben ({n} Fotos)	NSFW marking removed ({n} photos)
+NSFW-Fotos ausgeblendet	NSFW photos hidden
+NSFW-Fotos werden wieder angezeigt	NSFW photos are shown again
+🏷 Stichwörter	🏷 Keywords
+Farbe	Color
+NSFW-Markierung aufheben	Remove NSFW marking
+Als NSFW markieren	Mark as NSFW
+Stichwort „nsfw“ (XMP dc:subject). Mit Ansicht → „NSFW ausblenden“ verschwinden markierte Fotos überall.	Keyword “nsfw” (XMP dc:subject). With View → “Hide NSFW”, marked photos disappear everywhere.
+keine Farbe	no color
+Stichwort „nsfw“ – mit Ansicht → „NSFW ausblenden“ überall ausgeblendet	Keyword “nsfw” – hidden everywhere with View → “Hide NSFW”
+nur Fotos ohne Farbe	only photos without color
+# Verschieben per Ziehen
+{n} Foto nach „{dir}“	{n} photo to “{dir}”
+{n} Fotos nach „{dir}“	{n} photos to “{dir}”
+{n} Foto – auf einen Ordner ziehen	{n} photo – drag onto a folder
+{n} Fotos – auf einen Ordner ziehen	{n} photos – drag onto a folder
+Die Fotos liegen schon in diesem Ordner	The photos are already in this folder
+{n} Aufnahme verschieben?	Move {n} shot?
+{n} Aufnahmen verschieben?	Move {n} shots?
+nach {dir}	to {dir}
+{n} Ordnern	{n} folders
+{files} Dateien aus {src} – alle Formate und Sidecars ziehen mit, Namen bleiben. Gibt es im Ziel schon eine Aufnahme gleichen Namens, bleibt diese liegen.	{files} files from {src} – all formats and sidecars move along, names stay. If a shot with the same name already exists at the destination, it stays where it is.
+Verschieben	Move
+Verschiebe nach {dir} …	Moving to {dir} …
+{n} verschoben – mit Hinweisen	{n} moved – with notes
+Schließen	Close
+{n} Aufnahme nach {dir} verschoben	{n} shot moved to {dir}
+{n} Aufnahmen nach {dir} verschoben	{n} shots moved to {dir}
+# Library-Ordner und Gesichtersuche
+Gesichtersuche: {text}	Face search: {text}
+Gesichter: alle {total} Aufnahmen untersucht	Faces: all {total} shots examined
+Gesichter: {done} von {total} Aufnahmen untersucht	Faces: {done} of {total} shots examined
+Gesichter: noch nicht untersucht	Faces: not yet examined
+{n} überlappender Library-Ordner entfernt – die Fotos bleiben in der Library	{n} overlapping library folder removed – the photos stay in the library
+{n} überlappende Library-Ordner entfernt – die Fotos bleiben in der Library	{n} overlapping library folders removed – the photos stay in the library
+Library-Ordner entfernen: {e}	Removing library folder: {e}
+Library-Ordner ändern	Change library folder
+Als Library-Ordner entfernen – liegt in einem anderen Library-Ordner, die Fotos bleiben	Remove as library folder – lies inside another library folder, the photos stay
+Aus Library entfernen … (mit Rückfrage, Dateien bleiben)	Remove from library … (with confirmation, files stay)
+Überlappt: liegt in Library-Ordner {dir}.\nKann entfernt werden – die Fotos bleiben in der Library.	Overlaps: lies inside library folder {dir}.\nCan be removed – the photos stay in the library.
+Ordner ändern …	Change folder …
+Anderen Ordner wählen; der neue wird eingelesen	Choose another folder; the new one is scanned
+Als Library-Ordner entfernen (Fotos bleiben)	Remove as library folder (photos stay)
+Fotos dieses Ordners aus der Library nehmen – die Dateien auf der Platte bleiben unverändert	Remove this folder's photos from the library – the files on disk stay unchanged
+{n} überlappenden Ordner entfernen	Remove {n} overlapping folder
+{n} überlappende Ordner entfernen	Remove {n} overlapping folders
+Library-Ordner, die in einem anderen Library-Ordner liegen, als eigenen Eintrag entfernen – die Fotos bleiben in der Library	Remove library folders that lie inside another library folder as separate entries – the photos stay in the library
+# Hauptfenster
+Fehler: {s}	Error: {s}

@@ -16,6 +16,9 @@ use std::ops::Range;
 use chrono::{Datelike, NaiveDate, Weekday};
 use eframe::egui::{Pos2, Rect, Vec2};
 
+use fotocore::i18n::{self, Lang};
+use fotocore::tr;
+
 use crate::config::Dividers;
 
 /// Eine Zeile des Rasters. Trennzeilen haben einen leeren Bereich (`start == end`, erstes Foto
@@ -85,29 +88,30 @@ fn key(taken: &str, mode: Dividers) -> Option<&str> {
     NaiveDate::parse_from_str(taken.get(..10)?, "%Y-%m-%d").ok().map(|_| k)
 }
 
-const MONTHS: [&str; 12] = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
-
 fn weekday(w: Weekday) -> &'static str {
     match w {
-        Weekday::Mon => "Montag",
-        Weekday::Tue => "Dienstag",
-        Weekday::Wed => "Mittwoch",
-        Weekday::Thu => "Donnerstag",
-        Weekday::Fri => "Freitag",
-        Weekday::Sat => "Samstag",
-        Weekday::Sun => "Sonntag",
+        Weekday::Mon => tr!("Montag"),
+        Weekday::Tue => tr!("Dienstag"),
+        Weekday::Wed => tr!("Mittwoch"),
+        Weekday::Thu => tr!("Donnerstag"),
+        Weekday::Fri => tr!("Freitag"),
+        Weekday::Sat => tr!("Samstag"),
+        Weekday::Sun => tr!("Sonntag"),
     }
 }
 
-/// Titel einer Trennzeile, z. B. „Samstag, 6. September 2013“ bzw. „September 2013“.
+/// Titel einer Trennzeile, z. B. „Samstag, 6. September 2013“ bzw. „September 2013“
+/// (englisch „Saturday, September 6, 2013“).
 pub(super) fn title(taken: &str, mode: Dividers) -> String {
     let Some(d) = taken.get(..10).and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()) else {
-        return "Ohne Aufnahmedatum".into();
+        return tr!("Ohne Aufnahmedatum").into();
     };
-    let month = MONTHS[d.month0() as usize];
+    let month = i18n::month_name(d.month());
+    let wd = weekday(d.weekday());
     match mode {
         Dividers::Month => format!("{month} {}", d.year()),
-        _ => format!("{}, {}. {month} {}", weekday(d.weekday()), d.day(), d.year()),
+        _ if i18n::lang() == Lang::En => format!("{wd}, {month} {}, {}", d.day(), d.year()),
+        _ => format!("{wd}, {}. {month} {}", d.day(), d.year()),
     }
 }
 

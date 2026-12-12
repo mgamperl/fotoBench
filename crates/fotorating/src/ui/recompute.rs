@@ -24,6 +24,7 @@ use eframe::egui::{self, Key, RichText};
 use fotocore::library::Library;
 use fotocore::quality_redo::{self as redo, Scope};
 use fotocore::theme::{font, space};
+use fotocore::{tr, trn};
 
 use super::App;
 use crate::style as st;
@@ -72,9 +73,9 @@ impl App {
     /// Kontextmenü-Eintrag (Galerie, Ordner, Album); `scope` liefert Umfang und Bezeichnung.
     pub(super) fn recompute_button(&mut self, ui: &mut egui::Ui, text: &str, scope: impl FnOnce(&Self) -> (Scope, String)) {
         let tip = if self.settings.ai_quality {
-            "Klassische Messung (Schärfe, Belichtung, Rauschen, Verwacklung) und KI-Bewertung (Qualität, Schärfe, Szene) im Hintergrund neu berechnen – vorgemerkte Fotos kommen zuerst dran. Die bisherigen Werte bleiben bis dahin stehen."
+            tr!("Klassische Messung (Schärfe, Belichtung, Rauschen, Verwacklung) und KI-Bewertung (Qualität, Schärfe, Szene) im Hintergrund neu berechnen – vorgemerkte Fotos kommen zuerst dran. Die bisherigen Werte bleiben bis dahin stehen.")
         } else {
-            "Klassische Messung (Schärfe, Belichtung, Rauschen, Verwacklung) neu berechnen. Die KI-Bewertung ist in den Einstellungen ausgeschaltet – sie wird vorgemerkt und beim Einschalten zuerst gerechnet."
+            tr!("Klassische Messung (Schärfe, Belichtung, Rauschen, Verwacklung) neu berechnen. Die KI-Bewertung ist in den Einstellungen ausgeschaltet – sie wird vorgemerkt und beim Einschalten zuerst gerechnet.")
         };
         if ui.button(text).on_hover_text(tip).clicked() {
             let (s, label) = scope(self);
@@ -104,7 +105,7 @@ impl App {
             }
         });
         if let Err(e) = spawned {
-            self.set_status(format!("Neu berechnen: {e}"), true);
+            self.set_status(tr!("Neu berechnen: {e}", e), true);
             return;
         }
         self.recomputes.push(Recompute { label, rx, stop, total: 0, open: (0, 0) });
@@ -142,19 +143,19 @@ impl App {
                         r.total = n;
                         r.open = (n, n);
                         if n == 0 {
-                            status = Some((format!("{}: keine Fotos zum Berechnen", r.label), false));
+                            status = Some((tr!("{label}: keine Fotos zum Berechnen", label = r.label), false));
                             return false;
                         }
-                        let more = if ai_on { String::new() } else { " – KI-Bewertung ist ausgeschaltet, nur die klassische Messung läuft".into() };
-                        status = Some((format!("{}: {} vorgemerkt{more}", r.label, photos(n)), false));
+                        let more = if ai_on { "" } else { tr!(" – KI-Bewertung ist ausgeschaltet, nur die klassische Messung läuft") };
+                        status = Some((tr!("{label}: {photos} vorgemerkt{more}", label = r.label, photos = photos(n), more), false));
                     }
                     Msg::Progress { changed: c, open } => {
                         r.open = open;
                         changed.extend(c);
                     }
                     Msg::Done => {
-                        let more = if r.open.1 > 0 { " (KI-Bewertung folgt, sobald sie eingeschaltet ist)" } else { "" };
-                        status = Some((format!("{}: Bildqualität von {} neu berechnet{more}", r.label, photos(r.total)), false));
+                        let more = if r.open.1 > 0 { tr!(" (KI-Bewertung folgt, sobald sie eingeschaltet ist)") } else { "" };
+                        status = Some((tr!("{label}: Bildqualität von {photos} neu berechnet{more}", label = r.label, photos = photos(r.total), more), false));
                         return false;
                     }
                     Msg::Error(e) => {
@@ -196,11 +197,16 @@ impl App {
         let ai_on = self.settings.ai_quality;
         // eine Aufnahme ist fertig, wenn beide Teile gerechnet sind (KI nur, wenn eingeschaltet)
         let open: usize = rs.iter().map(|r| if ai_on { r.open.0.max(r.open.1) } else { r.open.0 }).sum();
-        let text = format!("Neu berechnen {} / {}", total - open.min(total), total);
+        let text = tr!("Neu berechnen {done} / {total}", done = total - open.min(total), total);
         let labels: Vec<&str> = rs.iter().map(|r| r.label.as_str()).collect();
-        let mut tip = format!("Bildqualität neu berechnen: {}\nKlassisch noch {}, KI noch {}.", labels.join(", "), rs.iter().map(|r| r.open.0).sum::<usize>(), rs.iter().map(|r| r.open.1).sum::<usize>());
+        let mut tip = tr!(
+            "Bildqualität neu berechnen: {labels}\nKlassisch noch {classic}, KI noch {ai}.",
+            labels = labels.join(", "),
+            classic = rs.iter().map(|r| r.open.0).sum::<usize>(),
+            ai = rs.iter().map(|r| r.open.1).sum::<usize>()
+        );
         if !ai_on {
-            tip += "\nDie KI-Bewertung ist ausgeschaltet (⚙ Einstellungen) – sie bleibt vorgemerkt.";
+            tip += tr!("\nDie KI-Bewertung ist ausgeschaltet (⚙ Einstellungen) – sie bleibt vorgemerkt.");
         }
         Some((text, tip))
     }
@@ -212,28 +218,28 @@ impl App {
         let ai = self.ai.progress();
         let mut action = 0; // 1 = berechnen, 2 = abbrechen
         fotocore::ui_kit::dialog(ctx, "recompute-ask", 480.0, false, |ui| {
-            ui.label(RichText::new("Bildqualität neu berechnen?").font(st::semibold(font::TITLE)));
+            ui.label(RichText::new(tr!("Bildqualität neu berechnen?")).font(st::semibold(font::TITLE)));
             ui.add_space(space::XS);
             ui.label(RichText::new(&a.label).color(st::MUTED));
             ui.add_space(space::M);
-            ui.label(format!("{} werden zur Neuberechnung vorgemerkt: klassische Messung und KI-Bewertung. Sie kommen vor allen anderen dran; die bisherigen Werte bleiben bis dahin stehen.", photos(n)));
+            ui.label(tr!("{photos} werden zur Neuberechnung vorgemerkt: klassische Messung und KI-Bewertung. Sie kommen vor allen anderen dran; die bisherigen Werte bleiben bis dahin stehen.", photos = photos(n)));
             ui.add_space(space::XS);
             if self.settings.ai_quality {
                 if ai.secs_per_photo > 0.0 {
                     let min = (n as f32 * ai.secs_per_photo / 60.0).ceil().max(1.0);
-                    ui.label(RichText::new(format!("Die KI braucht dafür etwa {min:.0} Minuten (im Hintergrund, mit niedriger Priorität).")).color(st::MUTED));
+                    ui.label(RichText::new(tr!("Die KI braucht dafür etwa {min} Minuten (im Hintergrund, mit niedriger Priorität).", min = format!("{min:.0}"))).color(st::MUTED));
                 } else {
-                    ui.label(RichText::new("Die KI rechnet im Hintergrund mit niedriger Priorität; das kann bei vielen Fotos eine Weile dauern.").color(st::MUTED));
+                    ui.label(RichText::new(tr!("Die KI rechnet im Hintergrund mit niedriger Priorität; das kann bei vielen Fotos eine Weile dauern.")).color(st::MUTED));
                 }
             } else {
-                ui.label(RichText::new("Die KI-Bewertung ist in den Einstellungen ausgeschaltet: Jetzt läuft nur die klassische Messung, die KI-Werte folgen beim Einschalten.").color(st::WARNING));
+                ui.label(RichText::new(tr!("Die KI-Bewertung ist in den Einstellungen ausgeschaltet: Jetzt läuft nur die klassische Messung, die KI-Werte folgen beim Einschalten.")).color(st::WARNING));
             }
             ui.add_space(space::M);
             ui.horizontal(|ui| {
-                if ui.button(RichText::new("Neu berechnen").strong()).clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
+                if ui.button(RichText::new(tr!("Neu berechnen")).strong()).clicked() || ui.input(|i| i.key_pressed(Key::Enter)) {
                     action = 1;
                 }
-                if ui.button("Abbrechen").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     action = 2;
                 }
             });
@@ -270,7 +276,7 @@ impl App {
 }
 
 fn photos(n: usize) -> String {
-    if n == 1 { "1 Foto".into() } else { format!("{} Fotos", fotocore::count_text(n as u64)) }
+    trn!(n, "{n} Foto", "{n} Fotos", n = fotocore::count_text(n as u64))
 }
 
 /// Hilfs-Thread: vormerken, anstoßen, beobachten bis fertig.
