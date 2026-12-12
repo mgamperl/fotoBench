@@ -679,6 +679,93 @@ impl Status {
     }
 }
 
+/// Fragt GitHub und schreibt das Ergebnis in den [`Status`]. Gemeinsam für fotoSync (täglich
+/// und bei jedem Start) und fotoLib (beim Öffnen). `repo_setting` ist `update_repo` aus der
+/// Konfiguration; `manual` meldet einen fehlenden Repository-Eintrag als Fehler.
+/// `Some`, wenn eine neuere Version da ist.
+pub fn check_and_store(repo_setting: &str, manual: bool) -> Result<Option<Release>> {
+    let now = || chrono::Utc::now().timestamp();
+    let Some(repo) = repo(repo_setting) else {
+        let mut st = Status::load();
+        st.checked_at = now();
+        st.error = if manual { crate::tr!("Kein Update-Repository eingetragen (Entwickler-Build).").into() } else { String::new() };
+        st.save()?;
+        return Ok(None);
+    };
+    let mut st = Status::load();
+    st.activity = crate::tk!("Suche nach Updates …").into();
+    let _ = st.save();
+    let res = check(&UreqHttp::default(), &repo, &Version::current());
+    let mut st = Status::load();
+    st.activity.clear();
+    st.checked_at = now();
+    match &res {
+        Ok(Some(rel)) => {
+            st.available = rel.version().map(|v| v.to_string());
+            st.url = rel.html_url.clone();
+            st.notes = short_notes(rel.body.as_deref().unwrap_or(""));
+            st.error.clear();
+            log::info!("Update verfügbar: {} ({})", rel.tag_name, rel.html_url);
+        }
+        Ok(None) => {
+            st.available = None;
+            st.notes.clear();
+            st.error.clear();
+        }
+        Err(e) => st.error = crate::tr!("Prüfung fehlgeschlagen: {e}", e = format!("{e:#}")),
+    }
+    let root = install_root().ok();
+    st.blocked = root.as_deref().and_then(self_update_blocker).unwrap_or_default();
+    st.save()?;
+    res
+}
+
+/// Versionshinweise (Markdown aus dem Release) als einfache Zeilen für die Anzeige:
+/// `(Überschrift?, Text)`. Fett-Sterne fallen weg, Listenpunkte werden zu „•“, die
+/// Zeile „Full Changelog“ entfällt (dafür gibt es den Link zur Release-Seite).
+pub fn note_lines(notes: &str) -> Vec<(bool, String)> {
+    let mut out: Vec<(bool, String)> = Vec::new();
+    for line in notes.lines() {
+        let t = line.trim_end();
+        if t.contains("Full Changelog") {
+            continue;
+        }
+        let clean = |s: &str| s.replace("**", "");
+        if let Some(h) = t.trim_start().strip_prefix('#') {
+            out.push((true, clean(h.trim_start_matches('#').trim())));
+        } else if let Some(item) = t.trim_start().strip_prefix("- ").or_else(|| t.trim_start().strip_prefix("* ")) {
+            out.push((false, format!("• {}", clean(item.trim()))));
+        } else if t.starts_with("  ") && !t.trim().is_empty() && out.last().is_some_and(|(h, _)| !h) {
+            // Fortsetzung eines Listenpunkts
+            if let Some(last) = out.last_mut() {
+                last.1.push(' ');
+                last.1.push_str(&clean(t.trim()));
+            }
+        } else if !t.trim().is_empty() {
+            out.push((false, clean(t.trim())));
+        }
+    }
+    out
+}
+
+/// Für fotoLib beim Öffnen: prüft im Hintergrund, falls Updates eingeschaltet sind und die
+/// letzte Prüfung (egal von welchem Programm) älter als `max_age_secs` ist. Das Ergebnis
+/// landet im [`Status`], den [`crate::ui_kit::update_dialog`] anzeigt.
+pub fn check_in_background_if_stale(max_age_secs: i64) {
+    let cfg = crate::sync_config::Config::load().unwrap_or_default();
+    if !cfg.update_check || repo(&cfg.update_repo).is_none() {
+        return;
+    }
+    if chrono::Utc::now().timestamp() - Status::load().checked_at < max_age_secs {
+        return;
+    }
+    std::thread::spawn(move || {
+        if let Err(e) = check_and_store(&cfg.update_repo, false) {
+            log::warn!("Update-Prüfung: {e:#}");
+        }
+    });
+}
+
 /// Anforderung an den Dienst.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Request {
@@ -1064,4 +1151,14 @@ mod tests {
         assert_eq!(serde_json::from_str::<Status>(&json).unwrap(), s);
         assert_eq!(serde_json::from_str::<Status>("{}").unwrap(), Status::default());
     }
+
+    #[test]
+    fn note_lines_markdown() {
+        let n = "### New\r\n- Filter: **vier** Abschnitte,\r\n  neu sortiert\r\n\r\nText\r\n\r\n**Full Changelog**: https://x";
+        assert_eq!(
+            note_lines(n),
+            vec![(true, "New".to_string()), (false, "• Filter: vier Abschnitte, neu sortiert".to_string()), (false, "Text".to_string())]
+        );
+    }
+
 }

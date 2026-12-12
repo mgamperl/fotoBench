@@ -639,7 +639,7 @@ impl Settings {
             if !st.activity.is_empty() {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label(&st.activity);
+                    ui.label(fotocore::i18n::t(&st.activity));
                 });
             }
             if !st.error.is_empty() {

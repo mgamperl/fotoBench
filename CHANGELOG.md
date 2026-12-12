@@ -6,6 +6,15 @@ written for users.
 
 ## [Unreleased]
 
+### New
+- fotoLib checks for updates when it opens and shows a new version in a window with its
+  release notes, with “Install now” (starts fotoSync if needed) and “Later”.
+- fotoSync shows a notification right at start when a newer version is already known.
+
+### Fixed
+- Updates: fotoSync now also checks for a new version shortly after every start, not only
+  once every 24 hours, so a fresh release shows up right away.
+
 ## [0.1.3] - 2026-12-12
 
 ### New

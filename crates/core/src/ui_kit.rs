@@ -267,6 +267,100 @@ fn text_margin() -> egui::Margin {
     egui::Margin::symmetric(space::S as i8, space::XS as i8)
 }
 
+/// Fenster „Update verfügbar“ mit Versionshinweisen (fotoLib zeigt es beim Öffnen).
+/// Erscheint, sobald der Update-Status eine neuere Version meldet, einmal je Programmstart
+/// (danach bleibt der Hinweis in der Werkzeugleiste, [`update_hint`]). „Jetzt installieren“
+/// bittet fotoSync um die Installation und startet fotoSync, falls es nicht läuft.
+pub fn update_dialog(ctx: &egui::Context) {
+    use crate::update::{self, Request, Status};
+    #[derive(Clone)]
+    struct State {
+        read_at: f64,
+        st: Status,
+        closed: bool,
+    }
+    let id = Id::unique("fotocore-update-dialog");
+    let now = ctx.input(|i| i.time);
+    let mut s: State = ctx.data(|d| d.get_temp(id)).unwrap_or(State { read_at: -10.0, st: Status::default(), closed: false });
+    if s.closed {
+        return;
+    }
+    // Status alle 2 s neu lesen: die Prüfung beim Öffnen läuft im Hintergrund
+    if now - s.read_at > 2.0 {
+        s.st = Status::load();
+        s.read_at = now;
+    }
+    ctx.request_repaint_after(std::time::Duration::from_secs(2));
+    let Some(v) = s.st.newer_available() else {
+        ctx.data_mut(|d| d.insert_temp(id, s));
+        return;
+    };
+    if s.st.restart_needed().is_some() || !s.st.activity.is_empty() {
+        ctx.data_mut(|d| d.insert_temp(id, s));
+        return;
+    }
+    let mut close = false;
+    let mut install = false;
+    // Größenveränderbar und groß: die Versionshinweise füllen den freien Platz
+    let screen = ctx.content_rect().size();
+    let size = Vec2::new(680.0_f32.min(screen.x - 32.0), (screen.y * 0.55).max(420.0));
+    dialog_sized(ctx, "update-available", size, |ui| {
+        ui.label(RichText::new(tr!("Update verfügbar: Version {v}", v)).text_style(TextStyle::Heading));
+        ui.add_space(space::XS);
+        ui.label(RichText::new(tr!("Installiert ist Version {old}.", old = update::VERSION)).color(c(color::TEXT_MUTED)));
+        let lines = update::note_lines(&s.st.notes);
+        if !lines.is_empty() {
+            ui.add_space(space::M);
+            ui.label(RichText::new(tr!("Neu in dieser Version")).strong());
+            ui.add_space(space::XS);
+            egui::Frame::new().fill(c(color::CANVAS)).corner_radius(crate::theme::radius::MEDIUM as u8).inner_margin(egui::Margin::same(space::S as i8)).show(ui, |ui| {
+                egui::ScrollArea::vertical().id_salt("update-notes").max_height((ui.available_height() - 150.0).max(160.0)).auto_shrink([false, false]).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    for (heading, text) in &lines {
+                        if *heading {
+                            ui.add_space(space::XS);
+                            ui.label(RichText::new(text).strong());
+                        } else {
+                            ui.label(text);
+                        }
+                    }
+                });
+            });
+        }
+        if !s.st.url.is_empty() {
+            ui.add_space(space::XS);
+            if ui.link(tr!("Versionshinweise auf GitHub")).on_hover_text(&s.st.url).clicked() {
+                ui.ctx().open_url(egui::OpenUrl::new_tab(&s.st.url));
+            }
+        }
+        ui.add_space(space::M);
+        ui.label(RichText::new(tr!("fotoSync lädt das Update, prüft die Prüfsumme und installiert es, sobald kein Sync und kein Backup läuft. Offene Fenster danach neu starten.")).color(c(color::TEXT_MUTED)));
+        ui.add_space(space::M);
+        ui.horizontal(|ui| {
+            let b = egui::Button::new(RichText::new(tr!("Jetzt installieren")).strong().color(Color32::WHITE)).fill(c(signal::INFO));
+            if ui.add(b).clicked() {
+                install = true;
+            }
+            if ui.button(tr!("Später")).on_hover_text(tr!("Der Hinweis bleibt oben in der Werkzeugleiste.")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                close = true;
+            }
+        });
+    });
+    if install {
+        match update::request(Request::Install) {
+            Ok(()) => {
+                if !crate::relocate::running_programs().contains(&"fotoSync") {
+                    crate::relocate::start_fotosync();
+                }
+            }
+            Err(e) => log::warn!("Update anfordern: {e}"),
+        }
+        close = true;
+    }
+    s.closed = close;
+    ctx.data_mut(|d| d.insert_temp(id, s));
+}
+
 /// Hinweis auf Programm-Updates für fotoLib und fotoViewer (in deren Werkzeugleiste).
 /// Zeigt nichts, solange es nichts zu melden gibt. Den Stand schreibt fotoSync
 /// (`crate::update::Status`); ein Klick bittet fotoSync, das Update zu installieren.

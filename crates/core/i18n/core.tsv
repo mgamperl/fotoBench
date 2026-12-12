@@ -289,3 +289,9 @@ VLC: Player konnte nicht erzeugt werden.	VLC: could not create the player.
 VLC: Wiedergabe konnte nicht gestartet werden.	VLC: could not start playback.
 Belichtung & Rauschen	Exposure & noise
 Serien	Series
+Update verfügbar: Version {v}	Update available: version {v}
+Installiert ist Version {old}.	Installed: version {old}.
+Neu in dieser Version	New in this version
+Versionshinweise auf GitHub	Release notes on GitHub
+fotoSync lädt das Update, prüft die Prüfsumme und installiert es, sobald kein Sync und kein Backup läuft. Offene Fenster danach neu starten.	fotoSync downloads the update, verifies its checksum and installs it as soon as no sync or backup is running. Restart open windows afterwards.
+Der Hinweis bleibt oben in der Werkzeugleiste.	The notice stays in the toolbar at the top.

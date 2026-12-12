@@ -128,10 +128,12 @@ On request it takes over event names from the previous folder and removes empty 
 <h2 id="updates">Updates</h2>
 <p>fotoSync takes care of updating all three programs. Under <b>Settings › General › Program updates</b>:</p>
 <ul>
-  <li><b>Check for updates daily</b> (default: on) – checks the GitHub release page once a day and announces a new version with a notification.</li>
+  <li><b>Check for updates daily</b> (default: on) – checks the GitHub release page two minutes after fotoSync starts and then once a day and announces a new version with a notification.</li>
   <li><b>Install updates automatically</b> (default: off) – installs without asking. Without this setting fotoSync waits for “Install now” here or in the tray menu.</li>
   <li>If a sync or backup is running, it says “Waiting until sync and backup have finished”. The update only starts afterwards; in the meantime no new sync or backup starts.</li>
   <li>The update is downloaded, its SHA-256 checksum is verified, and only then are the program files replaced together. Afterwards fotoSync restarts. If something fails, the old version stays unchanged and the error is shown in this section.</li>
+  <li>If fotoSync was off for a while, it reminds you of an already known new version with a notification right when it starts.</li>
+  <li><b>fotoLib</b> also checks when it opens (at most every 10 minutes) and shows a new version in a window with the release notes. <b>Install now</b> asks fotoSync to install it and starts fotoSync if it is not running; <b>Later</b> closes the window, the notice stays in the toolbar at the top.</li>
   <li>“Automatic replacement not possible” appears for self-built programs and when the program folder is not writable; on Windows fotoSync then starts the installer.</li>
 </ul>
 <p>More on installation and updates: <a href="index.html#updates">Overview</a>.</p>

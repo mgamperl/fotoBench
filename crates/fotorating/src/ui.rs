@@ -77,6 +77,7 @@ mod ai_shots;
 mod scroll_shots;
 mod frame_log;
 mod help;
+mod update_shot;
 use albums::{AlbumDialog, Indexer, PathHints};
 
 const GOLD: Color32 = st::RATING;
@@ -463,6 +464,11 @@ impl App {
         let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(2, 8) - 1;
         let settings = Settings::load();
         fotocore::nsfw::set_hidden(settings.hide_nsfw);
+        // Neue Version? Beim Öffnen nachsehen (höchstens alle 10 min), das Fenster
+        // „Update verfügbar“ zeigt das Ergebnis. Lokale Builds haben kein Repository.
+        if std::env::var_os("FOTORATING_UPDATE_SHOT").is_none() {
+            fotocore::update::check_in_background_if_stale(600);
+        }
         let last_person = settings.last_person;
         let sure_threshold = settings.sure_threshold;
         let mut app = App {
@@ -837,6 +843,8 @@ impl eframe::App for App {
         self.ui_welcome(&ctx);
         self.ui_event_dialog(&ctx);
         self.ui_remove_dialog(&ctx);
+        fotocore::ui_kit::update_dialog(&ctx);
+        self.ui_update_shot(&ctx);
         self.ui_stats(&ctx);
         self.ui_broken(&ctx);
         self.ui_purge(&ctx);

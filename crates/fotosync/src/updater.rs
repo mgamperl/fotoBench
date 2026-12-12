@@ -52,26 +52,34 @@ pub fn start(busy: impl Fn() -> bool + Send + 'static) {
         let started = Instant::now();
         let mut pending_install = false;
         let mut notified: Option<String> = None;
+        // Ist von früher schon eine neuere Version bekannt, gleich beim Start darauf hinweisen
+        // (die nächste Prüfung folgt erst nach FIRST_CHECK_DELAY).
+        if let Some(v) = Status::load().newer_available() {
+            let cfg = Config::load().unwrap_or_default();
+            let v = format!("v{v}");
+            notify(tr!("Update verfügbar"), &update_text(&cfg, &v));
+            notified = Some(v);
+        }
+        // Einmal je Start prüfen, auch wenn die letzte Prüfung keine 24 h her ist: sonst sieht man
+        // ein frisch veröffentlichtes Release erst einen Tag später (oder gar nicht, wenn fotoSync
+        // nur kurz läuft).
+        let mut checked_this_run = false;
         loop {
             std::thread::sleep(Duration::from_secs(3));
             let cfg = Config::load().unwrap_or_default();
             let req = update::take_request();
-            let due = cfg.update_check && started.elapsed() >= FIRST_CHECK_DELAY && now() - Status::load().checked_at >= update::CHECK_INTERVAL_SECS;
+            let due = cfg.update_check
+                && started.elapsed() >= FIRST_CHECK_DELAY
+                && (!checked_this_run || now() - Status::load().checked_at >= update::CHECK_INTERVAL_SECS);
             if req.is_some() || due {
+                checked_this_run = true;
                 let manual = req.is_some();
                 match check_now(&cfg, manual) {
                     Ok(Some(rel)) => {
                         let v = rel.tag_name.clone();
                         if notified.as_deref() != Some(v.as_str()) && !manual {
                             notified = Some(v.clone());
-                            notify(
-                                tr!("Update verfügbar"),
-                                &if cfg.update_auto {
-                                    tr!("Version {v} wird installiert, sobald kein Sync oder Backup läuft.", v)
-                                } else {
-                                    tr!("Version {v} ist verfügbar. Installieren im Tray-Menü oder unter Einstellungen → Allgemein.", v)
-                                },
-                            );
+                            notify(tr!("Update verfügbar"), &update_text(&cfg, &v));
                         }
                         if cfg.update_auto || req == Some(Request::Install) {
                             pending_install = true;
@@ -100,6 +108,15 @@ pub fn start(busy: impl Fn() -> bool + Send + 'static) {
     });
 }
 
+/// Text der Benachrichtigung „Update verfügbar“.
+fn update_text(cfg: &Config, v: &str) -> String {
+    if cfg.update_auto {
+        tr!("Version {v} wird installiert, sobald kein Sync oder Backup läuft.", v).to_string()
+    } else {
+        tr!("Version {v} ist verfügbar. Installieren im Tray-Menü oder unter Einstellungen → Allgemein.", v).to_string()
+    }
+}
+
 fn set_activity(text: &str) {
     let mut st = Status::load();
     if st.activity != text {
@@ -110,37 +127,7 @@ fn set_activity(text: &str) {
 
 /// Fragt GitHub; schreibt das Ergebnis in den Status. `Some`, wenn eine neuere Version da ist.
 fn check_now(cfg: &Config, manual: bool) -> Result<Option<Release>> {
-    let mut st = Status::load();
-    let Some(repo) = update::repo(&cfg.update_repo) else {
-        st.checked_at = now();
-        st.error = if manual { tr!("Kein Update-Repository eingetragen (Entwickler-Build).").into() } else { String::new() };
-        save(&st);
-        return Ok(None);
-    };
-    set_activity(tr!("Suche nach Updates …"));
-    let res = update::check(&update::UreqHttp::default(), &repo, &Version::current());
-    let mut st = Status::load();
-    st.activity.clear();
-    st.checked_at = now();
-    match &res {
-        Ok(Some(rel)) => {
-            st.available = rel.version().map(|v| v.to_string());
-            st.url = rel.html_url.clone();
-            st.notes = update::short_notes(rel.body.as_deref().unwrap_or(""));
-            st.error.clear();
-            log::info!("Update verfügbar: {} ({})", rel.tag_name, rel.html_url);
-        }
-        Ok(None) => {
-            st.available = None;
-            st.notes.clear();
-            st.error.clear();
-        }
-        Err(e) => st.error = tr!("Prüfung fehlgeschlagen: {e}", e = format!("{e:#}")),
-    }
-    let root = update::install_root().ok();
-    st.blocked = root.as_deref().and_then(update::self_update_blocker).unwrap_or_default();
-    save(&st);
-    res
+    update::check_and_store(&cfg.update_repo, manual)
 }
 
 /// Lädt, prüft und installiert das neueste Release, danach Neustart des Dienstes.

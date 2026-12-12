@@ -128,10 +128,12 @@ Auf Wunsch übernimmt es Ereignisnamen aus dem bisherigen Ordner und entfernt le
 <h2 id="updates">Updates</h2>
 <p>fotoSync kümmert sich um die Aktualisierung aller drei Programme. Unter <b>Einstellungen › Allgemein › Programm-Updates</b>:</p>
 <ul>
-  <li><b>Täglich nach Updates suchen</b> (Standard: an) – fragt einmal am Tag die Release-Seite bei GitHub ab und meldet eine neue Version mit einer Benachrichtigung.</li>
+  <li><b>Täglich nach Updates suchen</b> (Standard: an) – fragt zwei Minuten nach dem Start von fotoSync und danach einmal am Tag die Release-Seite bei GitHub ab und meldet eine neue Version mit einer Benachrichtigung.</li>
   <li><b>Updates automatisch installieren</b> (Standard: aus) – installiert ohne Rückfrage. Ohne diese Einstellung wartet fotoSync auf „Jetzt installieren“ hier oder im Tray-Menü.</li>
   <li>Läuft gerade ein Sync oder ein Backup, steht dort „Wartet, bis Sync und Backup fertig sind“. Das Update beginnt erst danach; währenddessen startet kein neuer Sync und kein Backup.</li>
   <li>Das Update wird geladen, seine SHA-256-Prüfsumme geprüft und erst dann werden die Programmdateien gemeinsam ausgetauscht. Danach startet fotoSync neu. Klappt etwas nicht, bleibt die alte Version unverändert, und der Fehler steht im Abschnitt.</li>
+  <li>Ist fotoSync schon länger aus, erinnert es beim nächsten Start sofort mit einer Benachrichtigung an eine bereits bekannte neue Version.</li>
+  <li><b>fotoLib</b> sieht beim Öffnen ebenfalls nach (höchstens alle 10 Minuten) und zeigt eine neue Version in einem Fenster mit den Versionshinweisen. <b>Jetzt installieren</b> beauftragt fotoSync und startet es, falls es nicht läuft; <b>Später</b> schließt das Fenster, der Hinweis bleibt oben in der Werkzeugleiste.</li>
   <li>„Automatischer Austausch nicht möglich“ erscheint bei selbst gebauten Programmen und wenn der Programmordner nicht beschreibbar ist; unter Windows startet fotoSync dann den Installer.</li>
 </ul>
 <p>Mehr zu Installation und Updates: <a href="index.html#updates">Überblick</a>.</p>
