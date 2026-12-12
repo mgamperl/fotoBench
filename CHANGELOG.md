@@ -6,6 +6,8 @@ written for users.
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-12
+
 ### New
 - fotoLib checks for updates when it opens and shows a new version in a window with its
   release notes, with “Install now” (starts fotoSync if needed) and “Later”.
