@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fotoLib – Help</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><nav>
+  <span class="brand">Help</span>
+  <a href="index.html">Overview</a>
+  <a href="fotorating.html" class="on">fotoLib</a>
+  <a href="fotoviewer.html">fotoViewer</a>
+  <a href="fotosync.html">fotoSync</a>
+</nav></header>
+<main class="layout">
+<aside class="toc">
+  <a href="#start">Getting started</a>
+  <a href="#ansichten">Gallery, single view, compare</a>
+  <a href="#bewerten">Rating</a>
+  <a href="#zoom">Zoom and focus</a>
+  <a href="#suche">Search and filter</a>
+  <a href="#alben">Albums</a>
+  <a href="#ordner">Folders and events</a>
+  <a href="#personen">People</a>
+  <a href="#umsortieren">Reorganize</a>
+  <a href="#duplikate">Duplicates</a>
+  <a href="#loeschen">Delete marked</a>
+  <a href="#entfernen">Remove from library</a>
+  <a href="#statistik">Library statistics</a>
+  <a href="#kaputt">Broken files</a>
+  <a href="#formate">File formats</a>
+  <a href="#einstellungen">Settings</a>
+  <a href="#tasten">Keyboard shortcuts</a>
+  <a href="#mehr">AI assistants and command line</a>
+</aside>
+<div>
+<h1>★ fotoLib</h1>
+<p class="lead">Review, compare and rate photos quickly. Everything works from the keyboard, and the ratings are stored in XMP files
+that Lightroom, digiKam, DxO and LightCraft can read (<a href="index.html#sidecars">more on this</a>).</p>
+
+<figure><img src="../img/rating-galerie.jpg" alt="Gallery in fotoLib">
+<figcaption>Gallery: albums, folders and imports on the left, view, filter and search at the top. Every thumbnail shows stars, flag (✓ pick, ✗ reject, 🗑 to delete), a small sharpness bar and the color dot.</figcaption></figure>
+
+<h2 id="start">Getting started</h2>
+<ol>
+  <li>Use <b>+ Folder</b> (top right) to add a photo folder, e.g. the catalog that fotoSync copies into. Photos that fotoSync imports from the SD card are added automatically and appear under <b>Imports</b>.</li>
+  <li>Click a folder, an album or an import on the left. The gallery shows the shots. RAF, JPG and HIF with the same name are <i>one</i> shot.</li>
+  <li><kbd>Enter</kbd> opens the single view. Browse with <kbd>←</kbd> <kbd>→</kbd>, give <kbd>1</kbd>–<kbd>5</kbd> stars, pick with <kbd>P</kbd>, reject with <kbd>X</kbd>.</li>
+</ol>
+<div class="tip"><kbd>?</kbd> or <kbd>F1</kbd> shows all keyboard shortcuts at any time. A button there also leads to this help.</div>
+
+<h3>The sidebar</h3>
+<ul class="tight">
+  <li><b>Favorites</b>: folders you mark via the folder menu “★ Add to favorites”.</li>
+  <li><b>Library &amp; albums</b>: “All photos” (the whole library, filterable with the search) and your albums.</li>
+  <li><b>Folders</b>: the folder tree with the number of shots. Clicking a folder name expands it and shows its photos <b>including all subfolders</b>. Clicking the arrow in front of it only expands or collapses the folder without showing it. The “Filter folders …” field narrows down the tree.</li>
+  <li><b>Imports</b>: every SD card transfer by fotoSync as an entry of its own.</li>
+  <li><b>Library folders</b>: the folders you added. <b>↻</b> rescans, the menu offers “Remove from library …”.</li>
+</ul>
+
+<h2 id="ansichten">Gallery, single view, compare</h2>
+<p>At the top left you switch between <b>Gallery</b> (<kbd>G</kbd>), <b>Single view</b> (<kbd>Enter</kbd>), <b>Compare</b> (<kbd>C</kbd>) and <b>People</b>.
+The <b>JPG / RAF</b> toggle (<kbd>R</kbd>) shows the image embedded in the RAF instead of the camera JPG.
+If a video (MOV, MP4 …) has a PNG with the same name next to it, both belong to one shot: by default the <b>video</b> plays, the same toggle is then called <b>Video / PNG</b> and <kbd>R</kbd> shows the still image. For live photos (JPG + MOV) the photo remains the main view.</p>
+<p>When you pick a different source on the left (folder, “All photos”, album …), the gallery starts at the top with the first photo. When fotoLib refreshes the list in the background – for example because another program changed ratings – the gallery stays where it is.</p>
+<h3 id="kachel">Rating right on the thumbnail</h3>
+<ul>
+  <li><b>Stars</b>: When you hover over a thumbnail’s row of stars, it previews how many stars a click will set. The click applies only to <b>this</b> photo – the selection stays as it is and auto-advance does not move on. Clicking the number that is already set removes the stars. Selecting, double-clicking, right-clicking and dragging work on the thumbnail as usual.</li>
+  <li><b>Color</b>: The color dot sits at the bottom right of the thumbnail (without a color, an empty circle appears on hover). Clicking it opens the color picker; clicking the current color or ∅ removes it.</li>
+  <li><b>Quality</b>: The small bar to the left of the color dot shows the <a href="#qualitaet">image quality</a> from 0 to 100 (longer and green = better, short and orange = weaker). If the photo belongs to a series, its rank is shown next to it, e.g. “1/3” for the best of three, or “≈” if the best photos of the series measure about the same. The tooltip gives the score and reasons, and whether the best one was chosen by you or measured.</li>
+</ul>
+<p>It is saved to the XMP sidecar just like with the keys. The keys (<kbd>0</kbd>–<kbd>5</kbd>, <kbd>6</kbd>–<kbd>9</kbd> …) still act on the whole selection.</p>
+<h3 id="verschieben">Selecting and dragging into folders</h3>
+<p>In the gallery, dragging on empty space or on a photo that is <b>not</b> selected draws a <b>selection rectangle</b> (with <kbd>Ctrl</kbd>/<kbd>⇧</kbd> it adds to the existing selection).
+If you start dragging on a <b>selected</b> photo instead, you take the whole selection with you: a badge at the mouse pointer shows the count, and the folder under the pointer in the folder tree lights up.
+When you let go there, fotoLib asks for confirmation and <b>moves</b> the shots with all their formats (JPG, RAF, HIF …) and sidecars of the same name into that folder. Ratings, albums and faces move along.
+If the destination already has a shot with the same name, yours stays where it is and is reported in the result – nothing is ever overwritten.</p>
+<h3 id="trenner">Date dividers and color tint</h3>
+<p>Under <b>View → Dividers</b> you choose <b>none</b>, <b>per day</b> or <b>per month</b>. If, say, a year folder with many subfolders is open, the gallery then structures the photos with a divider such as “Saturday, 27 December 2025” or “December 2025”, with the number of photos next to it.
+It is based on the capture date in gallery order. Photos without a capture date are in a group of their own, “No capture date”. If all photos are from the same day or month, no divider appears. The choice is remembered.</p>
+<p><b>Clicking a divider</b> selects all photos of that day or month. Arrow keys, Page Up/Down, selection rectangle and multi-select work as usual; <kbd>↑</kbd>/<kbd>↓</kbd> skip over dividers to the next row of photos.</p>
+<p>If a photo has a <b>color label</b> (<kbd>6</kbd>–<kbd>9</kbd>), the background of its thumbnail is lightly tinted in that color – so labeled groups stand out even at a glance.</p>
+<figure><img src="../img/rating-trenner.jpg" alt="Gallery with per-day dividers and tinted thumbnails">
+<figcaption>Gallery with per-day dividers: photos with a color label have a lightly tinted thumbnail.</figcaption></figure>
+<figure><img src="../img/rating-einzelbild.jpg" alt="Single view">
+<figcaption>Single view: rating at the top left, shooting data, camera, lens, sharpness and focus mode at the bottom.</figcaption></figure>
+<h3 id="einzelbild">Working in the single view</h3>
+<ul>
+  <li><b>Rating on the image</b>: When you hover over the stars at the top left, they expand into a bar. Clicking a star sets the stars (clicking the number already set removes them); next to them are <b>Pick</b>, <b>Reject</b>, <b>🗑 To delete</b>, <b>NSFW</b> and the <b>color dots</b>. It is saved to the XMP sidecar just like with the keys.</li>
+  <li><b>Browsing at the edge</b>: Clicking near the left or right edge of the image goes to the previous or next image; an arrow appears there on hover. Dragging, panning and drawing a frame work at the edge as usual.</li>
+  <li><b>Background</b>: Right-clicking <b>beside</b> the image (on the border) chooses <b>Dark</b>, <b>Gray</b> or <b>White</b> – also under <b>View → Background</b>. The choice also applies to compare and is remembered. Right-clicking the image still opens the menu with rating and commands.</li>
+  <li><b>NSFW marking</b> (<b>View</b> menu): When unchecked, the buttons for marking photos as NSFW disappear from the context menu, rating bar and info panel. Existing markings stay, and whether NSFW photos are shown is still controlled by “Hide NSFW”.</li>
+</ul>
+<h3>Compare</h3>
+<p>Select several shots in the gallery (<kbd>Ctrl</kbd>/<kbd>⇧</kbd> + click) and press <kbd>C</kbd>. Without a selection, fotoLib compares the current image with the next one.
+<kbd>←</kbd> <kbd>→</kbd> chooses the active image (yellow frame), <kbd>↑</kbd> <kbd>↓</kbd> swaps it for the previous or next one in the sequence. The rating keys apply to the active image.
+<b>Synced</b> (<kbd>L</kbd>) zooms and pans all images together. Holding <kbd>Ctrl</kbd> moves only the image under the mouse.</p>
+<ul>
+  <li><kbd>Ctrl</kbd>+<kbd>→</kbd> adds the next image in the sequence, <kbd>Ctrl</kbd>+<kbd>←</kbd> removes the most recently added one. You can compare at least 2 and at most 9 images; the layout adapts so that the images stay as large as possible (2 side by side, 4 as 2 × 2, 6 as 3 × 2, 9 as 3 × 3).</li>
+  <li><kbd>Space</kbd> zooms all images together to the center, <kbd>Ctrl</kbd>+<kbd>Space</kbd> zooms each image to its own focus point (from the camera data or the sharpness analysis; to the center if there is no focus point). Pressing the same key again fits the images back; after zooming with the mouse, Space fits them.</li>
+  <li><kbd>C</kbd> or <kbd>Esc</kbd> ends compare and returns to the view you came from – the gallery or the single view. <kbd>Enter</kbd> always goes to the single view.</li>
+</ul>
+<p><b>Rating with the mouse</b>: Hovering over the stars below an image opens the same rating bar as in the single view (stars, pick, reject, to delete, NSFW, color). It applies only to that image, even if it is not the active one.</p>
+<figure><img src="../img/rating-vergleich.jpg" alt="Comparing two shots">
+<figcaption>Compare: rating and sharpness below each image; the rating bar opens above the stars.</figcaption></figure>
+
+<h2 id="bewerten">Rating</h2>
+<table>
+  <tr><th>Key</th><th>Effect</th></tr>
+  <tr><td><kbd>0</kbd>–<kbd>5</kbd></td><td>set stars (0 = none)</td></tr>
+  <tr><td><kbd>P</kbd> or <kbd>Z</kbd></td><td>pick (selected) on/off</td></tr>
+  <tr><td><kbd>X</kbd></td><td>reject on/off</td></tr>
+  <tr><td><kbd>U</kbd></td><td>remove flag</td></tr>
+  <tr><td><kbd>D</kbd></td><td>mark “to delete” (keyword <code>toDelete</code>), see <a href="#loeschen">Delete marked</a></td></tr>
+  <tr><td><kbd>6</kbd> – <kbd>9</kbd></td><td><b>Color label</b> red, yellow, green, blue on/off as in Lightroom (purple via the context menu or the info panel). Saved as <code>xmp:Label</code>; the color appears as a dot on the thumbnail and in the single view.</td></tr>
+  <tr><td><kbd>A</kbd></td><td><b>Auto-advance</b>: after pick, reject or “to delete” it moves on to the next image automatically. Whether this also happens after stars is set under ⚙.</td></tr>
+</table>
+<p>Works in gallery, single view and compare, and with a multi-selection on all selected shots. The context menu offers the same commands,
+plus “Add to album”, “Show in Explorer”, “Open in fotoViewer” and “Copy path”.</p>
+<p><b>Skip rejects</b> (toggle at the top): In the single view, fotoLib skips the photos that were already rejected when you opened the single view. That way you can do a second pass through the rest only. Whatever you reject during this round stays reachable – <kbd>←</kbd> takes you back so you can change your mind. Only when you return to the gallery and open the single view again are those skipped too. The gallery always shows everything; to hide rejects entirely, use the filter.</p>
+
+<h2 id="zoom">Zoom, focus point and sharpness</h2>
+<ul>
+  <li><kbd>Space</kbd> zooms to the camera’s <b>focus point</b> (for Fujifilm from the shooting data) and back. The zoom level, 100 % or 200 %, is set under ⚙.</li>
+  <li><b>Double-click</b> zooms in at the clicked spot, another double-click fits the image again. The <b>mouse wheel</b> zooms smoothly, <b>dragging</b> pans the zoomed image.</li>
+  <li><b>Drawing a frame</b> in the fitted image zooms exactly to that area. Very small frames are ignored.</li>
+  <li><b>Smaller than fit</b>: scrolling the wheel back or <b>−</b> shrinks the image below the window size (down to one tenth), leaving a border around it. When zooming past “Fit” the image briefly snaps there.</li>
+  <li><b>Zoom buttons</b>: When you hover over the zoom display at the bottom left, <b>Fit</b>, <b>50 %</b>, <b>100 %</b>, <b>200 %</b>, <b>−</b> and <b>+</b> appear. − and + jump to the next fixed level; “Fit” is one of them.</li>
+  <li><kbd>F</kbd> shows and hides the focus square, <kbd>N</kbd> the detected people.</li>
+  <li>The status bar at the bottom and each compare image show the <b>quality</b> with the series rank (“Quality 97 · Series 1/3” or “Series ≈”); the info panel (<kbd>I</kbd>) shows the individual values, see <a href="#qualitaet">Image quality</a>.</li>
+</ul>
+<figure><img src="../img/rating-zoom.jpg" alt="Zoom to the focus point">
+<figcaption>Zoomed in: the zoom level is shown at the bottom left.</figcaption></figure>
+
+<h2 id="suche">Search and filter</h2>
+<p>The <b>Filter</b> dropdown quickly shows just a subset: “1 ★ and up” to “5 ★”, “Picks”, “Rejects”, “Unflagged”, “To delete” or “Unrated”.</p>
+<p><b>Search</b> (<kbd>Ctrl</kbd>+<kbd>F</kbd>) opens the search bar. All conditions apply together. Under <b>Color</b> you choose a color label (∅ = only photos without a color; a second click clears the filter).</p>
+<p>You add <b>keywords</b> via right-click → “🏷 Keywords” or in the info panel (<kbd>I</kbd>) – for one photo or the whole selection. As you type, fotoLib suggests existing keywords from the library (<kbd>↓</kbd>/<kbd>↑</kbd> to choose, <kbd>Tab</kbd> to complete, <kbd>Enter</kbd> to apply); a new word is created with <kbd>Enter</kbd>, separate several with commas. Clicking a keyword renames it, × removes it, + gives it to all selected photos. Keywords are saved in the XMP sidecar (<code>dc:subject</code>), so Lightroom and digiKam see them.</p>
+<p><b>NSFW:</b> Right-click → “Mark as NSFW” adds the keyword <code>nsfw</code>. With <b>View → Hide NSFW</b> such photos disappear everywhere – gallery, albums, people, search and duplicates – until you uncheck it again.</p>
+<figure><img src="../img/rating-suche.jpg" alt="Search bar">
+<figcaption>The search bar below the top bar.</figcaption></figure>
+<table>
+  <tr><th>Field</th><th>finds</th></tr>
+  <tr><td>Text field</td><td>text in folder, file name or keyword</td></tr>
+  <tr><td>+ Keyword</td><td>photos with all chosen keywords</td></tr>
+  <tr><td>+ Person</td><td>photos with this person (confirmed face or name as keyword)</td></tr>
+  <tr><td>Date from … to …</td><td>year, month or day, e.g. <code>2025</code>, <code>2025-12</code>, <code>2025-12-24</code>, each inclusive: “to 2025” means up to New Year’s Eve</td></tr>
+  <tr><td>Camera, lens</td><td>choice of all cameras and lenses in the library</td></tr>
+  <tr><td>+ Folder 📁</td><td>A folder with this name appears anywhere in the path. <code>*</code> stands for any characters, e.g. <code>2025*</code> or <code>2025\12</code>.</td></tr>
+  <tr><td>+ Event 📅</td><td>event in the folder name (<code>20251224_Christmas</code> → “Christmas”)</td></tr>
+  <tr><td>+ Drive 💾</td><td>photos on a drive or network share, e.g. <code>Z:</code> or <code>\\nas\photos</code></td></tr>
+</table>
+<p id="stichwort-menue"><b>+ Keyword</b> opens a list: at the top the <b>three most recently used</b> keywords (the ones you last chose in the search or gave to photos), below them the <b>most frequently</b> used ones in the library with the number of photos in brackets. Typing filters both sections, after them all matches appear. <kbd>↓</kbd>/<kbd>↑</kbd> highlights an entry, <kbd>Enter</kbd> applies it (or the typed text if nothing matches), a click does the same. With “Hide NSFW”, the keyword <code>nsfw</code> and the marked photos are also missing from this list. A keyword you have just used for the first time shows up in the list immediately. fotoLib remembers the recently used ones in its settings, not in the photos.</p>
+<figure><img src="../img/rating-stichwort.jpg" alt="+ Keyword menu">
+<figcaption>Recently used and most frequent keywords in the “+ Keyword” menu.</figcaption></figure>
+<p>The folder menu entry “Search in this folder …” restricts the search to one folder. “In whole library” lifts that again, “Reset” clears everything.</p>
+
+<h3 id="bilddaten">Filtering by shooting data and image quality</h3>
+<p><b>+ Photo data</b> in the search bar filters by the shooting data from the EXIF: <b>aperture</b>, <b>shutter speed</b>, <b>ISO</b>, <b>focal length</b> (actual and <b>35 mm</b> equivalent), <b>exposure compensation</b>, <b>camera</b>, <b>lens</b>, <b>exposure program</b> and <b>flash</b>. Under “Image quality” you will also find the quality scores there once they have been computed.</p>
+<ul>
+  <li><b>Number ranges</b> (aperture, shutter speed, ISO, mm, EV): the “from” and “to” switches choose the bounds, the slider moves through the values that occur. You can also type the value, e.g. <code>1/250</code>, <code>f/2.8</code>, <code>2.8</code>, <code>+0.7</code> or <code>35</code> (a decimal comma works too). The bounds are inclusive.</li>
+  <li><b>Choice</b> (camera, lens, program): tick values; the number in brackets gives the files. With several ticks, any one of them is enough.</li>
+  <li><b>Yes/No</b> (flash): fired or not fired.</li>
+</ul>
+<p>The dialog immediately shows how many photos match together with the other filters. Counting happens in the background as soon as the slider stops for a moment; meanwhile “recounting” appears next to the last number, and the window stays responsive. Each condition then appears as a <b>chip</b> in the search bar: clicking it changes it, <b>×</b> removes it. All conditions apply together. With “As dynamic album …” you can also save them as an album.</p>
+<p>fotoLib reads the shooting data during import. For older photos, fotoSync (or fotoLib while fotoSync isn’t running) fills it in in the background. This runs at low priority and pauses during a sync or backup. Videos and images without EXIF never match such conditions.</p>
+<p id="motiv"><b>Subject</b>: Under <b>+ Photo data → Subject</b> you filter by the faces that <a href="#personen">face detection</a> has found. <b>Subject</b> is a choice: <b>Portrait</b> (the largest face is at least 15 % of the image height, roughly head and shoulders or a half-length shot), <b>People</b> (faces, but all smaller, such as groups and full-body shots) and <b>No people</b> (scanned, no face). For finer control there is <b>Largest face</b> (height of the largest face as a percentage of the image height) and <b>Number of faces</b>, e.g. “Number of faces from 5” for group photos. Detected, suggested, confirmed and manually drawn faces count; <b>ignored</b> faces (false detections, strangers in the background) do not. Photos that face detection hasn’t scanned yet never match – not even “No people”.</p>
+<p id="kopfdrehung"><b>Head turn</b> (also under <b>Subject</b>) shows how far the largest face is turned to the side: <b>0°</b> means looking at the camera, <b>90°</b> is profile. “Head turn up to 20°” thus finds photos where the main person looks into the camera, “from 60°” photos where they look away. The value is a rough estimate (about ±15°) from the position of eyes, nose and mouth; face detection often misses strong profiles altogether. There is only a value for automatically detected faces, not for manually drawn ones or ones taken over from Lightroom/digiKam. The info panel (<kbd>I</kbd>) shows the head turn of each face under <b>People</b>.</p>
+<figure><img src="../img/rating-bilddaten.jpg" alt="Filter by shutter speed">
+<figcaption>Three active conditions as chips (aperture, lens, ISO). Below them the dialog for shutter speed with the current number of matches.</figcaption></figure>
+
+<h3 id="ki-bewertung">AI rating: quality, sharpness and scene</h3>
+<p>fotoLib rates your photos in the background with an AI model. This produces two scores between 0 % and 100 %:</p>
+<ul>
+  <li><b>AI quality</b>: the overall impression of the whole image, such as light, subject and composition. The score is a rough estimate and does not replace your own judgment.</li>
+  <li><b>AI sharpness</b>: how sharp the sharpest part of the image looks. The model checks five crops, so a sharp subject in front of a blurred background counts as sharp. The score complements the conventionally measured sharpness at the focus point.</li>
+</ul>
+<p>You will find both scores as filters under <b>+ Photo data → Image quality</b>, e.g. “AI sharpness up to 30 %” for the blurry photos of a trip. They also feed into the quality score in the gallery.</p>
+<p id="ki-szene"><b>Scene</b>: In the same pass, the model assigns each photo to a scene: <b>Landscape/nature</b>, <b>City/architecture</b>, <b>Portrait</b>, <b>Group/crowd</b>, <b>Food</b>, <b>Animal</b>, <b>Macro/plant</b>, <b>Interior</b>, <b>Document/screenshot</b>, <b>Sports/action</b> or <b>Night/fireworks</b>. There is a share for each scene, and together they add up to 100 %. The info panel shows the most likely scene with its share under “Quality”, e.g. “Animal (93 %)”.</p>
+<p>You can filter under <b>+ Photo data → Scene (AI)</b>: <b>Scene</b> is a choice like the lens and finds the photos whose most likely scene matches. Below it there is a number range with its share for each scene, e.g. “Landscape/nature from 50 %” – this also finds photos where landscape is only narrowly ahead, and leaves out uncertain ones. From about 50 % the classification is fairly reliable. Photos without a result (not computed yet, videos) never match. The classification is an estimate: a dog in the garden can count as an animal or as a landscape, a screenshot showing many photos as a landscape. Not to be confused with the <b>Subject</b> filter: that one measures the number and size of detected faces (“Portrait”, “People”), whereas the scene is the AI model’s assessment of the whole image content.</p>
+<p>fotoLib also stores an <b>embedding</b> for each photo, a series of numbers that describes the image content (about 1.5 KB per photo in the library). It is intended for a future free-text search and has no visible function yet.</p>
+<div class="tip">After the update that added scene detection, fotoLib <b>recomputes all photos once</b>, in the background as usual. Until a photo’s turn comes, its previous quality and sharpness scores stay visible; only the scene is still missing.</div>
+<p>The first time, fotoLib downloads the model (372 MB) into the model folder (default <code>%APPDATA%\fotoSync\models</code>, can be changed under <a href="#pfade">Paths and storage locations</a>). After that it computes at low priority: about 0.15 s per photo with a graphics card, about 0.5 s with the processor only. The newest photos come first. The status bar at the bottom shows the progress (“AI rating 1200 / 30000”). The computation pauses during a backup. Changed photos are rated again. Photos on a drive that is currently unreachable are skipped and retried about once an hour; the same applies to the quality measurement. The scores are stored only in the library, not in the XMP files. You can turn the computation off under ⚙ → “AI rating”. The computation runs entirely on your computer; no photos are uploaded. Individual photos, folders or albums can be <a href="#neu-berechnen">recomputed</a> on demand.</p>
+<div class="tip">Model: SigLIP base/16 by Google, license Apache-2.0 (ONNX version by Xenova). Method based on CLIP-IQA: the model compares the photo with descriptions such as “a sharp photo” and “a blurry photo”. The scene is derived the same way from descriptions such as “a photo of a landscape” or “a photo of food”, several per scene.</div>
+
+<h3 id="qualitaet">Image quality and series</h3>
+<p>fotoLib measures several factors for each photo and combines them into a <b>quality</b> score from 0 to 100. It appears as a bar on the thumbnail, in the status bar and below the compare images; the tooltip gives the reasons (“blurry”, “blown highlights”, “noisy”, “camera shake” …). The info panel (<kbd>I</kbd>) shows all individual values under <b>QUALITY</b>.</p>
+<ul>
+  <li><b>Sharpness</b> (0–100): measures the width of the edges in the image, independent of contrast and subject. The image is lightly denoised first so that noise does not count as sharpness. Detected <b>faces</b> take priority, otherwise the camera’s <b>focus point</b> counts, otherwise the sharpest part of the image. Measured at 3000 pixels wide, i.e. finer than the preview.</li>
+  <li><b>Exposure</b>: share of blown highlights (almost pure white) and crushed shadows (almost pure black), plus the average brightness.</li>
+  <li><b>Noise</b>: strength of the image noise in smooth areas (standard deviation in grayscale).</li>
+  <li><b>Camera shake</b>: if the edges are clearly wider in one direction than across it, the photo is probably shaken; the direction is given.</li>
+</ul>
+<p><b>Formula</b>: quality = sharpness − highlights penalty − shadows penalty − noise penalty − shake penalty.
+Highlights: 2 points per 1 % above 1 % (at most 25). Shadows: 2 points per 1 % above 3 % (at most 20). Noise: 4 points per step above 2.5 (at most 15). Shaken: 10 points.
+If an <a href="#ki-bewertung">AI quality</a> is also available, the measured quality counts 60 % and the AI quality 40 %. From 65 a photo counts as good (green), below 40 as weak (orange).</p>
+<p><b>Series</b>: Photos from the same folder and the same camera, taken at most 2 seconds apart and showing the same subject, form a series. Within the series they get a rank; “1/3” is the best of three:</p>
+<ul>
+  <li><b>Your choice wins.</b> Your rating counts first: pick ✓ before unflagged, more stars before fewer, rejected photos and those marked “to delete” at the very end. If you single out a photo this way, it is the best of the series – even if it measures worse. The tooltip and the info panel then say “chosen by you”. The rank follows every rating immediately.</li>
+  <li>Without a choice of your own (or with equal ratings), the <b>measurement</b> decides. A face turned away counts slightly less: if the head of the largest face is turned more than about 15° to the side, up to 8 points are deducted (in full from about 35°, i.e. in half profile). The deduction only applies to the order within the series, not to the quality score. Without a known viewing direction there is no deduction.</li>
+  <li><b>≈ tied</b>: If the best photos are less than 3 points apart by measurement, the measurement cannot reliably tell them apart. Instead of a rank, “≈” is shown and the tooltip names the roughly equal photos – here you decide yourself (pick or stars), after which the “≈” disappears.</li>
+  <li>A photo more than 20 points behind the best one (the one you chose, otherwise the best measured) counts as <b>clearly worse</b>; its rank is shown in orange.</li>
+</ul>
+<p><b>Compare series</b> in the info panel or <kbd>⇧</kbd>+<kbd>C</kbd> opens all photos of the series in compare, best first.</p>
+<p><b>Filtering</b>: Under <b>+ Photo data → Image quality</b> you find quality, sharpness (also separately at face and focus point), highlights, shadows, brightness, noise, shaken, best of series, part of a series, clearly worse than the series, rank and size of the series. Example: “Quality up to 40” and “Clearly worse: yes” finds candidates for sorting out.</p>
+<p><b>Best of series: yes</b> shows only the best photo of each series <i>and</i> all photos that don’t belong to a series – so you see every scene exactly once. If you have chosen, it is your photo; if the best ones are tied (≈), all of them appear so you can choose between them. <b>Rank in series</b> follows the same order (tied best ones all have rank 1). If you only want to see the winners of real series, also set <b>Part of a series: yes</b>. “Part of a series: no” shows only the single shots.</p>
+<p>Measurement runs in the background at low priority, newest photos first (about 1 s per 40 MP photo). fotoSync does this while it is running, otherwise fotoLib; during a sync or backup the measurement pauses. If you open a photo that hasn’t been measured yet, fotoLib measures it right away. Changed photos and newly detected faces trigger a new measurement. The scores are stored only in the library, not in the XMP files. An AI assistant queries them with the <code>get_quality</code> tool. You can have individual photos, folders or albums measured again on demand, see <a href="#neu-berechnen">Recompute image quality</a>.</p>
+
+<h3 id="neu-berechnen">Recompute image quality</h3>
+<p>If a score doesn’t seem right (for example after editing outside fotoLib that didn’t change the file), or if you want a selection computed right now, use <b>Recompute image quality</b>:</p>
+<ul>
+  <li>in the context menu of a photo in gallery, single view or compare – with several photos selected, for the whole selection,</li>
+  <li>in the context menu of a folder in the sidebar – including all subfolders,</li>
+  <li>in the context menu of an album (static or dynamic).</li>
+</ul>
+<p>Both parts are recomputed: the measured <a href="#qualitaet">image quality</a> (sharpness, exposure, noise, shake, series) and the AI rating (quality, sharpness, scene). These photos go before all others; if the model has already been unloaded, fotoLib loads it again. Until they are recomputed, the previous scores remain. The status bar shows the progress (“Recompute 12 / 40”), finished photos show the new scores immediately. From 200 photos on, fotoLib asks first and gives the approximate duration. Videos and HEIF photos are not measured; hidden folders and albums are left out.</p>
+<p>If the AI rating is turned off under ⚙, only the measurement runs right away; the AI scores stay queued and come first once you turn it on. An AI assistant triggers the same with the <code>recompute_quality</code> tool (folder, album or files).</p>
+
+<h2 id="alben">Albums</h2>
+<ul>
+  <li><b>Static albums</b> are fixed lists. Photos are added via right-click “Add to album” and taken out again with “Remove from album …”. The photo itself is always kept.</li>
+  <li><b>Dynamic albums</b> save a search and show the currently matching photos every time they are opened. You create them with “As dynamic album …” in the search bar or via <b>+ Album › Dynamic album</b>.</li>
+  <li>The album menu (right-click) offers “Rename …”, “Export …”, “Overwrite with current filter” (dynamic albums only) and “Delete album …”. Deleting an album keeps the photos.</li>
+</ul>
+<figure><img src="../img/rating-album.jpg" alt="Dynamic album dialog">
+<figcaption>Dynamic album from folder (<code>2025</code>), event (“Herbst”, i.e. autumn) and drive (<code>Q:</code>). The dialog immediately shows how many photos currently match.</figcaption></figure>
+
+<h3 id="album-export">Exporting an album</h3>
+<p>Right-click an album › <b>Export …</b> copies all photos of the album into a folder, for example for a USB stick, to pass on or for a photo book. It only copies: the originals stay where they are, unchanged. What gets exported is what the album shows in the view. If “Hide NSFW” is on, photos marked NSFW are left out as well.</p>
+<ul>
+  <li><b>Destination folder</b>: type it or pick it with “Choose …”. It may be empty or already contain files, but it must not be a folder holding photos of the album.</li>
+  <li><b>Formats</b>: “JPG + RAW” (JPG and RAF, where present), “JPG only”, “RAW only” or “All formats” (including HIF). If a shot lacks the chosen format (e.g. only RAF, but “JPG only” selected), fotoLib uses the other one instead with <b>“If the format is missing: use another”</b>. Without this tick the shot is left out. The summary counts such shots; “Affected shots” lists them.</li>
+  <li><b>Include videos</b>: videos in the album are copied as well.</li>
+  <li><b>XMP sidecars</b>: the <code>.xmp</code> files with stars, pick/reject, keywords and people. This way Lightroom, digiKam and co. see the rating in the copy too. <b>Other sidecars</b> copies the edit settings of DxO (<code>.dop</code>), RawTherapee (<code>.pp3</code>) and Greycard (<code>.gcd</code>).</li>
+  <li><b>Identical names</b> are never overwritten. If the album contains two shots <code>DSCF0001</code> from different folders, or the name already exists at the destination, the whole shot gets a suffix: <code>DSCF0001_2.JPG</code>, <code>DSCF0001_2.RAF</code> and the matching <code>DSCF0001_2.xmp</code>. “Already at destination: skip identical” doesn’t copy files again that an earlier export already put there with the same size and date. “Always place alongside” puts those next to them with a suffix as well.</li>
+</ul>
+<p>Before starting, the dialog shows how many files and how much space are needed and how much is free at the destination. If there isn’t enough space, the export cannot be started. While copying, fotoLib verifies every copy with a checksum (BLAKE3) and keeps the date and time of the original files. “Cancel” stops after the current file; files already copied stay at the destination. At the end you see the count, size, skipped files and any errors; “Open destination folder” shows the result in Explorer.</p>
+<figure><img src="../img/rating-export.jpg" alt="Export album dialog">
+<figcaption>Export “JPG only”: a shot without a JPG is skipped, a second <code>DSCF0001</code> from another folder gets the suffix <code>_2</code>.</figcaption></figure>
+
+<h2 id="ordner">Folders and events</h2>
+<p>Right-clicking a folder opens the folder menu:</p>
+<ul class="tight">
+  <li>“★ Add to favorites”</li>
+  <li>“Expand all subfolders” and “Collapse all subfolders”</li>
+  <li>“Add event …”</li>
+  <li>“Search in this folder …”</li>
+  <li>“Reorganize …” (see <a href="#umsortieren">Reorganize</a>)</li>
+  <li>“Rescan”</li>
+  <li>“Mark whole folder for deletion …” and “Unmark folder …”: applies to all shots including subfolders. Rated shots are mentioned separately in the confirmation; nothing is deleted until <a href="#loeschen">Delete marked</a></li>
+  <li>“Find faces in this folder”</li>
+  <li>“Open in Explorer”</li>
+  <li>“Remove from library …”</li>
+</ul>
+<p><b>Event</b> (“+ Event” or “Change event” at the top): appends a name to the date folder, e.g. <code>20261206</code> → <code>20261206_ChristmasMarket</code>.
+The folder is renamed in the process; ratings, library and previews move along. On request, fotoSync’s matching video folder is renamed as well.
+An empty event removes the suffix again.</p>
+<p id="ereignis-stichwort"><b>Event as keyword:</b> Photos in a folder with an event automatically get the event as a keyword – <code>20130828_Seaside</code> becomes “Seaside”. Subfolders count too (<code>20130828_Seaside\selection</code>); if a subfolder has an event of its own, that one applies. This happens right after importing from the SD card, after reorganizing or moving into an event folder and after “Change event”; for older photos fotoSync (or fotoLib, if fotoSync isn’t running) catches up slowly in the background, pausing during sync and backup.
+The keyword is stored in the XMP sidecar like any other (for Lightroom and digiKam), ratings stay unchanged, camera JPGs are not touched. It is only ever added, never removed: after renaming an event, the old keyword remains – remove it in the info panel if needed. If you removed the keyword from a photo by hand, fotoLib won’t add it there again. Videos don’t get a keyword. Turn it off under ⚙ → “Folder event as keyword”.</p>
+
+<h2 id="personen">People and faces</h2>
+<p>The <b>People</b> tab finds faces in your photos and assigns them to people. Detection runs on your computer; no photos are uploaded.</p>
+<ol>
+  <li><b>Find faces</b>: choose the scope, i.e. “Whole library”, the current folder or another folder (optionally with subfolders). The first time, fotoLib downloads the detection models (approx. 39 MB). Later only new or changed photos are examined. Names that Lightroom or digiKam have already written to the XMP files are taken over by fotoLib.</li>
+  <li><b>Unknown</b>: select faces and assign them to a person (the most similar ones are at the top) or create a new person with “Enter name …”.</li>
+  <li><b>Suggestions</b>: fotoLib suggests assignments. You accept them with <kbd>A</kbd>/<kbd>Enter</kbd> or reject them with <kbd>X</kbd>/<kbd>Del</kbd>.</li>
+</ol>
+<p>In the people list you can sort people into <b>folders</b> (e.g. “Family”, “Friends”) and change their order by dragging.
+For each person there is: change name and keywords, “Merge” with another person, “Show all photos in fotoLib” and a custom person picture.
+In the single view, <kbd>N</kbd> shows the names. Clicking a face confirms or corrects the assignment.
+People are written to the XMP files as face regions, just as Lightroom and digiKam do.</p>
+<p><b>Head turn:</b> In addition to the frame, face detection remembers five landmarks (eyes, tip of the nose, corners of the mouth) and estimates from them how far the head is turned to the side (<a href="#kopfdrehung">“Head turn” filter</a>). For faces found before this feature existed, fotoLib fills this in <b>once in the background</b>: it scans the faces of these photos again (at low priority, not during a backup) and only adds the landmarks – people, confirmations and suggestions stay as they are. With a large library this takes a few minutes up to about half an hour; until then the value is missing for older photos.</p>
+
+<h2 id="umsortieren">Reorganizing folders</h2>
+<p>“Reorganize …” in the folder menu sorts the photos of an existing folder according to a scheme, just like fotoSync does on import: destination folder, folder and file name patterns (e.g. <code>{date:yyyy}\{date:mm}\{date:yyyymmdd}_{event}</code>). Patterns can be saved as templates.</p>
+<ul>
+  <li><b>Include subfolders</b> also takes the photos from subfolders. <b>Keep subfolders</b> puts them back into the same subfolder in the new destination (<code>…\20261206_Market\selection\B1.JPG</code> becomes <code>…\2026\12\20261206_Market\selection\…</code>); otherwise they go straight into the destination folder.</li>
+  <li><b>Take event from folder name</b> and <b>Remove empty folders afterwards</b> do what they say.</li>
+</ul>
+<p>Before moving, fotoLib checks every destination and shows under <b>Conflicts</b> what is already there on the left and what is to be sorted in on the right. Byte-identical shots are “= identical”, otherwise “≠ different”. For each conflict you choose:</p>
+<ul class="tight">
+  <li><b>Keep existing</b>: the new shot goes to the Recycle Bin. If it has formats the existing one lacks (e.g. the RAF), these move to the existing one (“+RAF add”).</li>
+  <li><b>Keep new</b>: replaces the existing one, which goes to the Recycle Bin.</li>
+  <li><b>Keep both</b>: the new one gets a free name (<code>…_1</code>).</li>
+  <li><b>Skip</b>: the new one stays where it is.</li>
+</ul>
+<p>The suggestion for duplicates is “Keep existing”, for different ones “Keep both”. The buttons after <b>All:</b> switch a whole group at once and give in brackets how many conflicts belong to it: <b>Duplicates: keep existing</b>, <b>Different: keep existing</b> (the differing new ones then go to the Recycle Bin as well), <b>Different: keep both</b> and <b>Skip all</b>. A gray button means: all are already set that way.</p>
+<p><b>Duplicates in preferred folders:</b> If a photo is already byte-identical in a <a href="#bevorzugt">preferred folder</a>, fotoLib shows this as the conflict “★ Already in preferred folder”, even if the destination itself would be free. That way reorganizing with a different template creates no new duplicates. The suggestion is “Keep in preferred folder” (missing formats move there); “Sort in anyway” places the photo at the destination as well.</p>
+
+<h2 id="duplikate">Duplicates</h2>
+<p>The <b>Duplicates</b> tab finds byte-identical photos in the whole library, no matter what they are called or where they are. fotoSync (and fotoLib while it is open) constantly precompute the checksums in the background, which is why the search is fast. The header shows how far along that is. For files that haven’t been precomputed yet, the search only compares samples (start, middle, end) – so it stays fast even on large libraries. Before a copy is deleted, fotoLib checks it completely (“Checking whether the copies are byte-identical …”). If a copy turns out not to match after all, its whole group is left untouched and appears as a note in the result. If a copy no longer exists at all (e.g. moved in Explorer), there is nothing to delete: fotoLib only removes its outdated entry from the library.</p>
+<p><b>Same image, different file:</b> fotoLib also finds photos that show the same image but are not byte-identical – for example because a program saved them rotated, with new metadata or recompressed. For this, fotoSync and fotoLib compute a small <b>fingerprint of the image content</b> for every image in the background (from the thumbnail or a JPEG read at 1/8 size, hence fast). The comparison spans the whole library, regardless of name and capture time. Such groups carry “≈ Same image, different file” in their header, the affected cards “≈ same image, different file”; otherwise they are treated exactly like byte-identical duplicates (suggestion, sections, apply safe ones/apply all). Downsized copies from messengers (WhatsApp, Telegram, Facebook) are recognized too. Burst shots stay separate: candidates are compared block by block in detail, especially strictly within the same folder; a group only grows if all images in it match pairwise. If the two shots have different RAW files, they never count as duplicates. The first search after turning this on checks the candidate pairs in detail once (takes a little longer); after that the result is cached. Before deleting, fotoLib compares both files again; the confirmation says how many copies are equal by image only.</p>
+<p><b>Bring better version here:</b> If the preferred folder holds the worse version (lower resolution or, at the same resolution, the smaller file), its card shows the <b>Bring better version here</b> button. After a confirmation, the worse file goes to the Recycle Bin and the better one moves into its place under its name. Folder, file name, XMP, people and keywords of the shot thus stay as they are; rating and albums of the other copy are taken over. Formats missing here move along, and whatever is left of the other copy (e.g. its sidecar) goes to the Recycle Bin. RAW files are never replaced in the process.
+<b>Apply safe ones</b> and <b>Apply all</b> do this automatically: if a preferred folder holds the worse version and a better one exists outside, the better one goes into the preferred folder instead of deleting there. The cards indicate this beforehand with “Gets better version” and “Goes to ★ folder”, and the group’s button is then called “Better version to ★ folder”.</p>
+<p>For each group, fotoLib suggests one shot to <b>keep</b>, in this order: <b>higher resolution</b> (if a copy only has a downsized JPG, for example; the card shows the pixel dimensions), lies in a <b>folder with an event</b> instead of the one with the same name without it (e.g. <code>20160701_Birth</code> before <code>20160701</code> in the same parent folder), lies in a preferred folder, contains all formats, lies in the original folder (not in a subfolder such as <code>selection</code>), file name follows the naming scheme, folder date matches, has a rating, people, keywords or albums. The reason is shown above the group.</p>
+<ul>
+  <li><b>Keep this one</b> chooses a different shot by hand.</li>
+  <li><b>Delete n</b> or <b>Apply all suggestions …</b> put the other copies in the Recycle Bin after a confirmation. Before that, rating and albums move to the kept shot.</li>
+  <li><b>Missing formats are added:</b> If the kept shot has no RAF, for example, but a copy does, the RAF moves to the kept one before deleting (card: “RAF → kept shot”). In the end every file exists exactly once.</li>
+  <li>Copies with files that can’t be merged (e.g. a different JPG) are never deleted (“Stays – additional files”).</li>
+  <li><b>Ignore</b> hides a group permanently.</li>
+</ul>
+<p><b>Grouping:</b> By default the list is grouped <b>by folders</b>: all duplicates whose shots are in the same folders (e.g. <code>Archive\2025</code> and <code>Photos\20250614_Trip</code>) form a section; the largest sections are at the top, preferred folders are marked with ★. With <b>By preferred folder</b> there is instead one section per preferred folder with the groups whose kept shot is there, followed by “Without preferred folder”.</p>
+<p>Each section can be <b>applied as a whole</b>:</p>
+<ul>
+  <li><b>Apply safe ones (n) …</b> only deletes the copies from groups whose kept shot is in a preferred folder and where no copy to be deleted is in a preferred folder – except in the folder of the same name without an event next to the kept event folder. The brackets give how many copies and how many image/video files will be deleted (every copy except the kept one counts; formats that move to the kept shot don’t). Sidecars are only added in the confirmation. The same button at the top acts on all displayed groups.</li>
+  <li><b>Apply all (n) …</b> applies every suggestion in the section.</li>
+</ul>
+<p>Before deleting, the confirmation with the summary always comes first; deletion goes to the Recycle Bin.</p>
+<p><b>Collapsing:</b> Clicking a section’s heading (arrow, count, folder) collapses or expands it; <b>Collapse all</b> and <b>Expand all</b> are next to the folder filter. Collapsed sections stay collapsed after “Search again”. Their groups don’t count as displayed – the buttons at the top (“Apply displayed suggestions …”, “Apply safe ones …”) leave them out.</p>
+<p><b>Filter by folder:</b> Enter a folder in the field below the header (or pick it with <b>Choose folder …</b>) – then only duplicates with at least one shot in this folder or below appear. Part of the path is enough, e.g. <code>2025\06</code>. It’s quicker via <b>★ Folder → Only show duplicates from this folder</b> on a card. <b>Apply displayed suggestions …</b> then only acts on the filtered groups; <b>Show all</b> removes the filter.</p>
+<h3 id="bevorzugt">Preferred folders</h3>
+<p>With <b>★ Folder</b> on a shot you mark its folder or a parent folder as preferred. Shots in it are kept first for all duplicates. You manage the list at the top under <b>★ Preferred folders (n) …</b>: add folders, remove them and make them more important with ↑ (higher up wins). Suggestions chosen by hand (“Keep this one”) are preserved when you change the list, as well as on “Search again” and after deleting other groups (fotoLib then searches again automatically). The preferred folders also apply when <a href="#umsortieren">reorganizing</a>.</p>
+
+<h2 id="loeschen">Delete marked</h2>
+<p>With <kbd>D</kbd> you mark failed shots for deletion without interrupting your workflow. Lightroom and digiKam also see the mark as the keyword <code>toDelete</code>.
+When you are done, the top bar shows <b>🗑 Delete marked (n)</b>.</p>
+<figure><img src="../img/rating-vorgemerkte.jpg" alt="Delete marked confirmation" style="max-width:600px">
+<figcaption>There is always a confirmation before deleting, with the number of shots and files.</figcaption></figure>
+<ul>
+  <li>All files of the shot (RAF, JPG, HIF, videos) are deleted together with their sidecars (<code>.xmp</code>, <code>.dop</code>, <code>.pp3</code>). Ratings, faces and album entries disappear from the library.</li>
+  <li>The files go to the <b>Recycle Bin</b> and can be restored from there. On drives without a Recycle Bin (network drive, some USB drives) fotoLib warns beforehand, because deletion there is permanent.</li>
+  <li>If there is a selection, the command only acts on the marked shots within it.</li>
+  <li>The confirmation states the <b>disk space that will be freed</b>. This also applies when deleting duplicates. For files in the Recycle Bin, the space is only freed once you empty the Recycle Bin. After deleting, the status bar shows the space actually freed.</li>
+</ul>
+
+<h2 id="entfernen">Removing a folder from the library</h2>
+<p>“Remove from library …” (folder menu or library folders) takes a folder including its subfolders out of fotoLib.
+<b>The files on disk stay unchanged</b>, and the folder is skipped when scanning in the future.</p>
+<figure><img src="../img/rating-entfernen.jpg" alt="Remove from library confirmation" style="max-width:600px"></figure>
+
+<h2 id="statistik">Library statistics</h2>
+<p><b>View → Library statistics …</b> shows an overview of the whole library:</p>
+<ul>
+  <li><b>Size:</b> shots, files, folders and disk space used, broken down into RAW, JPG, HEIF, PNG and videos.</li>
+  <li><b>Period:</b> first and last shot and one bar per year. Hovering shows the number of shots and their disk space.</li>
+  <li><b>People:</b> how many people are confirmed on how many shots, and the most frequent ones.</li>
+  <li><b>Places:</b> the event names of the folders (<code>20130828_Seaside</code> → “Seaside”), identical names counted together. GPS positions are not in the index and therefore don’t count.</li>
+  <li><b>Cameras</b> and <b>ratings</b> (stars, pick, reject).</li>
+</ul>
+<p>Photos marked NSFW are not counted while “Hide NSFW” is on.</p>
+
+<h2 id="kaputt">Finding broken files</h2>
+<p><b>View → Find broken files …</b> briefly reads every image and video file in the library and lists those that can no longer be opened in any program: empty files, files that contain only zeros at the start (typical of aborted copies), and files without a header matching their extension. The search runs in the background, shows its progress and can be cancelled; nothing is changed in the process.</p>
+<ul>
+  <li>If the file contains a different format than its extension says (e.g. a PNG named <code>.jpeg</code> or a JPEG named <code>.heic</code>), it is <b>not broken</b>, just misnamed. It is shown in gray in the list and cannot be selected for deletion.</li>
+  <li><b>Show in folder</b> opens Explorer at the file.</li>
+  <li>Selected files go to the <b>Recycle Bin</b> with the usual confirmation.</li>
+  <li>If the shot still has intact formats (e.g. “RAF intact” next to a broken JPG), only the broken file is removed. XMP, rating, keywords and albums stay with the intact files.</li>
+</ul>
+<p>Broken files without a capture date often end up in the wrong folder when sorted, because only the file date remains. You can usually find an intact version under the same time-based name in another folder.</p>
+
+<h2 id="formate">File formats</h2>
+<ul>
+  <li><b>RAF + JPG + HIF</b> with the same name are one shot with one shared rating.</li>
+  <li><b>JPG, PNG</b>, GIF, WebP, BMP, TIFF and ICO are displayed directly; RAF via the embedded preview image.</li>
+  <li>Play videos in fotoViewer.</li>
+</ul>
+
+<h2 id="einstellungen">Settings (⚙)</h2>
+<p>⚙ at the top right opens the settings window with three tabs: <b>General</b>, <b>Paths and storage locations</b> and <b>Backups</b>. The window can be moved and resized.</p>
+<h3>General</h3>
+<ul>
+  <li><b>Also embed rating in JPGs</b>: also writes the rating into the camera JPG. Useful for Lightroom when JPGs are separate photos there, and for DxO and LightCraft. The image data stays unchanged.</li>
+  <li><b>Folder event as keyword</b>: photos in folders such as <code>20130828_Seaside</code> get “Seaside” as a keyword, see <a href="#ereignis-stichwort">Event as keyword</a>. Also applies to fotoSync.</li>
+  <li><b>AI rating (quality, sharpness)</b>: rates all photos in the background with an AI model and detects the scene, see <a href="#ki-bewertung">AI rating</a>. Off means no processing load and no download.</li>
+  <li><b>Auto-advance after stars too</b>: when off, auto-advance only moves on after pick, reject and “to delete”. You can then change the stars at your leisure.</li>
+  <li><b>Space zoom</b>: 100 % or 200 %</li>
+  <li><b>Thumbnails</b>: size of the gallery images (also with <kbd>+</kbd> and <kbd>−</kbd>)</li>
+  <li><b>Show sidebar with sources</b>: folders, imports and albums on the left</li>
+  <li><b>📖 Open help in browser</b>: this page; <b>Keyboard shortcuts</b>: the overview, as with <kbd>?</kbd></li>
+</ul>
+
+<h3 id="pfade">Paths and storage locations</h3>
+<figure><img src="../img/rating-pfade.jpg" alt="Settings, Paths and storage locations tab"><figcaption>Each storage location with its current folder, “Change …”, “Show in Explorer” and “Reset to default”</figcaption></figure>
+<p>Here you decide where the programs store their data. fotoSync, fotoLib, fotoViewer and the AI assistants always use the same folders.</p>
+<table>
+  <tr><th>Storage location</th><th>Default</th><th>Note</th></tr>
+  <tr><td>Database (library)</td><td><code>%APPDATA%\fotoSync</code></td><td><code>library.sqlite</code> with files, albums, people, measurements. Ratings and keywords are also stored in the XMP files.</td></tr>
+  <tr><td>Preview cache</td><td><code>%LOCALAPPDATA%\fotoSync\previews</code></td><td>Thumbnails, previews, face crops – can be rebuilt at any time. Ideally on an SSD.</td></tr>
+  <tr><td>Models</td><td><code>%APPDATA%\fotoSync\models</code></td><td>AI models for faces and AI rating (about 410 MB), downloaded when needed.</td></tr>
+  <tr><td>Logs</td><td><code>%APPDATA%\fotoSync\logs</code></td><td>Logs of all programs, lists of renaming and reorganizing.</td></tr>
+</table>
+<p>Below each folder you see how much space it uses and how much is still free on the drive, for example “Used: 1.8 GB in 52,310 files · 120.4 GB free on drive”. Counting happens in the background; meanwhile it says “Calculating usage …”; for the large preview cache this can take a few seconds. Only the storage location’s own files are counted, not other files in the same folder. The display is recalculated when the tab is opened and after a move, and by hand with <b>Recount usage</b>.</p>
+<p><b>Change …</b> asks for the new folder and checks it: writable, enough free space, not inside the current folder. For network drives and removable media (USB stick, external drive) fotoLib warns – if the drive is missing, so is the data; the database does not belong on a network drive. Then you can choose whether the existing files come along:</p>
+<ul>
+  <li><b>Preview cache</b>: take it along or rebuild it (then the old cache is deleted – it only contains previews, no photos).</li>
+  <li><b>Models, logs</b>: take them along or leave them.</li>
+  <li><b>Database</b>: only moves if no other program has it open. If fotoViewer or a second fotoLib is running, fotoLib names it and waits until you quit it. fotoSync is paused automatically (as soon as no sync or backup is running) and restarted afterwards. fotoLib restarts, copies the database, checks the copy (checksum and SQLite check) and only then puts the old file in the Recycle Bin. If there is already a <code>library.sqlite</code> at the destination, you can adopt it; it is never overwritten.</li>
+</ul>
+<p>When moving, every file is verified before the original disappears. A file at the destination is never overwritten; anything that can’t be moved (e.g. a log that is currently open) stays in the old place and is listed. fotoLib doesn’t touch other files in the folder. Running programs pick up the cache and models after a few seconds; logs switch on the next start. <b>Reset to default</b> moves back in the same way.</p>
+<p>The settings as well as lock and status files stay fixed in <code>%APPDATA%\fotoSync</code> (the paths themselves are stored in <code>paths.toml</code>) – that’s how the programs find each other.</p>
+
+<h3 id="ki-modelle">AI models</h3>
+<figure><img src="../img/rating-modelle.jpg" alt="AI models section with the state of each model"><figcaption>Each model with purpose, size and state; below it files no longer used</figcaption></figure>
+<p>Below the storage locations, fotoLib lists the AI models: YuNet and SFace for face recognition, SigLIP for the AI rating. The state shows whether a model is <b>present</b>, <b>missing</b> (it is downloaded automatically on first use), <b>damaged</b> (size or checksum don’t match) or <b>outdated</b> (file from an earlier program version).</p>
+<ul>
+  <li><b>Verify</b> recomputes the checksums (SHA-256) of all models. This takes a few seconds; without verifying, fotoLib only compares the file size.</li>
+  <li><b>Download again</b> (per model), <b>Download missing and damaged</b> and <b>Download all again</b> download from the internet, with progress and <b>Cancel</b>. The new file only replaces the old one once its checksum is correct – if cancelled or on error, everything stays as it was.</li>
+  <li>If background work is currently loading the model, the old file is briefly locked. The new version then waits and is put in place the next time fotoLib starts (state “will be applied on next start”).</li>
+  <li>After downloading again, fotoLib tells you whether anything needs to be recomputed. With the same model version, AI ratings, faces and people remain valid. Only if an outdated version was replaced does the background work recompute.</li>
+</ul>
+<p>Which model version applies is determined by the program version: the address and checksum of each model are built into the program. A newer version therefore comes with a program update, not via a query on the internet. If old model files or aborted downloads (<code>.part</code>) remain in the model folder afterwards, fotoLib shows them under <b>Files no longer used</b>. <b>Move to Recycle Bin …</b> asks first and puts only these files in the Recycle Bin; the models in use and other files stay.</p>
+
+<h3>Backups</h3>
+<p>fotoSync’s backup jobs: status, last run, edit, “Start backup now”. The same tab opens from a folder’s context menu → “Backup”.</p>
+<p><b>Back up library database too:</b> In a job’s “Edit …” dialog you decide whether fotoSync also stores a copy of the library database in <code>&lt;destination folder&gt;\_fotoSync</code> on each run (default: yes) and how many copies are kept (default 10, older copies are deleted). A new copy is only written if the database has changed. The “Library DB” line shows when the last copy was made. How to restore a copy is described in the <a href="fotosync.html#library-db">fotoSync help</a>.</p>
+
+<h2 id="tasten">Keyboard shortcuts</h2>
+<figure><img src="../img/rating-tasten.jpg" alt="Keyboard shortcut overview" style="max-width:900px">
+<figcaption>Open the overview in fotoLib with <kbd>?</kbd> or <kbd>F1</kbd>.</figcaption></figure>
+<table>
+  <tr><th>Navigation</th><th></th></tr>
+  <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>previous / next image</td></tr>
+  <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>gallery: row up / down (skipping dividers)</td></tr>
+  <tr><td><kbd>Home</kbd> <kbd>End</kbd>, <kbd>PgUp</kbd> <kbd>PgDn</kbd></td><td>first / last image, page by page</td></tr>
+  <tr><td><kbd>Ctrl</kbd>/<kbd>⇧</kbd> + click, <kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>multi-select, select all</td></tr>
+  <tr><td>Drag selection onto a folder</td><td>move shots into that folder</td></tr>
+  <tr><th>View</th><th></th></tr>
+  <tr><td><kbd>Enter</kbd> · <kbd>G</kbd>/<kbd>Esc</kbd> · <kbd>C</kbd></td><td>single view · gallery · compare</td></tr>
+  <tr><td><kbd>⇧</kbd>+<kbd>C</kbd></td><td>compare the photo’s series</td></tr>
+  <tr><td><kbd>Space</kbd></td><td>zoom to focus point ↔ fit</td></tr>
+  <tr><td>Double-click, mouse wheel, draw frame</td><td>zoom</td></tr>
+  <tr><td>Click at the left / right edge</td><td>single view: previous / next image</td></tr>
+  <tr><td><kbd>F</kbd> · <kbd>N</kbd> · <kbd>R</kbd></td><td>focus square · people · JPG ↔ RAF or video ↔ PNG</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>search</td></tr>
+  <tr><td><kbd>?</kbd> <kbd>F1</kbd></td><td>keyboard shortcuts</td></tr>
+  <tr><th>Compare</th><th></th></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>→</kbd> / <kbd>Ctrl</kbd>+<kbd>←</kbd></td><td>add image / remove last one (2–9 images)</td></tr>
+  <tr><td><kbd>Space</kbd> · <kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td>zoom all to the center · each to its focus point (again: fit)</td></tr>
+  <tr><td><kbd>C</kbd> / <kbd>Esc</kbd></td><td>end compare, back to the previous view</td></tr>
+</table>
+
+<h2 id="mehr">AI assistants and command line</h2>
+<p>While fotoLib is running, an AI assistant can use <code>http://127.0.0.1:47812/mcp</code> to search the library, rate photos,
+create albums, filter by photo data and AI rating, set up a search or show a specific photo (<a href="index.html#mcp">more</a>). It cannot delete anything.</p>
+<p>Starting from the command line:</p>
+<pre>fotolib.exe [--folder &lt;pfad&gt; | --album &lt;id&gt; | --import &lt;id&gt; | --all | &lt;pfad&gt;] [--select &lt;datei&gt;]</pre>
+<p>fotoViewer opens a photo directly in fotoLib with <kbd>Ctrl</kbd>+<kbd>B</kbd>.</p>
+<footer>fotoLib is part of fotoSync. Settings: <code>%APPDATA%\fotoSync\fotorating.toml</code>, log: <code>fotorating.log</code> in the log folder (see <a href="#pfade">Paths and storage locations</a>).</footer>
+</div>
+</main>
+</body>
+</html>

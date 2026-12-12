@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help – fotoSync, fotoLib, fotoViewer</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><nav>
+  <span class="brand">Help</span>
+  <a href="index.html" class="on">Overview</a>
+  <a href="fotorating.html">fotoLib</a>
+  <a href="fotoviewer.html">fotoViewer</a>
+  <a href="fotosync.html">fotoSync</a>
+</nav></header>
+<main>
+<h1>Import, review, rate and back up your photos</h1>
+<p class="lead">Three programs, one shared photo library: fotoSync fetches the photos from the SD card and backs them up,
+fotoLib is for reviewing, comparing and rating, and fotoViewer is the fast image viewer for every double-click.</p>
+
+<div class="flow">
+  <span>📷 SD card</span><b>→</b>
+  <span><b style="color:var(--sync)">fotoSync</b> copies and verifies</span><b>→</b>
+  <span>Catalog folder</span><b>→</b>
+  <span><b style="color:var(--accent)">fotoLib</b> rates</span><b>→</b>
+  <span>Lightroom, digiKam, DxO …</span>
+</div>
+
+<div class="cards">
+  <a class="card rating" href="fotorating.html">
+    <h3>★ fotoLib</h3>
+    <p>Gallery, single view and compare. Stars, pick and reject with a single key, zoom to the focus point, search and dynamic albums, people and faces.</p>
+  </a>
+  <a class="card viewer" href="fotoviewer.html">
+    <h3>🖼 fotoViewer</h3>
+    <p>Starts instantly and groups RAF, JPG and HIF into a single entry. Plays videos, can crop, resize, print and rate.</p>
+  </a>
+  <a class="card sync" href="fotosync.html">
+    <h3>⇄ fotoSync</h3>
+    <p>Lives in the notification area. Detects SD cards, copies with checksums, renames according to your scheme and backs up the catalog to external drives.</p>
+  </a>
+</div>
+
+<h2>The basics</h2>
+<h3>The library</h3>
+<p>All three programs use the same database (<code>library.sqlite</code>, by default in the folder <code>%APPDATA%\fotoSync</code>).
+It holds files, shooting data, ratings, keywords, people and albums. The thumbnails live in the cache
+<code>%LOCALAPPDATA%\fotoSync\previews</code>, which the programs can rebuild at any time. The database, cache, models and
+logs can be moved elsewhere in fotoLib under ⚙ → <a href="fotorating.html#pfade">Paths and storage locations</a>.</p>
+
+<h3 id="sidecars">Ratings in XMP files – compatible with Lightroom &amp; co.</h3>
+<p>Ratings are not only stored in the database. They are also written to an XMP file next to the photo, <code>&lt;name&gt;.xmp</code>.
+The RAF, JPG and HIF of one shot share this one file. Existing XMP files are extended, not replaced:
+develop settings and keywords from other programs stay untouched.</p>
+<table>
+  <tr><th>fotoLib</th><th>stored in the XMP file as</th></tr>
+  <tr><td>0–5 stars</td><td><code>xmp:Rating</code></td></tr>
+  <tr><td>Pick / Reject</td><td><code>xmpDM:pick</code> (Lightroom), <code>digiKam:PickLabel</code>, <code>lc:flag</code> (LightCraft)</td></tr>
+  <tr><td>“To delete”</td><td>keyword <code>toDelete</code></td></tr>
+  <tr><td>People</td><td>face regions (MWG regions), plus the name as a keyword and as <code>Personen|Name</code></td></tr>
+</table>
+<ul>
+  <li><b>Lightroom Classic:</b> after rating, choose <i>Metadata › Read Metadata from Files</i>. Lightroom picks up pick/reject from version 13.2.</li>
+  <li><b>digiKam:</b> in the metadata settings, turn on “sidecar file names compatible with commercial programs” and “read from sidecar”.</li>
+  <li><b>LightCraft:</b> <i>Read metadata from file</i>. A JPG next to a RAF is a separate photo there. To make it show the rating, turn on “Also embed rating in JPGs” in fotoLib under ⚙.</li>
+  <li><b>DxO PhotoLab:</b> reads the stars, not pick/reject.</li>
+</ul>
+
+<h3 id="installation">Installation</h3>
+<p>All three programs come in one package. The installers are on the project’s release page on GitHub:</p>
+<table>
+  <tr><th>System</th><th>File</th><th>Notes</th></tr>
+  <tr><td>Windows</td><td><code>fotoSync-&lt;Version&gt;-windows-x64-setup.exe</code></td>
+      <td>Installs without administrator rights to <code>%LOCALAPPDATA%\Programs\fotoSync</code> (optionally “for all users”).
+      Options in the installer: <b>Start fotoSync at sign-in</b> (autostart), <b>Register fotoViewer as image viewer</b>
+      and a desktop shortcut for fotoLib. The Start menu entries are called fotoSync, fotoLib and fotoViewer.</td></tr>
+  <tr><td>macOS</td><td><code>fotoSync-&lt;Version&gt;-macos-arm64.dmg</code> (Apple silicon) or <code>…-macos-x64.dmg</code> (Intel)</td>
+      <td>Drag fotoSync, fotoLib and fotoViewer into the <i>Applications</i> folder. The programs are not notarized by Apple:
+      the first time, right-click › <i>Open</i>. fotoViewer appears for images under <i>Open With</i>.</td></tr>
+  <tr><td>Linux</td><td><code>fotoSync-&lt;Version&gt;-linux-x64.deb</code> or <code>…-linux-x64.tar.gz</code></td>
+      <td>The .deb installs to <code>/opt/fotosync</code> with menu entries; fotoViewer is registered as an application for images.
+      Unpack the .tar.gz into a folder of its own (e.g. <code>~/.local/opt/fotosync</code>) – that way the program can update itself.</td></tr>
+</table>
+<p>On macOS and Linux, fotoSync sets up autostart itself on first launch; you can switch it on and off at any time
+in fotoSync under <b>Settings › General</b>. Uninstalling keeps the configuration, the library database and of course all photos.</p>
+<p>To verify a download by hand, every release includes <code>SHA256SUMS.txt</code>. On Windows, for example:
+run <code>Get-FileHash fotoSync-…-setup.exe</code> and compare the result with the line in that file.</p>
+
+<h3 id="updates">Updates</h3>
+<p>Once a day fotoSync checks GitHub for a new version (can be turned off) and announces it with a notification.
+You install it from the tray menu (“Install update to version …”), under <b>Settings › General › Program updates</b>, or
+automatically if “Install updates automatically” is turned on.</p>
+<ul>
+  <li><b>Never in the middle of work:</b> While an SD card is being synced or a backup is running, the update waits. While the files are being swapped, no new sync or backup starts.</li>
+  <li><b>Verified:</b> The update is only installed if its SHA-256 checksum matches the release’s <code>SHA256SUMS.txt</code> (and the value reported by GitHub).</li>
+  <li><b>All or nothing:</b> The program files are replaced together. If anything goes wrong, the previous version stays fully intact.
+      Afterwards fotoSync restarts by itself.</li>
+  <li><b>fotoLib and fotoViewer</b> show an <b>Update &lt;version&gt;</b> button at the top right next to “?” when fotoSync has found a new version. Clicking it asks fotoSync to install it
+      (fotoSync must be running). Afterwards it reads “Version … installed”: the open window keeps running the old version until you close and reopen it.</li>
+  <li>If installed for all users (Windows: <i>Program Files</i> folder), fotoSync instead downloads the installer, verifies it and starts it; Windows then asks for administrator rights.
+      With the .deb installation on Linux, you update using the new .deb package.</li>
+  <li>Programs you built yourself (from source) do not check for updates.</li>
+</ul>
+
+<h3 id="mcp">AI assistants (MCP)</h3>
+<p>While it is running, each program provides an MCP server. An AI assistant such as Claude can use it to search photos, set ratings, color labels and keywords (including NSFW),
+create albums, start the backup or show a photo in fotoLib or fotoViewer. The servers only listen on this computer (127.0.0.1).
+<b>An assistant can never delete or move photos.</b></p>
+<table>
+  <tr><th>Program</th><th>Address</th><th>additional tools</th></tr>
+  <tr><td>fotoSync</td><td><code>http://127.0.0.1:47811/mcp</code></td><td>sync and backup status, history, start/cancel backup, sync card now, pause auto-sync</td></tr>
+  <tr><td>fotoLib</td><td><code>http://127.0.0.1:47812/mcp</code></td><td>current view and selection, show photo, open folder/album/person, set search, control compare, face scan, recompute image quality</td></tr>
+  <tr><td>fotoViewer</td><td><code>http://127.0.0.1:47813/mcp</code></td><td>current image, open image, browse, rate, open in fotoLib</td></tr>
+</table>
+<p>All three also offer the library tools: search photos (also by shooting data such as aperture, shutter speed, ISO, focal length, lens or flash, and by image quality; <code>list_filter_fields</code> lists the fields), get details, rate, list keywords, people, folders and albums,
+create and fill albums, library overview. Example for Claude Code:</p>
+<pre>claude mcp add --transport http fotorating http://127.0.0.1:47812/mcp</pre>
+
+<footer>This help is built into the programs and works without an internet connection. When opened, it is unpacked to <code>%APPDATA%\fotoSync\help</code>.</footer>
+</main>
+</body>
+</html>

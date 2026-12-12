@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fotoSync – Help</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><nav>
+  <span class="brand">Help</span>
+  <a href="index.html">Overview</a>
+  <a href="fotorating.html">fotoLib</a>
+  <a href="fotoviewer.html">fotoViewer</a>
+  <a href="fotosync.html" class="on">fotoSync</a>
+</nav></header>
+<main class="layout">
+<aside class="toc">
+  <a href="#tray">In the notification area</a>
+  <a href="#karten">Syncing SD cards</a>
+  <a href="#benennung">Destination and naming</a>
+  <a href="#umbenennen">Check and rename folders</a>
+  <a href="#backup">Backup</a>
+  <a href="#allgemein">General</a>
+  <a href="#updates">Updates</a>
+  <a href="#mcp">AI assistants</a>
+</aside>
+<div>
+<h1>⇄ fotoSync</h1>
+<p class="lead">fotoSync runs quietly in the notification area of the taskbar. It safely copies photos and videos from SD cards into your catalog,
+renames them according to your scheme and mirrors the catalog to external backup drives.</p>
+
+<figure><img src="../img/sync-uebersicht.jpg" alt="fotoSync settings, overview" style="max-width:820px">
+<figcaption>You open the “fotoSync – Settings” window from the icon in the notification area.</figcaption></figure>
+<p>The window has five tabs, each with sub-tabs:</p>
+<ul class="tight">
+  <li><b>Overview</b>: status of SD card sync and backups at a glance, tools</li>
+  <li><b>History</b>: “SD card sync” and “Backups” – every run with details</li>
+  <li><b>Backup</b>: “Status” (running backup, drives) and “Settings” (backup jobs)</li>
+  <li><b>SD cards</b>: “Cards” (known cards) and “Destination &amp; naming”</li>
+  <li><b>General</b></li>
+</ul>
+
+<h2 id="tray">The icon in the notification area</h2>
+<p>Right-clicking the camera icon shows the status (“Ready – waiting for SD card”, “Backup: …”) and offers:</p>
+<ul class="tight">
+  <li>“Settings…”, “History…”, “Backup status…”, “Backup settings…”</li>
+  <li>“Sync inserted card now”</li>
+  <li>“Check and rename folders…” and “Rate photos (fotoLib)…”</li>
+  <li>“Run backup now” and “Cancel running backup”</li>
+  <li>“Pause automatic sync”</li>
+  <li>“Check for updates” – or “Install update to version …” once a new version has been found</li>
+  <li>“Open log folder”, “Help …”, “Quit”</li>
+</ul>
+<p>While fotoSync is working, the icon turns orange.</p>
+
+<h2 id="karten">Syncing SD cards</h2>
+<ol>
+  <li><b>Insert the card.</b> fotoSync recognizes cards that have a <code>DCIM</code> folder.</li>
+  <li><b>New card:</b> The “Unknown SD card” dialog asks for a name and what should happen to the files on the card after the sync: “Ask”, “Always delete” or “Never delete”. With “Always sync” fotoSync remembers the card. “Just this once”, “Ignore this time” and “Always ignore” are also available.</li>
+  <li><b>Event (optional):</b> A name such as “ChristmasMarket” is appended to the day folder (<code>20261206_ChristmasMarket</code>). If you enter nothing, the sync starts by itself after a short while.</li>
+  <li><b>Copy and verify:</b> Every file is copied with a checksum, then read back from the drive and compared. Files that are already there are recognized and not copied twice.</li>
+  <li><b>Done:</b> Only once everything has been verified does fotoSync offer “Delete from card” or “Keep on card”. Only files that were provably copied correctly are deleted.</li>
+</ol>
+<p>If the destination folder belongs to an event (<code>20261206_ChristmasMarket</code>), the photos get the event as a keyword in their XMP sidecar right away. For older photos in event folders, fotoSync catches up slowly in the background (not during a sync or backup). You can turn this off in fotoLib under ⚙ → “Folder event as keyword”.</p>
+<p>The photos then show up in fotoLib under <b>Imports</b>. Every run is listed with time, card, event and number of copied files under <b>History → SD card sync</b>.</p>
+<figure><img src="../img/sync-karten.jpg" alt="Known SD cards" style="max-width:820px">
+<figcaption>“SD cards” tab → “Cards”: known cards with their mode (sync/ignore) and what happens after the sync.</figcaption></figure>
+
+<h2 id="benennung">Destination and naming</h2>
+<p>Under “SD cards” → “Destination &amp; naming” you set the destination folders for photos and videos and the scheme for file names. The preview shows the result immediately.</p>
+<figure><img src="../img/sync-benennung.jpg" alt="Destination and naming" style="max-width:820px"></figure>
+<table>
+  <tr><th>Placeholder</th><th>Meaning</th></tr>
+  <tr><td><code>{date:yyyymmdd}</code></td><td>capture date, freely combinable from <code>yyyy yy mm dd hh nn ss</code></td></tr>
+  <tr><td><code>{name}</code> / <code>{orig}</code></td><td>original name cleaned up / unchanged</td></tr>
+  <tr><td><code>{ext}</code></td><td>file extension</td></tr>
+  <tr><td><code>{make}</code> <code>{model}</code> <code>{lens}</code> <code>{iso}</code> <code>{serial}</code></td><td>camera make, model, lens, ISO, serial number</td></tr>
+  <tr><td><code>{event}</code> / <code>{card}</code></td><td>event / name of the card</td></tr>
+  <tr><td><code>[ … ]</code></td><td>optional part, dropped if a placeholder inside it is empty, e.g. <code>[_{event}]</code></td></tr>
+</table>
+<p>Default: folder <code>Catalog\{date:yyyy}\{date:mm}\{date:yyyymmdd}[_{event}]</code>, file name <code>{date:yyyymmdd}_{date:hhnnss}_{name}</code>.
+“Remove from original name” takes regular expressions (one per line) that are cut out of <code>{name}</code>.</p>
+
+<h2 id="umbenennen">Check and rename folders</h2>
+<p>This tool tidies up older folders that don’t follow the current scheme. It checks a folder and shows the planned changes.
+Only “Rename / move n files” carries them out. Sidecars move along, and nothing is overwritten: duplicate files stay where they are, and a log records everything.
+On request it takes over event names from the previous folder and removes empty folders.</p>
+
+<h2 id="backup">Backup</h2>
+<p>A backup mirrors a source folder, e.g. the catalog, to an external drive. It runs regularly (every 6 hours by default) and immediately when you connect the drive.</p>
+<figure><img src="../img/sync-backup.jpg" alt="Backup settings" style="max-width:820px"></figure>
+<ul>
+  <li><b>Mirror with a safety net:</b> New and changed files are copied and verified, renames are detected. Anything deleted from the catalog is first moved on the drive to <code>_entfernt\&lt;date&gt;</code> and only deleted for good after the grace period (30 days by default).</li>
+  <li><b>Verification run:</b> Every file on the drive is re-read regularly (every 90 days by default) and compared with its checksum. Damaged files are replaced from the source.</li>
+  <li><b>Safety limit:</b> If suddenly more files than this share (5 % by default) are missing from the catalog, for example because its drive is unreachable, nothing is removed from the backup.</li>
+  <li>The backup pauses while an SD card is being synced. Cancelling never leaves half-written files; the next run picks up where it left off.</li>
+  <li>Other data on the drive is left untouched. “Remove backup” only deletes the setting, not the backed-up files.</li>
+  <li><b>Library database:</b> By default each run also stores a copy of the library database, see <a href="#library-db">below</a>.</li>
+</ul>
+<p>Under <b>Backup → Status</b> you see progress and the latest runs, under <b>History → Backups</b> all runs with details.</p>
+
+<h3 id="library-db">Library database in the backup</h3>
+<p>The library database (<code>library.sqlite</code>) is an index: ratings, keywords and face regions are stored in the XMP files next to the photos anyway and go to the backup with them. Albums, people, faces, quality scores and checksums, however, live only in the database and take a long time to rebuild. That is why fotoSync backs it up as well:</p>
+<ul>
+  <li>Each run stores a copy as <code>&lt;destination folder&gt;\_fotoSync\library-YYYYMMDD-HHMMSS.sqlite</code> – but only if the database has changed since the last copy.</li>
+  <li>The copy is consistent even while fotoLib or fotoViewer are writing to the database, and after writing it is checked with SQLite’s own check (<code>integrity_check</code>).</li>
+  <li>The most recent copies are kept (10 by default). fotoSync deletes older copies – only its own database copies, never photos.</li>
+  <li>You switch this on or off and set the number of copies per backup job (fotoSync: <b>Backup → Settings</b>, fotoLib: ⚙ → <b>Backups</b> → “Edit …”). The job overview in both programs shows when the last copy was made (“Library DB”).</li>
+</ul>
+<p><b>Restoring</b> (e.g. after a drive failure):</p>
+<ol>
+  <li>Quit fotoLib and fotoViewer, and quit fotoSync from its tray icon (let any sync or backup finish first).</li>
+  <li>Open the database folder (fotoLib: ⚙ → <b>Paths and storage locations</b>, default <code>%APPDATA%\fotoSync</code>). Rename the existing <code>library.sqlite</code> together with <code>library.sqlite-wal</code> and <code>library.sqlite-shm</code>, e.g. to <code>library-alt.sqlite</code> – do not delete them.</li>
+  <li>Copy the copy you want from <code>_fotoSync</code> there and rename it to <code>library.sqlite</code>.</li>
+  <li>When scanning, fotoLib reconciles ratings and keywords with the XMP files; anything added since the copy was made is read in again.</li>
+</ol>
+
+<h2 id="allgemein">General</h2>
+<ul>
+  <li><b>Photo and video extensions</b>: which files are copied from the card</li>
+  <li><b>Event prompt</b>: how long the event dialog waits before the sync starts by itself</li>
+  <li><b>Autostart</b>: “Start with Windows”</li>
+  <li><b>Events</b>: event names used so far (suggestions); “Clear list” resets them</li>
+  <li><b>Program updates</b>: installed version, new version found with release notes, “Check now” and “Install now” (see <a href="#updates">Updates</a>)</li>
+</ul>
+
+<h2 id="updates">Updates</h2>
+<p>fotoSync takes care of updating all three programs. Under <b>Settings › General › Program updates</b>:</p>
+<ul>
+  <li><b>Check for updates daily</b> (default: on) – checks the GitHub release page once a day and announces a new version with a notification.</li>
+  <li><b>Install updates automatically</b> (default: off) – installs without asking. Without this setting fotoSync waits for “Install now” here or in the tray menu.</li>
+  <li>If a sync or backup is running, it says “Waiting until sync and backup have finished”. The update only starts afterwards; in the meantime no new sync or backup starts.</li>
+  <li>The update is downloaded, its SHA-256 checksum is verified, and only then are the program files replaced together. Afterwards fotoSync restarts. If something fails, the old version stays unchanged and the error is shown in this section.</li>
+  <li>“Automatic replacement not possible” appears for self-built programs and when the program folder is not writable; on Windows fotoSync then starts the installer.</li>
+</ul>
+<p>More on installation and updates: <a href="index.html#updates">Overview</a>.</p>
+
+<h2 id="mcp">AI assistants</h2>
+<p>fotoSync provides tools at <code>http://127.0.0.1:47811/mcp</code>: sync and backup status and history, starting and cancelling a backup,
+syncing the inserted card, pausing automatic sync, plus the library tools (search, rate, albums). The status also includes the program version and any available update.
+<b>Deleting or moving photos is not possible this way.</b> <a href="index.html#mcp">More about MCP</a>.</p>
+<footer>Configuration: <code>%APPDATA%\fotoSync\config.toml</code> · Logs: “Open log folder” in the tray menu. Where the database, cache, models and logs are stored is set in fotoLib under ⚙ → <a href="fotorating.html#pfade">Paths and storage locations</a>.</footer>
+</div>
+</main>
+</body>
+</html>
