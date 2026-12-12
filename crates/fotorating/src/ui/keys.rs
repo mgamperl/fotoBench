@@ -10,7 +10,14 @@ use super::{App, Mode, View};
 impl App {
     pub(super) fn handle_keys(&mut self, ctx: &egui::Context) {
         if self.mode.is_tab() {
-            // der Tab „Personen“ hat eigene Tasten
+            // Die Reiter „Personen“ und „Duplikate“ haben eigene Tasten; nur G führt zur Galerie
+            // (nicht beim Tippen in ein Feld oder mit offenem Menü/Fenster)
+            if !ctx.egui_wants_keyboard_input()
+                && !egui::Popup::is_any_open(ctx)
+                && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::G))
+            {
+                self.mode = Mode::Grid;
+            }
             return;
         }
         if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::F)) {
