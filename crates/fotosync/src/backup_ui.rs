@@ -846,7 +846,10 @@ impl BackupPanel {
                     ui.end_row();
                 });
                 ui.add_space(2.0);
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                // Nur eine Zeile hoch: `with_layout` nähme die ganze restliche Höhe und
+                // zentrierte den Knopf darin (Panel wurde dadurch viel zu hoch)
+                let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+                ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
                         .button(RichText::new(tr!("Backup entfernen")).color(ERR))
                         .on_hover_text(tr!("Entfernt nur die Einrichtung und den Verlauf – die Dateien auf der Platte bleiben."))

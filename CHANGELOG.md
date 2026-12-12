@@ -33,6 +33,8 @@ written for users.
 - fotoLib gallery: Ctrl+A selects all photos instead of toggling auto-advance.
 - fotoLib compare: the info panel and status bar follow the active image.
 - fotoLib: the I key now toggles the info panel, as documented (it did nothing).
+- fotoSync settings: the name field of known SD cards is wide enough again (it shrank to a
+  few characters), and a backup's settings panel no longer has a large empty area.
 
 ## [0.1.5] - 2026-12-12
 

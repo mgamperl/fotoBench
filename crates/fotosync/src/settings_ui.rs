@@ -541,6 +541,10 @@ impl Settings {
                 return;
             }
             let mut remove = None;
+            // Name bekommt den Platz, den Modus, Löschregel und „Entfernen“ übrig lassen. Feste
+            // Größe: im Grid kappt ein Textfeld seine Wunschbreite sonst auf die (anfangs
+            // schmale) Spaltenbreite des vorigen Frames und bleibt so dauerhaft klein.
+            let name_w = (ui.available_width() - 620.0).clamp(260.0, 560.0);
             egui::Grid::new("cards").num_columns(4).striped(true).spacing([10.0, 8.0]).show(ui, |ui| {
                 ui.strong(tr!("Name"));
                 ui.strong(tr!("Modus"));
@@ -548,7 +552,7 @@ impl Settings {
                 ui.strong("");
                 ui.end_row();
                 for card in &mut self.cfg.cards {
-                    self.dirty |= ui.add(egui::TextEdit::singleline(&mut card.name).desired_width(200.0)).changed();
+                    self.dirty |= ui.add_sized([name_w, ui.spacing().interact_size.y], fotocore::ui_kit::text_field(&mut card.name)).changed();
                     let before = (card.mode, card.delete_policy);
                     egui::ComboBox::from_id_salt(format!("mode-{}", card.id))
                         .selected_text(if card.mode == CardMode::Sync { tr!("Synchronisieren") } else { tr!("Ignorieren") })
