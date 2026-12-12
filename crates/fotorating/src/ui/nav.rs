@@ -97,14 +97,15 @@ impl App {
         self.enter_compare_with(items);
     }
 
-    /// Vergleich mit diesen Aufnahmen (Indizes in `groups`) öffnen; aktiv wird das aktuelle Bild.
+    /// Vergleich mit diesen Aufnahmen (Indizes in `groups`) öffnen; aktiv wird immer das erste
+    /// Bild (von dort aus wird der Reihe nach bewertet, Auto-Weiter geht nach rechts).
     pub(super) fn enter_compare_with(&mut self, mut items: Vec<usize>) {
         items.truncate(MAX_COMPARE);
         if items.len() < 2 {
             self.set_status(tr!("Für den Vergleich mindestens zwei Bilder"), true);
             return;
         }
-        self.cmp_active = items.iter().position(|&i| Some(i) == self.current_idx()).unwrap_or(0);
+        self.cmp_active = 0;
         self.cmp_views = vec![View::default(); items.len()];
         self.cmp_items = items;
         self.cmp_zoom = None;

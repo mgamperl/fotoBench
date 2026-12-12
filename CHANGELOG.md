@@ -25,6 +25,7 @@ written for users.
   pattern is explained, with an example and a "Restore default" button.
 
 ### Changed
+- fotoLib compare: the first image is always active when compare opens.
 - fotoLib single view: Shift+arrow selects images (shown in the filmstrip), C then compares
   them; Page Up/Down zoom in/out one step.
 - fotoLib compare: Shift+Left/Right add/remove images like Ctrl+Left/Right.
