@@ -382,7 +382,7 @@ impl Settings {
                 if ui.button(tr!("Log")).clicked() {
                     system::open_path(&crate::config::log_dir());
                 }
-                if ui.button(tr!("📖 Hilfe")).on_hover_text(tr!("Anleitung zu fotoSync, fotoLib und fotoViewer im Browser")).clicked() {
+                if ui.button(tr!("Hilfe")).on_hover_text(tr!("Anleitung zu fotoSync, fotoLib und fotoViewer im Browser")).clicked() {
                     if let Err(e) = fotocore::help::open(fotocore::help::Page::Sync) {
                         self.message = Some((tr!("Hilfe öffnen: {e}", e = format!("{e:#}")), true));
                     }

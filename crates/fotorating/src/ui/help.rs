@@ -150,7 +150,7 @@ impl App {
             // Knopf zur ausführlichen Hilfe (liegt über der Klickfläche zum Schließen)
             let btn = Rect::from_min_size(Pos2::new(card.right() - pad - 260.0, card.top() + pad + 34.0), Vec2::new(260.0, size::CONTROL));
             let manual = ui
-                .put(btn, egui::Button::new(RichText::new(tr!("📖 Ausführliche Hilfe im Browser")).color(st::ACCENT)))
+                .put(btn, egui::Button::new(RichText::new(tr!("Ausführliche Hilfe im Browser")).color(st::ACCENT)))
                 .on_hover_text(tr!("Anleitung mit Bildern zu allen Funktionen (offline)"));
             if manual.clicked() {
                 open_manual = true;
@@ -187,7 +187,7 @@ impl App {
             ui.label(RichText::new(tr!("Die Hilfe zeigt mit Bildern, was fotoLib, fotoViewer und fotoSync können. Später jederzeit über „?“ oder ⚙ erreichbar.")).color(st::MUTED));
             ui.add_space(space::M);
             ui.horizontal(|ui| {
-                if ui.button(RichText::new(tr!("📖 Hilfe öffnen")).color(st::ACCENT)).clicked() {
+                if ui.button(RichText::new(tr!("Hilfe öffnen")).color(st::ACCENT)).clicked() {
                     choice = Some(true);
                 }
                 if ui.button(tr!("Später")).clicked() {

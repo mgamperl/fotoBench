@@ -307,7 +307,7 @@ impl App {
 
         section(ui, tr!("Hilfe"));
         ui.horizontal(|ui| {
-            if ui.button(tr!("📖 Hilfe im Browser öffnen")).on_hover_text(tr!("Ausführliche Anleitung zu fotoLib, fotoViewer und fotoSync")).clicked() {
+            if ui.button(tr!("Hilfe im Browser öffnen")).on_hover_text(tr!("Ausführliche Anleitung zu fotoLib, fotoViewer und fotoSync")).clicked() {
                 self.open_manual();
             }
             if ui.button(tr!("Tastenkürzel")).on_hover_text(tr!("Übersicht der Tasten (auch mit ? oder F1)")).clicked() {

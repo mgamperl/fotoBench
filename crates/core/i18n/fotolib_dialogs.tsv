@@ -550,7 +550,7 @@ Hintergrundarbeit	Background work
 KI-Bewertung (Qualität, Schärfe)	AI rating (quality, sharpness)
 Bewertet alle Fotos im Hintergrund mit einem KI-Modell (SigLIP): Gesamteindruck und Schärfe, filterbar und Teil des Qualitätswerts. Lädt einmalig 372 MB, rechnet mit niedriger Priorität (Grafikkarte, falls möglich) und pausiert während eines Backups. Aus = keine Rechenlast.	Rates all photos in the background with an AI model (SigLIP): overall impression and sharpness, filterable and part of the quality score. Downloads 372 MB once, computes at low priority (graphics card if possible) and pauses during a backup. Off = no computing load.
 Hilfe	Help
-📖 Hilfe im Browser öffnen	📖 Open help in browser
+Hilfe im Browser öffnen	Open help in browser
 Ausführliche Anleitung zu fotoLib, fotoViewer und fotoSync	Detailed guide to fotoLib, fotoViewer and fotoSync
 Tastenkürzel	Keyboard shortcuts
 Übersicht der Tasten (auch mit ? oder F1)	Overview of the keys (also with ? or F1)
