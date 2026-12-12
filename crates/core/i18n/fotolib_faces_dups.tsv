@@ -293,3 +293,9 @@ Mit diesen Grenzen fallen keine offenen Gesichter weg.	With these limits no open
 Ausgeblendete ansehen	View hidden
 Die Gesichter zeigen, die mit diesen Grenzen wegfallen – größte zuerst –, um zu prüfen, ob die Einstellung passt. Ändert nichts.	Show the faces these limits would drop – largest first – to check whether the setting fits. Changes nothing.
 Ausgeblendete Gesichter	Hidden faces
+Übernehmen (P, A)	Accept (P, A)
+Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick Bereich · Strg+A alle · Esc keine · P/A/Enter übernehmen · X/Entf ablehnen · I ignorieren · O Foto zeigen · Alt oder Rechtsklick: andere Person	Click selects · Ctrl+click adds · Shift+click range · Ctrl+A all · Esc none · P/A/Enter accept · X/Del reject · I ignore · O show photo · Alt or right-click: other person
+Andere Person zuordnen	Assign to another person
+{n} Gesichter einer anderen Person zuordnen	Assign {n} faces to another person
+Tippen filtert · ↑/↓ wählt · Enter ordnet zu · Esc schließt	Type to filter · ↑/↓ selects · Enter assigns · Esc closes
+Aktueller Vorschlag: {who}	Current suggestion: {who}

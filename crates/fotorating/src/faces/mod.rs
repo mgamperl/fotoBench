@@ -11,7 +11,8 @@
 //! [`FacesUi::face_menu`] ist das Menü eines Gesichts in der Einzelbildansicht.
 //!
 //! `FOTORATING_FACES_SHOTS=<ordner>`: öffnet den Tab, nimmt alle Reiter auf (bei „Unbekannte“
-//! mit Fotovorschau der Auswahl, danach das Menü „Was zählt als Gesicht“) und beendet
+//! mit Fotovorschau der Auswahl, danach das Menü „Was zählt als Gesicht“, die ausgeblendeten
+//! Gesichter und das Fenster „Andere Person“ bei den Vorschlägen) und beendet
 //! das Programm (für Doku/Prüfung).
 
 mod thumbs;
@@ -158,6 +159,13 @@ pub struct FacesUi {
     selected: HashSet<i64>,
     grid_cols: usize,
     scroll_to_cursor: bool,
+    /// Vorschläge: Fenster „Andere Person“ (Alt) für diese Gesichter
+    assign_popup: Option<Vec<i64>>,
+    /// Lage der umrandeten Vorschlags-Kachel (für das Fenster „Andere Person“)
+    cursor_rect: Option<Rect>,
+    /// Alt gedrückt, ohne dass eine andere Taste dazukam (Alt allein öffnet „Andere Person“)
+    alt_down: bool,
+    alt_used: bool,
 
     /// Unbekannte Gesichter, nach Ähnlichkeit sortiert
     unknown: Vec<Face>,
@@ -232,6 +240,10 @@ impl FacesUi {
             selected: HashSet::new(),
             grid_cols: 1,
             scroll_to_cursor: false,
+            assign_popup: None,
+            cursor_rect: None,
+            alt_down: false,
+            alt_used: false,
             unknown: Vec::new(),
             unknown_stale: true,
             unknown_loading: false,
@@ -1735,7 +1747,7 @@ impl FacesUi {
                 });
             });
             ui.label(
-                RichText::new(tr!("Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick Bereich · Strg+A alle · Esc keine · A/Enter übernehmen · X/Entf ablehnen · I ignorieren · O Foto zeigen · Rechtsklick: andere Person"))
+                RichText::new(tr!("Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick Bereich · Strg+A alle · Esc keine · P/A/Enter übernehmen · X/Entf ablehnen · I ignorieren · O Foto zeigen · Alt oder Rechtsklick: andere Person"))
                     .color(st::FAINT)
                     .size(font::CAPTION),
             );
@@ -1745,11 +1757,71 @@ impl FacesUi {
                 return;
             }
             self.suggestion_grid(ui, actions);
+            self.assign_popup_ui(ui.ctx());
         });
     }
 
+    /// Fenster „Andere Person“ öffnen: Namensfeld hat gleich den Fokus.
+    fn open_assign_popup(&mut self, ids: Vec<i64>) {
+        self.menu_text.clear();
+        self.menu_focus = true;
+        self.assign_popup = Some(ids);
+    }
+
+    /// Fenster „Andere Person“ neben dem umrandeten Vorschlag: tippen filtert, Pfeiltasten wählen,
+    /// Enter ordnet zu, Esc oder Klick daneben schließt.
+    fn assign_popup_ui(&mut self, ctx: &egui::Context) {
+        let Some(ids) = self.assign_popup.clone() else { return };
+        let screen = ctx.content_rect();
+        let pos = self.cursor_rect.map(|r| r.right_top() + Vec2::new(space::S, 0.0)).unwrap_or(screen.center());
+        let mut done = false;
+        let area = egui::Area::new(egui::Id::unique("faces-assign-popup")).order(egui::Order::Foreground).fixed_pos(pos).constrain(true).show(ctx, |ui| {
+            egui::Frame::menu(ui.style()).show(ui, |ui| {
+                ui.set_min_width(280.0);
+                let n = ids.len();
+                ui.label(RichText::new(if n == 1 { tr!("Andere Person zuordnen").to_string() } else { tr!("{n} Gesichter einer anderen Person zuordnen", n) }).strong());
+                ui.label(RichText::new(tr!("Tippen filtert · ↑/↓ wählt · Enter ordnet zu · Esc schließt")).color(st::FAINT).size(font::CAPTION));
+                ui.add_space(space::XS);
+                if let Some(p) = self.person_picker(ui, true, &ids, 8) {
+                    self.assign_to(&ids, p);
+                    done = true;
+                }
+            });
+        });
+        let outside = ctx.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !area.response.rect.contains(p)));
+        if done || outside || ctx.input(|i| i.key_pressed(Key::Escape)) {
+            self.assign_popup = None;
+            self.menu_text.clear();
+        }
+    }
+
     fn suggestion_keys(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        if ui.memory(|m| m.focused().is_some()) || self.suggestions.is_empty() {
+        // Alt allein (gedrückt und losgelassen, ohne andere Taste – also nicht Alt+Tab)
+        let (alt, other) = ui.input(|i| (i.modifiers.alt, i.events.iter().any(|e| matches!(e, egui::Event::Key { .. } | egui::Event::PointerButton { .. }))));
+        let alt_tap = if alt {
+            if !self.alt_down {
+                self.alt_down = true;
+                self.alt_used = false;
+            }
+            self.alt_used |= other;
+            false
+        } else {
+            let tap = self.alt_down && !self.alt_used;
+            self.alt_down = false;
+            tap
+        };
+        if ui.memory(|m| m.focused().is_some()) || self.suggestions.is_empty() || self.assign_popup.is_some() {
+            return;
+        }
+        if alt_tap {
+            let t = if self.selected.is_empty() {
+                self.suggestions.get(self.cursor).map(|f| vec![f.id]).unwrap_or_default()
+            } else {
+                self.selected.iter().copied().collect()
+            };
+            if !t.is_empty() {
+                self.open_assign_popup(t);
+            }
             return;
         }
         let n = self.suggestions.len();
@@ -1762,7 +1834,7 @@ impl FacesUi {
                 i.consume_key(Modifiers::NONE, Key::ArrowUp),
                 i.consume_key(Modifiers::NONE, Key::ArrowDown),
                 i.consume_key(Modifiers::NONE, Key::Space),
-                i.consume_key(Modifiers::NONE, Key::A) | i.consume_key(Modifiers::NONE, Key::Enter),
+                i.consume_key(Modifiers::NONE, Key::A) | i.consume_key(Modifiers::NONE, Key::P) | i.consume_key(Modifiers::NONE, Key::Enter),
                 i.consume_key(Modifiers::NONE, Key::X) | i.consume_key(Modifiers::NONE, Key::Delete),
                 i.consume_key(Modifiers::NONE, Key::I),
                 i.consume_key(Modifiers::NONE, Key::O),
@@ -1858,6 +1930,7 @@ impl FacesUi {
                         let p = ui.painter_at(rect);
                         p.rect_filled(rect, radius::MEDIUM, if sel { st::accent_alpha(36) } else { st::SURFACE });
                         if cur {
+                            self.cursor_rect = Some(rect);
                             p.rect_stroke(rect, radius::MEDIUM, Stroke::new(2.0, st::ACCENT), StrokeKind::Inside);
                         } else if sel {
                             p.rect_stroke(rect, radius::MEDIUM, Stroke::new(1.0, st::accent_alpha(140)), StrokeKind::Inside);
@@ -1877,15 +1950,19 @@ impl FacesUi {
                         let half = (rect.width() - 24.0) / 2.0;
                         let yes = Rect::from_min_size(egui::pos2(rect.left() + 8.0, img.bottom() + 6.0), Vec2::new(half, foot - 8.0));
                         let no = Rect::from_min_size(egui::pos2(yes.right() + 8.0, yes.top()), yes.size());
-                        let ry = ui.interact(yes, ui.scope_id().with(("yes", f.id)), Sense::click()).on_hover_text(tr!("Übernehmen (A)"));
+                        let ry = ui.interact(yes, ui.scope_id().with(("yes", f.id)), Sense::click()).on_hover_text(tr!("Übernehmen (P, A)"));
                         let rn = ui.interact(no, ui.scope_id().with(("no", f.id)), Sense::click()).on_hover_text(tr!("Ablehnen (X)"));
                         p.rect_filled(yes, radius::SMALL, if ry.hovered() { st::PICK.gamma_multiply(0.5) } else { st::SURFACE_HOVER });
                         p.rect_filled(no, radius::SMALL, if rn.hovered() { st::REJECT.gamma_multiply(0.5) } else { st::SURFACE_HOVER });
                         p.text(yes.center(), Align2::CENTER_CENTER, "✔", FontId::proportional(font::BODY), st::PICK);
                         p.text(no.center(), Align2::CENTER_CENTER, "✖", FontId::proportional(font::BODY), st::REJECT);
+                        // ✔/✖ per Maus: diese Kachel wird die aktuelle, nach dem Entfernen ist so gleich
+                        // die nächste umrandet (wie bei P/X)
                         if ry.clicked() {
+                            self.cursor = i;
                             do_accept = Some(vec![f.id]);
                         } else if rn.clicked() {
+                            self.cursor = i;
                             do_reject = Some(vec![f.id]);
                         } else if resp.double_clicked() {
                             actions.push(Action::OpenPhoto(f.path.clone()));
@@ -1946,11 +2023,16 @@ impl FacesUi {
             }
         });
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("sug-grid-offset"), out.state.clamped_offset().y));
+        let advanced = do_accept.is_some() || do_reject.is_some();
         if let Some(ids) = do_accept {
             self.accept(&ids);
         }
         if let Some(ids) = do_reject {
             self.reject(&ids);
+        }
+        if advanced {
+            self.anchor = Some(self.cursor);
+            self.scroll_to_cursor = true;
         }
         if let Some(p) = self.pending_open_take() {
             actions.push(Action::OpenPhoto(p));
@@ -1964,7 +2046,20 @@ impl FacesUi {
         let ids: Vec<i64> = sel.iter().map(|f| f.id).collect();
         ui.label(RichText::new(tr!("Auswahl")).font(st::semibold(font::TITLE)).color(st::TEXT));
         ui.add_space(space::XS);
+        // Foto zum umrandeten Vorschlag (bzw. zum zuletzt markierten, wenn der umrandete nicht dazugehört)
+        let cur = self.suggestions.get(self.cursor).cloned();
+        let shown = match &cur {
+            Some(f) if sel.is_empty() || self.selected.contains(&f.id) => Some(f.clone()),
+            _ => sel.last().cloned(),
+        };
         if ids.is_empty() {
+            if let Some(f) = &shown {
+                let who = f.suggested_id.and_then(|id| self.names.get(&id)).cloned().unwrap_or_else(|| "?".into());
+                ui.label(RichText::new(tr!("Aktueller Vorschlag: {who}", who)).color(st::MUTED));
+                ui.add_space(space::XS);
+                self.photo_preview(ui, f);
+                ui.add_space(space::S);
+            }
             ui.label(
                 RichText::new(tr!("Vorschläge markieren (Klick, Strg+Klick, Umschalt+Klick, Strg+A), dann hier gemeinsam übernehmen, ablehnen oder einer anderen Person zuordnen."))
                     .color(st::FAINT),
@@ -1974,6 +2069,10 @@ impl FacesUi {
         ui.label(RichText::new(trn!(ids.len(), "{n} Vorschlag ausgewählt", "{n} Vorschläge ausgewählt")).color(st::MUTED));
         ui.add_space(space::XS);
         self.selection_preview(ui, &sel);
+        if let Some(f) = &shown {
+            ui.add_space(space::S);
+            self.photo_preview(ui, f);
+        }
         // Für wen sind die markierten Vorschläge?
         let mut who: Vec<(String, usize)> = Vec::new();
         for f in &sel {
@@ -2332,7 +2431,7 @@ impl FacesUi {
     // ----- Bildschirmfotos ---------------------------------------------------
 
     fn run_shots(&mut self, ctx: &egui::Context) {
-        const NAMES: [&str; 5] = ["faces-1-personen", "faces-2-vorschlaege", "faces-3-unbekannt", "faces-4-was-zaehlt", "faces-5-ausgeblendet"];
+        const NAMES: [&str; 6] = ["faces-1-personen", "faces-2-vorschlaege", "faces-3-unbekannt", "faces-4-was-zaehlt", "faces-5-ausgeblendet", "faces-6-andere-person"];
         // Schritt 4: Menü „Was zählt als Gesicht“ (Inhalt in einem festen Bereich, im Test gibt
         // es keine Maus zum Aufklappen), Mindestgröße als Entwurf auf die Empfehlung gesetzt
         if self.shots.as_ref().is_some_and(|s| s.step == 3) {
@@ -2377,6 +2476,18 @@ impl FacesUi {
                     self.show_hidden_preview(a);
                     if let Some((_, v)) = &self.accept_preview {
                         self.selected.extend(v.iter().take(1).map(|f| f.id));
+                    }
+                }
+                5 => {
+                    // Vorschläge mit offenem Fenster „Andere Person“ (wie nach Alt), zweite Kachel
+                    self.accept_preview = None;
+                    self.selected.clear();
+                    self.tab = Tab::Suggestions;
+                    self.reload_suggestions();
+                    self.cursor = 1.min(self.suggestions.len().saturating_sub(1));
+                    if let Some(f) = self.suggestions.get(self.cursor) {
+                        let ids = vec![f.id];
+                        self.open_assign_popup(ids);
                     }
                 }
                 n if n >= NAMES.len() => ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close),
