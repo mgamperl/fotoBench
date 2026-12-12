@@ -5,7 +5,11 @@
 //!   Kosinus-Ähnlichkeit.
 //! * Vorschläge: Jedes nicht zugeordnete Gesicht wird mit den bestätigten Gesichtern jeder
 //!   (nicht ausgeblendeten) Person verglichen; Maß ist der Mittelwert der `k` ähnlichsten
-//!   bestätigten Gesichter. Abgelehnte Personen (`face_rejections`) werden nie vorgeschlagen.
+//!   bestätigter Gesichter. Abgelehnte Personen (`face_rejections`) werden nie vorgeschlagen.
+//!   Jedes Gesicht bekommt nur die Person mit der höchsten Ähnlichkeit; erst wenn sie abgelehnt
+//!   ist, kommt die nächste dran. Pro Bild kommt eine Person höchstens einmal vor: Ist sie dort
+//!   schon bestätigt, wird sie für kein weiteres Gesicht vorgeschlagen; passen mehrere Gesichter
+//!   zu ihr, bekommt sie das ähnlichste, die anderen ihre nächstbeste Person ([`assign_photo`]).
 //! * Gruppierung unbekannter Gesichter: Schwerpunkt-Verfahren mit anschließendem
 //!   Zusammenfassen ähnlicher Gruppen, damit eine ganze Gruppe auf einmal benannt werden kann.
 //! * Scan-Verwaltung: `face_scans` merkt sich (Pfad, mtime, Modell); unveränderte Dateien
@@ -246,27 +250,69 @@ pub fn best_person_series(
     p: &SuggestParams,
     series: impl Fn(i64) -> f32,
 ) -> Option<(i64, f32)> {
-    let mut first: Option<(i64, f32)> = None;
-    let mut second = -1.0f32;
-    for pe in persons {
-        if rejected(pe.person) {
-            continue;
-        }
-        let s = person_score(emb, &pe.embs, p.k.max(1));
-        match first {
-            Some((_, f)) if s <= f => second = second.max(s),
-            _ => {
-                if let Some((_, f)) = first {
-                    second = second.max(f);
-                }
-                first = Some((pe.person, s));
-            }
-        }
+    pick_person(&ranked_persons(emb, persons, rejected, p, series), |_| false, p)
+}
+
+/// Kandidat für ein Gesicht: (Person, Ähnlichkeit nach dem Bild allein, mit Serienbonus).
+pub type Ranked = (i64, f32, f32);
+
+/// Alle nicht abgelehnten Personen für ein Gesicht, ähnlichste (nach dem Bild allein) zuerst.
+pub fn ranked_persons(
+    emb: &[f32],
+    persons: &[PersonExamples],
+    rejected: impl Fn(i64) -> bool,
+    p: &SuggestParams,
+    series: impl Fn(i64) -> f32,
+) -> Vec<Ranked> {
+    let mut v: Vec<Ranked> = persons
+        .iter()
+        .filter(|pe| !rejected(pe.person))
+        .map(|pe| {
+            let s = person_score(emb, &pe.embs, p.k.max(1));
+            (pe.person, s, s)
+        })
+        .collect();
+    // stabil: bei Gleichstand gewinnt die zuerst gelistete Person
+    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    // Serienbonus nur für die vordersten Plätze: weiter hinten wird nie vorgeschlagen, und
+    // so viele Personen sind auf einem Bild kaum schon vergeben
+    for r in v.iter_mut().take(8) {
+        r.2 = r.1.max(series(r.0));
     }
-    let (id, s) = first?;
-    // Abstand zur zweitbesten Person nach dem Bild allein; die Serie hebt nur den Score
-    let s_all = s.max(series(id));
+    v
+}
+
+/// Vorschlag aus der Rangliste, ohne die Personen in `used` (z. B. schon auf demselben Bild).
+/// Abstand zur zweitbesten (noch möglichen) Person nach dem Bild allein; die Serie hebt nur
+/// den Score.
+pub fn pick_person(ranked: &[Ranked], used: impl Fn(i64) -> bool, p: &SuggestParams) -> Option<(i64, f32)> {
+    let mut it = ranked.iter().filter(|r| !used(r.0));
+    let &(id, s, s_all) = it.next()?;
+    let second = it.next().map(|r| r.1).unwrap_or(-1.0);
     (s_all >= p.min_score && s - second >= p.margin).then_some((id, s_all))
+}
+
+/// Vorschläge für die Gesichter eines Bildes: jede Person höchstens einmal, Personen in
+/// `confirmed` (dort schon bestätigt) gar nicht. Reihum bekommt das Gesicht mit dem
+/// sichersten Vorschlag seine Person; die übrigen wählen danach unter den noch freien
+/// Personen. Ein Gesicht, das die Person an ein ähnlicheres verliert, bekommt so seine
+/// nächstbeste Person (falls die sicher genug ist) statt eines doppelten Vorschlags.
+pub fn assign_photo(faces: &[Vec<Ranked>], confirmed: &HashSet<i64>, p: &SuggestParams) -> Vec<Option<(i64, f32)>> {
+    let mut used: HashSet<i64> = confirmed.clone();
+    let mut out: Vec<Option<(i64, f32)>> = vec![None; faces.len()];
+    let mut open: Vec<usize> = (0..faces.len()).collect();
+    loop {
+        let best = open
+            .iter()
+            .enumerate()
+            .filter_map(|(k, &i)| pick_person(&faces[i], |pid| used.contains(&pid), p).map(|b| (k, i, b)))
+            .max_by(|a, b| a.2.1.total_cmp(&b.2.1));
+        let Some((k, i, (pid, s))) = best else { break };
+        out[i] = Some((pid, s));
+        used.insert(pid);
+        open.swap_remove(k);
+    }
+    out
 }
 
 /// Dünnt eine Liste gleichmäßig auf höchstens `max` Einträge aus.
@@ -1090,35 +1136,66 @@ pub fn refresh_suggestions(lib: &Library, p: &SuggestParams) -> Result<usize> {
             rejections.insert(row?);
         }
     }
-    // (id, Vektor, alter Vorschlag, alter Score, unscharf, Ordner/Stamm klein, Aufnahmezeit)
-    type Candidate = (i64, Vec<f32>, Option<i64>, Option<f64>, bool, (String, String));
+    // (id, Vektor, alter Vorschlag, alter Score, unscharf, Ordner/Stamm klein, Datei klein)
+    type Candidate = (i64, Vec<f32>, Option<i64>, Option<f64>, bool, (String, String), String);
     let candidates: Vec<Candidate> = {
         let mut st = lib.conn.prepare(
-            "SELECT id, embedding, suggested_id, suggested_score, sharpness, w, lower(folder), lower(stem) FROM faces
+            "SELECT id, embedding, suggested_id, suggested_score, sharpness, w, lower(folder), lower(stem), lower(path) FROM faces
              WHERE person_id IS NULL AND state IN ('new', 'suggested') AND embedding IS NOT NULL",
         )?;
         let rows = st.query_map([], |r| {
             let blurry = is_blurry(r.get::<_, Option<f64>>(4)?.map(|v| v as f32), r.get::<_, f64>(5)? as f32);
-            Ok((r.get::<_, i64>(0)?, r.get::<_, Vec<u8>>(1)?, r.get(2)?, r.get(3)?, blurry, (r.get::<_, String>(6)?, r.get::<_, String>(7)?)))
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, Vec<u8>>(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                blurry,
+                (r.get::<_, String>(6)?, r.get::<_, String>(7)?),
+                r.get::<_, String>(8)?,
+            ))
         })?;
         rows.filter_map(|r| r.ok())
-            .map(|(id, b, s, sc, blurry, key)| {
+            .map(|(id, b, s, sc, blurry, key, path)| {
                 let mut v = blob_to_emb(&b);
                 normalize(&mut v);
-                (id, v, s, sc, blurry, key)
+                (id, v, s, sc, blurry, key, path)
             })
             .collect()
     };
+    // Schon bestätigte Personen je Bild: dort nicht noch einmal vorschlagen
+    let mut confirmed: HashMap<String, HashSet<i64>> = HashMap::new();
+    {
+        let mut st = lib.conn.prepare("SELECT lower(path), person_id FROM faces WHERE person_id IS NOT NULL")?;
+        for r in st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))? {
+            let (path, pid) = r?;
+            confirmed.entry(path).or_default().insert(pid);
+        }
+    }
     let series = if p.series_secs > 0 { SeriesIndex::load(lib)? } else { SeriesIndex::default() };
+    // Rangliste je Gesicht, nach Bild gruppiert
+    let mut by_photo: HashMap<&str, Vec<usize>> = HashMap::new();
+    let mut ranked: Vec<Vec<Ranked>> = Vec::with_capacity(candidates.len());
+    for (n, (id, emb, _, _, blurry, key, path)) in candidates.iter().enumerate() {
+        // Ganz unscharfe kleine Gesichter (meist Leute im Hintergrund) nicht vorschlagen
+        ranked.push(if *blurry {
+            Vec::new()
+        } else {
+            ranked_persons(emb, &persons, |pid| rejections.contains(&(*id, pid)), p, |pid| series.best(key, emb, pid, p.series_secs))
+        });
+        by_photo.entry(path.as_str()).or_default().push(n);
+    }
+    let mut chosen: Vec<Option<(i64, f32)>> = vec![None; candidates.len()];
+    let none = HashSet::new();
+    for (path, idx) in &by_photo {
+        let faces: Vec<Vec<Ranked>> = idx.iter().map(|&n| std::mem::take(&mut ranked[n])).collect();
+        for (&n, best) in idx.iter().zip(assign_photo(&faces, confirmed.get(*path).unwrap_or(&none), p)) {
+            chosen[n] = best;
+        }
+    }
     let mut updates: Vec<(i64, Option<(i64, f32)>)> = Vec::new();
     let mut count = 0;
-    for (id, emb, old, old_score, blurry, key) in &candidates {
-        // Ganz unscharfe kleine Gesichter (meist Leute im Hintergrund) nicht vorschlagen
-        let best = if *blurry {
-            None
-        } else {
-            best_person_series(emb, &persons, |pid| rejections.contains(&(*id, pid)), p, |pid| series.best(key, emb, pid, p.series_secs))
-        };
+    for ((id, _, old, old_score, _, _, _), best) in candidates.iter().zip(chosen) {
         count += best.is_some() as usize;
         let same = match (best, old) {
             (Some((pid, s)), Some(o)) => pid == *o && old_score.is_some_and(|os| (os as f32 - s).abs() < 1e-4),
@@ -1732,6 +1809,27 @@ mod tests {
     }
 
     #[test]
+    fn photo_assignment_one_person_once() {
+        let p = SuggestParams::default();
+        // Gesicht 0 passt besser zu Anna (1) als Gesicht 1; Gesicht 1 passt auch zu Ben (2)
+        let f0: Vec<Ranked> = vec![(1, 0.80, 0.80), (2, 0.30, 0.30)];
+        let f1: Vec<Ranked> = vec![(1, 0.70, 0.70), (2, 0.60, 0.60), (3, 0.20, 0.20)];
+        let none = HashSet::new();
+        assert_eq!(assign_photo(&[f0.clone(), f1.clone()], &none, &p), vec![Some((1, 0.80)), Some((2, 0.60))]);
+        // Reihenfolge der Gesichter spielt keine Rolle
+        assert_eq!(assign_photo(&[f1.clone(), f0.clone()], &none, &p), vec![Some((2, 0.60)), Some((1, 0.80))]);
+        // ohne zweite passende Person: nur der bessere Vorschlag
+        let f2: Vec<Ranked> = vec![(1, 0.70, 0.70), (3, 0.20, 0.20)];
+        assert_eq!(assign_photo(&[f0.clone(), f2.clone()], &none, &p), vec![Some((1, 0.80)), None]);
+        // Anna ist auf dem Bild schon bestätigt: keinem Gesicht mehr vorschlagen
+        let anna: HashSet<i64> = [1].into();
+        assert_eq!(assign_photo(&[f0.clone(), f2], &anna, &p), vec![None, None]);
+        // Gesicht 0 hat Anna abgelehnt (fehlt in der Rangliste): Gesicht 1 bekommt sie
+        let f0_rej: Vec<Ranked> = vec![(2, 0.30, 0.30)];
+        assert_eq!(assign_photo(&[f0_rej, f1], &none, &p), vec![None, Some((1, 0.70))]);
+    }
+
+    #[test]
     fn series_lifts_score_but_keeps_margin_rule() {
         let erika = PersonExamples { person: 1, embs: vec![unit(&[1.0, 0.0, 0.0])] };
         let ben = PersonExamples { person: 2, embs: vec![unit(&[0.0, 1.0, 0.0])] };
@@ -2050,18 +2148,23 @@ mod tests {
         assert_eq!(fs[0].person_id, Some(pid));
         assert_eq!(fs[0].bx.x, 0.1, "bestätigter Rahmen bleibt");
 
-        // Vorschlag für das zweite Gesicht, Ablehnung wirkt dauerhaft
+        // Erika ist auf X schon bestätigt: für das zweite Gesicht dort kein Vorschlag
+        assert_eq!(refresh_suggestions(&lib, &SuggestParams::default()).unwrap(), 0);
+        // Vorschlag auf einem anderen Bild, Ablehnung wirkt dauerhaft
+        let f3 = Detected { bx: FaceBox { x: 0.3, y: 0.6, w: 0.2, h: 0.2 }, score: 0.8, embedding: unit(&[0.98, 0.1]), sharpness: None, ..Default::default() };
+        let y = all.iter().find(|t| t.stem == "Y").unwrap();
+        store_scan(&lib, y, model, &[f3]).unwrap();
         assert_eq!(refresh_suggestions(&lib, &SuggestParams::default()).unwrap(), 1);
         let sug = suggestions(&lib, Some(pid)).unwrap();
         assert_eq!(sug.len(), 1);
         assert_eq!(persons(&lib).unwrap()[0].suggested, 1);
         reject_suggestions(&lib, &[sug[0].id]).unwrap();
         assert_eq!(refresh_suggestions(&lib, &SuggestParams::default()).unwrap(), 0);
-        assert_eq!(unknown_clusters(&lib).unwrap().len(), 1);
+        assert!(!unknown_clusters(&lib).unwrap().is_empty());
         // ausgeblendete Personen bekommen keine Vorschläge
-        let f3 = Detected { bx: FaceBox { x: 0.3, y: 0.6, w: 0.2, h: 0.2 }, score: 0.8, embedding: unit(&[0.98, 0.1]), sharpness: None, ..Default::default() };
-        let y = all.iter().find(|t| t.stem == "Y").unwrap();
-        store_scan(&lib, y, model, &[f3]).unwrap();
+        let f4 = Detected { bx: FaceBox { x: 0.3, y: 0.3, w: 0.2, h: 0.2 }, score: 0.8, embedding: unit(&[0.97, 0.12]), sharpness: None, ..Default::default() };
+        let w = all.iter().find(|t| t.stem == "W").unwrap();
+        store_scan(&lib, w, model, &[f4]).unwrap();
         assert_eq!(refresh_suggestions(&lib, &SuggestParams::default()).unwrap(), 1);
         set_person_ignored(&lib, pid, true).unwrap();
         assert_eq!(refresh_suggestions(&lib, &SuggestParams::default()).unwrap(), 0);

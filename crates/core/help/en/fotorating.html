@@ -268,7 +268,7 @@ The keyword is stored in the XMP sidecar like any other (for Lightroom and digiK
 <ol>
   <li><b>Find faces</b>: choose the scope, i.e. “Whole library”, the current folder or another folder (optionally with subfolders). The first time, fotoLib downloads the detection models (approx. 39 MB). Later only new or changed photos are examined. Names that Lightroom or digiKam have already written to the XMP files are taken over by fotoLib.</li>
   <li><b>Unknown</b>: select faces and assign them to a person (the most similar ones are at the top) or create a new person with “Enter name …”.</li>
-  <li><b>Suggestions</b>: fotoLib suggests assignments. You accept them with <kbd>A</kbd>/<kbd>Enter</kbd> or reject them with <kbd>X</kbd>/<kbd>Del</kbd>.</li>
+  <li><b>Suggestions</b>: fotoLib suggests assignments. You accept them with <kbd>A</kbd>/<kbd>Enter</kbd> or reject them with <kbd>X</kbd>/<kbd>Del</kbd>. Each face is only suggested for the person it resembles most; if you reject that, the next most similar one follows. A person appears at most once per photo: if they are already confirmed there, they are not suggested for another face, and if two faces match them, only the more similar one gets the suggestion – the other gets its next-best person if that matches well enough.</li>
 </ol>
 <p>In the people list you can sort people into <b>folders</b> (e.g. “Family”, “Friends”) and change their order by dragging.
 For each person there is: change name and keywords, “Merge” with another person, “Show all photos in fotoLib” and a custom person picture.
