@@ -12,6 +12,11 @@ log.workspace = true
 image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
 # ONNX Runtime: beim Bauen vorgefertigt von pyke geladen und statisch gelinkt
 # (download-binaries); DirectML.dll wird dabei neben die exe kopiert (copy-dylibs).
-ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-native", "copy-dylibs", "api-24", "directml"] }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-native", "copy-dylibs", "api-24"] }
 ureq = { version = "3.6.0", default-features = false, features = ["native-tls"] }
 sha2 = "0.10.9"
+
+# DirectML (GPU) gibt es nur unter Windows; für macOS/Linux liefert pyke keine Laufzeit
+# mit diesem Merkmal, dort rechnet ONNX Runtime auf der CPU.
+[target.'cfg(windows)'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["directml"] }

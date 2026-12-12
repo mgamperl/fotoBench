@@ -67,6 +67,15 @@ cargo build --release
 The executables end up in `target\release`. Windows is the main target and the only one
 that is tested; macOS and Linux are expected to compile but are not maintained.
 
+### Known limitations
+
+* **GPU acceleration is Windows-only.** Face recognition, image quality and AI rating run on
+  ONNX Runtime with DirectML on Windows. On macOS and Linux they always run on the CPU, which
+  works but is considerably slower on large libraries.
+* **No build for Intel Macs.** ONNX Runtime ships no prebuilt runtime for `x86_64-apple-darwin`,
+  so releases only contain Apple silicon (`macos-arm64`) packages for macOS.
+* **macOS and Linux are untested.** Packages are built automatically but never tried on a real machine.
+
 Optional runtime components:
 
 * **Video playback** uses libVLC, loaded at runtime if VLC is installed.

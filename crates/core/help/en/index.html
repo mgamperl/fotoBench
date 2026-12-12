@@ -75,13 +75,16 @@ develop settings and keywords from other programs stay untouched.</p>
       <td>Installs without administrator rights to <code>%LOCALAPPDATA%\Programs\fotoSync</code> (optionally “for all users”).
       Options in the installer: <b>Start fotoSync at sign-in</b> (autostart), <b>Register fotoViewer as image viewer</b>
       and a desktop shortcut for fotoLib. The Start menu entries are called fotoSync, fotoLib and fotoViewer.</td></tr>
-  <tr><td>macOS</td><td><code>fotoSync-&lt;Version&gt;-macos-arm64.dmg</code> (Apple silicon) or <code>…-macos-x64.dmg</code> (Intel)</td>
+  <tr><td>macOS</td><td><code>fotoSync-&lt;Version&gt;-macos-arm64.dmg</code> (Apple silicon only, no Intel Macs)</td>
       <td>Drag fotoSync, fotoLib and fotoViewer into the <i>Applications</i> folder. The programs are not notarized by Apple:
       the first time, right-click › <i>Open</i>. fotoViewer appears for images under <i>Open With</i>.</td></tr>
   <tr><td>Linux</td><td><code>fotoSync-&lt;Version&gt;-linux-x64.deb</code> or <code>…-linux-x64.tar.gz</code></td>
       <td>The .deb installs to <code>/opt/fotosync</code> with menu entries; fotoViewer is registered as an application for images.
       Unpack the .tar.gz into a folder of its own (e.g. <code>~/.local/opt/fotosync</code>) – that way the program can update itself.</td></tr>
 </table>
+<p id="einschraenkungen"><b>Limitations outside Windows:</b> Only Windows is tested; macOS and Linux are built but not checked.
+On macOS and Linux, face recognition, image quality and AI rating always run on the CPU (GPU acceleration via DirectML is Windows-only) –
+this works, but takes considerably longer on large libraries. There is currently no package for Intel Macs, because ONNX Runtime ships no prebuilt runtime for that platform.</p>
 <p>On macOS and Linux, fotoSync sets up autostart itself on first launch; you can switch it on and off at any time
 in fotoSync under <b>Settings › General</b>. Uninstalling keeps the configuration, the library database and of course all photos.</p>
 <p>To verify a download by hand, every release includes <code>SHA256SUMS.txt</code>. On Windows, for example:

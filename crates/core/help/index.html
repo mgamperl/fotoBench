@@ -75,13 +75,16 @@ Entwicklungseinstellungen und Stichwörter anderer Programme bleiben unveränder
       <td>Installiert ohne Administratorrechte nach <code>%LOCALAPPDATA%\Programs\fotoSync</code> (auf Wunsch „für alle Benutzer“).
       Im Installer wählbar: <b>fotoSync bei der Anmeldung starten</b> (Autostart), <b>fotoViewer als Bildbetrachter anmelden</b>
       und eine Desktop-Verknüpfung für fotoLib. Die Einträge im Startmenü heißen fotoSync, fotoLib und fotoViewer.</td></tr>
-  <tr><td>macOS</td><td><code>fotoSync-&lt;Version&gt;-macos-arm64.dmg</code> (Apple-Chip) bzw. <code>…-macos-x64.dmg</code> (Intel)</td>
+  <tr><td>macOS</td><td><code>fotoSync-&lt;Version&gt;-macos-arm64.dmg</code> (nur Apple-Chip, kein Intel-Mac)</td>
       <td>fotoSync, fotoLib und fotoViewer in den Ordner <i>Programme</i> ziehen. Die Programme sind nicht von Apple beglaubigt:
       beim ersten Öffnen Rechtsklick › <i>Öffnen</i>. fotoViewer erscheint bei Bildern unter <i>Öffnen mit</i>.</td></tr>
   <tr><td>Linux</td><td><code>fotoSync-&lt;Version&gt;-linux-x64.deb</code> oder <code>…-linux-x64.tar.gz</code></td>
       <td>Das .deb installiert nach <code>/opt/fotosync</code> mit Startmenü-Einträgen; fotoViewer ist für Bilder als Programm eingetragen.
       Das .tar.gz in einen eigenen Ordner entpacken (z. B. <code>~/.local/opt/fotosync</code>) – so kann sich das Programm selbst aktualisieren.</td></tr>
 </table>
+<p id="einschraenkungen"><b>Einschränkungen außerhalb von Windows:</b> Getestet wird nur unter Windows; macOS und Linux werden mitgebaut, aber nicht geprüft.
+Gesichtserkennung, Bildqualität und KI-Bewertung rechnen unter macOS und Linux immer auf der CPU (die GPU-Beschleunigung DirectML gibt es nur unter Windows) –
+das funktioniert, dauert bei großen Libraries aber deutlich länger. Für Intel-Macs gibt es derzeit kein Paket, weil ONNX Runtime für diese Plattform keine fertige Laufzeit liefert.</p>
 <p>Den Autostart richtet fotoSync unter macOS und Linux beim ersten Start selbst ein; ein- und ausschalten lässt er sich jederzeit
 in fotoSync unter <b>Einstellungen › Allgemein</b>. Beim Deinstallieren bleiben Konfiguration, Library-Datenbank und natürlich alle Fotos erhalten.</p>
 <p>Zum Überprüfen von Hand liegt jedem Release <code>SHA256SUMS.txt</code> bei, z. B. unter Windows:

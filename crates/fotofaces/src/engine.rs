@@ -5,6 +5,7 @@ use std::sync::OnceLock;
 
 use anyhow::{anyhow, Context, Result};
 use image::RgbImage;
+#[cfg(windows)]
 use ort::ep;
 use ort::session::Session;
 use ort::value::Tensor;
@@ -41,11 +42,16 @@ pub(crate) fn oe<R>(e: ort::Error<R>) -> anyhow::Error {
 
 pub(crate) fn session(path: &std::path::Path, gpu: bool) -> Result<Session> {
     let mut b = Session::builder(env()?)?;
+    #[cfg(windows)]
     if gpu {
         // DirectML: keine Speichermuster, keine parallele Ausführung (Vorgabe von ONNX Runtime)
         b = b.with_memory_pattern(false).map_err(oe)?.with_parallel_execution(false).map_err(oe)?;
         b = b.with_execution_providers([ep::DirectML::default().build().error_on_failure()]).map_err(oe)?;
-    } else {
+        return b.commit_from_file(path).with_context(|| format!("{} laden", path.display()));
+    }
+    // GPU nur über DirectML (Windows); sonst immer CPU
+    let _ = gpu;
+    {
         let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 8);
         b = b.with_intra_threads(threads).map_err(oe)?;
     }

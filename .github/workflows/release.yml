@@ -6,7 +6,7 @@
 #   fotoSync-<V>-windows-x64-setup.exe   Installer (Inno Setup)
 #   fotoSync-<V>-macos-arm64.tar.gz      Update-Paket (die .app-Bündel)
 #   fotoSync-<V>-macos-arm64.dmg         Disk-Image
-#   fotoSync-<V>-macos-x64.tar.gz / .dmg
+#   (kein macos-x64: ONNX Runtime liefert für Intel-Macs keine fertige Laufzeit)
 #   fotoSync-<V>-linux-x64.tar.gz        Programmordner / Update-Paket
 #   fotoSync-<V>-linux-x64.deb           Debian/Ubuntu
 #   SHA256SUMS.txt                       SHA-256 aller Assets (der Updater prüft dagegen)
@@ -37,8 +37,6 @@ jobs:
             platform: windows-x64
           - os: macos-15
             platform: macos-arm64
-          - os: macos-15-intel
-            platform: macos-x64
           - os: ubuntu-22.04
             platform: linux-x64
     runs-on: ${{ matrix.os }}
