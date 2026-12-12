@@ -363,7 +363,6 @@ Laufwerk {drive}: {n} Dateien ({size})	Drive {drive}: {n} files ({size})
 Nach dem Sync:	After sync:
 Ordner Fotos:	Photo folder:
 Ordner Videos:	Video folder:
-Platzhalter: {date:yyyymmdd} {date:hhnnss} {name} {event} {model} … · [_{event}] entfällt ohne Ereignis	Placeholders: {date:yyyymmdd} {date:hhnnss} {name} {event} {model} … · [_{event}] is dropped without an event
 Immer synchronisieren	Always sync
 Nur dieses Mal	Just this once
 Diesmal ignorieren	Ignore this time
@@ -407,3 +406,11 @@ fotoSync {ver} ist installiert. Offene Fenster von fotoLib und fotoViewer bitte 
 Lade Installer {ver} …	Downloading installer {ver} …
 Update: {what}	Update: {what}
 Update auf Version {v} installieren	Install update to version {v}
+# Einführung und Testmodus
+Einführung …	Introduction …
+SD-Karten sind im Testmodus gesperrt. Erlauben unter Einstellungen → Allgemein → Testmodus.	SD cards are blocked in test mode. Allow them under Settings → General → Test mode.
+fotoSync – Einführung	fotoSync – Introduction
+fotoSync läuft wie beim ersten Start mit eigenen Daten in {dir}.	fotoSync runs like a first start with separate data in {dir}.
+SD-Karten im Testmodus verarbeiten	Process SD cards in test mode
+Aus: eingesteckte SD-Karten werden im Testmodus nicht angefasst. An: wie im echten Betrieb – Kopieren in den Katalogordner des Testmodus und Löschen auf der Karte nach Rückfrage.	Off: inserted SD cards are left alone in test mode. On: as in normal use – copying into the test mode's catalog folder and deleting from the card after confirmation.
+Backups gibt es im Testmodus nur, wenn sie hier eingerichtet werden.	In test mode there are only the backups set up here.

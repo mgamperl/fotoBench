@@ -167,7 +167,7 @@ pub fn run_sync_popup() -> eframe::Result {
     let pos = corner_pos(w + 16.0, h + 40.0); // grobe Schätzung, wird nach dem Öffnen exakt korrigiert
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("fotoSync")
+            .with_title(fotocore::testmode::title("fotoSync"))
             .with_inner_size([w, h])
             .with_position(pos)
             .with_resizable(false)
@@ -247,7 +247,10 @@ impl eframe::App for SyncPopup {
             }
         }
         let ctx = ui.ctx().clone();
-        let size = self.state.size();
+        let mut size = self.state.size();
+        if fotocore::testmode::active() {
+            size.1 += 30.0; // Hinweisleiste „Testmodus“
+        }
         if size != self.size {
             self.size = size;
             self.place_frames = 10;
@@ -271,6 +274,7 @@ impl eframe::App for SyncPopup {
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
 
+        fotocore::ui_kit::test_mode_banner(ui);
         egui::CentralPanel::default().show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 8.0;
             match &mut self.state {
@@ -295,17 +299,18 @@ impl eframe::App for SyncPopup {
                             }
                         });
                         ui.end_row();
+                        let w = ui.available_width();
                         ui.label(tr!("Ordner Fotos:"));
-                        ui.add(egui::TextEdit::singleline(&mut setup.photo_folder).desired_width(f32::INFINITY));
+                        fotocore::ui_kit::placeholder_field(ui, "card-photo-folder", &mut setup.photo_folder, w);
                         ui.end_row();
                         ui.label(tr!("Ordner Videos:"));
-                        ui.add(egui::TextEdit::singleline(&mut setup.video_folder).desired_width(f32::INFINITY));
+                        fotocore::ui_kit::placeholder_field(ui, "card-video-folder", &mut setup.video_folder, w);
                         ui.end_row();
                         ui.label(tr!("Dateiname:"));
-                        ui.add(egui::TextEdit::singleline(&mut setup.file_name).desired_width(f32::INFINITY));
+                        fotocore::ui_kit::placeholder_field(ui, "card-file-name", &mut setup.file_name, w);
                         ui.end_row();
                     });
-                    ui.small(tr!("Platzhalter: {date:yyyymmdd} {date:hhnnss} {name} {event} {model} … · [_{event}] entfällt ohne Ereignis"));
+                    ui.small(tr!("„{b}“ im Feld tippen zeigt alle Platzhalter mit Erklärung.", b = '{'));
                     for (video, ev) in [(false, ""), (false, tr!("Ereignis")), (true, "")] {
                         match setup.preview(ev, video) {
                             Ok(p) => ui.add(egui::Label::new(RichText::new(format!("→ {p}")).monospace().small()).truncate()),

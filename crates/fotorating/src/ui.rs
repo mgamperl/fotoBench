@@ -78,6 +78,7 @@ mod scroll_shots;
 mod frame_log;
 mod help;
 mod update_shot;
+mod intro;
 use albums::{AlbumDialog, Indexer, PathHints};
 
 const GOLD: Color32 = st::RATING;
@@ -88,7 +89,7 @@ const DELETE_PURPLE: Color32 = st::DELETE;
 pub fn run(start: Option<Source>, select: Option<PathBuf>) -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title(crate::APP_NAME)
+            .with_title(fotocore::testmode::title(crate::APP_NAME))
             .with_inner_size([1600.0, 1000.0])
             .with_min_inner_size([800.0, 500.0])
             .with_maximized(true)
@@ -417,8 +418,8 @@ struct App {
     /// Anfragen des MCP-Servers an die Oberfläche
     mcp: Option<fotomcp::UiBridge<mcp::UiReq>>,
     show_help: bool,
-    /// Beim ersten Start einmal die Hilfe anbieten (Merker siehe `fotocore::help::first_start`)
-    welcome: bool,
+    /// Einführung beim ersten Start (ohne Library-Ordner) bzw. Begrüßung (siehe `ui/intro.rs`)
+    intro: Option<fotocore::intro::Intro>,
     logo: Option<TextureHandle>,
     /// Bildschirmfotos der Ansichten (Umgebungsvariable `FOTORATING_SHOTS=<ordner>`, für Doku/Prüfung)
     shots: Option<Shots>,
@@ -571,19 +572,7 @@ impl App {
             indexer: None,
             mcp: None,
             show_help: false,
-            welcome: std::env::var_os("FOTORATING_SHOTS").is_none()
-                && std::env::var_os("FOTORATING_FACES_SHOTS").is_none()
-                && std::env::var_os("FOTORATING_VIDEO_SHOTS").is_none()
-                && std::env::var_os("FOTORATING_COMPARE_SHOTS").is_none()
-                && std::env::var_os("FOTORATING_QUALITY_SHOTS").is_none()
-                && std::env::var_os("FOTORATING_BACKUP_SHOTS").is_none()
-                && std::env::var_os("FOTORATING_SETTINGS_SHOTS").is_none()
-                && std::env::var_os("FOTORATING_RESORT_SHOTS").is_none()
-                && std::env::var_os("FOTORATING_DUPS_SHOTS").is_none()
-                && std::env::var_os("FOTORATING_MARK_SHOT").is_none()
-                && std::env::var_os("FOTORATING_MOVE_SHOTS").is_none()
-                && std::env::var_os("FOTORATING_FILTER_SHOTS").is_none()
-                && fotocore::help::first_start("fotorating"),
+            intro: None,
             logo: None,
             shots: std::env::var_os("FOTORATING_SHOTS").map(|d| Shots { dir: PathBuf::from(d), step: 0, at: Instant::now(), taken: false }),
             ai: Default::default(),
@@ -663,6 +652,7 @@ impl App {
             app.start_scan(r);
         }
         app.start_indexer();
+        app.intro = intro::first(&app.roots);
         // MCP-Server für KI-Assistenten (nur 127.0.0.1); nicht bei Bildschirmfoto-Läufen
         if std::env::var_os("FOTORATING_SHOTS").is_none() && std::env::var_os("FOTORATING_NO_MCP").is_none() {
             app.mcp = Some(mcp::start(ctx.clone()));
@@ -798,6 +788,7 @@ impl eframe::App for App {
         self.frame_log.mark("tasten");
 
         let bar = |m: Margin| egui::Frame::new().fill(st::PANEL).inner_margin(m);
+        fotocore::ui_kit::test_mode_banner(ui);
         egui::Panel::top("top")
             .exact_size(size::TOOLBAR)
             .frame(bar(Margin::symmetric(space::M as i8, 0)))
@@ -840,7 +831,8 @@ impl eframe::App for App {
         if self.show_help {
             self.ui_help(&ctx);
         }
-        self.ui_welcome(&ctx);
+        self.ui_intro(&ctx);
+        self.ui_intro_shots(&ctx);
         self.ui_event_dialog(&ctx);
         self.ui_remove_dialog(&ctx);
         fotocore::ui_kit::update_dialog(&ctx);

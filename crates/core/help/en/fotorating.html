@@ -44,6 +44,7 @@ that Lightroom, digiKam, DxO and LightCraft can read (<a href="index.html#sideca
 <figcaption>Gallery: albums, folders and imports on the left, view, filter and search at the top. Every thumbnail shows stars, flag (✓ pick, ✗ reject, 🗑 to delete), a small sharpness bar and the color dot.</figcaption></figure>
 
 <h2 id="start">Getting started</h2>
+<p>On the first start without a library folder, the <b>introduction</b> guides you through the first sync (catalog folder and naming scheme), the first backup and the first library folder – every step can be skipped (details in the <a href="fotosync.html#einfuehrung">fotoSync help</a>). Open it again: <kbd>?</kbd> → “Show introduction again”.</p>
 <ol>
   <li>Use <b>+ Folder</b> (top right) to add a photo folder, e.g. the catalog that fotoSync copies into. Photos that fotoSync imports from the SD card are added automatically and appear under <b>Imports</b>.</li>
   <li>Click a folder, an album or an import on the left. The gallery shows the shots. RAF, JPG and HIF with the same name are <i>one</i> shot.</li>
@@ -274,7 +275,7 @@ People are written to the XMP files as face regions, just as Lightroom and digiK
 <p><b>Head turn:</b> In addition to the frame, face detection remembers five landmarks (eyes, tip of the nose, corners of the mouth) and estimates from them how far the head is turned to the side (<a href="#kopfdrehung">“Head turn” filter</a>). For faces found before this feature existed, fotoLib fills this in <b>once in the background</b>: it scans the faces of these photos again (at low priority, not during a backup) and only adds the landmarks – people, confirmations and suggestions stay as they are. With a large library this takes a few minutes up to about half an hour; until then the value is missing for older photos.</p>
 
 <h2 id="umsortieren">Reorganizing folders</h2>
-<p>“Reorganize …” in the folder menu sorts the photos of an existing folder according to a scheme, just like fotoSync does on import: destination folder, folder and file name patterns (e.g. <code>{date:yyyy}\{date:mm}\{date:yyyymmdd}_{event}</code>). Patterns can be saved as templates.</p>
+<p>“Reorganize …” in the folder menu sorts the photos of an existing folder according to a scheme, just like fotoSync does on import: destination folder, folder and file name patterns (e.g. <code>{date:yyyy}\{date:mm}\{date:yyyymmdd}_{event}</code>). Patterns can be saved as templates. Typing <code>{</code> in a pattern field opens the <a href="fotosync.html#benennung">placeholder picker</a> with explanations and a date assistant.</p>
 <ul>
   <li><b>Include subfolders</b> also takes the photos from subfolders. <b>Keep subfolders</b> puts them back into the same subfolder in the new destination (<code>…\20261206_Market\selection\B1.JPG</code> becomes <code>…\2026\12\20261206_Market\selection\…</code>); otherwise they go straight into the destination folder.</li>
   <li><b>Take event from folder name</b> and <b>Remove empty folders afterwards</b> do what they say.</li>

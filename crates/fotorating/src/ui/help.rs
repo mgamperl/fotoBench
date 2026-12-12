@@ -1,4 +1,5 @@
-//! Hilfe-Fenster (Tastenkürzel), Handbuch öffnen und Begrüßung beim ersten Start.
+//! Hilfe-Fenster (Tastenkürzel) und Handbuch öffnen. Die Begrüßung beim ersten Start ist Teil
+//! der Einführung (`intro.rs`).
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
 use fotocore::theme::{font, radius, size, space};
@@ -99,6 +100,7 @@ impl App {
         let card_size = Vec2::new(col_w * 2.0 + pad * 3.0, body_h + 64.0 + 84.0 + pad);
         let mut close = false;
         let mut open_manual = false;
+        let mut show_intro = false;
         egui::Area::new(egui::Id::unique("help-overlay")).order(egui::Order::Foreground).fixed_pos(screen.min).show(ctx, |ui| {
             let (rect, resp) = ui.allocate_exact_size(screen.size(), Sense::click());
             let p = ui.painter();
@@ -152,14 +154,23 @@ impl App {
             let manual = ui
                 .put(btn, egui::Button::new(RichText::new(tr!("Ausführliche Hilfe im Browser")).color(st::ACCENT)))
                 .on_hover_text(tr!("Anleitung mit Bildern zu allen Funktionen (offline)"));
+            let intro_btn = btn.translate(Vec2::new(0.0, size::CONTROL + space::XS));
+            let intro = ui
+                .put(intro_btn, egui::Button::new(tr!("Einführung erneut zeigen")))
+                .on_hover_text(tr!("Überblick und Einrichtung von Sync, Backup und Library-Ordner"));
             if manual.clicked() {
                 open_manual = true;
+            } else if intro.clicked() {
+                show_intro = true;
             } else if resp.clicked() {
                 close = true;
             }
         });
         if open_manual {
             self.open_manual();
+        }
+        if show_intro {
+            self.show_intro();
         }
         if close {
             self.show_help = false;
@@ -170,36 +181,6 @@ impl App {
     pub(super) fn open_manual(&mut self) {
         if let Err(e) = fotocore::help::open(fotocore::help::Page::Rating) {
             self.set_status(tr!("Hilfe öffnen: {e}", e = format!("{e:#}")), true);
-        }
-    }
-
-    /// Beim ersten Start: kurzer Willkommensgruß mit Angebot, die Hilfe zu öffnen.
-    pub(super) fn ui_welcome(&mut self, ctx: &egui::Context) {
-        if !self.welcome {
-            return;
-        }
-        let mut choice = None;
-        fotocore::ui_kit::dialog(ctx, "welcome", 460.0, false, |ui| {
-            ui.label(RichText::new(tr!("Willkommen bei {app}", app = crate::APP_NAME)).font(st::semibold(font::TITLE)));
-            ui.add_space(space::S);
-            ui.label(tr!("Fotos sichten, vergleichen und bewerten – die Bewertungen landen in XMP-Dateien neben den Fotos und sind in Lightroom, digiKam, DxO und LightCraft lesbar."));
-            ui.add_space(space::XS);
-            ui.label(RichText::new(tr!("Die Hilfe zeigt mit Bildern, was fotoLib, fotoViewer und fotoSync können. Später jederzeit über „?“ oder ⚙ erreichbar.")).color(st::MUTED));
-            ui.add_space(space::M);
-            ui.horizontal(|ui| {
-                if ui.button(RichText::new(tr!("Hilfe öffnen")).color(st::ACCENT)).clicked() {
-                    choice = Some(true);
-                }
-                if ui.button(tr!("Später")).clicked() {
-                    choice = Some(false);
-                }
-            });
-        });
-        if let Some(open) = choice {
-            self.welcome = false;
-            if open {
-                self.open_manual();
-            }
         }
     }
 }

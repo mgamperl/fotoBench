@@ -41,6 +41,15 @@ benennt sie nach deinem Schema und spiegelt den Katalog auf externe Backup-Platt
   <li><b>Allgemein</b></li>
 </ul>
 
+<h2 id="einfuehrung">Einführung beim ersten Start</h2>
+<p>Beim allerersten Start (noch ohne Einstellungen) öffnet fotoSync die <b>Einführung</b>. Sie erklärt kurz fotoSync, fotoLib und fotoViewer und richtet in drei Schritten das Wichtigste ein:</p>
+<ol>
+  <li><b>Erster Sync:</b> Katalogordner, Ordnerschema (z. B. Jahr \ Monat \ Tag mit Ereignis) und Dateiname – mit Beispiel.</li>
+  <li><b>Backup:</b> eine externe Platte und den Ordner darauf. fotoSync sichert den Katalog dann automatisch, sobald die Platte steckt.</li>
+  <li><b>Library:</b> den Ordner, den fotoLib zeigt – meist der Katalogordner.</li>
+</ol>
+<p>Jeder Schritt lässt sich überspringen, mit „Zurück“ oder einem Klick auf einen erledigten Schritt oben geht es zurück. Gespeichert wird beim „Weiter“. Danach kommt die Einführung nicht wieder; über das Tray-Menü <b>„Einführung …“</b> lässt sie sich jederzeit erneut öffnen.</p>
+
 <h2 id="tray">Das Symbol im Infobereich</h2>
 <p>Ein Rechtsklick auf das Kamera-Symbol zeigt den Status („Bereit – warte auf SD-Karte“, „Backup: …“) und bietet:</p>
 <ul class="tight">
@@ -50,7 +59,7 @@ benennt sie nach deinem Schema und spiegelt den Katalog auf externe Backup-Platt
   <li>„Backup jetzt ausführen“ und „Laufendes Backup abbrechen“</li>
   <li>„Automatischen Sync pausieren“</li>
   <li>„Nach Updates suchen“ – bzw. „Update auf Version … installieren“, sobald eine neue Version gefunden ist</li>
-  <li>„Log-Ordner öffnen“, „Hilfe …“, „Beenden“</li>
+  <li>„Log-Ordner öffnen“, „Hilfe …“, „Einführung …“, „Beenden“</li>
 </ul>
 <p>Während fotoSync arbeitet, färbt sich das Symbol orange.</p>
 
@@ -69,6 +78,9 @@ benennt sie nach deinem Schema und spiegelt den Katalog auf externe Backup-Platt
 
 <h2 id="benennung">Ziel und Benennung</h2>
 <p>Unter „SD-Karten“ → „Ziel &amp; Benennung“ legst du die Zielordner für Fotos und Videos und das Schema für den Dateinamen fest. Die Vorschau zeigt sofort das Ergebnis.</p>
+<p><b>Platzhalter-Auswahl:</b> Tippst du in einem dieser Felder <code>{</code>, öffnet sich eine Liste aller Platzhalter mit kurzer Erklärung (auch über den Knopf <code>{…}</code> neben dem Feld). Weitere Buchstaben filtern die Liste, <kbd>↑</kbd> <kbd>↓</kbd> und <kbd>Enter</kbd> wählen aus, <kbd>Esc</kbd> schließt.
+Beim <b>Aufnahmedatum</b> hilft ein kleiner Assistent: Format wählen (z. B. <code>yyyy-mm-dd</code>) oder selbst eintragen, die Vorschau zeigt das Ergebnis. Bei Werten, die leer sein können (Ereignis, Kartenname, EXIF-Werte), bietet er den optionalen Teil an, etwa <code>[_{event}]</code>.
+Eingefügt wird an der Cursorstelle. Dieselbe Auswahl gibt es im Dialog „Unbekannte SD-Karte“ und in fotoLib beim Umsortieren.</p>
 <figure><img src="img/sync-benennung.jpg" alt="Ziel und Benennung" style="max-width:820px"></figure>
 <table>
   <tr><th>Platzhalter</th><th>Bedeutung</th></tr>

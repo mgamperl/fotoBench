@@ -628,3 +628,6 @@ Ereignisnamen der Ordner	Event names of folders
 Aus Ordnernamen mit Datum vorn, z. B. 20130828_Hamburg → Hamburg. Gleich benannte Ereignisse werden zusammengezählt. GPS-Positionen stehen nicht im Index.	From folder names starting with a date, e.g. 20130828_Seaside → Seaside. Events with the same name are counted together. GPS positions are not in the index.
 Keine Ordner mit Ereignisnamen	No folders with event names
 Bewertungen	Ratings
+# Einführung erneut zeigen (Hilfe)
+Einführung erneut zeigen	Show introduction again
+Überblick und Einrichtung von Sync, Backup und Library-Ordner	Overview and setup of sync, backup and library folder

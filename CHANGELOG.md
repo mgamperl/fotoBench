@@ -6,6 +6,22 @@ written for users.
 
 ## [Unreleased]
 
+### New
+- Introduction on first start of fotoLib and fotoSync: a short overview of the three
+  programs, then step by step the first sync (catalog folder, naming scheme), the first
+  backup (target drive) and the first library folder. Every step can be skipped; open it
+  again from the help (fotoLib: “?” → “Show introduction again”, fotoSync: tray menu
+  “Introduction …”).
+- Placeholder picker for naming schemes: typing `{` in a folder or file name field (fotoSync
+  settings, “Unknown SD card”, re-sorting in fotoLib) lists all placeholders with a short
+  explanation; an assistant helps with date formats (with preview) and optional parts like
+  `[_{event}]`.
+- Test mode “like a first start”: `--fresh` (or `FOTOBENCH_FRESH=1`) starts fotoLib, fotoSync
+  and fotoViewer with a separate, fresh data folder under `%LOCALAPPDATA%\fotoSync-test`. Real
+  data and settings stay untouched, no MCP servers, no updates, SD cards only when allowed.
+  A bar shows “TEST MODE” and can reset the test folder. Script `fotoBench-Testmodus.ps1` and
+  an optional Start menu folder from the installer.
+
 ## [0.1.4] - 2026-12-12
 
 ### New

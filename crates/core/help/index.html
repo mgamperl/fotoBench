@@ -90,6 +90,17 @@ in fotoSync unter <b>Einstellungen › Allgemein</b>. Beim Deinstallieren bleibe
 <p>Zum Überprüfen von Hand liegt jedem Release <code>SHA256SUMS.txt</code> bei, z. B. unter Windows:
 <code>Get-FileHash fotoSync-…-setup.exe</code> und mit der Zeile in der Datei vergleichen.</p>
 
+<h3 id="testmodus">Testmodus „wie beim ersten Start“</h3>
+<p>Zum Ausprobieren – etwa der Einführung – starten alle drei Programme mit dem Schalter <code>--fresh</code> (oder der Umgebungsvariable <code>FOTOBENCH_FRESH=1</code>) so, als liefen sie zum ersten Mal.
+Sie nutzen dann ein eigenes, frisches Datenverzeichnis unter <code>%LOCALAPPDATA%\fotoSync-test</code>: Einstellungen, Library-Datenbank, Vorschauen, Modelle und Protokolle. <b>Die echten Daten und Einstellungen bleiben unberührt.</b></p>
+<ul>
+  <li>Oben im Fenster steht deutlich <b>TESTMODUS</b>, auch im Fenstertitel.</li>
+  <li>Im Testmodus laufen keine MCP-Server, fotoSync installiert keine Updates und ändert den Autostart nicht.</li>
+  <li>SD-Karten fasst fotoSync im Testmodus nicht an, bis du es unter <b>Einstellungen › Allgemein › Testmodus</b> erlaubst. Backups gibt es nur, wenn du sie im Testmodus einrichtest.</li>
+  <li><b>Testordner zurücksetzen …</b> in der Leiste oben leert den Testordner beim nächsten Start im Testmodus (das Programm beendet sich dafür).</li>
+</ul>
+<p>Bequemer geht es mit dem Skript <code>fotoBench-Testmodus.ps1</code> im Programmordner: <code>-Programm fotoLib|fotoSync|fotoViewer</code> startet im Testmodus, <code>-Zuruecksetzen</code> leert den Testordner, <code>-Verknuepfungen</code> legt im Startmenü den Ordner „fotoBench Testmodus“ an. Den Ordner kann auch der Installer anlegen (Aufgabe „Startmenü-Ordner fotoBench Testmodus“).</p>
+
 <h3 id="sprache">Sprache / Language</h3>
 <p>Die Oberfläche gibt es auf Deutsch und Englisch. Standard ist die Sprache des Systems (Deutsch, wenn Windows deutsch ist, sonst Englisch).
 Umstellen lässt sie sich unter <b>Sprache / Language</b>: in fotoLib unter <b>⚙ › Allgemein</b>, in fotoSync unter <b>Einstellungen › Allgemein</b>

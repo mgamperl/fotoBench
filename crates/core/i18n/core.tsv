@@ -295,3 +295,113 @@ Neu in dieser Version	New in this version
 Versionshinweise auf GitHub	Release notes on GitHub
 fotoSync lädt das Update, prüft die Prüfsumme und installiert es, sobald kein Sync und kein Backup läuft. Offene Fenster danach neu starten.	fotoSync downloads the update, verifies its checksum and installs it as soon as no sync or backup is running. Restart open windows afterwards.
 Der Hinweis bleibt oben in der Werkzeugleiste.	The notice stays in the toolbar at the top.
+# Einführung (intro), Platzhalter-Assistent, Testmodus
+Einrichten	Set up
+Einführung schließen. Später über die Hilfe wieder aufrufbar.	Close the introduction. You can open it again from the help.
+Weiter	Next
+Diesen Schritt auslassen – er lässt sich später in den Einstellungen nachholen.	Skip this step – you can do it later in the settings.
+Willkommen bei fotoBench	Welcome to fotoBench
+Drei Programme, die zusammenarbeiten:	Three programs that work together:
+Läuft im Infobereich. Kopiert Fotos und Videos von der SD-Karte in den Katalog – Byte für Byte geprüft, erst dann wird auf der Karte gelöscht – und sichert den Katalog auf externe Platten.	Runs in the notification area. Copies photos and videos from the SD card into the catalog – verified byte for byte before anything is deleted from the card – and backs up the catalog to external drives.
+Fotos sichten, vergleichen und bewerten, Alben, Personen, Duplikate und Umsortieren. Bewertungen landen in XMP-Dateien neben den Fotos und sind in Lightroom, digiKam und DxO lesbar.	Browse, compare and rate photos, albums, people, duplicates and re-sorting. Ratings are stored in XMP files next to the photos and can be read by Lightroom, digiKam and DxO.
+Schneller Bildbetrachter, auch als Windows-Bildbetrachter eintragbar.	Fast image viewer, can be registered as the Windows image viewer.
+In drei kurzen Schritten: wohin die Fotos von der SD-Karte gehen, wo das Backup liegt und welche Ordner fotoLib zeigt. Jeder Schritt lässt sich überspringen.	Three short steps: where photos from the SD card go, where the backup is kept and which folders fotoLib shows. Every step can be skipped.
+Erster Sync: wohin mit den Fotos?	First sync: where should the photos go?
+Steckt eine SD-Karte, kopiert fotoSync die Fotos in den Katalogordner und sortiert sie nach Aufnahmedatum ein.	When an SD card is inserted, fotoSync copies the photos into the catalog folder and sorts them by capture date.
+Katalogordner:	Catalog folder:
+z. B. D:\\Fotos\\Katalog	e.g. D:\\Photos\\Catalog
+Katalogordner wählen	Choose catalog folder
+Ordner darin:	Folders inside:
+Eigenes Schema:	Custom scheme:
+leer = im Katalogordner wie Fotos	empty = in the catalog folder like photos
+Eigener Ordner für Videos, darin dasselbe Schema wie bei den Fotos.	Separate folder for videos, using the same scheme as the photos.
+„{b}“ im Feld tippen zeigt alle Platzhalter mit Erklärung.	Typing “{b}” in the field shows all placeholders with an explanation.
+Beispiel	Example
+Gespeichert: {what}	Saved: {what}
+Erstes Backup: zweite Kopie auf einer Platte	First backup: a second copy on a drive
+fotoSync sichert den Katalog automatisch, sobald die Platte angesteckt ist. Was im Katalog gelöscht wird, verschwindet auf der Platte erst nach 30 Tagen.	fotoSync backs up the catalog automatically as soon as the drive is connected. Anything deleted from the catalog is only removed from the drive after 30 days.
+Zielplatte	Target drive
+Platten neu suchen (z. B. nach dem Anstecken)	Search for drives again (e.g. after connecting one)
+Keine externe Platte gefunden. Platte anstecken und „Aktualisieren“ – oder diesen Schritt überspringen.	No external drive found. Connect a drive and click “Refresh” – or skip this step.
+hier liegt der Katalog	the catalog is here
+Ordner auf der Platte:	Folder on the drive:
+(kein Katalogordner)	(no catalog folder)
+Gesichert wird: {src}	Backed up: {src}
+Library: welche Ordner zeigt fotoLib?	Library: which folders does fotoLib show?
+fotoLib liest den Ordner samt Unterordnern ein und zeigt die Fotos zum Sichten und Bewerten. Weitere Ordner kommen später über „+ Ordner“ dazu.	fotoLib reads the folder with its subfolders and shows the photos for browsing and rating. Add more folders later with “+ Folder”.
+Library-Ordner wählen	Choose library folder
+Das ist der Katalogordner: neue Fotos von der SD-Karte erscheinen so gleich in fotoLib.	This is the catalog folder: new photos from the SD card show up in fotoLib right away.
+Fertig eingerichtet	All set
+übersprungen	skipped
+Sync	Sync
+Library	Library
+fotoSync läuft im Infobereich (Tray) und meldet sich, sobald eine SD-Karte steckt. Einstellungen und Verlauf über einen Klick auf das Symbol.	fotoSync runs in the notification area (tray) and shows up as soon as an SD card is inserted. Click the icon for settings and history.
+fotoLib liest den Library-Ordner jetzt im Hintergrund ein. Die Tastenkürzel zeigt „?“ oben rechts.	fotoLib is now reading the library folder in the background. “?” at the top right shows the keyboard shortcuts.
+Die Einführung lässt sich über die Hilfe jederzeit wieder öffnen.	You can open the introduction again from the help at any time.
+Willkommen	Welcome
+Bitte einen vollständigen Katalogordner angeben, z. B. D:\\Fotos\\Katalog.	Please enter a full catalog folder, e.g. D:\\Photos\\Catalog.
+Erster Sync	First sync
+Bitte eine Platte wählen – oder „Überspringen“.	Please choose a drive – or “Skip”.
+Der Katalogordner „{src}“ fehlt. Bitte im Schritt „Erster Sync“ angeben.	The catalog folder “{src}” is missing. Please set it in the “First sync” step.
+Bitte einen Ordnernamen auf der Platte angeben, z. B. fotoBackup.	Please enter a folder name on the drive, e.g. fotoBackup.
+Katalog	Catalog
+Bitte einen vollständigen Ordner angeben.	Please enter a full folder path.
+Ordner „{dir}“ fehlt und lässt sich nicht anlegen: {e}	Folder “{dir}” is missing and cannot be created: {e}
+Der Dateiname ist leer.	The file name is empty.
+Jahr \\ Monat \\ Tag mit Ereignis	Year \\ month \\ day with event
+Jahr \\ Tag mit Ereignis	Year \\ day with event
+Jahr \\ Jahr-Monat	Year \\ year-month
+Datumsformat: {tokens}	Date format: {tokens}
+[ … ] optionaler Teil: entfällt, wenn ein Platzhalter darin leer ist, z. B. [_{e}]	[ … ] optional part: dropped when a placeholder inside is empty, e.g. [_{e}]
+Tipp: „{b}“ tippen öffnet die Auswahl aller Platzhalter.	Tip: typing “{b}” opens a list of all placeholders.
+Datum und Uhrzeit der Aufnahme im gewählten Format, z. B. Jahr, Monat, Tag.	Capture date and time in the chosen format, e.g. year, month, day.
+Originaler Dateiname ohne Endung, ohne die Teile aus „Aus Originalnamen entfernen“.	Original file name without extension, without the parts from “Remove from original names”.
+Originalname (bereinigt)	Original name (cleaned)
+Originaler Dateiname ohne Endung, unverändert.	Original file name without extension, unchanged.
+Originalname	Original name
+Endung	Extension
+Originale Dateiendung ohne Punkt, z. B. RAF oder JPG.	Original file extension without the dot, e.g. RAF or JPG.
+Beim Sync eingegebener Ereignisname. Kann leer sein.	Event name entered during the sync. May be empty.
+Kartenname	Card name
+Name der SD-Karte, wie unter SD-Karten gespeichert.	Name of the SD card as saved under SD cards.
+Hersteller aus den EXIF-Daten, z. B. FUJIFILM.	Manufacturer from the EXIF data, e.g. FUJIFILM.
+Kamerahersteller	Camera make
+Kameramodell aus den EXIF-Daten, z. B. X-T5.	Camera model from the EXIF data, e.g. X-T5.
+Kameramodell	Camera model
+Objektiv aus den EXIF-Daten.	Lens from the EXIF data.
+ISO	ISO
+ISO-Wert der Aufnahme.	ISO value of the shot.
+Seriennummer der Kamera aus den EXIF-Daten.	Camera serial number from the EXIF data.
+Seriennummer	Serial number
+Jahr, vierstellig	year, four digits
+Jahr, zweistellig	year, two digits
+Monat	month
+Tag	day
+Stunde	hour
+Minute	minute
+Sekunde	second
+Testmodus	Test mode
+TESTMODUS	TEST MODE
+wie beim ersten Start – eigene Daten in {dir}; echte Einstellungen und Library bleiben unberührt.	like a first start – separate data in {dir}; your real settings and library are not touched.
+Gestartet mit --fresh. Keine MCP-Server, keine Updates, SD-Karten nur nach ausdrücklicher Freigabe.	Started with --fresh. No MCP servers, no updates, SD cards only after explicit permission.
+Zurücksetzen beim nächsten Start vorgemerkt	Reset scheduled for the next start
+Testordner zurücksetzen …	Reset test folder …
+Testordner zurücksetzen?	Reset the test folder?
+Alles im Testordner wird gelöscht: Einstellungen, Library-Datenbank, Vorschauen, Modelle und Protokolle des Testmodus. Fotos und die echten Daten bleiben unberührt.	Everything in the test folder is deleted: the test mode's settings, library database, previews, models and logs. Photos and your real data are not touched.
+Geleert wird beim nächsten Start im Testmodus. Dieses Programm wird jetzt beendet; andere Programme im Testmodus (auch fotoSync im Infobereich) bitte ebenfalls beenden.	The folder is emptied at the next start in test mode. This program closes now; please also quit other programs running in test mode (including fotoSync in the notification area).
+Zurücksetzen und beenden	Reset and quit
+Platzhalter wählen	Choose a placeholder
+Pfeiltasten und Eingabe wählen, Esc schließt.	Arrow keys and Enter to choose, Esc closes.
+Kein Platzhalter passt zu „{f}“.	No placeholder matches “{f}”.
+[ … ] um einen Teil: entfällt, wenn ein Platzhalter darin leer ist, z. B. [_{e}]	[ … ] around a part: dropped when a placeholder inside is empty, e.g. [_{e}]
+Format wählen:	Choose a format:
+Eigenes Format:	Custom format:
+Als optionalen Teil einfügen	Insert as optional part
+Mit [ ] umschlossen: Ist der Wert leer (z. B. kein Ereignis), entfällt der ganze Teil samt Trennzeichen.	Wrapped in [ ]: if the value is empty (e.g. no event), the whole part including the separator is dropped.
+Trennzeichen davor:	Separator before:
+Ergebnis:	Result:
+(leer)	(empty)
+Ohne Wert entfällt der Teil ganz.	Without a value the part is dropped entirely.
+Einfügen	Insert
+Platzhalter einfügen (oder „{b}“ tippen)	Insert placeholder (or type “{b}”)
+Ordner kommen jederzeit über „+ Ordner“ oben rechts in die Library. Die Tastenkürzel zeigt „?“.	Add folders to the library at any time with “+ Folder” at the top right. “?” shows the keyboard shortcuts.

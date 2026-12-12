@@ -120,7 +120,9 @@ pub fn single_instance() -> bool {
 pub fn single_instance() -> bool {
     use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS};
     use windows_sys::Win32::System::Threading::CreateMutexW;
-    let name: Vec<u16> = "Local\\fotoSync.single-instance".encode_utf16().chain(Some(0)).collect();
+    // Testmodus: eigene Sperre, damit er neben dem echten Dienst laufen kann
+    let name = if fotocore::testmode::active() { "Local\\fotoSync.single-instance.test" } else { "Local\\fotoSync.single-instance" };
+    let name: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
     unsafe {
         let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
         if h.is_null() {

@@ -341,11 +341,11 @@ impl App {
             });
             ui.end_row();
             ui.label(tr!("Ordner-Muster"));
-            ui.add(fotocore::ui_kit::text_field(&mut d.preset.folder).font(egui::TextStyle::Monospace).desired_width(520.0));
+            fotocore::ui_kit::placeholder_field(ui, "resort-folder", &mut d.preset.folder, 520.0);
             ui.end_row();
             ui.label(tr!("Dateiname"));
             ui.horizontal(|ui| {
-                ui.add(fotocore::ui_kit::text_field(&mut d.preset.file_name).font(egui::TextStyle::Monospace).desired_width(520.0));
+                fotocore::ui_kit::placeholder_field(ui, "resort-file-name", &mut d.preset.file_name, 520.0);
                 ui.label(RichText::new(tr!("+ Endung")).color(st::FAINT).size(font::CAPTION));
             });
             ui.end_row();
@@ -401,7 +401,7 @@ impl App {
             ui.checkbox(&mut d.preset.remove_empty_dirs, tr!("Leere Ordner danach entfernen"));
         });
         egui::CollapsingHeader::new(tr!("Platzhalter")).id_salt("resort-placeholders").show(ui, |ui| {
-            ui.label(RichText::new(fotocore::naming::PLACEHOLDER_HELP).color(st::MUTED).size(font::CAPTION));
+            ui.label(RichText::new(fotocore::naming::placeholder_help()).color(st::MUTED).size(font::CAPTION));
         });
         ui.add_space(space::S);
         let example = d.preset.example_with_event(&d.event);

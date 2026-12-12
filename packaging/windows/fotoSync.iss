@@ -58,16 +58,24 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Name: "autostart"; Description: "fotoSync bei der Anmeldung starten (erkennt SD-Karten, macht Backups, sucht nach Updates)"; GroupDescription: "Hintergrunddienst:"
 Name: "viewer"; Description: "fotoViewer als Bildbetrachter anmelden („Öffnen mit“ und Standard-Apps)"; GroupDescription: "Bildbetrachter:"
 Name: "desktopicon"; Description: "Verknüpfung für fotoLib auf dem Desktop"; GroupDescription: "Verknüpfungen:"; Flags: unchecked
+Name: "testmode"; Description: "Startmenü-Ordner „fotoBench Testmodus“ (Programme wie beim ersten Start, mit eigenen Testdaten)"; GroupDescription: "Verknüpfungen:"; Flags: unchecked
 
 [Files]
 ; Alle Programmdateien (EXEs, DirectML.dll …) – derselbe Inhalt wie im Update-Paket .tar.gz
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Testmodus „wie beim ersten Start“ (Start, Zurücksetzen, Verknüpfungen)
+Source: "fotoBench-Testmodus.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\fotoSync"; Filename: "{app}\fotosync.exe"; Comment: "SD-Karten-Import und Katalog-Backup"
 Name: "{autoprograms}\fotoLib"; Filename: "{app}\fotolib.exe"; Comment: "Fotos sichten, vergleichen und bewerten"
 Name: "{autoprograms}\fotoViewer"; Filename: "{app}\fotoviewer.exe"; Comment: "Schneller Bildbetrachter"
 Name: "{autodesktop}\fotoLib"; Filename: "{app}\fotolib.exe"; Tasks: desktopicon
+; Testmodus: eigene Daten unter %LOCALAPPDATA%\fotoSync-test, die echten bleiben unberührt
+Name: "{autoprograms}\fotoBench Testmodus\fotoLib (Testmodus)"; Filename: "{app}\fotolib.exe"; Parameters: "--fresh"; Comment: "fotoLib wie beim ersten Start, mit eigenen Testdaten"; Tasks: testmode
+Name: "{autoprograms}\fotoBench Testmodus\fotoSync (Testmodus)"; Filename: "{app}\fotosync.exe"; Parameters: "--fresh"; Comment: "fotoSync wie beim ersten Start, mit eigenen Testdaten"; Tasks: testmode
+Name: "{autoprograms}\fotoBench Testmodus\fotoViewer (Testmodus)"; Filename: "{app}\fotoviewer.exe"; Parameters: "--fresh"; Comment: "fotoViewer mit eigenen Testdaten"; Tasks: testmode
+Name: "{autoprograms}\fotoBench Testmodus\Testordner zurücksetzen"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\fotoBench-Testmodus.ps1"" -Zuruecksetzen"; Comment: "Löscht die Testdaten (nur %LOCALAPPDATA%\fotoSync-test)"; Tasks: testmode
 
 [Run]
 ; Autostart über fotoSync selbst eintragen, damit Konfiguration und Registry übereinstimmen

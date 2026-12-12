@@ -295,8 +295,12 @@ fn backup_scheduler(rx: Receiver<BackupCmd>, status: Sender<Status>) {
 }
 
 pub fn run() -> Result<()> {
+    // Erster Start: noch keine Konfiguration (vor `Config::load`, das sie anlegt)
+    let first_start = !crate::config::config_path().exists() && !fotocore::intro::done();
     let cfg = Config::load()?;
-    if let Err(e) = system::set_autostart(cfg.autostart) {
+    let testmode = fotocore::testmode::active();
+    // Testmodus: nie den Autostart des echten Programms umstellen
+    if !testmode && let Err(e) = system::set_autostart(cfg.autostart) {
         log::warn!("Autostart: {e:#}");
     }
 
@@ -314,6 +318,11 @@ pub fn run() -> Result<()> {
                 let current: HashSet<String> = card::camera_drives().into_iter().collect();
                 for root in current.difference(&known) {
                     log::info!("Karte erkannt: {root}");
+                    // Testmodus: echte Karten nur, wenn das im Testmodus erlaubt wurde
+                    if !fotocore::testmode::cards_allowed() {
+                        log::info!("Testmodus: Karte {root} wird nicht verarbeitet (nicht erlaubt)");
+                        continue;
+                    }
                     if !paused.load(Ordering::SeqCst) {
                         let _ = job_tx.send(Job { root: root.clone(), manual: false });
                     }
@@ -358,7 +367,11 @@ pub fn run() -> Result<()> {
         let status_tx = status_tx.clone();
         std::thread::spawn(move || backup_scheduler(backup_rx, status_tx));
     }
-    if cfg.backups.is_empty() && !cfg.backup_setup_offered {
+    if first_start {
+        // Einführung mit Sync, Backup und Library-Ordner (bietet auch das Backup an)
+        let _ = Config::update(|c| c.backup_setup_offered = true);
+        open_intro();
+    } else if cfg.backups.is_empty() && !cfg.backup_setup_offered {
         // Backup-Einrichtung einmalig anbieten
         let _ = Config::update(|c| c.backup_setup_offered = true);
         open_settings_tab("backup-settings");
@@ -376,8 +389,11 @@ pub fn run() -> Result<()> {
         });
     }
 
-    // Programm-Updates (nie während Sync oder Backup)
-    crate::updater::start(|| SYNC_ACTIVE.load(Ordering::SeqCst) || crate::backup::read_live().is_some_and(|l| l.running));
+    // Programm-Updates (nie während Sync oder Backup; im Testmodus nie – sonst tauschte der
+    // Testlauf die echten Programmdateien)
+    if !testmode {
+        crate::updater::start(|| SYNC_ACTIVE.load(Ordering::SeqCst) || crate::backup::read_live().is_some_and(|l| l.running));
+    }
 
     // Abarbeitung: immer nur ein Sync gleichzeitig
     std::thread::spawn(move || worker(job_rx, status_tx));
@@ -399,8 +415,9 @@ pub fn run() -> Result<()> {
     let log_item = MenuItem::new("", true, None);
     let update_item = MenuItem::new("", true, None);
     let help_item = MenuItem::new("", true, None);
+    let intro_item = MenuItem::new("", true, None);
     let quit_item = MenuItem::new("", true, None);
-    let fixed_items: [(&MenuItem, &str); 13] = [
+    let fixed_items: [(&MenuItem, &str); 14] = [
         (&settings_item, tk!("Einstellungen…")),
         (&sync_item, tk!("Eingesteckte Karte jetzt synchronisieren")),
         (&reorg_item, tk!("Ordner prüfen und umbenennen…")),
@@ -413,6 +430,7 @@ pub fn run() -> Result<()> {
         (&log_item, tk!("Log-Ordner öffnen")),
         (&update_item, tk!("Nach Updates suchen")),
         (&help_item, tk!("Hilfe …")),
+        (&intro_item, tk!("Einführung …")),
         (&quit_item, tk!("Beenden")),
     ];
     let label_tray = || {
@@ -443,6 +461,7 @@ pub fn run() -> Result<()> {
         &log_item,
         &update_item,
         &help_item,
+        &intro_item,
         &PredefinedMenuItem::separator(),
         &quit_item,
     ])?;
@@ -451,7 +470,7 @@ pub fn run() -> Result<()> {
     let tray = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false)
-        .with_tooltip(format!("fotoSync – {}", tr!("bereit")))
+        .with_tooltip(fotocore::testmode::title(&format!("fotoSync – {}", tr!("bereit"))))
         .with_icon(idle_icon.clone())
         .build()?;
 
@@ -476,15 +495,18 @@ pub fn run() -> Result<()> {
                 let text = idle_text(&Config::load().map(|c| c.last_sync).unwrap_or_default());
                 set_status(&text);
                 status_item.set_text(&text);
-                let _ = tray.set_tooltip(Some(format!("fotoSync – {text}")));
+                let _ = tray.set_tooltip(Some(fotocore::testmode::title(&format!("fotoSync – {text}"))));
             }
         }
         while let Ok(ev) = MenuEvent::receiver().try_recv() {
             if ev.id == settings_item.id() {
                 open_settings();
             } else if ev.id == sync_item.id() {
-                let drives = card::camera_drives();
-                if drives.is_empty() {
+                let allowed = fotocore::testmode::cards_allowed();
+                let drives = if allowed { card::camera_drives() } else { Vec::new() };
+                if !allowed {
+                    notify(tr!("Testmodus"), tr!("SD-Karten sind im Testmodus gesperrt. Erlauben unter Einstellungen → Allgemein → Testmodus."));
+                } else if drives.is_empty() {
                     notify(tr!("Keine Karte"), tr!("Es ist keine SD-Karte mit DCIM-Ordner eingesteckt."));
                 }
                 for root in drives {
@@ -524,6 +546,8 @@ pub fn run() -> Result<()> {
                 if let Err(e) = fotocore::help::open(fotocore::help::Page::Sync) {
                     log::warn!("Hilfe öffnen: {e:#}");
                 }
+            } else if ev.id == intro_item.id() {
+                open_intro();
             } else if ev.id == quit_item.id() {
                 log::info!("Beendet über Tray-Menü");
                 drop(tray);
@@ -563,7 +587,7 @@ pub fn run() -> Result<()> {
                     backup_status_item.set_text(&text);
                     backup_cancel_item.set_enabled(true);
                     backup_running = true;
-                    let _ = tray.set_tooltip(Some(format!("fotoSync – {text}")));
+                    let _ = tray.set_tooltip(Some(fotocore::testmode::title(&format!("fotoSync – {text}"))));
                     let _ = tray.set_icon(Some(busy_icon.clone()));
                 }
                 Status::BackupIdle(text) => {
@@ -571,7 +595,7 @@ pub fn run() -> Result<()> {
                     backup_cancel_item.set_enabled(false);
                     if backup_running {
                         backup_running = false;
-                        let _ = tray.set_tooltip(Some(format!("fotoSync – {text}")));
+                        let _ = tray.set_tooltip(Some(fotocore::testmode::title(&format!("fotoSync – {text}"))));
                         let _ = tray.set_icon(Some(idle_icon.clone()));
                     }
                 }
@@ -579,14 +603,14 @@ pub fn run() -> Result<()> {
                     sync_busy = false;
                     set_status(&text);
                     status_item.set_text(&text);
-                    let _ = tray.set_tooltip(Some(format!("fotoSync – {text}")));
+                    let _ = tray.set_tooltip(Some(fotocore::testmode::title(&format!("fotoSync – {text}"))));
                     let _ = tray.set_icon(Some(idle_icon.clone()));
                 }
                 Status::Busy(text) => {
                     sync_busy = true;
                     set_status(&text);
                     status_item.set_text(&text);
-                    let _ = tray.set_tooltip(Some(format!("fotoSync – {text}")));
+                    let _ = tray.set_tooltip(Some(fotocore::testmode::title(&format!("fotoSync – {text}"))));
                     let _ = tray.set_icon(Some(busy_icon.clone()));
                 }
             }
@@ -650,6 +674,13 @@ pub fn open_rating() {
 pub fn open_settings_tab(tab: &str) {
     if let Ok(exe) = std::env::current_exe() {
         let _ = std::process::Command::new(exe).args(["--ui", "settings", "--tab", tab]).spawn();
+    }
+}
+
+/// Öffnet die Einführung (erster Start, Tray-Menü „Einführung …“).
+pub fn open_intro() {
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = std::process::Command::new(exe).args(["--ui", "intro"]).spawn();
     }
 }
 

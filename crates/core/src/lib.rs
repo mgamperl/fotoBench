@@ -10,6 +10,8 @@
 //! * [`exif_values`] – Aufnahmedaten als Zahlen (Blende, Zeit, ISO …) für Filter, Nachtragen im Hintergrund
 //! * [`rating`] – Bewertungen (XMP-Sidecars) lesen und schreiben
 //! * [`paths`] – gemeinsame Speicherorte (verlegbar über `paths.toml`), [`relocate`] – Speicherorte prüfen und umziehen
+//! * [`testmode`] – Testmodus „wie beim ersten Start“ (`--fresh`): eigenes, frisches Datenverzeichnis
+//! * [`intro`] (Feature `ui`) – Einführung beim ersten Start (fotoLib, fotoSync) und Platzhalter-Assistent für Namensschemata
 //! * [`faces`] – Gesichter und Personen (Vorschläge, Gruppierung, Scans, Kopfdrehung)
 //! * [`xmp_faces`] – Gesichtsregionen (MWG) in XMP-Sidecars
 //! * [`theme`] – gemeinsame Gestaltung (Farben, Abstände, Schriftgrößen)
@@ -70,10 +72,13 @@ pub mod rating;
 pub mod resort;
 pub mod stats;
 pub mod sync_config;
+pub mod testmode;
 pub mod backup_state;
 pub mod theme;
 #[cfg(feature = "ui")]
 pub mod ui_kit;
+#[cfg(feature = "ui")]
+pub mod intro;
 pub mod update;
 pub mod video;
 pub mod xmp;

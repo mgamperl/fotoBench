@@ -1120,11 +1120,14 @@ impl eframe::App for App {
             Some(p) => format!("{} – fotoViewer", p.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()),
             None => "fotoViewer".to_string(),
         };
+        let title = fotocore::testmode::title(&title);
         if title != self.title {
             ctx.send_viewport_cmd(ViewportCommand::Title(title.clone()));
             self.title = title;
         }
 
+        // Hinweisleiste im Testmodus (`--fresh`), auch im Vollbild
+        fotocore::ui_kit::test_mode_banner(ui);
         if !self.fullscreen {
             egui::Panel::top("bar").frame(crate::theme::bar_frame()).show_separator_line(false).show(ui, |ui| {
                 ui.add_space(2.0);

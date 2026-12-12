@@ -7,7 +7,10 @@ use egui::{Align2, Color32, FontId, Id, LayerId, Order, RichText, Sense, Stroke,
 use crate::theme::{color, font, signal, space};
 use crate::{i18n, tr};
 
-const fn c(rgb: [u8; 3]) -> Color32 {
+mod placeholder;
+pub use placeholder::{open_placeholder_list, placeholder_field};
+
+pub(crate) const fn c(rgb: [u8; 3]) -> Color32 {
     Color32::from_rgb(rgb[0], rgb[1], rgb[2])
 }
 
@@ -432,4 +435,68 @@ pub fn language_choice(ui: &mut egui::Ui) -> bool {
     }
     ui.ctx().request_repaint();
     true
+}
+
+/// Hinweisleiste „Testmodus“ oben im Fenster (nur im Testmodus, siehe [`crate::testmode`]) mit
+/// Knopf zum Zurücksetzen des Testordners. Vor den anderen Panels aufrufen.
+pub fn test_mode_banner(ui: &mut egui::Ui) {
+    let Some(root) = crate::testmode::root() else { return };
+    let id = Id::unique("fotocore-testmode-reset");
+    let mut ask: bool = ui.ctx().data(|d| d.get_temp(id)).unwrap_or(false);
+    let dark = c(color::CANVAS);
+    egui::Panel::top("fotocore-testmode")
+        .frame(egui::Frame::new().fill(c(signal::WARNING)).inner_margin(egui::Margin::symmetric(space::M as i8, space::XS as i8)))
+        .show_separator_line(false)
+        .resizable(false)
+        .show(ui, |ui| {
+            // Knopf zuerst (rechts), damit er auch in schmalen Fenstern sichtbar bleibt; der Text kürzt sich
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if crate::testmode::reset_requested() {
+                    ui.label(RichText::new(tr!("Zurücksetzen beim nächsten Start vorgemerkt")).strong().color(dark));
+                } else if ui.add(egui::Button::new(RichText::new(tr!("Testordner zurücksetzen …")).color(c(color::TEXT))).fill(dark)).clicked() {
+                    ask = true;
+                }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.label(RichText::new(tr!("TESTMODUS")).strong().color(dark));
+                    let text = tr!("wie beim ersten Start – eigene Daten in {dir}; echte Einstellungen und Library bleiben unberührt.", dir = root.display());
+                    ui.add(egui::Label::new(RichText::new(text.clone()).color(dark)).truncate()).on_hover_text(format!(
+                        "{text}\n\n{}",
+                        tr!("Gestartet mit --fresh. Keine MCP-Server, keine Updates, SD-Karten nur nach ausdrücklicher Freigabe.")
+                    ));
+                });
+            });
+        });
+    if ask {
+        let mut close = false;
+        dialog(ui.ctx(), "testmode-reset", 440.0, false, |ui| {
+            ui.label(RichText::new(tr!("Testordner zurücksetzen?")).text_style(TextStyle::Heading));
+            ui.add_space(space::S);
+            ui.label(tr!("Alles im Testordner wird gelöscht: Einstellungen, Library-Datenbank, Vorschauen, Modelle und Protokolle des Testmodus. Fotos und die echten Daten bleiben unberührt."));
+            ui.add_space(space::XS);
+            ui.label(RichText::new(tr!("Geleert wird beim nächsten Start im Testmodus. Dieses Programm wird jetzt beendet; andere Programme im Testmodus (auch fotoSync im Infobereich) bitte ebenfalls beenden.")).color(c(color::TEXT_MUTED)));
+            ui.add_space(space::M);
+            ui.horizontal(|ui| {
+                let b = egui::Button::new(RichText::new(tr!("Zurücksetzen und beenden")).strong().color(Color32::WHITE)).fill(c(signal::REJECT));
+                if ui.add(b).clicked() {
+                    match crate::testmode::request_reset() {
+                        Ok(()) => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close),
+                        Err(e) => log::warn!("Testordner zurücksetzen: {e:#}"),
+                    }
+                    close = true;
+                }
+                if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    close = true;
+                }
+            });
+        });
+        if close {
+            ask = false;
+        }
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(id, ask));
+}
+
+/// Öffnet die Rückfrage „Testordner zurücksetzen?“ (Screenshot-Hooks).
+pub fn open_test_mode_reset(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.insert_temp(Id::unique("fotocore-testmode-reset"), true));
 }

@@ -57,6 +57,9 @@ struct Target {
     cards: Option<CardsTab>,
 }
 
+/// Kennung des Vorlagenfelds „Fotos“ (Screenshot-Hook `FOTOSYNC_PLACEHOLDER_SHOT`).
+const PHOTO_FIELD: &str = "sync-photo-folder";
+
 /// Fenstertitel (Schlüssel; über ihn findet ein zweiter Aufruf das offene Fenster)
 const TITLE: &str = tk!("fotoSync – Einstellungen");
 
@@ -103,7 +106,7 @@ struct Settings {
 }
 
 pub fn run_settings(tab: &str) -> eframe::Result {
-    if crate::system::focus_existing(fotocore::i18n::t(TITLE)) || crate::system::focus_existing(TITLE) {
+    if crate::system::focus_existing(&fotocore::testmode::title(fotocore::i18n::t(TITLE))) || crate::system::focus_existing(&fotocore::testmode::title(TITLE)) {
         let _ = std::fs::write(tab_request_path(), tab);
         return Ok(());
     }
@@ -111,7 +114,7 @@ pub fn run_settings(tab: &str) -> eframe::Result {
     let target = parse_tab(tab);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title(fotocore::i18n::t(TITLE))
+            .with_title(fotocore::testmode::title(fotocore::i18n::t(TITLE)))
             .with_inner_size([820.0, 700.0])
             .with_min_inner_size([620.0, 460.0])
             .with_icon(crate::ui::app_icon()),
@@ -480,14 +483,14 @@ impl Settings {
         style::section(ui, tr!("Zielordner und Dateiname"), |ui| {
             egui::Grid::new("paths").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
                 ui.label(tr!("Fotos:"));
-                changed |= ui.add(egui::TextEdit::singleline(&mut self.cfg.photo_folder).desired_width(w)).changed();
+                changed |= fotocore::ui_kit::placeholder_field(ui, PHOTO_FIELD, &mut self.cfg.photo_folder, w).changed();
                 ui.end_row();
                 ui.label(tr!("Videos:"));
-                changed |= ui.add(egui::TextEdit::singleline(&mut self.cfg.video_folder).desired_width(w)).changed();
+                changed |= fotocore::ui_kit::placeholder_field(ui, "sync-video-folder", &mut self.cfg.video_folder, w).changed();
                 ui.end_row();
                 ui.label(tr!("Dateiname:"));
                 ui.horizontal(|ui| {
-                    changed |= ui.add(egui::TextEdit::singleline(&mut self.cfg.file_name).desired_width(w - 50.0)).changed();
+                    changed |= fotocore::ui_kit::placeholder_field(ui, "sync-file-name", &mut self.cfg.file_name, w - 50.0).changed();
                     ui.label(RichText::new(".{ext}").color(MUTED));
                 });
                 ui.end_row();
@@ -524,7 +527,7 @@ impl Settings {
             }
         });
         style::section(ui, tr!("Platzhalter"), |ui| {
-            ui.label(RichText::new(naming::PLACEHOLDER_HELP).small().color(MUTED));
+            ui.label(RichText::new(naming::placeholder_help()).small().color(MUTED));
         });
     }
 
@@ -592,6 +595,7 @@ impl Settings {
                 ui.end_row();
             });
         });
+        self.section_testmode(ui);
         self.section_update(ui);
         style::section(ui, tr!("Ereignisse"), |ui| {
             ui.horizontal(|ui| {
@@ -609,7 +613,37 @@ impl Settings {
     }
 }
 
+/// Screenshot-Hook: `FOTOSYNC_PLACEHOLDER_SHOT=list|date` öffnet im Reiter „Ziel & Benennung“
+/// (`--ui settings --tab naming`) die Platzhalter-Liste bzw. den Datums-Assistenten des Felds
+/// „Fotos“; aufgenommen wird mit `FOTOSYNC_SHOT=<png>`.
+fn placeholder_shot(ctx: &egui::Context) {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static FRAMES: AtomicU32 = AtomicU32::new(0);
+    let Ok(what) = std::env::var("FOTOSYNC_PLACEHOLDER_SHOT") else { return };
+    if FRAMES.fetch_add(1, Ordering::SeqCst) == 5 {
+        fotocore::ui_kit::open_placeholder_list(ctx, PHOTO_FIELD, what == "date");
+    }
+}
+
 impl Settings {
+    /// Abschnitt „Testmodus“ (nur mit `--fresh`): SD-Karten freigeben, Testordner zeigen.
+    fn section_testmode(&mut self, ui: &mut egui::Ui) {
+        let Some(root) = fotocore::testmode::root() else { return };
+        style::section(ui, tr!("Testmodus"), |ui| {
+            ui.label(tr!("fotoSync läuft wie beim ersten Start mit eigenen Daten in {dir}.", dir = root.display()));
+            let mut on = fotocore::testmode::cards_allowed();
+            if ui
+                .checkbox(&mut on, tr!("SD-Karten im Testmodus verarbeiten"))
+                .on_hover_text(tr!("Aus: eingesteckte SD-Karten werden im Testmodus nicht angefasst. An: wie im echten Betrieb – Kopieren in den Katalogordner des Testmodus und Löschen auf der Karte nach Rückfrage."))
+                .changed()
+                && let Err(e) = fotocore::testmode::set_cards_allowed(on)
+            {
+                self.message = Some((tr!("Speichern fehlgeschlagen: {e}", e = format!("{e:#}")), false));
+            }
+            style::hint(ui, tr!("Backups gibt es im Testmodus nur, wenn sie hier eingerichtet werden."));
+        });
+    }
+
     /// Abschnitt „Programm-Updates“ im Reiter Allgemein. Geprüft und installiert wird vom
     /// Hintergrunddienst; hier stehen nur Stand, Einstellungen und Anforderungen.
     fn section_update(&mut self, ui: &mut egui::Ui) {
@@ -691,8 +725,9 @@ impl eframe::App for Settings {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         fotocore::os::set_taskbar_icon_once();
         crate::style::debug_shot(ui.ctx());
+        placeholder_shot(ui.ctx());
         if fotocore::i18n::poll() {
-            ui.ctx().send_viewport_cmd(ViewportCommand::Title(fotocore::i18n::t(TITLE).into()));
+            ui.ctx().send_viewport_cmd(ViewportCommand::Title(fotocore::testmode::title(fotocore::i18n::t(TITLE))));
             ui.ctx().request_repaint();
         }
         if self.last_refresh.elapsed() > Duration::from_secs(3) {
@@ -705,6 +740,7 @@ impl eframe::App for Settings {
         }
 
         let logo = self.logo.clone().expect("Logo");
+        fotocore::ui_kit::test_mode_banner(ui);
         let mut tab = self.tab;
         style::header(ui, &logo, "fotoSync", tr!("SD-Karten-Import und Katalog-Backup"), &mut tab, &Tab::ALL);
         self.tab = tab;

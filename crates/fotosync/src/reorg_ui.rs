@@ -38,7 +38,7 @@ pub fn run() -> eframe::Result {
         .join("\\");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title(tr!("fotoSync – Ordner prüfen und umbenennen"))
+            .with_title(fotocore::testmode::title(tr!("fotoSync – Ordner prüfen und umbenennen")))
             .with_inner_size([860.0, 620.0])
             .with_min_inner_size([560.0, 360.0])
             .with_icon(egui::IconData { rgba: crate::icon::rgba(None), width: crate::icon::SIZE, height: crate::icon::SIZE }),

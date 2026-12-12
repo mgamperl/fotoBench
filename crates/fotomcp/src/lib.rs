@@ -125,8 +125,13 @@ impl Server {
 }
 
 /// Startet den Server in einem eigenen Thread. Ist der Port belegt (z. B. zweites
-/// fotoViewer-Fenster), läuft dieses Programm ohne MCP weiter.
+/// fotoViewer-Fenster) oder läuft der Testmodus, läuft dieses Programm ohne MCP weiter.
 pub fn spawn(port: u16, server: Server) -> bool {
+    // Testmodus: die Ports gehören den echten Programmen
+    if fotocore::testmode::active() {
+        log::info!("MCP {}: Testmodus – ohne MCP-Server", server.name);
+        return false;
+    }
     let http = match tiny_http::Server::http(("127.0.0.1", port)) {
         Ok(s) => s,
         Err(e) => {

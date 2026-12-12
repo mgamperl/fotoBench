@@ -1,7 +1,8 @@
 //! fotoLib – Fotos aus der fotoSync-Library schnell sichten, vergleichen und
 //! bewerten. Bewertungen landen in XMP-Sidecars (Lightroom, digiKam, DxO, LightCraft).
 //!
-//! Aufruf: `fotolib.exe [--import <id> | --folder <pfad> | --album <id> | --all | <pfad>] [--select <datei>]`
+//! Aufruf: `fotolib.exe [--import <id> | --folder <pfad> | --album <id> | --all | <pfad>] [--select <datei>] [--fresh]`
+//! (`--fresh`: Testmodus wie beim ersten Start, siehe `fotocore::testmode`)
 //!
 //! `FOTORATING_SHOTS=<ordner>` nimmt Bildschirmfotos aller Ansichten auf und beendet das Programm.
 //! `FOTORATING_FACES_SHOTS=<ordner>` macht dasselbe für das Personen-Fenster.
@@ -48,6 +49,8 @@ pub fn startup_mark(what: &str) {
 
 fn main() -> eframe::Result {
     START.get_or_init(std::time::Instant::now);
+    // Testmodus (`--fresh`) zuerst: lenkt alle Speicherorte auf den Testordner um
+    fotocore::testmode::init();
     // Protokoll im (verlegbaren) Protokollordner, wie bei fotoSync
     let log_dir = fotocore::paths::log_dir();
     let log_path = log_dir.join("fotorating.log");

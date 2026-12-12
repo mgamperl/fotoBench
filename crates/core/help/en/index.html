@@ -90,6 +90,17 @@ in fotoSync under <b>Settings › General</b>. Uninstalling keeps the configurat
 <p>To verify a download by hand, every release includes <code>SHA256SUMS.txt</code>. On Windows, for example:
 run <code>Get-FileHash fotoSync-…-setup.exe</code> and compare the result with the line in that file.</p>
 
+<h3 id="testmodus">Test mode “like a first start”</h3>
+<p>To try things out – the introduction, for example – all three programs can be started with the switch <code>--fresh</code> (or the environment variable <code>FOTOBENCH_FRESH=1</code>) as if they were running for the first time.
+They then use a separate, fresh data folder under <code>%LOCALAPPDATA%\fotoSync-test</code>: settings, library database, previews, models and logs. <b>Your real data and settings are not touched.</b></p>
+<ul>
+  <li>A clear <b>TEST MODE</b> bar is shown at the top of the window, and in the window title.</li>
+  <li>In test mode no MCP servers run, fotoSync installs no updates and does not change autostart.</li>
+  <li>fotoSync leaves SD cards alone in test mode until you allow it under <b>Settings › General › Test mode</b>. Backups only exist if you set them up in test mode.</li>
+  <li><b>Reset test folder …</b> in the bar at the top empties the test folder at the next start in test mode (the program quits for this).</li>
+</ul>
+<p>The script <code>fotoBench-Testmodus.ps1</code> in the program folder makes this easier: <code>-Programm fotoLib|fotoSync|fotoViewer</code> starts in test mode, <code>-Zuruecksetzen</code> empties the test folder, <code>-Verknuepfungen</code> creates the Start menu folder “fotoBench Testmodus”. The installer can also create that folder (task “Start menu folder fotoBench Testmodus”).</p>
+
 <h3 id="sprache">Language</h3>
 <p>The user interface is available in German and English. By default it follows the system language (German if Windows is German, otherwise English).
 You can change it under <b>Sprache / Language</b>: in fotoLib under <b>⚙ › General</b>, in fotoSync under <b>Settings › General</b>

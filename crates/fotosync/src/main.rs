@@ -10,6 +10,7 @@ mod daemon;
 mod drive_link;
 mod history;
 mod icon;
+mod intro_ui;
 mod ipc;
 mod mcp;
 mod reorg;
@@ -104,13 +105,21 @@ fn add_backup(source: &str, drive: &str, target: &str) -> anyhow::Result<String>
 }
 
 fn main() {
+    // Testmodus (`--fresh`) zuerst: lenkt alle Speicherorte auf den Testordner um
+    fotocore::testmode::init();
     fotocore::i18n::init();
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = std::env::args().skip(1).filter(|a| a != fotocore::testmode::FLAG).collect();
     match args.iter().map(|s| s.as_str()).collect::<Vec<_>>().as_slice() {
         ["--ui", "sync"] => {
             init_log("ui");
             if let Err(e) = ui::run_sync_popup() {
                 log::error!("Popup: {e}");
+            }
+        }
+        ["--ui", "intro"] => {
+            init_log("ui");
+            if let Err(e) = intro_ui::run() {
+                log::error!("Einführung: {e}");
             }
         }
         ["--ui", "reorganize"] => {
@@ -168,6 +177,9 @@ fn main() {
             }
             init_log("fotosync");
             log::info!("fotoSync {} gestartet", env!("CARGO_PKG_VERSION"));
+            if let Some(root) = fotocore::testmode::root() {
+                log::info!("Testmodus: Daten in {}", root.display());
+            }
             if let Err(e) = daemon::run() {
                 log::error!("{e:#}");
                 system::notify(fotocore::tr!("Fehler"), &format!("{e:#}"));

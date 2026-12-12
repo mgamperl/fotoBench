@@ -9,17 +9,121 @@
 //! * `{event}` – Ereignisname
 //! * `{card}` – Name der SD-Karte
 //! * `[ ... ]` – optionaler Abschnitt; entfällt, wenn ein Platzhalter darin leer ist
+//!
+//! [`PLACEHOLDERS`] ist die eine Liste aller Platzhalter mit Beschreibung – für die Hilfe-Zeilen
+//! ([`placeholder_help`]) und den Platzhalter-Assistenten (`ui_kit::placeholder_field`).
 
 use chrono::NaiveDateTime;
 use regex::Regex;
 
 use crate::meta::Meta;
-use crate::tr;
+use crate::{tk, tr};
 
-pub const PLACEHOLDER_HELP: &str = "{date:yyyy} {date:mm} {date:dd} {date:hh} {date:nn} {date:ss} (frei kombinierbar, z. B. {date:yyyymmdd})\n\
-{name} Originalname (bereinigt)  {orig} Originalname  {ext} Endung\n\
-{make} {model} {lens} {iso} {serial}  {event} Ereignis  {card} Kartenname\n\
-[ ... ] optionaler Teil – entfällt, wenn ein Platzhalter darin leer ist, z. B. [_{event}]";
+/// Art des Arguments hinter dem Doppelpunkt (`{date:yyyymmdd}`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Arg {
+    /// Kein Argument.
+    None,
+    /// Datumsformat aus [`DATE_TOKENS`].
+    Date,
+}
+
+/// Ein Platzhalter mit Beschreibung (Bezeichnung und Text sind Übersetzungsschlüssel).
+#[derive(Debug, Clone, Copy)]
+pub struct Placeholder {
+    /// Name in der Vorlage, z. B. `date` für `{date:…}`.
+    pub key: &'static str,
+    /// Kurzer Name (Übersetzungsschlüssel).
+    pub label: &'static str,
+    /// Was der Platzhalter einsetzt (Übersetzungsschlüssel).
+    pub desc: &'static str,
+    pub arg: Arg,
+    /// Kann leer sein (z. B. ohne Ereignis) – dann bietet der Assistent `[ ]` an.
+    pub may_be_empty: bool,
+}
+
+impl Placeholder {
+    /// Platzhalter als Text, `arg` nur bei [`Arg::Date`].
+    pub fn text(&self, arg: &str) -> String {
+        match self.arg {
+            Arg::Date => format!("{{{}:{arg}}}", self.key),
+            Arg::None => format!("{{{}}}", self.key),
+        }
+    }
+}
+
+/// Alle Platzhalter (Reihenfolge wie in der Auswahlliste).
+pub const PLACEHOLDERS: &[Placeholder] = &[
+    Placeholder { key: "date", label: tk!("Aufnahmedatum"), desc: tk!("Datum und Uhrzeit der Aufnahme im gewählten Format, z. B. Jahr, Monat, Tag."), arg: Arg::Date, may_be_empty: false },
+    Placeholder { key: "name", label: tk!("Originalname (bereinigt)"), desc: tk!("Originaler Dateiname ohne Endung, ohne die Teile aus „Aus Originalnamen entfernen“."), arg: Arg::None, may_be_empty: false },
+    Placeholder { key: "orig", label: tk!("Originalname"), desc: tk!("Originaler Dateiname ohne Endung, unverändert."), arg: Arg::None, may_be_empty: false },
+    Placeholder { key: "ext", label: tk!("Endung"), desc: tk!("Originale Dateiendung ohne Punkt, z. B. RAF oder JPG."), arg: Arg::None, may_be_empty: false },
+    Placeholder { key: "event", label: tk!("Ereignis"), desc: tk!("Beim Sync eingegebener Ereignisname. Kann leer sein."), arg: Arg::None, may_be_empty: true },
+    Placeholder { key: "card", label: tk!("Kartenname"), desc: tk!("Name der SD-Karte, wie unter SD-Karten gespeichert."), arg: Arg::None, may_be_empty: true },
+    Placeholder { key: "make", label: tk!("Kamerahersteller"), desc: tk!("Hersteller aus den EXIF-Daten, z. B. FUJIFILM."), arg: Arg::None, may_be_empty: true },
+    Placeholder { key: "model", label: tk!("Kameramodell"), desc: tk!("Kameramodell aus den EXIF-Daten, z. B. X-T5."), arg: Arg::None, may_be_empty: true },
+    Placeholder { key: "lens", label: tk!("Objektiv"), desc: tk!("Objektiv aus den EXIF-Daten."), arg: Arg::None, may_be_empty: true },
+    Placeholder { key: "iso", label: tk!("ISO"), desc: tk!("ISO-Wert der Aufnahme."), arg: Arg::None, may_be_empty: true },
+    Placeholder { key: "serial", label: tk!("Seriennummer"), desc: tk!("Seriennummer der Kamera aus den EXIF-Daten."), arg: Arg::None, may_be_empty: true },
+];
+
+/// Bausteine des Datumsformats (Groß-/Kleinschreibung egal) mit Beschreibung.
+pub const DATE_TOKENS: &[(&str, &str)] = &[
+    ("yyyy", tk!("Jahr, vierstellig")),
+    ("yy", tk!("Jahr, zweistellig")),
+    ("mm", tk!("Monat")),
+    ("dd", tk!("Tag")),
+    ("hh", tk!("Stunde")),
+    ("nn", tk!("Minute")),
+    ("ss", tk!("Sekunde")),
+];
+
+/// Häufige Datumsformate zur Auswahl im Assistenten.
+pub const DATE_PRESETS: &[&str] = &["yyyymmdd", "yyyy-mm-dd", "yyyy", "mm", "dd", "yyyy-mm", "hhnnss", "yyyymmdd_hhnnss"];
+
+/// Platzhalter zum Namen (`date`, `event` …).
+pub fn placeholder(key: &str) -> Option<&'static Placeholder> {
+    PLACEHOLDERS.iter().find(|p| p.key.eq_ignore_ascii_case(key))
+}
+
+/// Kurzübersicht aller Platzhalter für die Oberfläche (übersetzt, aus [`PLACEHOLDERS`]).
+pub fn placeholder_help() -> String {
+    let mut out = String::new();
+    for p in PLACEHOLDERS {
+        let text = match p.arg {
+            Arg::Date => p.text("yyyymmdd"),
+            Arg::None => p.text(""),
+        };
+        out.push_str(&format!("{text}  {}\n", crate::i18n::t(p.label)));
+    }
+    let tokens: Vec<String> = DATE_TOKENS.iter().map(|(t, d)| format!("{t} = {}", crate::i18n::t(d))).collect();
+    out.push_str(&tr!("Datumsformat: {tokens}", tokens = tokens.join(", ")));
+    out.push('\n');
+    out.push_str(&tr!("[ … ] optionaler Teil: entfällt, wenn ein Platzhalter darin leer ist, z. B. [_{e}]", e = "{event}"));
+    out.push('\n');
+    out.push_str(&tr!("Tipp: „{b}“ tippen öffnet die Auswahl aller Platzhalter.", b = '{'));
+    out
+}
+
+/// Beispielwerte für Vorschauen (Aufnahme vom 06.12.2026, 21:59:34).
+pub fn sample_meta() -> Meta {
+    Meta {
+        taken: chrono::NaiveDate::from_ymd_opt(2026, 12, 6).and_then(|d| d.and_hms_opt(21, 59, 34)),
+        make: "FUJIFILM".into(),
+        model: "X-T5".into(),
+        lens: "XF16-55mmF2.8 R LM WR".into(),
+        iso: "200".into(),
+        serial: "1234567".into(),
+        ..Default::default()
+    }
+}
+
+/// Wert eines Platzhalters mit den Beispielwerten (für die Vorschau im Assistenten).
+pub fn example(text: &str) -> Result<String, String> {
+    let meta = sample_meta();
+    let v = Values { taken: meta.taken, name: "DSCF0064", orig: "DSCF0064", ext: "RAF", meta: &meta, event: tr!("Weihnachtsmarkt"), card: "X-T5" };
+    render(text, &v)
+}
 
 pub struct Values<'a> {
     pub taken: Option<NaiveDateTime>,
@@ -47,7 +151,8 @@ pub fn clean_name(stem: &str, patterns: &[Regex]) -> String {
     if s.is_empty() { stem.to_string() } else { s }
 }
 
-fn format_date(dt: &NaiveDateTime, fmt: &str) -> String {
+/// Datum nach einem Format aus [`DATE_TOKENS`]; andere Zeichen bleiben stehen.
+pub fn format_date(dt: &NaiveDateTime, fmt: &str) -> String {
     let mut out = String::new();
     let mut rest = fmt;
     while !rest.is_empty() {
@@ -216,6 +321,22 @@ mod tests {
         assert_eq!(render("{date:yyyymmdd}_{date:hhnnss}_{name}", &v).unwrap(), "20261206_215934_DSCF0064");
         let v = vals(&m, "Weihnachtsmarkt");
         assert_eq!(render(r"{date:yyyymmdd}[_{event}]", &v).unwrap(), "20261206_Weihnachtsmarkt");
+    }
+
+    #[test]
+    fn every_placeholder_renders() {
+        let m = Meta::default();
+        let v = vals(&m, "Fest");
+        for p in PLACEHOLDERS {
+            let t = p.text("yyyymmdd");
+            assert!(render(&t, &v).is_ok(), "{t}");
+            assert!(example(&t).is_ok(), "{t}");
+        }
+        for f in DATE_PRESETS {
+            assert!(!example(&format!("{{date:{f}}}")).unwrap().contains('y'), "{f}");
+        }
+        assert_eq!(example("{date:yyyy-mm-dd}").unwrap(), "2026-12-06");
+        assert!(placeholder("EVENT").is_some_and(|p| p.may_be_empty));
     }
 
     #[test]

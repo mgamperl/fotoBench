@@ -5,6 +5,7 @@
 //! * `fotoviewer <datei>` – Bild anzeigen, im Ordner navigieren
 //! * `fotoviewer --register` / `--unregister` – als Bildbetrachter eintragen/austragen
 //!   (`--quiet`: ohne Meldung, für Installer)
+//! * `--fresh` – Testmodus wie beim ersten Start (siehe `fotocore::testmode`)
 
 mod app;
 mod decode;
@@ -25,8 +26,10 @@ use fotocore::tr;
 
 fn main() {
     let started = Instant::now();
+    // Testmodus (`--fresh`) zuerst: lenkt alle Speicherorte auf den Testordner um
+    fotocore::testmode::init();
     fotocore::i18n::init();
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = std::env::args().skip(1).filter(|a| a != fotocore::testmode::FLAG).collect();
     // `--quiet`: ohne Meldungsfenster und ohne die Windows-Einstellungen zu öffnen (Installer)
     let quiet = args.iter().any(|a| a == "--quiet");
     match args.first().map(String::as_str) {
@@ -73,7 +76,7 @@ fotoViewer → „Immer“."), false);
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("fotoViewer")
+            .with_title(fotocore::testmode::title("fotoViewer"))
             .with_inner_size([1280.0, 860.0])
             .with_min_inner_size([480.0, 320.0])
             .with_maximized(true)
