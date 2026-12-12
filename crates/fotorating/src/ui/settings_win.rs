@@ -240,6 +240,9 @@ impl App {
             ui.label(RichText::new(t).font(st::semibold(font::BODY)).color(st::ACCENT));
             ui.add_space(space::XS);
         };
+        section(ui, "Sprache");
+        fotocore::ui_kit::language_choice(ui);
+
         section(ui, "Bewertungen und Sidecars");
         if ui
             .checkbox(&mut self.settings.embed_jpeg, "Bewertung zusätzlich in JPGs einbetten")

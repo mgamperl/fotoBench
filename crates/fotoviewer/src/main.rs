@@ -34,6 +34,7 @@ fotoViewer → „Immer“.";
 
 fn main() {
     let started = Instant::now();
+    fotocore::i18n::init();
     let args: Vec<String> = std::env::args().skip(1).collect();
     // `--quiet`: ohne Meldungsfenster und ohne die Windows-Einstellungen zu öffnen (Installer)
     let quiet = args.iter().any(|a| a == "--quiet");

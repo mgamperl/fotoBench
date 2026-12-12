@@ -1,45 +1,18 @@
-//! Hilfe: statische HTML-Seiten (deutsch, offline) für fotoLib, fotoViewer und fotoSync.
+//! Hilfe: statische HTML-Seiten (offline) für fotoLib, fotoViewer und fotoSync, deutsch in
+//! `crates/core/help/`, englisch in `crates/core/help/en/` (gleiche Dateinamen, Bilder über
+//! `../img/…` gemeinsam).
 //!
-//! Die Seiten liegen in `crates/core/help/` und werden beim Bauen in die Programme
-//! eingebettet. [`open`] entpackt sie nach `%APPDATA%\fotoSync\help\` (nur geänderte
-//! Dateien) und öffnet die gewünschte Seite im Standardbrowser.
+//! `build.rs` bettet alle Dateien des Hilfe-Ordners ein (auch englische Seiten, die nach und
+//! nach dazukommen). [`open`] entpackt sie nach `%APPDATA%\fotoSync\help\` (nur geänderte
+//! Dateien) und öffnet die Seite in der Sprache der Oberfläche – gibt es sie englisch nicht,
+//! die deutsche.
 
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 
-/// Eingebettete Dateien: (Pfad relativ zum Hilfe-Ordner, Inhalt).
-macro_rules! files {
-    ($($p:literal),* $(,)?) => { &[$(($p, include_bytes!(concat!("../help/", $p)) as &[u8])),*] };
-}
-
-const FILES: &[(&str, &[u8])] = files!(
-    "index.html",
-    "fotorating.html",
-    "fotoviewer.html",
-    "fotosync.html",
-    "style.css",
-    "img/rating-galerie.jpg",
-    "img/rating-einzelbild.jpg",
-    "img/rating-zoom.jpg",
-    "img/rating-vergleich.jpg",
-    "img/rating-tasten.jpg",
-    "img/rating-suche.jpg",
-    "img/rating-stichwort.jpg",
-    "img/rating-album.jpg",
-    "img/rating-export.jpg",
-    "img/rating-vorgemerkte.jpg",
-    "img/rating-entfernen.jpg",
-    "img/rating-trenner.jpg",
-    "img/rating-bilddaten.jpg",
-    "img/rating-pfade.jpg",
-    "img/rating-modelle.jpg",
-    "img/viewer.jpg",
-    "img/sync-uebersicht.jpg",
-    "img/sync-benennung.jpg",
-    "img/sync-karten.jpg",
-    "img/sync-backup.jpg",
-);
+// Eingebettete Dateien: (Pfad relativ zum Hilfe-Ordner mit `/`, Inhalt), erzeugt von build.rs.
+include!(concat!(env!("OUT_DIR"), "/help_files.rs"));
 
 /// Einstiegsseite der Hilfe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,6 +32,21 @@ impl Page {
             Page::Sync => "fotosync.html",
         }
     }
+
+    /// Datei in der Sprache der Oberfläche, sonst die deutsche.
+    pub fn localized(self) -> String {
+        localized_in(self.file(), crate::i18n::lang())
+    }
+}
+
+fn localized_in(file: &str, lang: crate::i18n::Lang) -> String {
+    if lang == crate::i18n::Lang::En {
+        let en = format!("en/{file}");
+        if FILES.iter().any(|(n, _)| *n == en) {
+            return en;
+        }
+    }
+    file.to_string()
 }
 
 /// `%APPDATA%\fotoSync\help`
@@ -84,7 +72,7 @@ pub fn extract() -> Result<PathBuf> {
 
 /// Entpackt die Hilfe und öffnet die Seite im Standardbrowser.
 pub fn open(page: Page) -> Result<()> {
-    let path = extract()?.join(page.file());
+    let path = extract()?.join(page.localized());
     log::info!("Hilfe öffnen: {}", path.display());
     crate::os::open(&path)
 }
@@ -110,13 +98,30 @@ pub fn first_start(app: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// Verweis `target` von der Seite `from` aus (beide relativ zum Hilfe-Ordner) auflösen.
+    fn resolve(from: &str, target: &str) -> String {
+        let mut parts: Vec<&str> = from.split('/').collect();
+        parts.pop();
+        for seg in target.split('/') {
+            match seg {
+                ".." => {
+                    parts.pop();
+                }
+                "." | "" => {}
+                s => parts.push(s),
+            }
+        }
+        parts.join("/")
+    }
+
     #[test]
     fn pages_and_links_exist() {
         let names: Vec<&str> = FILES.iter().map(|(n, _)| *n).collect();
         for p in [Page::Index, Page::Rating, Page::Viewer, Page::Sync] {
             assert!(names.contains(&p.file()), "{} fehlt", p.file());
         }
-        // Alle lokalen Verweise (href/src) der Seiten zeigen auf eingebettete Dateien
+        // Alle lokalen Verweise (href/src) der Seiten – deutsch und, soweit schon vorhanden,
+        // englisch – zeigen auf eingebettete Dateien
         for (name, data) in FILES.iter().filter(|(n, _)| n.ends_with(".html")) {
             let html = std::str::from_utf8(data).unwrap();
             for attr in ["href=\"", "src=\""] {
@@ -126,9 +131,31 @@ mod tests {
                     if target.is_empty() || target.contains(':') {
                         continue;
                     }
-                    assert!(names.contains(&target), "{name}: Verweis auf {target} fehlt");
+                    let full = resolve(name, target);
+                    // Englische Seite, die noch nicht übersetzt ist: deutsche gibt es → nur melden
+                    if let Some(de) = full.strip_prefix("en/")
+                        && !names.contains(&full.as_str())
+                        && names.contains(&de)
+                    {
+                        println!("{name}: englische Seite {full} fehlt noch");
+                        continue;
+                    }
+                    assert!(names.contains(&full.as_str()), "{name}: Verweis auf {target} fehlt");
                 }
             }
         }
+    }
+
+    #[test]
+    fn english_page_or_german_fallback() {
+        use crate::i18n::Lang;
+        assert_eq!(localized_in("index.html", Lang::De), "index.html");
+        assert_eq!(localized_in("gibt-es-nicht.html", Lang::En), "gibt-es-nicht.html");
+        for p in [Page::Index, Page::Rating, Page::Viewer, Page::Sync] {
+            let en = localized_in(p.file(), Lang::En);
+            assert!(en == p.file() || en == format!("en/{}", p.file()));
+        }
+        assert_eq!(resolve("en/index.html", "../img/a.jpg"), "img/a.jpg");
+        assert_eq!(resolve("en/index.html", "fotorating.html"), "en/fotorating.html");
     }
 }

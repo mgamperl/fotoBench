@@ -724,6 +724,12 @@ impl App {
         if ui.button("?").on_hover_text("Hilfe im Browser öffnen (F1)").clicked() {
             self.open_manual();
         }
+        // Einstellungen: bisher nur die Sprache (gemeinsam mit fotoLib und fotoSync)
+        ui.menu_button("⚙", |ui| {
+            fotocore::ui_kit::language_choice(ui);
+        })
+        .response
+        .on_hover_text("Einstellungen");
         // Rechts neben der Hilfe: Hinweis auf Programm-Updates (nur wenn es etwas gibt)
         fotocore::ui_kit::update_hint(ui);
     }

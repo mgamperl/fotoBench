@@ -55,6 +55,7 @@ fn main() -> eframe::Result {
     if let Ok(f) = std::fs::OpenOptions::new().create(true).append(true).open(&log_path) {
         let _ = simplelog::WriteLogger::init(log::LevelFilter::Info, simplelog::Config::default(), f);
     }
+    fotocore::i18n::init();
     // Vorgemerkten Umzug der Datenbank ausführen, bevor irgendetwas sie öffnet
     if let Some(r) = fotocore::relocate::run_pending_library_move() {
         let _ = STARTUP_MOVE.set(r.map_err(|e| format!("{e:#}")));

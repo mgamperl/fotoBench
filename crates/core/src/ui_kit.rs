@@ -5,6 +5,7 @@
 use egui::{Align2, Color32, FontId, Id, LayerId, Order, RichText, Sense, Stroke, TextStyle, Vec2};
 
 use crate::theme::{color, font, signal, space};
+use crate::{i18n, tr};
 
 const fn c(rgb: [u8; 3]) -> Color32 {
     Color32::from_rgb(rgb[0], rgb[1], rgb[2])
@@ -283,22 +284,23 @@ pub fn update_hint(ui: &mut egui::Ui) {
         }
     };
     if let Some(v) = st.restart_needed() {
-        ui.label(RichText::new(format!("Version {v} installiert")).color(c(signal::INFO)))
-            .on_hover_text(format!("Dieses Fenster läuft noch mit Version {}. Zum Wechseln das Programm schließen und wieder öffnen.", update::VERSION));
+        ui.label(RichText::new(tr!("Version {v} installiert", v)).color(c(signal::INFO)))
+            .on_hover_text(tr!("Dieses Fenster läuft noch mit Version {old}. Zum Wechseln das Programm schließen und wieder öffnen.", old = update::VERSION));
     } else if !st.activity.is_empty() {
-        ui.label(RichText::new(format!("Update: {}", st.activity)).color(c(color::TEXT_MUTED)));
+        ui.label(RichText::new(tr!("Update: {what}", what = i18n::t(&st.activity))).color(c(color::TEXT_MUTED)));
     } else if let Some(v) = st.newer_available() {
         let b = ui
             .button(RichText::new(format!("Update {v}")).color(c(signal::INFO)))
-            .on_hover_text(format!(
-                "Version {v} ist verfügbar (installiert: {}).\nKlick: fotoSync lädt das Update, prüft die Prüfsumme und installiert es, sobald kein Sync und kein Backup läuft.\nfotoSync muss dafür laufen.",
-                update::VERSION
+            .on_hover_text(tr!(
+                "Version {v} ist verfügbar (installiert: {old}).\nKlick: fotoSync lädt das Update, prüft die Prüfsumme und installiert es, sobald kein Sync und kein Backup läuft.\nfotoSync muss dafür laufen.",
+                v,
+                old = update::VERSION
             ));
         if b.clicked() {
             match update::request(Request::Install) {
                 Ok(()) => {
                     let mut st = st.clone();
-                    st.activity = "angefordert …".into();
+                    st.activity = crate::tk!("angefordert …").into();
                     ui.ctx().data_mut(|d| d.insert_temp(id, (now, st)));
                 }
                 Err(e) => log::warn!("Update anfordern: {e}"),
@@ -306,4 +308,34 @@ pub fn update_hint(ui: &mut egui::Ui) {
         }
     }
     ui.ctx().request_repaint_after(std::time::Duration::from_secs(30));
+}
+
+/// Auswahl „Sprache / Language“: Automatisch · Deutsch · English. Gilt für alle drei Programme
+/// (`ui.toml`) und wirkt hier sofort; `true`, wenn umgestellt wurde.
+pub fn language_choice(ui: &mut egui::Ui) -> bool {
+    use i18n::Choice;
+    let id = Id::unique("fotocore-language");
+    let mut cur: Choice = ui.ctx().data(|d| d.get_temp(id)).unwrap_or_else(i18n::choice);
+    let before = cur;
+    ui.horizontal(|ui| {
+        // Absichtlich zweisprachig, damit man die Auswahl in jeder Sprache findet
+        ui.label("Sprache / Language");
+        egui::ComboBox::from_id_salt(id).selected_text(cur.label()).show_ui(ui, |ui| {
+            for ch in Choice::ALL {
+                ui.selectable_value(&mut cur, ch, ch.label());
+            }
+        });
+    });
+    if i18n::forced().is_some() {
+        ui.label(RichText::new(tr!("Hinweis: Die Umgebungsvariable FOTO_LANG legt die Sprache gerade fest.")).color(c(color::TEXT_MUTED)));
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(id, cur));
+    if cur == before {
+        return false;
+    }
+    if let Err(e) = i18n::set_choice(cur) {
+        log::warn!("Sprache speichern: {e:#}");
+    }
+    ui.ctx().request_repaint();
+    true
 }

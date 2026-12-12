@@ -562,6 +562,10 @@ impl Settings {
     }
 
     fn tab_general(&mut self, ui: &mut egui::Ui) {
+        // Gilt sofort und für alle Programme (eigene Datei, nicht im Speichern-Knopf)
+        style::section(ui, "Sprache", |ui| {
+            fotocore::ui_kit::language_choice(ui);
+        });
         style::section(ui, "Allgemein", |ui| {
             egui::Grid::new("general").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
                 ui.label("Foto-Endungen:");
@@ -667,6 +671,9 @@ impl eframe::App for Settings {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         fotocore::os::set_taskbar_icon_once();
         crate::style::debug_shot(ui.ctx());
+        if fotocore::i18n::poll() {
+            ui.ctx().request_repaint();
+        }
         if self.last_refresh.elapsed() > Duration::from_secs(3) {
             self.refresh();
         }

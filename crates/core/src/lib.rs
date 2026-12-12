@@ -31,7 +31,8 @@
 //! * [`library_backup`] – Sicherung der Library-DB aufs Backup-Ziel (konsistent, ohne ausgeblendete Inhalte, mit Rotation)
 //! * [`video`] – Videos: Vorschaubild und Dauer über die Windows-Shell
 //! * [`update`] – Programm-Aktualisierung über GitHub-Releases (Prüfen, Laden, SHA-256, Austausch)
-//! * [`help`] – eingebettete Hilfe (HTML), [`os`] – Dateien öffnen / im Dateimanager zeigen
+//! * [`help`] – eingebettete Hilfe (HTML, deutsch und englisch), [`os`] – Dateien öffnen / im Dateimanager zeigen
+//! * [`i18n`] – Sprache der Oberfläche (Deutsch/Englisch): `tr!`, `trn!`, `tk!`, Tabellen in `i18n/*.tsv`
 
 pub mod album;
 pub mod appicon;
@@ -49,6 +50,7 @@ pub mod greycard;
 pub mod group;
 pub mod help;
 pub mod hidden;
+pub mod i18n;
 pub mod integrity;
 pub mod keywords;
 pub mod library;
@@ -77,28 +79,39 @@ pub mod video;
 pub mod xmp;
 pub mod xmp_faces;
 
-/// Dateigröße für die Anzeige: „812 KB“ unter 1 MB, sonst „24,3 MB“, „1,2 GB“ bzw. „1,1 TB“.
+/// Dateigröße für die Anzeige: „812 KB“ unter 1 MB, sonst „24,3 MB“, „1,2 GB“ bzw. „1,1 TB“
+/// (im Englischen mit Dezimalpunkt).
 pub fn size_text(bytes: u64) -> String {
-    const MB: f64 = 1_048_576.0;
-    let b = bytes as f64;
-    if b >= 1024.0 * 1024.0 * MB {
-        format!("{:.1} TB", b / (1024.0 * 1024.0 * MB)).replace('.', ",")
-    } else if b >= 1024.0 * MB {
-        format!("{:.1} GB", b / (1024.0 * MB)).replace('.', ",")
-    } else if b >= MB {
-        format!("{:.1} MB", b / MB).replace('.', ",")
-    } else {
-        format!("{} KB", bytes.div_ceil(1024))
-    }
+    size_text_in(bytes, i18n::lang())
 }
 
-/// Anzahl mit deutschem Tausenderpunkt: „52.310“.
+fn size_text_in(bytes: u64, lang: i18n::Lang) -> String {
+    const MB: f64 = 1_048_576.0;
+    let b = bytes as f64;
+    let (v, unit) = if b >= 1024.0 * 1024.0 * MB {
+        (b / (1024.0 * 1024.0 * MB), "TB")
+    } else if b >= 1024.0 * MB {
+        (b / (1024.0 * MB), "GB")
+    } else if b >= MB {
+        (b / MB, "MB")
+    } else {
+        return format!("{} KB", bytes.div_ceil(1024));
+    };
+    format!("{v:.1} {unit}").replace('.', &i18n::decimal_sep(lang).to_string())
+}
+
+/// Anzahl mit Tausendertrenner: „52.310“ (englisch „52,310“).
 pub fn count_text(n: u64) -> String {
+    count_text_in(n, i18n::lang())
+}
+
+fn count_text_in(n: u64, lang: i18n::Lang) -> String {
+    let sep = i18n::thousands_sep(lang);
     let s = n.to_string();
     let mut out = String::with_capacity(s.len() + s.len() / 3);
     for (i, c) in s.chars().enumerate() {
         if i > 0 && (s.len() - i) % 3 == 0 {
-            out.push('.');
+            out.push(sep);
         }
         out.push(c);
     }
@@ -114,6 +127,7 @@ mod size_tests {
         assert_eq!(super::count_text(1000), "1.000");
         assert_eq!(super::count_text(52_310), "52.310");
         assert_eq!(super::count_text(1_234_567), "1.234.567");
+        assert_eq!(super::count_text_in(1_234_567, crate::i18n::Lang::En), "1,234,567");
     }
 
     #[test]
@@ -124,5 +138,6 @@ mod size_tests {
         assert_eq!(super::size_text(25_480_000), "24,3 MB");
         assert_eq!(super::size_text(3 << 30), "3,0 GB");
         assert_eq!(super::size_text(1_246_633_372_811), "1,1 TB");
+        assert_eq!(super::size_text_in(25_480_000, crate::i18n::Lang::En), "24.3 MB");
     }
 }

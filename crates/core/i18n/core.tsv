@@ -1,0 +1,9 @@
+# Übersetzungen Deutsch → Englisch: deutsch<TAB>englisch (\n, \t, \\ maskiert). Siehe fotocore::i18n.
+# Bereich: gemeinsame Bausteine (fotocore)
+Automatisch (Systemsprache)	Automatic (system language)
+Hinweis: Die Umgebungsvariable FOTO_LANG legt die Sprache gerade fest.	Note: the environment variable FOTO_LANG currently sets the language.
+Version {v} installiert	Version {v} installed
+Dieses Fenster läuft noch mit Version {old}. Zum Wechseln das Programm schließen und wieder öffnen.	This window is still running version {old}. Close and reopen the program to switch.
+Update: {what}	Update: {what}
+Version {v} ist verfügbar (installiert: {old}).\nKlick: fotoSync lädt das Update, prüft die Prüfsumme und installiert es, sobald kein Sync und kein Backup läuft.\nfotoSync muss dafür laufen.	Version {v} is available (installed: {old}).\nClick: fotoSync downloads the update, verifies the checksum and installs it as soon as no sync and no backup is running.\nfotoSync must be running for this.
+angefordert …	requested …

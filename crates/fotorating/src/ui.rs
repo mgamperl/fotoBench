@@ -772,6 +772,10 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         fotocore::os::set_taskbar_icon_once();
         let ctx = ui.ctx().clone();
+        // Sprache in einem anderen Programm umgestellt? (alle 2 s geprüft)
+        if fotocore::i18n::poll() {
+            ctx.request_repaint();
+        }
         self.frame_log.begin(frame.info().cpu_usage);
         self.frame_log.log_renderer(frame);
         self.tex.frame += 1;
