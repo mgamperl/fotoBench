@@ -76,6 +76,7 @@ mod shots;
 mod compare_shots;
 mod select_shots;
 mod filmstrip;
+mod open_shots;
 mod ai_shots;
 mod scroll_shots;
 mod frame_log;
@@ -314,6 +315,7 @@ struct App {
     cmp_active: usize,
     /// Spalten des Vergleichs-Rasters im letzten Frame (für ↑/↓ zwischen den Reihen).
     cmp_cols: usize,
+    open_shots: Option<open_shots::OpenShots>,
     /// Filmstreifen unter Einzelbild und Vergleich
     strip: filmstrip::Strip,
     /// Ansicht, aus der der Vergleich geöffnet wurde (dorthin geht es beim Verlassen zurück)
@@ -515,6 +517,7 @@ impl App {
             cmp_views: Vec::new(),
             cmp_active: 0,
             cmp_cols: 1,
+            open_shots: open_shots::OpenShots::from_env(),
             strip: filmstrip::Strip::default(),
             cmp_return: Mode::Grid,
             cmp_zoom: None,
@@ -877,6 +880,7 @@ impl eframe::App for App {
         self.run_compare_shots(&ctx);
         self.run_quality_shots(&ctx);
         self.run_ai_shots(&ctx);
+        self.run_open_shots(&ctx);
         self.sync_video(&ctx);
         self.frame_log.mark("dialoge");
         self.plan_background();

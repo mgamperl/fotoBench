@@ -466,3 +466,42 @@ Galerie: alles bis dorthin markieren	Gallery: select everything up to there
 Galerie: das Bild dort zusätzlich markieren	Gallery: also select the image there
 aktives Bild eine Reihe höher / tiefer	active photo one row up / down
 aktives Bild gegen voriges / nächstes tauschen (auch Strg)	swap active photo for previous / next (Ctrl too)
+
+# Öffnen in anderen Programmen
+Öffnen in	Open in
+Ordner öffnen und die Datei markieren	Open the folder and select the file
+Übergibt den Ordner des Fotos	Passes the photo's folder
+Übergibt die Datei (bei Mehrfachauswahl alle)	Passes the file (all of them with a multiple selection)
+Programmdatei nicht gefunden – Pfad unter Einstellungen → Programme angeben	Program file not found – set the path under Settings → Programs
+Programme einrichten …	Set up programs …
+Weitere Programme hinzufügen: DxO PhotoLab, greycard, LightCraft, eigene …	Add more programs: DxO PhotoLab, greycard, LightCraft, your own …
+{name}: nur die ersten {max} von {total} Fotos geöffnet	{name}: opened only the first {max} of {total} photos
+In {name} geöffnet	Opened in {name}
+{name} ließ sich nicht starten: {e}	{name} could not be started: {e}
+Programme für Rechtsklick → „Öffnen in“ (DxO PhotoLab, greycard, LightCraft …)	Programs for right-click → “Open in” (DxO PhotoLab, greycard, LightCraft …)
+Programme	Programs
+✓ bereit	✓ ready
+⚠ Programmdatei nicht gefunden	⚠ Program file not found
+⚠ Pfad fehlt	⚠ Path missing
+Im Menü weiter nach unten	Move down in the menu
+Im Menü weiter nach oben	Move up in the menu
+Programm:	Program:
+Pfad zur .exe	Path to the .exe
+Programm wählen	Choose program
+Installationsort erneut suchen (Registry und Programmordner)	Search for the install location again (registry and program folders)
+Suchen	Search
+{name} wurde auf diesem PC nicht gefunden – bitte den Pfad angeben.	{name} was not found on this PC – please enter the path.
+Aufruf:	Arguments:
+Argumente für das Programm. {file} = die Dateien (je ein Argument, bei Mehrfachauswahl alle), {folder} = ihr Ordner. Ohne Platzhalter werden die Dateien angehängt.	Arguments for the program. {file} = the files (one argument each, all of them with a multiple selection), {folder} = their folder. Without a placeholder the files are appended.
+RAW-Datei bevorzugen	Prefer RAW file
+An: die RAW-Datei der Aufnahme übergeben, wenn es eine gibt. Aus: die gerade angezeigte Datei (JPG oder RAW, Taste R).	On: pass the shot's RAW file if there is one. Off: the file currently shown (JPG or RAW, key R).
++ Programm hinzufügen	+ Add program
+wird gesucht …	searching …
+gefunden	found
+nicht gefunden	not found
+Beliebiges Programm mit eigenem Pfad und Aufruf	Any program with its own path and arguments
+Eigenes Programm …	Custom program …
+Eigenes Programm	Custom program
+Öffnen in …	Open in …
+Programme, in denen du Fotos über Rechtsklick → „Öffnen in“ öffnest. Explorer und fotoViewer stehen dort immer. Bekannte Programme sucht fotoLib selbst; findet es eines nicht, gib den Pfad an.	Programs in which you open photos via right-click → “Open in”. Explorer and fotoViewer are always there. fotoLib looks for known programs itself; if it can't find one, enter the path.
+Name im Menü	Name in the menu

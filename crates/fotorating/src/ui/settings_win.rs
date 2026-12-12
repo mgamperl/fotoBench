@@ -15,6 +15,7 @@
 //! Screenshot-Hook: `FOTORATING_SETTINGS_SHOTS=<ordner>` (siehe [`App::run_settings_shots`]).
 
 mod models;
+mod programs;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -36,6 +37,7 @@ pub(super) enum Tab {
     #[default]
     General,
     Paths,
+    Programs,
     Backups,
 }
 
@@ -56,6 +58,7 @@ pub(super) struct SettingsWin {
     usage_rx: Option<mpsc::Receiver<(usize, relocate::Usage)>>,
     usage_cancel: Arc<AtomicBool>,
     models: models::ModelsUi,
+    pub programs: programs::ProgramsUi,
 }
 
 impl SettingsWin {
@@ -159,6 +162,7 @@ impl App {
                 for (t, label, tip) in [
                     (Tab::General, tr!("Allgemein"), tr!("Bewertungen, Bedienung, Hintergrundarbeit")),
                     (Tab::Paths, tr!("Pfade und Speicherorte"), tr!("Wo Datenbank, Vorschau-Cache, Modelle und Protokolle liegen")),
+                    (Tab::Programs, tr!("Programme"), tr!("Programme für Rechtsklick → „Öffnen in“ (DxO PhotoLab, greycard, LightCraft …)")),
                     (Tab::Backups, tr!("Backups"), tr!("Backup-Jobs von fotoSync")),
                 ] {
                     if ui.selectable_label(self.settings_win.tab == t, RichText::new(label).font(st::semibold(font::BODY))).on_hover_text(tip).clicked() {
@@ -170,11 +174,14 @@ impl App {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| match self.settings_win.tab {
                 Tab::General => self.ui_settings_general(ui),
                 Tab::Paths => self.ui_settings_paths(ui),
+                Tab::Programs => self.ui_settings_programs(ui),
                 Tab::Backups => self.ui_backup_embedded(ui),
             });
         });
         if close {
             self.settings_win.open = false;
+            // beim nächsten Öffnen neu suchen (Programm inzwischen installiert?)
+            self.settings_win.programs.reset();
         }
         if self.settings_win.tab == Tab::Backups {
             self.ui_backup_dialogs(ctx);

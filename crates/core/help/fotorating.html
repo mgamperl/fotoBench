@@ -121,7 +121,7 @@ Grundlage ist das Aufnahmedatum in der Reihenfolge der Galerie. Fotos ohne Aufna
   <tr><td><kbd>A</kbd></td><td><b>Auto-Weiter</b>: nach Pick, Reject oder „zu löschen“ geht es automatisch zum nächsten Bild. Ob das auch nach Sternen passiert, stellst du unter ⚙ ein.</td></tr>
 </table>
 <p>Wirkt in Galerie, Einzelbild und Vergleich und bei Mehrfachauswahl auf alle gewählten Aufnahmen. Das Rechtsklickmenü bietet dieselben Befehle,
-außerdem „Zu Album hinzufügen“, „Im Explorer zeigen“, „In fotoViewer öffnen“ und „Pfad kopieren“.</p>
+außerdem „Zu Album hinzufügen“, „Pfad kopieren“ und <b>Öffnen in</b>: im Explorer (Datei markiert), in fotoViewer und in den Programmen, die du unter <a href="#programme">Einstellungen → Programme</a> eingerichtet hast.</p>
 <p><b>Abgelehnte überspringen</b> (Schalter oben): Im Einzelbild lässt fotoLib beim Blättern die Fotos aus, die schon abgelehnt waren, als du das Einzelbild geöffnet hast. So gehst du einen zweiten Durchgang nur durch die übrigen. Was du in dieser Runde ablehnst, bleibt erreichbar – mit <kbd>←</kbd> kommst du zurück und kannst dich umentscheiden. Erst wenn du zur Galerie zurückgehst und das Einzelbild neu öffnest, fallen auch diese weg. Die Galerie zeigt immer alle; ganz ausblenden kannst du Abgelehnte mit dem Filter.</p>
 
 <h2 id="zoom">Zoom, Fokuspunkt und Schärfe</h2>
@@ -363,7 +363,7 @@ Wenn du fertig bist, zeigt die obere Leiste <b>🗑 Vorgemerkte löschen (n)</b>
 </ul>
 
 <h2 id="einstellungen">Einstellungen (⚙)</h2>
-<p>⚙ oben rechts öffnet das Einstellungsfenster mit drei Tabs: <b>Allgemein</b>, <b>Pfade und Speicherorte</b> und <b>Backups</b>. Das Fenster lässt sich verschieben und in der Größe ändern.</p>
+<p>⚙ oben rechts öffnet das Einstellungsfenster mit vier Tabs: <b>Allgemein</b>, <b>Pfade und Speicherorte</b>, <b>Programme</b> und <b>Backups</b>. Das Fenster lässt sich verschieben und in der Größe ändern.</p>
 <h3>Allgemein</h3>
 <ul>
   <li><b>Bewertung zusätzlich in JPGs einbetten</b>: schreibt die Bewertung auch in das Kamera-JPG. Sinnvoll für Lightroom, wenn JPGs dort eigene Fotos sind, und für DxO und LightCraft. Die Bilddaten bleiben unverändert.</li>
@@ -406,6 +406,16 @@ Wenn du fertig bist, zeigt die obere Leiste <b>🗑 Vorgemerkte löschen (n)</b>
   <li>Nach dem Neuladen sagt fotoLib, ob etwas neu gerechnet werden muss. Bei derselben Modellfassung bleiben KI-Bewertungen, Gesichter und Personen gültig. Nur wenn eine veraltete Fassung ersetzt wurde, rechnet die Hintergrundarbeit neu.</li>
 </ul>
 <p>Welche Modellfassung gilt, legt die Programmversion fest: Adresse und Prüfsumme jedes Modells sind im Programm hinterlegt. Eine neuere Fassung kommt deshalb mit einem Programm-Update, nicht über eine Abfrage im Internet. Bleiben danach alte Modelldateien oder abgebrochene Downloads (<code>.part</code>) im Modellordner liegen, zeigt fotoLib sie unter <b>Nicht mehr benutzte Dateien</b> an. <b>In den Papierkorb …</b> fragt nach und legt nur diese Dateien in den Papierkorb; die benutzten Modelle und fremde Dateien bleiben.</p>
+
+<h3 id="programme">Programme („Öffnen in“)</h3>
+<p>Hier richtest du die Programme ein, die im Rechtsklickmenü unter <b>Öffnen in</b> stehen – zusätzlich zu Explorer und fotoViewer. <b>+ Programm hinzufügen</b> listet bekannte Bildprogramme und zeigt, ob fotoLib sie auf diesem PC gefunden hat: DxO PhotoLab, greycard, LightCraft, PhotoCraft, Adobe Lightroom Classic, Adobe Photoshop, Affinity Photo, Capture One, ON1 Photo RAW, darktable, RawTherapee und GIMP. fotoLib sucht dafür in der Registry (Herstellereinträge, „Öffnen mit“, installierte Programme) und in den Programmordnern und trägt den gefundenen Pfad ein. Findet es ein Programm nicht, gibst du den Pfad selbst an (<b>Durchsuchen …</b>); <b>Suchen</b> sucht nach einer Installation erneut. <b>Eigenes Programm …</b> nimmt ein beliebiges Programm auf.</p>
+<ul>
+  <li><b>Aufruf</b>: die Argumente für das Programm. <code>{file}</code> steht für die Dateien – bei Mehrfachauswahl alle, je ein Argument –, <code>{folder}</code> für ihren Ordner. Ohne Platzhalter hängt fotoLib die Dateien an. Bekannte Programme bringen den passenden Aufruf mit, z. B. DxO PhotoLab <code>--mode=openwith {file}</code>.</li>
+  <li><b>RAW-Datei bevorzugen</b>: übergibt die RAW-Datei der Aufnahme, wenn es eine gibt; sonst die gerade angezeigte Datei (JPG oder RAW, Taste <kbd>R</kbd>).</li>
+  <li><b>LightCraft</b> nimmt nur Ordner an: fotoLib übergibt den Ordner des Fotos, LightCraft importiert ihn und überspringt schon bekannte Fotos.</li>
+  <li>Mit ↑ ↓ legst du die Reihenfolge im Menü fest. Höchstens 50 Fotos werden auf einmal übergeben.</li>
+</ul>
+<p>Die Programme lesen die Bewertungen aus den XMP-Sidecars, die fotoLib schreibt (siehe „Bewertung zusätzlich in JPGs einbetten“ und „Sidecar auch als &lt;Bild&gt;.RAF.xmp“).</p>
 
 <h3>Backups</h3>
 <p>Die Backup-Jobs von fotoSync: Stand, letzter Lauf, bearbeiten, „Backup jetzt starten“. Derselbe Tab öffnet sich über das Kontextmenü eines Ordners → „Backup“.</p>

@@ -1,6 +1,8 @@
 //! Bewerten: Sterne, Pick/Reject und „zu löschen“ für die Auswahl setzen (über den
 //! [`crate::writer`] in die XMP-Sidecars) sowie das Kontextmenü eines Fotos.
 
+use std::path::{Path, PathBuf};
+
 use eframe::egui::{self, RichText};
 use fotocore::theme::font;
 use fotocore::{i18n, tr, trn};
@@ -157,24 +159,75 @@ impl App {
         ui.separator();
         let path = self.display_path(first);
         if let Some(p) = &path {
-            if ui.button(tr!("Im {fm} zeigen", fm = fotocore::os::FILE_MANAGER)).clicked() {
-                if let Err(e) = fotocore::os::reveal(p) {
-                    log::warn!("{e:#}");
-                }
-                ui.close();
-            }
-            let viewer = fotocore::os::sibling_exe("fotoviewer").filter(|v| v.is_file());
-            if let Some(v) = viewer {
-                if ui.button(tr!("In fotoViewer öffnen")).clicked() {
-                    let _ = std::process::Command::new(v).arg(p).spawn();
-                    ui.close();
-                }
-            }
+            ui.menu_button(tr!("Öffnen in"), |ui| self.open_in_menu(ui, p, &targets));
             if ui.button(if n > 1 { tr!("Pfade kopieren") } else { tr!("Pfad kopieren") }).clicked() {
                 let text = targets.iter().filter_map(|&i| self.display_path(i)).map(|p| p.display().to_string()).collect::<Vec<_>>().join("\r\n");
                 ui.ctx().copy_text(text);
                 self.set_status(if n > 1 { tr!("{n} Pfade kopiert", n) } else { tr!("Pfad kopiert").into() }, false);
                 ui.close();
+            }
+        }
+    }
+
+    /// Untermenü „Öffnen in“: Dateimanager, fotoViewer und die eingerichteten Programme
+    /// (Einstellungen → Programme). `p` = angezeigte Datei des ersten Fotos.
+    pub(super) fn open_in_menu(&mut self, ui: &mut egui::Ui, p: &Path, targets: &[usize]) {
+        ui.set_min_width(220.0);
+        if ui.button(fotocore::os::FILE_MANAGER).on_hover_text(tr!("Ordner öffnen und die Datei markieren")).clicked() {
+            if let Err(e) = fotocore::os::reveal(p) {
+                log::warn!("{e:#}");
+            }
+            ui.close();
+        }
+        if let Some(v) = fotocore::os::sibling_exe("fotoviewer").filter(|v| v.is_file())
+            && ui.button("fotoViewer").clicked()
+        {
+            let _ = std::process::Command::new(v).arg(p).spawn();
+            ui.close();
+        }
+        let tools: Vec<fotocore::open_with::Tool> = self.settings.open_tools.clone();
+        if !tools.is_empty() {
+            ui.separator();
+        }
+        for t in &tools {
+            let ready = t.ready();
+            let name = if t.name.trim().is_empty() { t.exe.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default() } else { t.name.clone() };
+            let r = ui.add_enabled(ready, egui::Button::new(name));
+            let r = if ready {
+                r.on_hover_text(if t.wants_folder() { tr!("Übergibt den Ordner des Fotos") } else { tr!("Übergibt die Datei (bei Mehrfachauswahl alle)") })
+            } else {
+                r.on_disabled_hover_text(tr!("Programmdatei nicht gefunden – Pfad unter Einstellungen → Programme angeben"))
+            };
+            if r.clicked() {
+                self.open_in_tool(t, targets);
+                ui.close();
+            }
+        }
+        ui.separator();
+        if ui.button(tr!("Programme einrichten …")).on_hover_text(tr!("Weitere Programme hinzufügen: DxO PhotoLab, greycard, LightCraft, eigene …")).clicked() {
+            self.open_settings(super::settings_win::Tab::Programs);
+            ui.close();
+        }
+    }
+
+    /// Öffnet die Fotos `targets` im Programm `t` (RAW oder angezeigte Datei, höchstens 50).
+    fn open_in_tool(&mut self, t: &fotocore::open_with::Tool, targets: &[usize]) {
+        const MAX: usize = 50;
+        let mut files: Vec<PathBuf> = Vec::new();
+        for &gi in targets {
+            let Some(g) = self.groups.get(gi) else { continue };
+            if let Some(f) = g.display(t.raw || self.raw_mode) {
+                files.push(f.to_path_buf());
+            }
+        }
+        let total = files.len();
+        files.truncate(MAX);
+        match fotocore::open_with::launch(t, &files) {
+            Ok(()) if total > MAX => self.set_status(tr!("{name}: nur die ersten {max} von {total} Fotos geöffnet", name = t.name, max = MAX, total), true),
+            Ok(()) => self.set_status(tr!("In {name} geöffnet", name = t.name), false),
+            Err(e) => {
+                log::warn!("Öffnen in {}: {e:#}", t.name);
+                self.set_status(tr!("{name} ließ sich nicht starten: {e}", name = t.name, e = format!("{e:#}")), true);
             }
         }
     }

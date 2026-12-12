@@ -456,3 +456,17 @@ Keine Muster: {name} ist der unveränderte Originalname.	No patterns: {name} is 
 Standard wiederherstellen	Restore default
 Die vier Vorgabe-Muster wieder eintragen.	Put the four default patterns back.
 Bedeutung	Meaning
+
+# Öffnen in anderen Programmen (open_with)
+Öffnet die Dateien im Bearbeiten-Modus von PhotoLab.	Opens the files in PhotoLab's Customize mode.
+Öffnet die Datei im Editor von greycard.	Opens the file in greycard's editor.
+LightCraft nimmt nur Ordner an: übergeben wird der Ordner des Fotos, LightCraft importiert ihn (schon bekannte Fotos überspringt es).	LightCraft only accepts folders: the photo's folder is passed and LightCraft imports it (photos it already knows are skipped).
+Öffnet die Datei zum Bearbeiten.	Opens the file for editing.
+Lightroom Classic öffnet mit den Dateien den Import-Dialog.	Lightroom Classic opens its import dialog with the files.
+RAW-Dateien öffnet Photoshop über Camera Raw.	Photoshop opens RAW files through Camera Raw.
+Öffnet die Datei; RAW-Dateien in der Entwicklungs-Persona.	Opens the file; RAW files in the Develop persona.
+Öffnet die Dateien in Capture One.	Opens the files in Capture One.
+Öffnet die Dateien in ON1 Photo RAW.	Opens the files in ON1 Photo RAW.
+Öffnet die Datei in der Dunkelkammer von darktable.	Opens the file in darktable's darkroom.
+Öffnet die Datei im Editor von RawTherapee.	Opens the file in RawTherapee's editor.
+Öffnet die Datei in GIMP.	Opens the file in GIMP.

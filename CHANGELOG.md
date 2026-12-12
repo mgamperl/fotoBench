@@ -7,6 +7,11 @@ written for users.
 ## [Unreleased]
 
 ### New
+- fotoLib: "Open in" submenu in the context menu – Explorer, fotoViewer and other photo
+  programs. Settings → Programs finds DxO PhotoLab, greycard, LightCraft, PhotoCraft,
+  Lightroom Classic, Photoshop, Affinity Photo, Capture One, ON1 Photo RAW, darktable,
+  RawTherapee and GIMP on its own (path editable), plus any custom program with its own
+  arguments; optionally passes the RAW file.
 - More naming placeholders: `{camera}`, `{focal}`, `{focal35}`, `{aperture}`,
   `{shutter}`, `{ev}`, `{program}` from EXIF, plus `{num}` (image number), `{folder}`
   (current folder) and `{fdate:…}` (file modification date).

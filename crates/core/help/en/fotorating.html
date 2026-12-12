@@ -121,7 +121,7 @@ It is based on the capture date in gallery order. Photos without a capture date 
   <tr><td><kbd>A</kbd></td><td><b>Auto-advance</b>: after pick, reject or “to delete” it moves on to the next image automatically. Whether this also happens after stars is set under ⚙.</td></tr>
 </table>
 <p>Works in gallery, single view and compare, and with a multi-selection on all selected shots. The context menu offers the same commands,
-plus “Add to album”, “Show in Explorer”, “Open in fotoViewer” and “Copy path”.</p>
+plus “Add to album”, “Copy path” and <b>Open in</b>: in Explorer (file selected), in fotoViewer and in the programs you set up under <a href="#programme">Settings → Programs</a>.</p>
 <p><b>Skip rejects</b> (toggle at the top): In the single view, fotoLib skips the photos that were already rejected when you opened the single view. That way you can do a second pass through the rest only. Whatever you reject during this round stays reachable – <kbd>←</kbd> takes you back so you can change your mind. Only when you return to the gallery and open the single view again are those skipped too. The gallery always shows everything; to hide rejects entirely, use the filter.</p>
 
 <h2 id="zoom">Zoom, focus point and sharpness</h2>
@@ -363,7 +363,7 @@ When you are done, the top bar shows <b>🗑 Delete marked (n)</b>.</p>
 </ul>
 
 <h2 id="einstellungen">Settings (⚙)</h2>
-<p>⚙ at the top right opens the settings window with three tabs: <b>General</b>, <b>Paths and storage locations</b> and <b>Backups</b>. The window can be moved and resized.</p>
+<p>⚙ at the top right opens the settings window with four tabs: <b>General</b>, <b>Paths and storage locations</b>, <b>Programs</b> and <b>Backups</b>. The window can be moved and resized.</p>
 <h3>General</h3>
 <ul>
   <li><b>Also embed rating in JPGs</b>: also writes the rating into the camera JPG. Useful for Lightroom when JPGs are separate photos there, and for DxO and LightCraft. The image data stays unchanged.</li>
@@ -406,6 +406,16 @@ When you are done, the top bar shows <b>🗑 Delete marked (n)</b>.</p>
   <li>After downloading again, fotoLib tells you whether anything needs to be recomputed. With the same model version, AI ratings, faces and people remain valid. Only if an outdated version was replaced does the background work recompute.</li>
 </ul>
 <p>Which model version applies is determined by the program version: the address and checksum of each model are built into the program. A newer version therefore comes with a program update, not via a query on the internet. If old model files or aborted downloads (<code>.part</code>) remain in the model folder afterwards, fotoLib shows them under <b>Files no longer used</b>. <b>Move to Recycle Bin …</b> asks first and puts only these files in the Recycle Bin; the models in use and other files stay.</p>
+
+<h3 id="programme">Programs (“Open in”)</h3>
+<p>Here you set up the programs listed under <b>Open in</b> in the context menu – in addition to Explorer and fotoViewer. <b>+ Add program</b> lists well-known photo programs and shows whether fotoLib found them on this PC: DxO PhotoLab, greycard, LightCraft, PhotoCraft, Adobe Lightroom Classic, Adobe Photoshop, Affinity Photo, Capture One, ON1 Photo RAW, darktable, RawTherapee and GIMP. fotoLib looks in the registry (vendor entries, “Open with”, installed programs) and in the program folders and fills in the path it found. If it can't find a program, enter the path yourself (<b>Browse …</b>); <b>Search</b> looks again after an installation. <b>Custom program …</b> adds any program.</p>
+<ul>
+  <li><b>Arguments</b>: what is passed to the program. <code>{file}</code> stands for the files – all of them with a multiple selection, one argument each –, <code>{folder}</code> for their folder. Without a placeholder fotoLib appends the files. Known programs come with the right arguments, e.g. DxO PhotoLab <code>--mode=openwith {file}</code>.</li>
+  <li><b>Prefer RAW file</b>: passes the shot's RAW file if there is one; otherwise the file currently shown (JPG or RAW, key <kbd>R</kbd>).</li>
+  <li><b>LightCraft</b> only accepts folders: fotoLib passes the photo's folder, LightCraft imports it and skips photos it already knows.</li>
+  <li>Use ↑ ↓ to set the order in the menu. At most 50 photos are passed at once.</li>
+</ul>
+<p>The programs read the ratings from the XMP sidecars fotoLib writes (see “Also embed rating in JPGs” and “Sidecar also as &lt;image&gt;.RAF.xmp”).</p>
 
 <h3>Backups</h3>
 <p>fotoSync’s backup jobs: status, last run, edit, “Start backup now”. The same tab opens from a folder’s context menu → “Backup”.</p>
