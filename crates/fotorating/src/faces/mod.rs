@@ -12,7 +12,8 @@
 //!
 //! `FOTORATING_FACES_SHOTS=<ordner>`: öffnet den Tab, nimmt alle Reiter auf (bei „Unbekannte“
 //! mit Fotovorschau der Auswahl, danach das Menü „Was zählt als Gesicht“, die ausgeblendeten
-//! Gesichter und das Fenster „Andere Person“ bei den Vorschlägen) und beendet
+//! Gesichter und das Fenster „Andere Person“ bei den Vorschlägen; bei „Personen“ die offene
+//! Liste von „Zusammenführen“) und beendet
 //! das Programm (für Doku/Prüfung).
 
 mod thumbs;
@@ -130,6 +131,10 @@ pub struct FacesUi {
 
     persons: Vec<Person>,
     names: HashMap<i64, String>,
+    /// Anzeigename: der Name, bei gleichnamigen Personen mit Ordner („Anna · Familie“)
+    labels: HashMap<i64, String>,
+    /// Ordnername je Person (Personen ohne Ordner fehlen)
+    person_folder: HashMap<i64, String>,
     person_filter: String,
     show_ignored: bool,
     /// Personen-Ordner (Anzeigereihenfolge)
@@ -151,6 +156,8 @@ pub struct FacesUi {
     rename: String,
     keywords: String,
     merge_into: Option<i64>,
+    /// Suchtext im Feld „Zusammenführen“
+    merge_text: String,
     confirm_delete: bool,
 
     sug_person: Option<i64>,
@@ -216,6 +223,8 @@ impl FacesUi {
             start_scope: None,
             persons: Vec::new(),
             names: HashMap::new(),
+            labels: HashMap::new(),
+            person_folder: HashMap::new(),
             person_filter: String::new(),
             show_ignored: false,
             folders: Vec::new(),
@@ -230,6 +239,7 @@ impl FacesUi {
             rename: String::new(),
             keywords: String::new(),
             merge_into: None,
+            merge_text: String::new(),
             confirm_delete: false,
             sug_person: None,
             suggestions: Vec::new(),
@@ -356,6 +366,122 @@ impl FacesUi {
         if let Ok(f) = faces::person_folders(lib) {
             self.folders = f;
         }
+        self.update_labels();
+    }
+
+    /// Ordner je Person und Anzeigenamen neu bilden (nach dem Laden von Personen/Ordnern).
+    fn update_labels(&mut self) {
+        let fname: HashMap<i64, &str> = self.folders.iter().map(|f| (f.id, f.name.as_str())).collect();
+        self.person_folder = self.persons.iter().filter_map(|p| p.folder.and_then(|f| fname.get(&f)).map(|n| (p.id, n.to_string()))).collect();
+        let mut count: HashMap<String, usize> = HashMap::new();
+        for p in &self.persons {
+            *count.entry(p.name.to_lowercase()).or_default() += 1;
+        }
+        self.labels = self
+            .persons
+            .iter()
+            .map(|p| {
+                let dup = count.get(&p.name.to_lowercase()).is_some_and(|&c| c > 1);
+                let label = match self.person_folder.get(&p.id) {
+                    Some(f) if dup => format!("{} · {f}", p.name),
+                    _ => p.name.clone(),
+                };
+                (p.id, label)
+            })
+            .collect();
+    }
+
+    /// Feld „Zusammenführen“: tippen filtert die übrigen Personen (alphabetisch, mit Ordner),
+    /// ↑/↓ wählt, Enter oder Klick übernimmt.
+    fn merge_picker(&mut self, ui: &mut egui::Ui, current: i64) {
+        let open_id = egui::Id::unique("merge-picker-open");
+        let hl_id = egui::Id::unique("merge-picker-hl");
+        // feste Breite: das Feld bestimmt in der Tabelle die Spaltenbreite (auch für Name/Stichwörter)
+        let r = ui.add_sized([320.0, ui.spacing().interact_size.y], fotocore::ui_kit::text_field(&mut self.merge_text).hint_text(tr!("Person suchen …")));
+        if r.changed() {
+            // Text geändert: bisherige Wahl gilt nicht mehr
+            self.merge_into = None;
+            ui.data_mut(|d| d.insert_temp(hl_id, 0usize));
+        }
+        let mut open: bool = ui.data(|d| d.get_temp(open_id)).unwrap_or(false);
+        if r.gained_focus() || r.changed() {
+            open = true;
+        }
+        let low = self.merge_text.trim().to_lowercase();
+        let mut list: Vec<(i64, String, Option<String>)> = self
+            .persons
+            .iter()
+            .filter(|o| o.id != current && !o.ignored)
+            .filter(|o| low.is_empty() || o.name.to_lowercase().contains(&low))
+            .map(|o| (o.id, o.name.clone(), self.person_folder.get(&o.id).cloned()))
+            .collect();
+        list.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()).then_with(|| a.2.cmp(&b.2)));
+        // Treffer am Wortanfang zuerst
+        list.sort_by_key(|e| !e.1.to_lowercase().starts_with(&low));
+        let mut hl: usize = ui.data(|d| d.get_temp(hl_id)).unwrap_or(0);
+        hl = hl.min(list.len().saturating_sub(1));
+        let mut pick: Option<usize> = None;
+        if r.has_focus() {
+            let (up, down) = ui.input_mut(|i| (i.consume_key(Modifiers::NONE, Key::ArrowUp), i.consume_key(Modifiers::NONE, Key::ArrowDown)));
+            if up {
+                hl = hl.saturating_sub(1);
+            }
+            if down {
+                hl = (hl + 1).min(list.len().saturating_sub(1));
+            }
+        }
+        if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) && open && !list.is_empty() {
+            pick = Some(hl);
+        }
+        if open && !list.is_empty() {
+            let area = egui::Area::new(egui::Id::unique("merge-picker-list")).order(egui::Order::Foreground).fixed_pos(r.rect.left_bottom() + Vec2::new(0.0, 2.0)).show(ui.ctx(), |ui| {
+                egui::Frame::menu(ui.style()).show(ui, |ui| {
+                    ui.set_min_width(r.rect.width() - 12.0);
+                    egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                        for (i, (_, name, folder)) in list.iter().enumerate() {
+                            let resp = ui.horizontal(|ui| {
+                                let resp = ui.selectable_label(i == hl, name);
+                                if let Some(f) = folder {
+                                    ui.label(RichText::new(f).color(st::FAINT).size(font::CAPTION));
+                                }
+                                resp
+                            });
+                            if i == hl && (r.has_focus() && ui.input(|i| i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::ArrowUp))) {
+                                resp.inner.scroll_to_me(None);
+                            }
+                            if resp.inner.clicked() {
+                                pick = Some(i);
+                            }
+                        }
+                    });
+                });
+            });
+            // Klick außerhalb von Feld und Liste schließt; Esc ebenso
+            let outside = ui.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !area.response.rect.contains(p) && !r.rect.contains(p)));
+            if outside || ui.input(|i| i.key_pressed(Key::Escape)) {
+                open = false;
+            }
+        }
+        if let Some(i) = pick
+            && let Some((id, name, folder)) = list.get(i)
+        {
+            self.merge_into = Some(*id);
+            self.merge_text = match folder {
+                Some(f) if self.labels.get(id).is_some_and(|l| l != name) => format!("{name} · {f}"),
+                _ => name.clone(),
+            };
+            open = false;
+            hl = 0;
+        }
+        ui.data_mut(|d| {
+            d.insert_temp(open_id, open);
+            d.insert_temp(hl_id, hl);
+        });
+    }
+
+    /// Anzeigename einer Person (siehe `labels`).
+    fn label(&self, id: i64) -> Option<String> {
+        self.labels.get(&id).or_else(|| self.names.get(&id)).cloned()
     }
 
     /// Ordner-Aktion ausführen und Liste neu laden (Fehler in die Statuszeile).
@@ -428,6 +554,7 @@ impl FacesUi {
         self.rename = p.map(|p| p.name.clone()).unwrap_or_default();
         self.keywords = p.map(|p| p.keywords.join(", ")).unwrap_or_default();
         self.merge_into = None;
+        self.merge_text.clear();
         self.confirm_delete = false;
     }
 
@@ -761,8 +888,16 @@ impl FacesUi {
             if new {
                 t = t.strong();
             }
+            let folder = match p {
+                Pick::Existing(id) => self.person_folder.get(id).cloned(),
+                Pick::New(_) => None,
+            };
             let resp = ui.horizontal(|ui| {
                 let resp = ui.selectable_label(i == hl, t);
+                // Ordner klein dahinter: unterscheidet gleichnamige Personen
+                if let Some(f) = &folder {
+                    ui.label(RichText::new(f).color(st::FAINT).size(font::CAPTION));
+                }
                 if !s.is_nan() {
                     ui.label(RichText::new(format!("{:.0} %", s * 100.0)).color(st::FAINT).size(font::CAPTION));
                 }
@@ -952,7 +1087,7 @@ impl FacesUi {
             self.reload();
         }
         ui.set_min_width(260.0);
-        let name = |id: Option<i64>| id.and_then(|i| self.names.get(&i).cloned());
+        let name = |id: Option<i64>| id.and_then(|i| self.label(i));
         match f.state.as_str() {
             faces::STATE_CONFIRMED => {
                 let n = name(f.person_id).unwrap_or_default();
@@ -1530,15 +1665,7 @@ impl FacesUi {
             }
             ui.end_row();
             ui.label(RichText::new(tr!("Zusammenführen")).color(st::MUTED));
-            let others: Vec<(i64, String)> = self.persons.iter().filter(|o| o.id != p.id).map(|o| (o.id, o.name.clone())).collect();
-            let sel_name = self.merge_into.and_then(|id| self.names.get(&id).cloned()).unwrap_or_else(|| tr!("Person wählen …").into());
-            egui::ComboBox::from_id_salt("merge-into").width(320.0).selected_text(sel_name).show_ui(ui, |ui| {
-                for (id, n) in &others {
-                    if ui.selectable_label(self.merge_into == Some(*id), n).clicked() {
-                        self.merge_into = Some(*id);
-                    }
-                }
-            });
+            self.merge_picker(ui, p.id);
             if ui
                 .add_enabled(self.merge_into.is_some(), egui::Button::new(tr!("Zusammenführen")))
                 .on_hover_text(tr!("„{name}“ in die gewählte Person übernehmen (Gesichter und Stichwörter); „{name}“ verschwindet", name = &p.name))
@@ -1673,7 +1800,8 @@ impl FacesUi {
                     let mut list: Vec<&Person> = self.persons.iter().filter(|p| !p.ignored && p.suggested > 0).collect();
                     list.sort_by(|a, b| b.suggested.cmp(&a.suggested).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
                     for p in list {
-                        if source_row(ui, self.sug_person == Some(p.id), &p.name, p.suggested).clicked() {
+                        let label = self.labels.get(&p.id).unwrap_or(&p.name);
+                        if source_row(ui, self.sug_person == Some(p.id), label, p.suggested).clicked() {
                             choose = Some(Some(p.id));
                         }
                     }
@@ -1696,7 +1824,7 @@ impl FacesUi {
             .show(ui, |ui| self.ui_suggestion_panel(ui));
         egui::CentralPanel::default().frame(egui::Frame::new().fill(st::CANVAS).inner_margin(egui::Margin::same(space::M as i8))).show(ui, |ui| {
             self.suggestion_keys(ui, actions);
-            let title = match self.sug_person.and_then(|id| self.names.get(&id)) {
+            let title = match self.sug_person.and_then(|id| self.label(id)) {
                 Some(n) => tr!("Ist das {name}?", name = n),
                 None => tr!("Vorschläge").to_string(),
             };
@@ -1924,9 +2052,9 @@ impl FacesUi {
                             st::chip(&p, img.right_top() + Vec2::new(-4.0, 4.0), Align2::RIGHT_TOP, &format!("{:.0} %", s * 100.0), st::TEXT, FontId::proportional(font::CAPTION));
                         }
                         if self.sug_person.is_none()
-                            && let Some(n) = f.suggested_id.and_then(|id| self.names.get(&id))
+                            && let Some(n) = f.suggested_id.and_then(|id| self.label(id))
                         {
-                            st::chip(&p, img.left_bottom() + Vec2::new(4.0, -4.0), Align2::LEFT_BOTTOM, n, st::TEXT, FontId::proportional(font::CAPTION));
+                            st::chip(&p, img.left_bottom() + Vec2::new(4.0, -4.0), Align2::LEFT_BOTTOM, &n, st::TEXT, FontId::proportional(font::CAPTION));
                         }
                         // Ja / Nein
                         let half = (rect.width() - 24.0) / 2.0;
@@ -1980,7 +2108,7 @@ impl FacesUi {
                         resp.context_menu(|ui| {
                             let ids = self.menu_targets(f);
                             let n = ids.len();
-                            let who = f.suggested_id.and_then(|id| self.names.get(&id)).filter(|_| n == 1).map(|s| format!(" ({s})")).unwrap_or_default();
+                            let who = f.suggested_id.and_then(|id| self.label(id)).filter(|_| n == 1).map(|s| format!(" ({s})")).unwrap_or_default();
                             let count = if n > 1 { format!(" – {n}") } else { String::new() };
                             if ui.button(RichText::new(format!("✔ {}{who}{count}", tr!("Übernehmen"))).color(st::PICK)).clicked() {
                                 do_accept = Some(ids.clone());
@@ -2036,7 +2164,7 @@ impl FacesUi {
         };
         if ids.is_empty() {
             if let Some(f) = &shown {
-                let who = f.suggested_id.and_then(|id| self.names.get(&id)).cloned().unwrap_or_else(|| "?".into());
+                let who = f.suggested_id.and_then(|id| self.label(id)).unwrap_or_else(|| "?".into());
                 ui.label(RichText::new(tr!("Aktueller Vorschlag: {who}", who)).color(st::MUTED));
                 ui.add_space(space::XS);
                 self.photo_preview(ui, f);
@@ -2058,7 +2186,7 @@ impl FacesUi {
         // Für wen sind die markierten Vorschläge?
         let mut who: Vec<(String, usize)> = Vec::new();
         for f in &sel {
-            let n = f.suggested_id.and_then(|id| self.names.get(&id)).cloned().unwrap_or_else(|| "?".into());
+            let n = f.suggested_id.and_then(|id| self.label(id)).unwrap_or_else(|| "?".into());
             match who.iter_mut().find(|(w, _)| *w == n) {
                 Some((_, c)) => *c += 1,
                 None => who.push((n, 1)),
@@ -2423,6 +2551,11 @@ impl FacesUi {
             egui::Area::new(egui::Id::unique("faces-shot-accept")).fixed_pos(egui::pos2(420.0, 140.0)).show(ctx, |ui| {
                 egui::Frame::menu(ui.style()).show(ui, |ui| self.accept_menu(ui));
             });
+        }
+        // Schritt 1 (Personen): Feld „Zusammenführen“ mit offener Liste für den Suchtext „a“
+        if self.shots.as_ref().is_some_and(|s| s.step == 0 && !s.taken) && self.merge_text.is_empty() {
+            self.merge_text = "a".into();
+            ctx.data_mut(|d| d.insert_temp(egui::Id::unique("merge-picker-open"), true));
         }
         if self.shots.as_ref().is_some_and(|s| s.step == 2 && !s.taken) && self.selected.is_empty() {
             self.selected.extend(self.unknown.iter().take(3).map(|f| f.id));

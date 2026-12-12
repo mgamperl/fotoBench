@@ -12,6 +12,7 @@ written for users.
 - fotoLib: View → “Mark unknown faces” shows a person icon with the number of faces without a name in the icon row of gallery photos.
 - fotoLib: a photo opened from People in the single view returns to People with Esc or Enter.
 - fotoLib: G switches to the gallery from People and Duplicates too.
+- fotoLib People: person choices show the person's folder, duplicate names appear as "Name · Folder"; "Merge" uses a search field with an alphabetical list instead of a drop-down.
 - fotoLib People suggestions: P accepts (besides A/Enter), S opens “Other person” with the name field focused (type or pick with ↑/↓), the right panel shows the photo of the current suggestion, and after ✔/✖ by mouse the next suggestion is current.
 - fotoLib: "Open in" submenu in the context menu – Explorer, fotoViewer and other photo
   programs. Settings → Programs finds DxO PhotoLab, greycard, LightCraft, PhotoCraft,
