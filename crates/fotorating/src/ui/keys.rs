@@ -34,12 +34,12 @@ impl App {
             k | i.events.iter().any(|e| matches!(e, egui::Event::Text(t) if t == "?"))
         });
         if question {
-            self.show_help = !self.show_help;
+            self.toggle_help(fotocore::help_window::Tab::Shortcuts);
             return;
         }
-        if self.show_help {
+        if self.help.open {
             if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape) | i.consume_key(Modifiers::NONE, Key::F1)) {
-                self.show_help = false;
+                self.help.open = false;
             }
             return;
         }
@@ -143,7 +143,7 @@ impl App {
                     Mode::Loupe if self.loupe_view.scale.is_some() => self.loupe_view = View::default(),
                     _ => self.mode = Mode::Grid,
                 },
-                Key::F1 => self.show_help = !self.show_help,
+                Key::F1 => self.toggle_help(fotocore::help_window::Tab::Shortcuts),
                 Key::Plus | Key::Minus => {
                     let f = if k == Key::Plus { 1.15 } else { 1.0 / 1.15 };
                     if self.mode == Mode::Grid {

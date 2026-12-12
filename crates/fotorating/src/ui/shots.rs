@@ -48,10 +48,10 @@ impl App {
                 4 => {
                     self.leave_compare();
                     self.mode = Mode::Grid;
-                    self.show_help = true;
+                    self.help.open_tab(fotocore::help_window::Tab::Shortcuts);
                 }
                 5 => {
-                    self.show_help = false;
+                    self.help.open = false;
                     self.filter_bar = true;
                 }
                 6 => {

@@ -39,6 +39,21 @@ impl Page {
     }
 }
 
+/// Alle eingebetteten Hilfedateien: (Pfad relativ zum Hilfe-Ordner mit `/`, Inhalt).
+pub fn files() -> &'static [(&'static str, &'static [u8])] {
+    FILES
+}
+
+/// Inhalt einer eingebetteten Hilfedatei (`img/x.jpg`, `en/index.html`).
+pub fn file_data(name: &str) -> Option<&'static [u8]> {
+    FILES.iter().find(|(n, _)| *n == name).map(|(_, d)| *d)
+}
+
+/// Datei (`fotosync.html`) in der Sprache der Oberfläche, sonst die deutsche.
+pub fn localized_file(file: &str) -> String {
+    localized_in(file, crate::i18n::lang())
+}
+
 fn localized_in(file: &str, lang: crate::i18n::Lang) -> String {
     if lang == crate::i18n::Lang::En {
         let en = format!("en/{file}");
@@ -72,7 +87,17 @@ pub fn extract() -> Result<PathBuf> {
 
 /// Entpackt die Hilfe und öffnet die Seite im Standardbrowser.
 pub fn open(page: Page) -> Result<()> {
-    let path = extract()?.join(page.localized());
+    open_file(&page.localized())
+}
+
+/// Entpackt die Hilfe und öffnet eine Datei daraus (`en/fotosync.html`) im Standardbrowser.
+pub fn open_file(name: &str) -> Result<()> {
+    // Pfad Stück für Stück zusammensetzen: „help\en/fotosync.html“ mit gemischten Trennern
+    // versteht explorer.exe nicht und öffnet dann nur einen Ordner
+    let mut path = extract()?;
+    for part in name.split('/') {
+        path.push(part);
+    }
     log::info!("Hilfe öffnen: {}", path.display());
     crate::os::open(&path)
 }

@@ -150,6 +150,10 @@ pub struct App {
     test_flip: Option<bool>,
     /// Testhilfe `FOTOVIEWER_TEST_SETTINGS=1`: Menü „Einstellungen“ (Sprache) nach 1 s öffnen
     test_settings: bool,
+    /// Gemeinsames Hilfefenster (Tastenkürzel, Handbuch, Versionen)
+    help: fotocore::help_window::HelpWindow,
+    /// Testhilfe `FOTOVIEWER_TEST_HELP` schon ausgeführt
+    help_tested: bool,
     /// Testhilfe `FOTOVIEWER_SCREENSHOT`: (Datei, Zeitpunkte in s)
     screenshots: Option<(PathBuf, Vec<f32>)>,
     /// Anfragen des MCP-Servers an die Oberfläche
@@ -208,6 +212,8 @@ impl App {
             test_crop: std::env::var("FOTOVIEWER_TEST_CROP").ok().and_then(|v| v.parse().ok()),
             test_flip: std::env::var("FOTOVIEWER_TEST_FLIP").ok().map(|v| !v.eq_ignore_ascii_case("v")),
             test_settings: std::env::var_os("FOTOVIEWER_TEST_SETTINGS").is_some(),
+            help: fotocore::help_window::HelpWindow::new(fotocore::help::Page::Viewer),
+            help_tested: false,
             screenshots: screenshot_plan(),
             mcp: None,
             welcome: std::env::var_os("FOTOVIEWER_SCREENSHOT").is_none() && fotocore::help::first_start("fotoviewer"),
@@ -672,7 +678,7 @@ impl App {
         let ctrl = Modifiers::COMMAND;
 
         if k(none, Key::F1) {
-            self.open_manual();
+            self.help.open_tab(fotocore::help_window::Tab::Shortcuts);
         }
         if k(none, Key::F11) {
             self.fullscreen = !self.fullscreen;
@@ -1100,7 +1106,12 @@ impl eframe::App for App {
         }
 
         let modal = self.save_dialog.is_some() || self.resize.is_some() || self.welcome;
-        if !modal {
+        // Hilfe offen: F1 schließt sie, andere Tasten gehen nicht ans Bild
+        if self.help.open {
+            if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F1)) {
+                self.help.open = false;
+            }
+        } else if !modal {
             self.keys(&ctx);
         }
         self.schedule_images();
@@ -1157,6 +1168,7 @@ impl eframe::App for App {
 
         self.dialogs(&ctx);
         self.welcome_dialog(&ctx);
+        self.help_window(&ctx);
         self.take_screenshots(&ctx);
 
         if self.edit.as_ref().is_some_and(|e| e.busy) {

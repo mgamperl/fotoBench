@@ -14,6 +14,7 @@ mod ipc;
 mod mcp;
 mod reorg;
 mod reorg_ui;
+mod help_ui;
 mod settings_ui;
 mod style;
 mod sync;
@@ -31,7 +32,12 @@ fn init_log(name: &str) {
         let _ = std::fs::rename(&path, dir.join(format!("{name}.old.log")));
     }
     if let Ok(file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
-        let cfg = ConfigBuilder::new().set_time_offset_to_local().unwrap_or_else(|b| b).build();
+        // Datum in jeder Zeile: so lässt sich das Protokoll nach Tagen kürzen (`fotocore::log_files`)
+        let cfg = ConfigBuilder::new()
+            .set_time_format_rfc3339()
+            .set_time_offset_to_local()
+            .unwrap_or_else(|b| b)
+            .build();
         let _ = WriteLogger::init(LevelFilter::Info, cfg, file);
     }
 }
@@ -117,6 +123,16 @@ fn main() {
             init_log("ui");
             if let Err(e) = reorg_ui::run() {
                 log::error!("Umbenennen: {e}");
+            }
+        }
+        ["--ui", "help", rest @ ..] => {
+            init_log("ui");
+            let tab = match rest {
+                ["--tab", t] => t.to_string(),
+                _ => "manual".into(),
+            };
+            if let Err(e) = help_ui::run(&tab) {
+                log::error!("Hilfe: {e}");
             }
         }
         ["--ui", "settings", rest @ ..] => {

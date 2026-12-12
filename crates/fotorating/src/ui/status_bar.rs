@@ -82,7 +82,7 @@ impl App {
                 ui.spacing_mut().item_spacing.x = space::S;
                 let help = ui.add(egui::Label::new(RichText::new(tr!("?  Tastenkürzel")).color(st::MUTED)).sense(Sense::click()));
                 if help.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                    self.show_help = !self.show_help;
+                    self.toggle_help(fotocore::help_window::Tab::Shortcuts);
                 }
                 dot(ui);
                 ui.label(

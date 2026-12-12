@@ -17,6 +17,14 @@ pub(crate) fn app_icon() -> egui::IconData {
     egui::IconData { rgba: crate::icon::rgba(None), width: crate::icon::SIZE, height: crate::icon::SIZE }
 }
 
+/// Fensterhöhe `want` (logische Punkte), höchstens so hoch wie der freie Bildschirmbereich
+/// (ohne Taskleiste, mit etwas Rand), damit kein Fenster über den Rand ragt.
+pub(crate) fn fit_height(want: f32) -> f32 {
+    let (_, top, _, bottom) = system::work_area();
+    let avail = (bottom - top) as f32 / dpi_scale() - 40.0;
+    if avail > 300.0 { want.min(avail) } else { want }
+}
+
 #[cfg(not(windows))]
 fn dpi_scale() -> f32 {
     1.0

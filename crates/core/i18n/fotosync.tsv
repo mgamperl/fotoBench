@@ -407,3 +407,16 @@ fotoSync {ver} ist installiert. Offene Fenster von fotoLib und fotoViewer bitte 
 Lade Installer {ver} …	Downloading installer {ver} …
 Update: {what}	Update: {what}
 Update auf Version {v} installieren	Install update to version {v}
+fotoSync – Hilfe	fotoSync – Help
+Handbuch zu fotoSync, fotoLib und fotoViewer	Manual for fotoSync, fotoLib and fotoViewer
+Verlauf und Protokoll	History and log
+Sync-Verlauf:	Sync history:
+Ältere SD-Karten-Syncs werden aus dem Verlauf gelöscht (die Fotos bleiben).	Older SD card syncs are deleted from the history (the photos stay).
+Syncs behalten	syncs kept
+Backup-Verlauf:	Backup history:
+Gilt je Backup. Ältere Läufe werden aus dem Verlauf gelöscht (die Sicherung bleibt).	Per backup. Older runs are deleted from the history (the backup itself stays).
+Läufe je Backup behalten	runs kept per backup
+Protokoll:	Log:
+kürzen nach	trim after
+Tagen	days
+Ältere Zeilen in den Protokollen von fotoSync und fotoLib werden einmal am Tag gelöscht.	Older lines in the fotoSync and fotoLib logs are deleted once a day.

@@ -1,7 +1,9 @@
-//! Hilfe-Fenster (Tastenkürzel), Handbuch öffnen und Begrüßung beim ersten Start.
+//! Hilfefenster (gemeinsam mit fotoSync und fotoViewer, `fotocore::help_window`): Tastenkürzel
+//! von fotoLib, Handbuch, Versionen; dazu die Begrüßung beim ersten Start.
 
-use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
-use fotocore::theme::{font, radius, size, space};
+use eframe::egui::{self, RichText};
+use fotocore::help_window::Tab;
+use fotocore::theme::{font, space};
 use fotocore::tr;
 
 use crate::style as st;
@@ -10,7 +12,6 @@ use super::App;
 
 impl App {
     pub(super) fn ui_help(&mut self, ctx: &egui::Context) {
-        let screen = ctx.content_rect();
         let groups: [(&str, &[(&[&str], &str)]); 4] = [
             (
                 tr!("Bewerten"),
@@ -69,108 +70,64 @@ impl App {
                 ],
             ),
         ];
-        let row_h = 30.0;
-        let head_h = 36.0;
-        // Spaltenbreiten aus den Texten messen: englische Tastennamen („Double-click“) und
-        // Beschreibungen sind teils länger als die deutschen
-        let (key_w, text_w) = ctx.fonts_mut(|f| {
-            let mut kw = 0.0f32;
-            let mut tw = 0.0f32;
-            for (_, rows) in groups.iter() {
-                for (keys, text) in rows.iter() {
-                    let w: f32 = keys
-                        .iter()
-                        .map(|k| {
-                            let g = f.layout_no_wrap(k.to_string(), st::semibold(font::CAPTION), st::TEXT).size().x;
-                            if *k == "–" { g + 6.0 } else { (g + space::S * 2.0).max(26.0) + 5.0 }
-                        })
-                        .sum();
-                    kw = kw.max(w);
-                    tw = tw.max(f.layout_no_wrap(text.to_string(), FontId::proportional(font::BODY), st::TEXT).size().x);
-                }
-            }
-            (kw, tw)
-        });
-        let key_col = (key_w + space::M).max(150.0);
-        let col_w = (key_col + text_w).max(420.0);
-        let pad = space::XL + 4.0;
-        let col_h = |a: &[usize]| a.iter().map(|&i| head_h + groups[i].1.len() as f32 * row_h + space::M).sum::<f32>();
-        let body_h = col_h(&[0, 1]).max(col_h(&[2, 3]));
-        let card_size = Vec2::new(col_w * 2.0 + pad * 3.0, body_h + 64.0 + 84.0 + pad);
-        let mut close = false;
-        let mut open_manual = false;
-        egui::Area::new(egui::Id::unique("help-overlay")).order(egui::Order::Foreground).fixed_pos(screen.min).show(ctx, |ui| {
-            let (rect, resp) = ui.allocate_exact_size(screen.size(), Sense::click());
-            let p = ui.painter();
-            p.rect_filled(rect, 0.0, st::scrim());
-            let card = Rect::from_center_size(rect.center(), card_size.min(rect.size() - Vec2::splat(24.0)));
-            p.add(egui::epaint::RectShape::filled(card.translate(Vec2::new(0.0, 8.0)), radius::LARGE, Color32::from_black_alpha(90)).with_blur_width(30.0));
-            p.rect(card, radius::LARGE, st::PANEL, Stroke::new(1.0, st::BORDER), StrokeKind::Inside);
-            let p = ui.painter_at(card);
-            // Titel
-            let mut y = card.top() + pad;
-            p.text(Pos2::new(card.left() + pad, y), Align2::LEFT_TOP, tr!("Tastenkürzel"), st::semibold(font::TITLE), st::TEXT);
-            p.text(Pos2::new(card.right() - pad, y + 4.0), Align2::RIGHT_TOP, tr!("schließen: ?  ·  Esc  ·  Klick"), FontId::proportional(font::CAPTION), st::MUTED);
-            y += 44.0;
-            for (col, idx) in [[0usize, 1], [2, 3]].into_iter().enumerate() {
-                let x0 = card.left() + pad + col as f32 * (col_w + pad);
-                let mut yy = y;
-                for i in idx {
-                    let (title, rows) = groups[i];
-                    p.text(Pos2::new(x0, yy + 8.0), Align2::LEFT_TOP, title.to_uppercase(), st::semibold(font::SMALL), st::ACCENT);
-                    yy += head_h;
-                    for (keys, text) in rows.iter() {
-                        let mut x = x0;
-                        for k in keys.iter() {
-                            if *k == "–" {
-                                let r = p.text(Pos2::new(x + 2.0, yy + 12.0), Align2::LEFT_CENTER, "–", FontId::proportional(font::BODY), st::MUTED);
-                                x = r.right() + 4.0;
-                            } else {
-                                x += st::keycap(&p, Pos2::new(x, yy), k) + 5.0;
-                            }
-                        }
-                        p.text(Pos2::new(x0 + key_col, yy + 12.0), Align2::LEFT_CENTER, *text, FontId::proportional(font::BODY), st::TEXT);
-                        yy += row_h;
-                    }
-                    yy += space::M;
-                }
-            }
-            // Fußzeile: wohin die Bewertungen geschrieben werden
-            let fy = card.bottom() - pad - 50.0;
-            p.line_segment([Pos2::new(card.left() + pad, fy - space::M), Pos2::new(card.right() - pad, fy - space::M)], Stroke::new(1.0, st::BORDER));
-            for (k, line) in [
-                tr!("Bewertungen stehen in <Name>.xmp neben den Fotos – lesbar für Lightroom, digiKam, DxO und LightCraft."),
-                tr!("digiKam: Sidecars „kompatibel mit kommerziellen Programmen“.  Lightroom / LightCraft: „Metadaten aus Datei(en) lesen“."),
-            ]
-            .iter()
-            .enumerate()
-            {
-                p.text(Pos2::new(card.left() + pad, fy + k as f32 * 22.0), Align2::LEFT_TOP, *line, FontId::proportional(font::CAPTION), st::MUTED);
-            }
-            // Knopf zur ausführlichen Hilfe (liegt über der Klickfläche zum Schließen)
-            let btn = Rect::from_min_size(Pos2::new(card.right() - pad - 260.0, card.top() + pad + 34.0), Vec2::new(260.0, size::CONTROL));
-            let manual = ui
-                .put(btn, egui::Button::new(RichText::new(tr!("Ausführliche Hilfe im Browser")).color(st::ACCENT)))
-                .on_hover_text(tr!("Anleitung mit Bildern zu allen Funktionen (offline)"));
-            if manual.clicked() {
-                open_manual = true;
-            } else if resp.clicked() {
-                close = true;
-            }
-        });
-        if open_manual {
-            self.open_manual();
-        }
-        if close {
-            self.show_help = false;
+        let footer = [
+            tr!("Bewertungen stehen in <Name>.xmp neben den Fotos – lesbar für Lightroom, digiKam, DxO und LightCraft."),
+            tr!("digiKam: Sidecars „kompatibel mit kommerziellen Programmen“.  Lightroom / LightCraft: „Metadaten aus Datei(en) lesen“."),
+        ];
+        self.help_shots(ctx);
+        self.help.show(ctx, &groups, &footer);
+    }
+
+    /// Hilfefenster auf einem Reiter öffnen bzw. schließen, wenn es diesen schon zeigt.
+    pub(super) fn toggle_help(&mut self, tab: Tab) {
+        if self.help.open && self.help.tab == tab {
+            self.help.open = false;
+        } else {
+            self.help.open_tab(tab);
         }
     }
 
-    /// Ausführliche Hilfe (eingebettete HTML-Seiten) im Standardbrowser öffnen.
-    pub(super) fn open_manual(&mut self) {
-        if let Err(e) = fotocore::help::open(fotocore::help::Page::Rating) {
-            self.set_status(tr!("Hilfe öffnen: {e}", e = format!("{e:#}")), true);
+    /// Screenshot-Hook `FOTORATING_HELP_SHOTS=<ordner>`: öffnet das Hilfefenster nacheinander auf
+    /// den Reitern Tastenkürzel, Handbuch (Kapitel „Bildqualität“) und Versionen, speichert je ein
+    /// PNG (`help-1-tasten.png` …) und beendet fotoLib.
+    pub(super) fn help_shots(&mut self, ctx: &egui::Context) {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static STEP: AtomicU32 = AtomicU32::new(0);
+        static AT: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+        let Some(dir) = std::env::var_os("FOTORATING_HELP_SHOTS").map(std::path::PathBuf::from) else { return };
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        let mut at = AT.lock().unwrap_or_else(|e| e.into_inner());
+        let t = at.get_or_insert_with(std::time::Instant::now).elapsed().as_secs_f32();
+        let step = STEP.load(Ordering::SeqCst);
+        let shot = |name: &str| {
+            let path = dir.join(name);
+            ctx.request_screenshot(move |img| {
+                let raw: Vec<u8> = img.pixels().iter().flat_map(|c| c.to_array()).collect();
+                let _ = image::RgbaImage::from_raw(img.resolution()[0] as u32, img.resolution()[1] as u32, raw).map(|i| i.save(&path));
+            });
+        };
+        let tabs = [(Tab::Shortcuts, "help-1-tasten.png"), (Tab::Manual, "help-2-handbuch.png"), (Tab::Versions, "help-3-versionen.png")];
+        // gerade Schritte: Reiter wählen, ungerade: aufnehmen (erst im nächsten Bild sichtbar)
+        match step {
+            0 | 2 | 4 if t > 1.5 => {
+                self.welcome = false;
+                self.help.open_tab(tabs[step as usize / 2].0);
+                *at = Some(std::time::Instant::now());
+                STEP.store(step + 1, Ordering::SeqCst);
+            }
+            1 | 3 | 5 if t > 2.0 => {
+                shot(tabs[step as usize / 2].1);
+                *at = Some(std::time::Instant::now());
+                STEP.store(step + 1, Ordering::SeqCst);
+            }
+            6 if t > 1.5 => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            _ => {}
         }
+    }
+
+    /// Handbuch im Hilfefenster öffnen.
+    pub(super) fn open_manual(&mut self) {
+        self.help.open_tab(Tab::Manual);
     }
 
     /// Beim ersten Start: kurzer Willkommensgruß mit Angebot, die Hilfe zu öffnen.

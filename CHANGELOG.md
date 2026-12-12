@@ -6,6 +6,26 @@ written for users.
 
 ## [Unreleased]
 
+### New
+- New help window in all three programs with tabs for keyboard shortcuts, the manual
+  (shown right in the window, chapters on the left) and versions and updates.
+- Versions and updates: installed version, every version with its release notes, and an
+  “Update to …” button to install a specific newer version.
+- fotoSync settings: choose how many syncs and backup runs stay in the history, and after
+  how many days old log lines are deleted (default 30).
+
+### Changed
+- fotoSync tray menu: “Check and rename folders” removed (use Reorganize in fotoLib);
+  “Sync inserted card now” is only available while a card is inserted.
+- fotoSync settings window is taller, and the sync and backup history tables scroll on
+  their own with a fixed header.
+- Log lines now carry the date.
+
+### Fixed
+- fotoViewer: the language could not be changed in the Settings menu.
+- Help in fotoSync and fotoViewer opened only a folder instead of the page (English UI).
+- Arrows and symbols were missing in fotoSync and fotoViewer.
+
 ## [0.1.4] - 2026-12-12
 
 ### New

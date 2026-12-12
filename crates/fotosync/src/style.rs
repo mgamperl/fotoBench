@@ -15,6 +15,7 @@ pub const CARD_STROKE: Color32 = Color32::from_rgb(48, 52, 60);
 pub fn apply(ctx: &egui::Context) {
     apply_colors(ctx);
     fotocore::ui_kit::apply_text_styles(ctx, None);
+    fotocore::fonts::add_symbol_fallback(ctx);
     ctx.all_styles_mut(|s| {
         s.spacing.item_spacing = egui::vec2(8.0, 7.0);
         s.spacing.button_padding = egui::vec2(10.0, 5.0);
@@ -163,10 +164,15 @@ pub fn footer(ui: &mut egui::Ui, message: Option<(&str, Color32)>, buttons: impl
         });
 }
 
-/// Inhaltsbereich mit Rand und Bildlauf.
-pub fn body(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+/// Inhaltsbereich mit Rand und Bildlauf (`scroll = false`: ohne, z. B. für Verlaufstabellen,
+/// die selbst scrollen).
+pub fn body(ui: &mut egui::Ui, scroll: bool, add: impl FnOnce(&mut egui::Ui)) {
     egui::CentralPanel::default().frame(Frame::new().fill(BG).inner_margin(Margin::same(16))).show(ui, |ui| {
-        egui::ScrollArea::vertical().auto_shrink(false).show(ui, add);
+        if scroll {
+            egui::ScrollArea::vertical().auto_shrink(false).show(ui, add);
+        } else {
+            add(ui);
+        }
     });
 }
 

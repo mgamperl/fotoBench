@@ -19,7 +19,7 @@
   <a href="#tray">In the notification area</a>
   <a href="#karten">Syncing SD cards</a>
   <a href="#benennung">Destination and naming</a>
-  <a href="#umbenennen">Check and rename folders</a>
+  <a href="#umbenennen">Reorganizing folders</a>
   <a href="#backup">Backup</a>
   <a href="#allgemein">General</a>
   <a href="#updates">Updates</a>
@@ -35,7 +35,7 @@ renames them according to your scheme and mirrors the catalog to external backup
 <p>The window has five tabs, each with sub-tabs:</p>
 <ul class="tight">
   <li><b>Overview</b>: status of SD card sync and backups at a glance, tools</li>
-  <li><b>History</b>: “SD card sync” and “Backups” – every run with details</li>
+  <li><b>History</b>: “SD card sync” and “Backups” – every run with details; the table scrolls on its own and its header stays in place</li>
   <li><b>Backup</b>: “Status” (running backup, drives) and “Settings” (backup jobs)</li>
   <li><b>SD cards</b>: “Cards” (known cards) and “Destination &amp; naming”</li>
   <li><b>General</b></li>
@@ -45,12 +45,12 @@ renames them according to your scheme and mirrors the catalog to external backup
 <p>Right-clicking the camera icon shows the status (“Ready – waiting for SD card”, “Backup: …”) and offers:</p>
 <ul class="tight">
   <li>“Settings…”, “History…”, “Backup status…”, “Backup settings…”</li>
-  <li>“Sync inserted card now”</li>
-  <li>“Check and rename folders…” and “Rate photos (fotoLib)…”</li>
+  <li>“Sync inserted card now” – only available while a card with a DCIM folder is inserted</li>
+  <li>“Rate photos (fotoLib)…”</li>
   <li>“Run backup now” and “Cancel running backup”</li>
   <li>“Pause automatic sync”</li>
   <li>“Check for updates” – or “Install update to version …” once a new version has been found</li>
-  <li>“Open log folder”, “Help …”, “Quit”</li>
+  <li>“Open log folder”, “Help …” (help window with the manual and the versions, see <a href="index.html#hilfefenster">Overview</a>), “Quit”</li>
 </ul>
 <p>While fotoSync is working, the icon turns orange.</p>
 
@@ -82,10 +82,9 @@ renames them according to your scheme and mirrors the catalog to external backup
 <p>Default: folder <code>Catalog\{date:yyyy}\{date:mm}\{date:yyyymmdd}[_{event}]</code>, file name <code>{date:yyyymmdd}_{date:hhnnss}_{name}</code>.
 “Remove from original name” takes regular expressions (one per line) that are cut out of <code>{name}</code>.</p>
 
-<h2 id="umbenennen">Check and rename folders</h2>
-<p>This tool tidies up older folders that don’t follow the current scheme. It checks a folder and shows the planned changes.
-Only “Rename / move n files” carries them out. Sidecars move along, and nothing is overwritten: duplicate files stay where they are, and a log records everything.
-On request it takes over event names from the previous folder and removes empty folders.</p>
+<h2 id="umbenennen">Reorganizing folders</h2>
+<p>To tidy up older folders that don’t follow the current scheme, use <a href="fotorating.html#umsortieren">Reorganize</a> in fotoLib:
+it previews the planned changes, sidecars move along, and nothing is overwritten. That is why the former “Check and rename folders” tool in the fotoSync tray menu is gone.</p>
 
 <h2 id="backup">Backup</h2>
 <p>A backup mirrors a source folder, e.g. the catalog, to an external drive. It runs regularly (every 6 hours by default) and immediately when you connect the drive.</p>
@@ -121,6 +120,8 @@ On request it takes over event names from the previous folder and removes empty 
   <li><b>Photo and video extensions</b>: which files are copied from the card</li>
   <li><b>Event prompt</b>: how long the event dialog waits before the sync starts by itself</li>
   <li><b>Autostart</b>: “Start with Windows”</li>
+  <li><b>History and log</b>: how many SD card syncs and how many runs per backup stay in the history (500 each by default; older entries are deleted, photos and backups stay),
+      and after how many days old lines disappear from the fotoSync and fotoLib logs (30 days by default, can be turned off). fotoSync trims the logs at start and once a day.</li>
   <li><b>Events</b>: event names used so far (suggestions); “Clear list” resets them</li>
   <li><b>Program updates</b>: installed version, new version found with release notes, “Check now” and “Install now” (see <a href="#updates">Updates</a>)</li>
 </ul>
@@ -133,6 +134,7 @@ On request it takes over event names from the previous folder and removes empty 
   <li>If a sync or backup is running, it says “Waiting until sync and backup have finished”. The update only starts afterwards; in the meantime no new sync or backup starts.</li>
   <li>The update is downloaded, its SHA-256 checksum is verified, and only then are the program files replaced together. Afterwards fotoSync restarts. If something fails, the old version stays unchanged and the error is shown in this section.</li>
   <li>If fotoSync was off for a while, it reminds you of an already known new version with a notification right when it starts.</li>
+  <li><b>Install a specific version:</b> In the help window under <b>Versions and updates</b> every version is listed with its release notes; newer ones have an <b>Update to …</b> button. fotoSync then installs exactly that version, the same safe way.</li>
   <li><b>fotoLib</b> also checks when it opens (at most every 10 minutes) and shows a new version in a window with the release notes. <b>Install now</b> asks fotoSync to install it and starts fotoSync if it is not running; <b>Later</b> closes the window, the notice stays in the toolbar at the top.</li>
   <li>“Automatic replacement not possible” appears for self-built programs and when the program folder is not writable; on Windows fotoSync then starts the installer.</li>
 </ul>

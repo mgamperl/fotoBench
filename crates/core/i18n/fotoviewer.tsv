@@ -144,3 +144,24 @@ Seitenverhältnis beibehalten	Keep aspect ratio
 Lange Kante	Long edge
 Größe {w}×{h}	Resized {w}×{h}
 Sprache der Oberfläche (für fotoLib, fotoSync und fotoViewer)	User interface language (for fotoLib, fotoSync and fotoViewer)
+Hilfe: Tastenkürzel, Handbuch, Versionen (F1)	Help: keyboard shortcuts, manual, versions (F1)
+Blättern	Browsing
+nächstes Bild	next image
+Rücktaste	Backspace
+vorheriges Bild	previous image
+Enter	Enter
+Vollbild verlassen, sonst Galerie	leave full screen, otherwise gallery
+Vollbild	Full screen
+JPG ↔ RAF ↔ HIF derselben Aufnahme	JPG ↔ RAF ↔ HIF of the same shot
+Infozeile ein/aus	info line on/off
+Zoom	Zoom
+zoomen (Galerie: Miniaturgröße)	zoom (gallery: thumbnail size)
+100 % ↔ Einpassen	100 % ↔ fit
+Ablehnen an/aus	reject on/off
+zum Löschen vormerken	mark for deletion
+in fotoLib öffnen	open in fotoLib
+Bearbeiten und Dateien	Editing and files
+Datei öffnen	Open file
+Aufnahme in den Papierkorb	move shot to recycle bin
+Entf	Del
+nur diese Datei in den Papierkorb	move only this file to recycle bin

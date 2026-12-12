@@ -53,7 +53,13 @@ fn main() -> eframe::Result {
     let log_path = log_dir.join("fotorating.log");
     let _ = std::fs::create_dir_all(&log_dir);
     if let Ok(f) = std::fs::OpenOptions::new().create(true).append(true).open(&log_path) {
-        let _ = simplelog::WriteLogger::init(log::LevelFilter::Info, simplelog::Config::default(), f);
+        // Datum in jeder Zeile, wie bei fotoSync (Kürzen nach Tagen: `fotocore::log_files`)
+        let cfg = simplelog::ConfigBuilder::new()
+            .set_time_format_rfc3339()
+            .set_time_offset_to_local()
+            .unwrap_or_else(|b| b)
+            .build();
+        let _ = simplelog::WriteLogger::init(log::LevelFilter::Info, cfg, f);
     }
     fotocore::i18n::init();
     // Vorgemerkten Umzug der Datenbank ausführen, bevor irgendetwas sie öffnet

@@ -19,6 +19,7 @@ pub const ERROR: Color32 = Color32::from_rgb(240, 120, 110);
 pub fn apply(ctx: &egui::Context) {
     ctx.set_theme(egui::Theme::Dark);
     fotocore::ui_kit::apply_text_styles(ctx, None);
+    fotocore::fonts::add_symbol_fallback(ctx);
     ctx.style_mut_of(egui::Theme::Dark, |style| {
         let v = &mut style.visuals;
         v.dark_mode = true;

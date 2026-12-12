@@ -55,11 +55,6 @@ pub fn label_bg() -> Color32 {
     Color32::from_rgba_unmultiplied(r, g, b, theme::LABEL_ALPHA)
 }
 
-/// Abdunklung hinter der Tastenkürzel-Hilfe.
-pub fn scrim() -> Color32 {
-    let [r, g, b] = color::SCRIM;
-    Color32::from_rgba_unmultiplied(r, g, b, theme::OVERLAY_ALPHA)
-}
 
 pub fn body(size: f32) -> FontId {
     FontId::proportional(size)
@@ -263,16 +258,6 @@ pub fn segmented(ui: &mut egui::Ui, items: &[(&str, &str)], current: usize) -> O
     clicked
 }
 
-/// Tastenkappe, z. B. für die Hilfe. Gibt die belegte Breite zurück.
-pub fn keycap(painter: &egui::Painter, pos: egui::Pos2, text: &str) -> f32 {
-    let g = painter.layout_no_wrap(text.to_string(), semibold(font::CAPTION), TEXT);
-    let w = (g.size().x + space::S * 2.0).max(26.0);
-    let r = Rect::from_min_size(pos, Vec2::new(w, 24.0));
-    painter.rect(r, cr(radius::SMALL + 1.0), SURFACE_HOVER, Stroke::new(1.0, SURFACE_ACTIVE), StrokeKind::Inside);
-    painter.line_segment([r.left_bottom() + Vec2::new(3.0, -1.0), r.right_bottom() + Vec2::new(-3.0, -1.0)], Stroke::new(1.5, BORDER));
-    painter.galley(r.center() - g.size() / 2.0 - Vec2::new(0.0, 1.0), g, TEXT);
-    w
-}
 
 /// Kleine farbige Marke (Chip) mit Text, gemalt.
 pub fn chip(painter: &egui::Painter, pos: egui::Pos2, anchor: Align2, text: &str, fg: Color32, font: FontId) -> Rect {
