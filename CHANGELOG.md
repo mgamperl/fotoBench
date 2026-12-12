@@ -20,6 +20,9 @@ written for users.
   pattern is explained, with an example and a "Restore default" button.
 
 ### Changed
+- fotoLib filter bar: instead of one long "+ Photo data" menu, each group has its own
+  button: Shooting data, Image quality, Sharpness, Exposure & noise, Series, Subject,
+  Scene (AI).
 - The placeholder overview is now a table grouped by date, file, camera and sync,
   with an example value for each placeholder (fotoSync and fotoLib re-sort).
 - The fotoSync settings window is wider, so long destination folders fit.

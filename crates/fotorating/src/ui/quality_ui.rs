@@ -254,7 +254,7 @@ impl App {
             (
                 tr!("Szene"),
                 format!("{} ({:.0} %)", fotocore::filter::choice_text(&s.label), s.conf * 100.0),
-                tr!("Wahrscheinlichste Szene laut KI-Modell, in Klammern wie sicher es ist (Filter unter „+ Bilddaten → Szene (KI)“)"),
+                tr!("Wahrscheinlichste Szene laut KI-Modell, in Klammern wie sicher es ist (Filter unter „+ Szene (KI)“)"),
             )
         });
         let Some(q) = self.quality_of(gi) else {

@@ -313,8 +313,15 @@ Stichwörter {summary}	Keywords {summary}
 # Filter nach Bilddaten
 Bedingung entfernen	Remove condition
 {help} – klicken zum Ändern	{help} – click to change
-+ Bilddaten	+ Photo data
-Nach Aufnahmedaten (Blende, Belichtungszeit, ISO, Brennweite, Objektiv, Blitz …), Bildqualität, Motiv (Porträt, Personen) und KI-Szene (Landschaft, Tier, Essen …) filtern	Filter by shooting data (aperture, shutter speed, ISO, focal length, lens, flash …), image quality, subject (portrait, people) and AI scene (landscape, animal, food …)
++ {group}	+ {group}
+Nach Aufnahmedaten filtern: Blende, Belichtungszeit, ISO, Brennweite, Belichtungskorrektur, Kamera, Objektiv, Programm, Blitz	Filter by shooting data: aperture, shutter speed, ISO, focal length, exposure compensation, camera, lens, program, flash
+Nach der Bildqualität filtern: Qualität gesamt und KI-Qualität	Filter by image quality: overall quality and AI quality
+Nach Schärfe filtern: gesamt, am Gesicht und am Fokuspunkt, Verwackelt, KI-Schärfe	Filter by sharpness: overall, at the face and at the focus point, camera shake, AI sharpness
+Nach Lichtern, Schatten, Helligkeit und Rauschen filtern	Filter by highlights, shadows, brightness and noise
+Nach Serien filtern: Bestes der Serie, Teil einer Serie, deutlich schlechter als die Serie, Rang und Größe	Filter by series: best of series, part of a series, clearly worse than the series, rank and size
+Nach erkannten Gesichtern filtern: Porträt, Personen, ohne Personen, größtes Gesicht, Anzahl, Kopfdrehung	Filter by detected faces: portrait, people, no people, largest face, count, head turn
+Nach der Szene laut KI-Modell filtern: Landschaft, Tier, Essen …	Filter by the scene according to the AI model: landscape, animal, food …
+Nach {group} filtern	Filter by {group}
 Noch keine Bedingung gewählt	No condition chosen yet
 {n} Aufnahmen passen (in der ganzen Bibliothek, mit den übrigen Filtern)	{n} shots match (in the whole library, with the other filters)
 {n} Aufnahmen passen … wird neu gezählt	{n} shots match … recounting
@@ -349,7 +356,7 @@ Qualität {score}	Quality {score}
 Serie {pos}	Series {pos}
 QUALITÄT	QUALITY
 Szene	Scene
-Wahrscheinlichste Szene laut KI-Modell, in Klammern wie sicher es ist (Filter unter „+ Bilddaten → Szene (KI)“)	Most likely scene according to the AI model, in parentheses how certain it is (filter under “+ Photo data → Scene (AI)”)
+Wahrscheinlichste Szene laut KI-Modell, in Klammern wie sicher es ist (Filter unter „+ Szene (KI)“)	Most likely scene according to the AI model, in parentheses how certain it is (filter under “+ Scene (AI)”)
 wird gemessen …	measuring …
 Format nicht messbar	Format cannot be measured
 von 100	of 100

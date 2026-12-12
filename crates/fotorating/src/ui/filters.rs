@@ -1,12 +1,12 @@
-//! Filter nach Aufnahmedaten und Bildqualität (Felder aus `fotocore::filter`): Menü
-//! „+ Bilddaten“ in der Filterleiste, aktive Bedingungen als Chips (Klick = ändern,
+//! Filter nach Aufnahmedaten und Bildqualität (Felder aus `fotocore::filter`): je Gruppe
+//! ein Menü („+ Aufnahmedaten“, „+ Bildqualität“, „+ Schärfe“ …) in der Filterleiste, aktive Bedingungen als Chips (Klick = ändern,
 //! × = entfernen) und der Dialog zum Bearbeiten einer Bedingung (Bereichsregler,
 //! Auswahlliste bzw. Ja/Nein). Neue Felder aus anderen Modulen erscheinen hier von selbst.
 //!
 //! Screenshot-Hook `FOTORATING_FILTER_SHOTS=<ordner>`: setzt Beispielbedingungen, nimmt
 //! Filterleiste mit Chips, Bereichs- und Auswahl-Dialog, das offene Menü „+ Stichwort“
 //! (zuletzt verwendet / am häufigsten, dann mit Suchtext), „+ Person“, das offene Menü
-//! „+ Bilddaten“ (alle Gruppen), den Auswahl-Dialog „Motiv“ und den Bereichsdialog
+//! „+ Schärfe“, den Auswahl-Dialog „Motiv“ und den Bereichsdialog
 //! „Kopfdrehung“ auf und beendet das Programm.
 
 use std::path::PathBuf;
@@ -21,7 +21,7 @@ use fotocore::{i18n, tr};
 use super::App;
 use crate::style as st;
 
-/// Kennung in `picker_open`, mit der der Screenshot-Hook das Menü „+ Bilddaten“ öffnet.
+/// Kennung in `picker_open`, mit der der Screenshot-Hook das Menü „+ Schärfe“ öffnet.
 const MENU_SHOT: &str = "menu-bilddaten";
 
 /// Bedingung, die gerade im Dialog bearbeitet wird.
@@ -122,8 +122,22 @@ fn cond_chip(ui: &mut egui::Ui, text: &str, tip: &str) -> (bool, bool) {
     (edit, remove)
 }
 
+/// Tooltip zum Knopf einer Feldgruppe.
+fn group_tip(group: &'static str) -> String {
+    match group {
+        filter::GROUP_SHOOTING => tr!("Nach Aufnahmedaten filtern: Blende, Belichtungszeit, ISO, Brennweite, Belichtungskorrektur, Kamera, Objektiv, Programm, Blitz").to_string(),
+        filter::GROUP_QUALITY => tr!("Nach der Bildqualität filtern: Qualität gesamt und KI-Qualität").to_string(),
+        filter::GROUP_SHARPNESS => tr!("Nach Schärfe filtern: gesamt, am Gesicht und am Fokuspunkt, Verwackelt, KI-Schärfe").to_string(),
+        filter::GROUP_EXPOSURE => tr!("Nach Lichtern, Schatten, Helligkeit und Rauschen filtern").to_string(),
+        filter::GROUP_SERIES => tr!("Nach Serien filtern: Bestes der Serie, Teil einer Serie, deutlich schlechter als die Serie, Rang und Größe").to_string(),
+        filter::GROUP_SUBJECT => tr!("Nach erkannten Gesichtern filtern: Porträt, Personen, ohne Personen, größtes Gesicht, Anzahl, Kopfdrehung").to_string(),
+        fotocore::quality_ai::GROUP_SCENE => tr!("Nach der Szene laut KI-Modell filtern: Landschaft, Tier, Essen …").to_string(),
+        g => tr!("Nach {group} filtern", group = filter::group_title(g)),
+    }
+}
+
 impl App {
-    /// Chips der aktiven Bedingungen und Menü „+ Bilddaten“ (in der Filterleiste).
+    /// Chips der aktiven Bedingungen und je Gruppe ein Menü „+ …“ (in der Filterleiste).
     /// Gibt `true` zurück, wenn sich die Suche geändert hat.
     pub(super) fn ui_cond_filters(&mut self, ui: &mut egui::Ui) -> bool {
         let mut changed = false;
@@ -145,35 +159,34 @@ impl App {
         if let Some((f, i)) = edit {
             self.field_edit = Some(FieldEdit::new(self, f, Some(i)));
         }
+        // Je Gruppe ein eigener Knopf („+ Aufnahmedaten“, „+ Schärfe“ …) statt eines langen Menüs
+        let fields = filter::fields();
+        let mut groups: Vec<&'static str> = Vec::new();
+        for f in &fields {
+            if !groups.contains(&f.group) {
+                groups.push(f.group);
+            }
+        }
+        let shot = self.picker_open.as_deref() == Some(MENU_SHOT);
         let mut open = None;
-        let menu = ui.menu_button(tr!("+ Bilddaten"), |ui| {
-            ui.set_min_width(220.0);
-            let fields = filter::fields();
-            let mut groups: Vec<&str> = Vec::new();
-            for f in &fields {
-                if !groups.contains(&f.group) {
-                    groups.push(f.group);
-                }
-            }
-            for (gi, g) in groups.iter().enumerate() {
-                if gi > 0 {
-                    ui.separator();
-                }
-                ui.label(RichText::new(filter::group_title(g).to_uppercase()).font(st::semibold(font::CAPTION)).color(st::MUTED));
-                for f in fields.iter().filter(|f| f.group == *g) {
-                    if ui.button(f.title()).on_hover_text(f.help_text()).clicked() {
-                        open = Some(*f);
-                        ui.close();
+        for g in groups {
+            let menu = ui
+                .menu_button(tr!("+ {group}", group = filter::group_title(g)), |ui| {
+                    ui.set_min_width(200.0);
+                    for f in fields.iter().filter(|f| f.group == g) {
+                        if ui.button(f.title()).on_hover_text(f.help_text()).clicked() {
+                            open = Some(*f);
+                            ui.close();
+                        }
                     }
-                }
+                })
+                .response
+                .on_hover_text(group_tip(g));
+            if shot && g == filter::GROUP_SHARPNESS {
+                // Screenshot-Hook: Menü „+ Schärfe“ wie nach einem Klick öffnen
+                self.picker_open = None;
+                egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&menu));
             }
-        })
-        .response
-        .on_hover_text(tr!("Nach Aufnahmedaten (Blende, Belichtungszeit, ISO, Brennweite, Objektiv, Blitz …), Bildqualität, Motiv (Porträt, Personen) und KI-Szene (Landschaft, Tier, Essen …) filtern"));
-        if self.picker_open.as_deref() == Some(MENU_SHOT) {
-            // Screenshot-Hook: Menü wie nach einem Klick öffnen
-            self.picker_open = None;
-            egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&menu));
         }
         if let Some(f) = open {
             // gibt es schon eine Bedingung auf dieses Feld: die bearbeiten
@@ -440,13 +453,13 @@ impl App {
                 shot("7-person");
                 next(step, at);
             }
-            // Menü „+ Bilddaten“ mit allen Gruppen, dann der Dialog „Motiv“
+            // Menü „+ Schärfe“, dann der Dialog „Motiv“
             14 if t > Duration::from_secs(1) => {
                 self.picker_open = Some(MENU_SHOT.to_string());
                 next(step, at);
             }
             15 if t > Duration::from_secs(2) => {
-                shot("8-bilddaten-menue");
+                shot("8-schaerfe-menue");
                 next(step, at);
             }
             16 if t > Duration::from_secs(1) => {

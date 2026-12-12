@@ -103,7 +103,7 @@ Zitierte Menü- und Knopfbeschriftungen in der Hilfe folgen dieser Liste.
 | + Ordner | + Folder |
 | + Ereignis | + Event |
 | + Laufwerk | + Drive |
-| + Bilddaten | + Photo data |
+| + Aufnahmedaten, + Bildqualität, + Schärfe … (je Gruppe ein Knopf) | + Shooting data, + Image quality, + Sharpness … |
 | Bildqualität | Image quality |
 | Qualität | Quality |
 | Schärfe | Sharpness |
