@@ -8,7 +8,7 @@ use std::sync::mpsc;
 use eframe::egui::{self, Key, RichText, Sense, Vec2};
 use fotocore::stats::{Count, Stats};
 use fotocore::theme::{font, radius, space};
-use fotocore::tr;
+use fotocore::{tr, trn};
 
 use super::App;
 use crate::style as st;
@@ -212,7 +212,7 @@ fn stats_body(ui: &mut egui::Ui, s: &Stats) {
     section(ui, tr!("Umfang"));
     egui::Grid::new(ui.scope_id().with("umfang")).num_columns(2).spacing([space::L, space::XS]).show(ui, |ui| {
         pair(ui, tr!("Aufnahmen"), num(s.groups));
-        pair(ui, tr!("Dateien"), tr!("{files} in {folders} Ordnern", files = num(s.files), folders = num(s.folders)));
+        pair(ui, tr!("Dateien"), trn!(s.folders, "{files} in {n} Ordner", "{files} in {n} Ordnern", files = num(s.files), n = num(s.folders)));
         pair(ui, tr!("Speicherplatz"), fotocore::size_text(s.bytes as u64));
         for k in &s.kinds {
             pair(ui, &kind_name(&k.name), tr!("{n} Dateien · {size}", n = num(k.count), size = fotocore::size_text(k.bytes as u64)));

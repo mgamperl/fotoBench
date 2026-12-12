@@ -71,7 +71,28 @@ impl App {
         ];
         let row_h = 30.0;
         let head_h = 36.0;
-        let col_w = 420.0;
+        // Spaltenbreiten aus den Texten messen: englische Tastennamen („Double-click“) und
+        // Beschreibungen sind teils länger als die deutschen
+        let (key_w, text_w) = ctx.fonts_mut(|f| {
+            let mut kw = 0.0f32;
+            let mut tw = 0.0f32;
+            for (_, rows) in groups.iter() {
+                for (keys, text) in rows.iter() {
+                    let w: f32 = keys
+                        .iter()
+                        .map(|k| {
+                            let g = f.layout_no_wrap(k.to_string(), st::semibold(font::CAPTION), st::TEXT).size().x;
+                            if *k == "–" { g + 6.0 } else { (g + space::S * 2.0).max(26.0) + 5.0 }
+                        })
+                        .sum();
+                    kw = kw.max(w);
+                    tw = tw.max(f.layout_no_wrap(text.to_string(), FontId::proportional(font::BODY), st::TEXT).size().x);
+                }
+            }
+            (kw, tw)
+        });
+        let key_col = (key_w + space::M).max(150.0);
+        let col_w = (key_col + text_w).max(420.0);
         let pad = space::XL + 4.0;
         let col_h = |a: &[usize]| a.iter().map(|&i| head_h + groups[i].1.len() as f32 * row_h + space::M).sum::<f32>();
         let body_h = col_h(&[0, 1]).max(col_h(&[2, 3]));
@@ -108,7 +129,7 @@ impl App {
                                 x += st::keycap(&p, Pos2::new(x, yy), k) + 5.0;
                             }
                         }
-                        p.text(Pos2::new(x0 + 150.0, yy + 12.0), Align2::LEFT_CENTER, *text, FontId::proportional(font::BODY), st::TEXT);
+                        p.text(Pos2::new(x0 + key_col, yy + 12.0), Align2::LEFT_CENTER, *text, FontId::proportional(font::BODY), st::TEXT);
                         yy += row_h;
                     }
                     yy += space::M;

@@ -729,8 +729,9 @@ impl App {
         if ui.button("?").on_hover_text(tr!("Hilfe im Browser öffnen (F1)")).clicked() {
             self.open_manual();
         }
-        // Einstellungen: bisher nur die Sprache (gemeinsam mit fotoLib und fotoSync)
-        let menu = ui.menu_button("⚙", |ui| {
+        // Einstellungen: bisher nur die Sprache (gemeinsam mit fotoLib und fotoSync). Als Text,
+        // weil die Schrift des Betrachters kein Zahnrad „⚙“ hat.
+        let menu = ui.menu_button(tr!("Einstellungen"), |ui| {
             fotocore::ui_kit::language_choice(ui);
         });
         // Testhilfe `FOTOVIEWER_TEST_SETTINGS`: Menü einmal öffnen (erscheint im nächsten Frame)
@@ -738,7 +739,7 @@ impl App {
             self.test_settings = false;
             egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&menu.response));
         }
-        menu.response.on_hover_text(tr!("Einstellungen"));
+        menu.response.on_hover_text(tr!("Sprache der Oberfläche (für fotoLib, fotoSync und fotoViewer)"));
         // Rechts neben der Hilfe: Hinweis auf Programm-Updates (nur wenn es etwas gibt)
         fotocore::ui_kit::update_hint(ui);
     }

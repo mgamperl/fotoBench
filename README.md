@@ -20,7 +20,9 @@
 
 A small photo toolset for Windows, written in Rust with [egui](https://github.com/emilk/egui):
 import photos from SD cards, back up the catalog, browse, compare and rate photos, and view
-them quickly. The user interface is in **German**.
+them quickly. The user interface is available in **German and English** (follows the system
+language by default; switch under Settings → General → "Sprache / Language", shared by all
+three programs).
 
 ## Programs
 
@@ -74,7 +76,9 @@ Optional runtime components:
 
 ## Help
 
-Each program has an embedded German help (`?` button), see `crates/core/help/`.
+Each program has an embedded help in German and English (`?` button), see `crates/core/help/`
+(English pages in `help/en/`). UI translations live in `crates/core/i18n/*.tsv` (see
+`fotocore::i18n`).
 
 ## License
 

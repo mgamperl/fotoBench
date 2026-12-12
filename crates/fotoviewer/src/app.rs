@@ -148,7 +148,7 @@ pub struct App {
     test_crop: Option<f32>,
     /// Testhilfe `FOTOVIEWER_TEST_FLIP=h|v`: nach dem Laden spiegeln (wie im Kontextmenü)
     test_flip: Option<bool>,
-    /// Testhilfe `FOTOVIEWER_TEST_SETTINGS=1`: Menü „⚙“ (Sprache) nach 1 s öffnen
+    /// Testhilfe `FOTOVIEWER_TEST_SETTINGS=1`: Menü „Einstellungen“ (Sprache) nach 1 s öffnen
     test_settings: bool,
     /// Testhilfe `FOTOVIEWER_SCREENSHOT`: (Datei, Zeitpunkte in s)
     screenshots: Option<(PathBuf, Vec<f32>)>,
@@ -1043,7 +1043,7 @@ impl App {
 
 /// `FOTOVIEWER_SCREENSHOT=<datei.png>`, `FOTOVIEWER_SCREENSHOT_AT=2,6` (Sekunden nach Start).
 /// Dazu passend: `FOTOVIEWER_TEST_CROP=<grad>` (Zuschneiden), `FOTOVIEWER_TEST_FLIP=h|v` (Spiegeln),
-/// `FOTOVIEWER_TEST_SETTINGS=1` (Menü „⚙“ mit der Sprachauswahl nach 1 s offen),
+/// `FOTOVIEWER_TEST_SETTINGS=1` (Menü „Einstellungen“ mit der Sprachauswahl nach 1 s offen),
 /// `FOTOVIEWER_GALLERY=1` (Galerie), `FOTO_LANG=de|en` (Sprache der Oberfläche).
 fn screenshot_plan() -> Option<(PathBuf, Vec<f32>)> {
     let base = PathBuf::from(std::env::var_os("FOTOVIEWER_SCREENSHOT")?);

@@ -613,7 +613,8 @@ Statistik nicht verfügbar: {e}	Statistics not available: {e}
 Umfang	Scope
 Aufnahmen	Shots
 Dateien	Files
-{files} in {folders} Ordnern	{files} in {folders} folders
+{files} in {n} Ordner	{files} in {n} folder
+{files} in {n} Ordnern	{files} in {n} folders
 Speicherplatz	Disk space
 Zeitraum	Time span
 {from} bis {to}	{from} to {to}
