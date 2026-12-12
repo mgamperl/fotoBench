@@ -598,7 +598,7 @@ mod tests {
 
     #[test]
     fn command_line() {
-        assert_eq!(exe_from_command(r#""S:\photo\DxO\DxO PhotoLab 9\DxO.PhotoLab.exe" --mode=openwith "%1""#), Some(PathBuf::from(r"S:\photo\DxO\DxO PhotoLab 9\DxO.PhotoLab.exe")));
+        assert_eq!(exe_from_command(r#""C:\Program Files\DxO\DxO PhotoLab 9\DxO.PhotoLab.exe" --mode=openwith "%1""#), Some(PathBuf::from(r"C:\Program Files\DxO\DxO PhotoLab 9\DxO.PhotoLab.exe")));
         assert_eq!(exe_from_command(r"C:\Tools\x.exe %1"), Some(PathBuf::from(r"C:\Tools\x.exe")));
     }
 
