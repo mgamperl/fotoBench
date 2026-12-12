@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to fotoBench. The section of each version is published as the
+release notes on GitHub (and shown by the built-in updater), so keep entries short and
+written for users.
+
+## [Unreleased]
+
+## [0.1.3] - 2026-12-12
+
+### New
+- Search filters: the image quality values under **+ Photo data** are now split into
+  four sections – Image quality, Sharpness, Exposure & noise and Series.
+
+## [0.1.2] - 2026-12-12
+
+### Changed
+- Version bump only, to test the built-in updater.
+
+## [0.1.1] - 2026-12-12
+
+### Changed
+- Releases are now titled “fotoBench”.
+
+## [0.1.0] - 2026-12-12
+
+First public release.
+
+### New
+- **fotoSync**: imports SD cards into the photo catalog (BLAKE3-verified before anything
+  is deleted from the card), backs up the catalog to external drives, reorganizes folders.
+- **fotoLib**: browse, compare and rate photos, albums (static and dynamic), people
+  (face recognition), duplicates, image quality and AI rating, scene detection,
+  filters by shooting data, quality, subject and scene.
+- **fotoViewer**: fast image viewer with rating, crop, rotate, flip and print.
+- User interface and help in German and English, with a language setting.
+- Built-in updater for installs from GitHub releases.
+
+### Known limitations
+- GPU acceleration (DirectML) is Windows-only; macOS and Linux run AI features on the CPU.
+- No package for Intel Macs; Linux needs glibc 2.38 or newer.

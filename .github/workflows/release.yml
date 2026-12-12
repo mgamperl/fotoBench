@@ -11,7 +11,8 @@
 #   fotoSync-<V>-linux-x64.deb           Debian/Ubuntu
 #   SHA256SUMS.txt                       SHA-256 aller Assets (der Updater prüft dagegen)
 #
-# Ablauf für ein Release: Version in Cargo.toml ([workspace.package]) erhöhen, committen,
+# Ablauf für ein Release: in CHANGELOG.md einen Abschnitt „## [<Version>]“ mit neuen Funktionen
+# und Fehlerbehebungen anlegen (wird zum Release-Text), Version in Cargo.toml ([workspace.package]) erhöhen, committen,
 # `git tag v<Version>` und Tag pushen. Tags mit Bindestrich (v1.2.0-beta.1) werden als
 # Vorabversion veröffentlicht; der Updater bietet sie nicht an.
 # Von Hand (workflow_dispatch) wird nur gebaut, nichts veröffentlicht (Artefakte im Lauf).
@@ -110,6 +111,11 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
+      # Quelltext für CHANGELOG.md und die Commits seit dem letzten Tag
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -122,6 +128,21 @@ jobs:
           sha256sum fotoSync-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      # Release-Text: Abschnitt „## [<Version>]“ aus CHANGELOG.md (neue Funktionen und Fehlerbehebungen).
+      # Fehlt er, die Commit-Betreffe seit dem vorigen Tag als Notbehelf.
+      - name: Release-Notizen
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '
+            /^## \[/ { if (on) exit; on = index($0, "## [" v "]") == 1; next }
+            on' CHANGELOG.md | sed -e '/./,$!d' > notes.md
+          if [ ! -s notes.md ]; then
+            prev=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+            range="${prev:+$prev..}${GITHUB_REF_NAME}"
+            { echo "### Changes"; git log --format='- %s' "$range" | grep -v '^- Release '; } > notes.md
+          fi
+          cat notes.md
+
       - name: GitHub-Release anlegen
         env:
           GH_TOKEN: ${{ github.token }}
@@ -131,4 +152,4 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" dist/* \
             --repo "${GITHUB_REPOSITORY}" \
             --title "fotoBench ${GITHUB_REF_NAME#v}" \
-            --generate-notes --verify-tag $pre
+            --notes-file notes.md --generate-notes --verify-tag $pre
