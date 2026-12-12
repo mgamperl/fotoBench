@@ -118,6 +118,9 @@ impl App {
                 if ui.checkbox(&mut self.settings.show_info, tr!("Info (Aufnahmedaten)")).on_hover_text(tr!("Taste I – Kamera, Objektiv, Brennweite, Blende, Verschlusszeit, ISO …")).changed() {
                     self.settings.save();
                 }
+                if ui.checkbox(&mut self.settings.show_filmstrip, tr!("Filmstreifen")).on_hover_text(tr!("Taste B – Leiste mit den vorigen und nächsten Bildern unter Einzelbild und Vergleich")).changed() {
+                    self.settings.save();
+                }
                 ui.separator();
                 let div_name = |d: Dividers| match d {
                     Dividers::None => tr!("keine"),

@@ -141,6 +141,8 @@ pub mod size {
     pub const CONTROL: f32 = 28.0;
     /// Breite der Seitenleiste.
     pub const SIDEBAR: f32 = 290.0;
+    /// Standardhöhe des Filmstreifens unter Einzelbild und Vergleich.
+    pub const FILMSTRIP: f32 = 92.0;
 }
 
 /// Deckkraft (0–255) der Abdunklung hinter Hilfen und Dialogen.

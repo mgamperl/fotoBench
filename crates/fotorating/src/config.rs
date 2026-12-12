@@ -25,6 +25,8 @@ pub struct Settings {
     pub show_faces: bool,
     /// Info-Spalte mit Aufnahmedaten (Brennweite, Belichtung …) rechts anzeigen.
     pub show_info: bool,
+    /// Filmstreifen (vorige/nächste Bilder) unter Einzelbild und Vergleich.
+    pub show_filmstrip: bool,
     /// Zoomstufe für Leertaste/Klick (1.0 = 100 %).
     pub zoom: f32,
     /// Kantenlänge der Miniaturen in der Galerie.
@@ -116,6 +118,7 @@ impl Default for Settings {
             show_focus: true,
             show_faces: true,
             show_info: false,
+            show_filmstrip: true,
             zoom: 1.0,
             thumb_size: 190.0,
             show_sources: true,

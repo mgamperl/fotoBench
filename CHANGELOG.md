@@ -13,6 +13,9 @@ written for users.
 - fotoLib gallery: Ctrl+arrow key moves on and adds that photo to the selection.
 - fotoLib compare: with images in several rows, Up/Down jumps between the rows;
   Shift/Ctrl+Up/Down swaps the active image for the previous/next one.
+- fotoLib single view and compare: a filmstrip below the image shows the previous and
+  next photos with the current one in the middle; click to jump (in compare: replace the
+  active image, Ctrl+click adds it). Toggle with B or View → Filmstrip.
 - "Remove from original name" in the introduction, and everywhere it appears each
   pattern is explained, with an example and a "Restore default" button.
 
@@ -26,6 +29,7 @@ written for users.
   the target photo; the Shift key was ignored before. Shift+C works again too.
 - fotoLib gallery: Ctrl+A selects all photos instead of toggling auto-advance.
 - fotoLib compare: the info panel and status bar follow the active image.
+- fotoLib: the I key now toggles the info panel, as documented (it did nothing).
 
 ## [0.1.5] - 2026-12-12
 

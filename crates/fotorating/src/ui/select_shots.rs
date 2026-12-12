@@ -8,7 +8,7 @@
 //! Strg+↓ (zwei markiert: das Bild und das darunter), zuletzt Pos1 und Umschalt+↓ (alles bis
 //! zum Bild eine Zeile tiefer).
 //! Danach C (Vergleich der markierten Bilder), ↓ (aktives Bild eine Reihe tiefer) und
-//! Umschalt+↓ (aktives Bild gegen das nächste getauscht).
+//! Umschalt+↓ (aktives Bild gegen das nächste getauscht), zuletzt das Einzelbild (Filmstreifen).
 //! Markierung bzw. Vergleichsbilder und aktives Bild stehen im Log.
 
 use std::path::PathBuf;
@@ -40,13 +40,14 @@ fn press(ctx: &egui::Context, key: Key, modifiers: Modifiers) {
 impl App {
     /// Läuft vor der Tastenauswertung, damit die eingespeisten Tasten im selben Frame wirken.
     pub(super) fn run_select_shots(&mut self, ctx: &egui::Context) {
-        const NAMES: [&str; 6] = [
+        const NAMES: [&str; 7] = [
             "auswahl-1-umschalt-rechts",
             "auswahl-2-strg-unten",
             "auswahl-3-umschalt-unten",
             "auswahl-4-vergleich",
             "auswahl-5-vergleich-unten",
             "auswahl-6-vergleich-tauschen",
+            "auswahl-7-einzelbild",
         ];
         let Some(s) = &self.select_shots else { return };
         ctx.request_repaint();
@@ -89,6 +90,7 @@ impl App {
             s.at = Instant::now();
         }
         let s = self.select_shots.as_mut().expect("Hook aktiv");
+        let mut to_loupe = false;
         if s.taken && s.at.elapsed() > Duration::from_millis(1000) {
             s.step += 1;
             s.at = Instant::now();
@@ -105,9 +107,15 @@ impl App {
                 4 => press(ctx, Key::C, Modifiers::NONE),
                 5 => press(ctx, Key::ArrowDown, Modifiers::NONE),
                 6 => press(ctx, Key::ArrowDown, Modifiers::SHIFT),
+                7 => to_loupe = true,
                 n if n > NAMES.len() => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
                 _ => {}
             }
+        }
+        if to_loupe {
+            // Einzelbild mit Filmstreifen (aktuelles Bild mittig)
+            self.leave_compare();
+            self.mode = Mode::Loupe;
         }
     }
 }

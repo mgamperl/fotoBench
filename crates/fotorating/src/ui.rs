@@ -75,6 +75,7 @@ mod quality_shots;
 mod shots;
 mod compare_shots;
 mod select_shots;
+mod filmstrip;
 mod ai_shots;
 mod scroll_shots;
 mod frame_log;
@@ -313,6 +314,8 @@ struct App {
     cmp_active: usize,
     /// Spalten des Vergleichs-Rasters im letzten Frame (für ↑/↓ zwischen den Reihen).
     cmp_cols: usize,
+    /// Filmstreifen unter Einzelbild und Vergleich
+    strip: filmstrip::Strip,
     /// Ansicht, aus der der Vergleich geöffnet wurde (dorthin geht es beim Verlassen zurück)
     cmp_return: Mode,
     /// Zuletzt per Leertaste (Mitte) bzw. Strg+Leertaste (Fokuspunkte) gewählter Zoom
@@ -512,6 +515,7 @@ impl App {
             cmp_views: Vec::new(),
             cmp_active: 0,
             cmp_cols: 1,
+            strip: filmstrip::Strip::default(),
             cmp_return: Mode::Grid,
             cmp_zoom: None,
             linked: true,
@@ -824,6 +828,15 @@ impl eframe::App for App {
                 .size_range(200.0..=800.0)
                 .frame(bar(Margin::symmetric(space::M as i8, space::M as i8)))
                 .show(ui, |ui| self.ui_info(ui));
+        }
+        if self.settings.show_filmstrip && matches!(self.mode, Mode::Loupe | Mode::Compare) {
+            // Nach den Seitenleisten: liegt nur unter dem Bild, nicht unter Quellen/Info
+            egui::Panel::bottom("filmstrip")
+                .resizable(true)
+                .default_size(size::FILMSTRIP)
+                .size_range(48.0..=260.0)
+                .frame(bar(Margin::symmetric(space::S as i8, space::XS as i8)))
+                .show(ui, |ui| self.ui_filmstrip(ui));
         }
         self.frame_log.mark("leisten");
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(st::CANVAS).inner_margin(Margin::same(space::XS as i8))).show(ui, |ui| match self.mode {

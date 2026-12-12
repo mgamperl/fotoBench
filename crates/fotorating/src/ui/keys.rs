@@ -43,11 +43,11 @@ impl App {
             }
             return;
         }
-        const KEYS: [Key; 37] = [
+        const KEYS: [Key; 39] = [
             Key::Num0, Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::X, Key::P, Key::Z, Key::U, Key::D, Key::Space,
             Key::C, Key::R, Key::A, Key::F, Key::N, Key::G, Key::L, Key::Enter, Key::Escape, Key::ArrowLeft, Key::ArrowRight, Key::ArrowUp,
             Key::ArrowDown, Key::Home, Key::End, Key::PageUp, Key::PageDown, Key::F1, Key::Plus, Key::Minus, Key::M,
-            Key::Num6, Key::Num7, Key::Num8, Key::Num9,
+            Key::Num6, Key::Num7, Key::Num8, Key::Num9, Key::I, Key::B,
         ];
         // Tasten mit ihren tatsächlichen Modifikatoren übernehmen (in Reihenfolge, mit
         // Wiederholung). `consume_key(Modifiers::NONE, …)` ignoriert eine zusätzlich
@@ -123,6 +123,11 @@ impl App {
                 Key::I => {
                     self.settings.show_info = !self.settings.show_info;
                     self.settings.save();
+                }
+                Key::B => {
+                    self.settings.show_filmstrip = !self.settings.show_filmstrip;
+                    self.settings.save();
+                    self.set_status(if self.settings.show_filmstrip { tr!("Filmstreifen an") } else { tr!("Filmstreifen aus") }, false);
                 }
                 Key::N => {
                     self.settings.show_faces = !self.settings.show_faces;

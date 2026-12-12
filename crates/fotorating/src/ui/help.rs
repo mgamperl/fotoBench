@@ -65,6 +65,7 @@ impl App {
                     (&["F"], tr!("Fokusquadrat ein/aus")),
                     (&["N"], tr!("Personen (Gesichter) im Einzelbild ein/aus")),
                     (&["I"], tr!("Info: Aufnahmedaten (Brennweite, Belichtung …) ein/aus")),
+                    (&["B"], tr!("Filmstreifen (vorige / nächste Bilder) ein/aus")),
                     (&["R"], tr!("JPG ↔ RAF (eingebettetes JPEG)")),
                     (&["+", "−"], tr!("Miniaturen größer / kleiner")),
                     (&["?", "F1"], tr!("diese Hilfe")),
