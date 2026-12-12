@@ -67,6 +67,9 @@ use crate::{tk, tr};
 /// Gruppen (Abschnitte in Menü und Hilfe).
 pub const GROUP_SHOOTING: &str = tk!("Aufnahmedaten");
 pub const GROUP_QUALITY: &str = tk!("Bildqualität");
+pub const GROUP_SHARPNESS: &str = tk!("Schärfe");
+pub const GROUP_EXPOSURE: &str = tk!("Belichtung & Rauschen");
+pub const GROUP_SERIES: &str = tk!("Serien");
 pub const GROUP_SUBJECT: &str = tk!("Motiv");
 
 /// Name einer Gruppe in der Oberflächensprache.

@@ -888,7 +888,7 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         crate::filter::Field {
             key: "sharpness",
             label: tk!("Schärfe"),
-            group: crate::filter::GROUP_QUALITY,
+            group: crate::filter::GROUP_SHARPNESS,
             help: tk!("Schärfe 0–100 an der Hauptstelle: Gesicht, sonst Fokuspunkt, sonst schärfster Bereich"),
             kind: SCORE_FMT,
             from: FROM,
@@ -897,7 +897,7 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         crate::filter::Field {
             key: "sharp_face",
             label: tk!("Schärfe am Gesicht"),
-            group: crate::filter::GROUP_QUALITY,
+            group: crate::filter::GROUP_SHARPNESS,
             help: tk!("Schärfe 0–100 des schärfsten großen Gesichts (nur Fotos mit erkannten Gesichtern)"),
             kind: SCORE_FMT,
             from: FROM,
@@ -906,7 +906,7 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         crate::filter::Field {
             key: "sharp_focus",
             label: tk!("Schärfe am Fokuspunkt"),
-            group: crate::filter::GROUP_QUALITY,
+            group: crate::filter::GROUP_SHARPNESS,
             help: tk!("Schärfe 0–100 am Fokuspunkt der Kamera (nur Fuji-Fotos mit Fokuspunkt)"),
             kind: SCORE_FMT,
             from: FROM,
@@ -915,7 +915,7 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         crate::filter::Field {
             key: "clip_high",
             label: tk!("Ausgefressen"),
-            group: crate::filter::GROUP_QUALITY,
+            group: crate::filter::GROUP_EXPOSURE,
             help: tk!("Anteil fast weißer Pixel (überbelichtet, ohne Zeichnung)"),
             kind: PERCENT_FMT,
             from: FROM,
@@ -924,7 +924,7 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         crate::filter::Field {
             key: "clip_low",
             label: tk!("Abgesoffen"),
-            group: crate::filter::GROUP_QUALITY,
+            group: crate::filter::GROUP_EXPOSURE,
             help: tk!("Anteil fast schwarzer Pixel (unterbelichtet, ohne Zeichnung)"),
             kind: PERCENT_FMT,
             from: FROM,
@@ -933,7 +933,7 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         crate::filter::Field {
             key: "brightness",
             label: tk!("Helligkeit"),
-            group: crate::filter::GROUP_QUALITY,
+            group: crate::filter::GROUP_EXPOSURE,
             help: tk!("Mittlere Helligkeit des Bilds (0 % schwarz, 100 % weiß)"),
             kind: PERCENT_FMT,
             from: FROM,
@@ -942,7 +942,7 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         crate::filter::Field {
             key: "noise",
             label: tk!("Rauschen"),
-            group: crate::filter::GROUP_QUALITY,
+            group: crate::filter::GROUP_EXPOSURE,
             help: tk!("Geschätztes Bildrauschen in Helligkeitsstufen (unter 1 sauber, ab etwa 3,5 sichtbar verrauscht)"),
             kind: crate::filter::Kind::Range { format: crate::filter::Format::Number { decimals: 1, unit: "" }, log: false, bounds: Some((0.0, 10.0)) },
             from: FROM,
@@ -951,7 +951,7 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         crate::filter::Field {
             key: "shaken",
             label: tk!("Verwackelt"),
-            group: crate::filter::GROUP_QUALITY,
+            group: crate::filter::GROUP_SHARPNESS,
             help: tk!("Kanten in einer Richtung deutlich breiter als quer dazu (Kamera bewegt)"),
             kind: crate::filter::Kind::Bool { yes: tk!("verwackelt"), no: tk!("nicht verwackelt") },
             from: FROM,
@@ -960,7 +960,7 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         crate::filter::Field {
             key: "series_best",
             label: tk!("Bestes der Serie"),
-            group: crate::filter::GROUP_QUALITY,
+            group: crate::filter::GROUP_SERIES,
             help: tk!("Bestes Foto jeder Serie (gleiche Szene kurz hintereinander): deine Wahl (Pick ✓, mehr Sterne) zuerst, \
                    sonst die Messung; liegen die besten nach Messung gleichauf (≈), zählen alle. Fotos ohne Serie \
                    zählen als bestes, sie sind die einzige Aufnahme ihrer Szene. Nur Serien: zusätzlich „Teil einer Serie“ setzen"),
@@ -973,7 +973,7 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         crate::filter::Field {
             key: "in_series",
             label: tk!("Teil einer Serie"),
-            group: crate::filter::GROUP_QUALITY,
+            group: crate::filter::GROUP_SERIES,
             help: tk!("Foto gehört zu einer Serie (gleiche Szene, gleiche Kamera, höchstens 2 s Abstand) bzw. steht allein"),
             kind: crate::filter::Kind::Bool { yes: tk!("in einer Serie"), no: tk!("einzeln") },
             from: FROM,
@@ -982,7 +982,7 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         crate::filter::Field {
             key: "series_worse",
             label: tk!("Schlechter als die Serie"),
-            group: crate::filter::GROUP_QUALITY,
+            group: crate::filter::GROUP_SERIES,
             help: tk!("Nur Fotos aus Serien: gemessen deutlich (20 Punkte) schlechter als das beste Foto derselben Serie – \
                    das von dir gewählte, sonst das gemessen beste. Hilft beim Aussortieren"),
             kind: crate::filter::Kind::Bool { yes: tk!("deutlich schlechter"), no: tk!("nicht deutlich schlechter") },
@@ -1006,7 +1006,7 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         crate::filter::Field {
             key: "series_rank",
             label: tk!("Rang in der Serie"),
-            group: crate::filter::GROUP_QUALITY,
+            group: crate::filter::GROUP_SERIES,
             help: tk!("Platz innerhalb der Serie (1 = bestes): zuerst deine Wahl (Pick ✓, Sterne; abgelehnt und „zu löschen“ \
                    ganz hinten), dann die Messung; gleichauf beste haben alle Platz 1. Nur Fotos aus Serien"),
             kind: crate::filter::Kind::Range { format: crate::filter::Format::Number { decimals: 0, unit: "" }, log: false, bounds: None },
@@ -1038,7 +1038,7 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         crate::filter::Field {
             key: "series_size",
             label: tk!("Fotos in der Serie"),
-            group: crate::filter::GROUP_QUALITY,
+            group: crate::filter::GROUP_SERIES,
             help: tk!("Zahl der Aufnahmen der Serie (Fotos ohne Serie haben keinen Wert)"),
             kind: crate::filter::Kind::Range { format: crate::filter::Format::Number { decimals: 0, unit: "" }, log: false, bounds: None },
             from: FROM,

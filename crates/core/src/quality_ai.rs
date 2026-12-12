@@ -458,7 +458,7 @@ pub static FILTERS: filter::Source = filter::Source {
         filter::Field {
             key: "ai_sharp",
             label: tk!("KI-Schärfe"),
-            group: filter::GROUP_QUALITY,
+            group: filter::GROUP_SHARPNESS,
             help: tk!("Schärfe laut KI-Modell (schärfster Bildteil): 0 % = unscharf, 100 % = scharf. Ergänzt die klassisch gemessene Schärfe."),
             kind: filter::Kind::Range { format: filter::Format::Percent, log: false, bounds: Some((0.0, 1.0)) },
             from: FROM,
