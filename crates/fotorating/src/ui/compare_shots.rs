@@ -1,11 +1,12 @@
 //! Screenshot-Hook `FOTORATING_COMPARE_SHOTS=<ordner>`: prüft die Tastenkürzel des Vergleichs
 //! (nur für Tests der Oberfläche). Ruft dieselben Funktionen wie die Tasten auf, nimmt nach
 //! jedem Schritt ein PNG auf und beendet das Programm. Braucht mindestens sechs Fotos in der
-//! geöffneten Quelle; es wird nichts geschrieben.
+//! geöffneten Quelle. Geschrieben wird nur ein Pick auf das erste Bild (Sidecar im
+//! Testordner, also nur mit Testdateien verwenden).
 //!
 //! Ablauf: aus der Galerie zwei Bilder vergleichen und mit Strg+→ auf sechs erweitern,
 //! Strg+Leertaste (Fokuspunkte), Leertaste (Mitte), Leertaste (einpassen) + dreimal Strg+←,
-//! C (zurück in die Galerie).
+//! P mit Auto-Weiter (das zweite Bild wird aktiv, Ergebnis im Log), C (zurück in die Galerie).
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -31,7 +32,8 @@ impl CompareShots {
 
 impl App {
     pub(super) fn run_compare_shots(&mut self, ctx: &egui::Context) {
-        const NAMES: [&str; 5] = ["vergleich-1-sechs", "vergleich-2-fokus", "vergleich-3-mitte", "vergleich-4-drei", "vergleich-5-zurueck"];
+        const NAMES: [&str; 6] =
+            ["vergleich-1-sechs", "vergleich-2-fokus", "vergleich-3-mitte", "vergleich-4-drei", "vergleich-5-pick-weiter", "vergleich-6-zurueck"];
         let Some(s) = &mut self.compare_shots else { return };
         ctx.request_repaint();
         if s.step == 0 && self.mode != Mode::Compare {
@@ -89,7 +91,14 @@ impl App {
                         self.compare_remove();
                     }
                 }
-                4 => self.leave_compare(),
+                4 => {
+                    // Auto-Weiter im Vergleich: Pick auf das erste Bild macht das zweite aktiv
+                    self.cmp_active = 0;
+                    self.settings.auto_advance = true;
+                    self.toggle_pick(fotocore::xmp::Pick::Accepted);
+                    log::info!("Vergleich-Prüfung Auto-Weiter: aktiv nach Pick {} (erwartet 1)", self.cmp_active);
+                }
+                5 => self.leave_compare(),
                 n if n >= NAMES.len() => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
                 _ => {}
             }

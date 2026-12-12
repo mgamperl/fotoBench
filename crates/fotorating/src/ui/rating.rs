@@ -58,8 +58,13 @@ impl App {
         }
         // Bewerten direkt auf einer Kachel blättert nicht weiter
         let advance = self.rate_only.is_none() && self.settings.auto_advance && (!stars || self.settings.advance_on_stars);
-        if advance && self.mode != Mode::Compare && targets.len() == 1 {
-            self.go(1);
+        if advance && targets.len() == 1 {
+            if self.mode == Mode::Compare {
+                // Im Vergleich wird das nächste verglichene Bild aktiv; am letzten bleibt es stehen
+                self.cmp_active = compare_advance(self.cmp_active, self.cmp_items.len());
+            } else {
+                self.go(1);
+            }
         }
     }
 
@@ -255,5 +260,23 @@ impl App {
             let all = before.iter().all(|l| l.to_delete);
             Box::new(move |l: &mut Labels| l.to_delete = !all)
         });
+    }
+}
+
+/// Auto-Weiter im Vergleich: Index des nächsten aktiven Bildes (bleibt am letzten stehen).
+fn compare_advance(active: usize, len: usize) -> usize {
+    if active + 1 < len { active + 1 } else { active }
+}
+
+#[cfg(test)]
+mod compare_tests {
+    use super::compare_advance;
+
+    #[test]
+    fn advance_stops_at_last() {
+        assert_eq!(compare_advance(0, 3), 1);
+        assert_eq!(compare_advance(1, 3), 2);
+        assert_eq!(compare_advance(2, 3), 2);
+        assert_eq!(compare_advance(0, 0), 0);
     }
 }

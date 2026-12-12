@@ -25,6 +25,8 @@ written for users.
   pattern is explained, with an example and a "Restore default" button.
 
 ### Changed
+- fotoLib: with auto-advance on, pick and reject in compare now move on to the next
+  compared image.
 - fotoLib filter bar: instead of one long "+ Photo data" menu, each group has its own
   button: Shooting data, Image quality, Sharpness, Exposure & noise, Series, Subject,
   Scene (AI).
