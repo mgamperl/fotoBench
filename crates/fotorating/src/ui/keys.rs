@@ -164,9 +164,9 @@ impl App {
                         self.settings.save();
                     }
                 }
-                // Vergleich: Strg+→ nimmt das nächste Bild dazu, Strg+← das letzte weg
-                Key::ArrowRight if self.mode == Mode::Compare && ctrl => self.compare_add(),
-                Key::ArrowLeft if self.mode == Mode::Compare && ctrl => self.compare_remove(),
+                // Vergleich: Strg/Umschalt+→ nimmt das nächste Bild dazu, Strg/Umschalt+← das letzte weg
+                Key::ArrowRight if self.mode == Mode::Compare && (ctrl || shift) => self.compare_add(),
+                Key::ArrowLeft if self.mode == Mode::Compare && (ctrl || shift) => self.compare_remove(),
                 Key::ArrowLeft | Key::ArrowRight if self.mode == Mode::Compare => {
                     let n = self.cmp_items.len();
                     self.cmp_active = if k == Key::ArrowLeft { (self.cmp_active + n - 1) % n } else { (self.cmp_active + 1) % n };
@@ -184,6 +184,8 @@ impl App {
                 Key::PageDown if self.mode == Mode::Grid => self.nav_rows(4, ctrl, shift),
                 Key::ArrowUp => self.nav(-1, ctrl, shift),
                 Key::ArrowDown => self.nav(1, ctrl, shift),
+                // Einzelbild: Bild auf/ab zoomt eine Stufe ein/aus (wie die Zoomknöpfe)
+                Key::PageUp | Key::PageDown if self.mode == Mode::Loupe => self.key_zoom = Some(k == Key::PageUp),
                 Key::PageUp => self.nav(-(self.grid_cols as i64) * 4, ctrl, shift),
                 Key::PageDown => self.nav(self.grid_cols as i64 * 4, ctrl, shift),
                 Key::Home => self.nav(-(self.view.len() as i64), ctrl, shift),

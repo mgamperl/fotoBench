@@ -8,8 +8,10 @@
 //! Strg+↓ (zwei markiert: das Bild und das darunter), zuletzt Pos1 und Umschalt+↓ (alles bis
 //! zum Bild eine Zeile tiefer).
 //! Danach C (Vergleich der markierten Bilder), ↓ (aktives Bild eine Reihe tiefer) und
-//! Umschalt+↓ (aktives Bild gegen das nächste getauscht), zuletzt das Einzelbild (Filmstreifen).
-//! Markierung bzw. Vergleichsbilder und aktives Bild stehen im Log.
+//! Umschalt+↓ (aktives Bild gegen das nächste getauscht), dann das Einzelbild (Filmstreifen).
+//! Im Einzelbild: zweites Bild, zweimal Umschalt+→ (drei im Filmstreifen markiert), C (Vergleich
+//! der drei), Umschalt+→ (viertes Bild dazu), C zurück und Bild auf (eine Zoomstufe ein).
+//! Markierung, Vergleichsbilder, aktives Bild und Zoom stehen im Log.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -40,7 +42,7 @@ fn press(ctx: &egui::Context, key: Key, modifiers: Modifiers) {
 impl App {
     /// Läuft vor der Tastenauswertung, damit die eingespeisten Tasten im selben Frame wirken.
     pub(super) fn run_select_shots(&mut self, ctx: &egui::Context) {
-        const NAMES: [&str; 7] = [
+        const NAMES: [&str; 11] = [
             "auswahl-1-umschalt-rechts",
             "auswahl-2-strg-unten",
             "auswahl-3-umschalt-unten",
@@ -48,6 +50,10 @@ impl App {
             "auswahl-5-vergleich-unten",
             "auswahl-6-vergleich-tauschen",
             "auswahl-7-einzelbild",
+            "auswahl-8-einzelbild-umschalt",
+            "auswahl-9-vergleich-aus-einzelbild",
+            "auswahl-10-vergleich-umschalt-rechts",
+            "auswahl-11-einzelbild-bild-auf",
         ];
         let Some(s) = &self.select_shots else { return };
         ctx.request_repaint();
@@ -85,6 +91,9 @@ impl App {
                     let items: Vec<usize> = self.cmp_items.iter().filter_map(|g| self.view.iter().position(|v| v == g)).collect();
                     log::info!("Auswahl-Prüfung {name}: Vergleich {items:?}, aktiv {}, {} Spalten", self.cmp_active, self.cmp_cols);
                 }
+                if self.mode == Mode::Loupe {
+                    log::info!("Auswahl-Prüfung {name}: Einzelbild, Zoom {:?}", self.loupe_view.scale);
+                }
             }
             s.taken = true;
             s.at = Instant::now();
@@ -108,6 +117,17 @@ impl App {
                 5 => press(ctx, Key::ArrowDown, Modifiers::NONE),
                 6 => press(ctx, Key::ArrowDown, Modifiers::SHIFT),
                 7 => to_loupe = true,
+                8 => {
+                    self.set_cur(1, false, false);
+                    press(ctx, Key::ArrowRight, Modifiers::SHIFT);
+                    press(ctx, Key::ArrowRight, Modifiers::SHIFT);
+                }
+                9 => press(ctx, Key::C, Modifiers::NONE),
+                10 => press(ctx, Key::ArrowRight, Modifiers::SHIFT),
+                11 => {
+                    press(ctx, Key::C, Modifiers::NONE);
+                    press(ctx, Key::PageUp, Modifiers::NONE);
+                }
                 n if n > NAMES.len() => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
                 _ => {}
             }

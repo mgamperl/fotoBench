@@ -315,6 +315,8 @@ struct App {
     cmp_active: usize,
     /// Spalten des Vergleichs-Rasters im letzten Frame (für ↑/↓ zwischen den Reihen).
     cmp_cols: usize,
+    /// Bild auf/ab im Einzelbild: eine Zoomstufe ein (`true`) oder aus, beim Zeichnen angewendet
+    key_zoom: Option<bool>,
     open_shots: Option<open_shots::OpenShots>,
     /// Filmstreifen unter Einzelbild und Vergleich
     strip: filmstrip::Strip,
@@ -517,6 +519,7 @@ impl App {
             cmp_views: Vec::new(),
             cmp_active: 0,
             cmp_cols: 1,
+            key_zoom: None,
             open_shots: open_shots::OpenShots::from_env(),
             strip: filmstrip::Strip::default(),
             cmp_return: Mode::Grid,

@@ -282,9 +282,10 @@ impl App {
         self.move_to(new, ctrl, shift);
     }
 
-    /// Tastatur-Bewegung zu `pos`. Nur in der Galerie wird dabei markiert: Umschalt markiert
-    /// den Bereich vom Anker bis `pos`, Strg nimmt das Bild bei `pos` zur bisherigen
-    /// Markierung dazu (es wird zum neuen Anker); ohne Taste ist nur `pos` markiert.
+    /// Tastatur-Bewegung zu `pos`. Umschalt markiert den Bereich vom Anker bis `pos` (in der
+    /// Galerie und im Einzelbild – dort sichtbar im Filmstreifen, C vergleicht die Markierung).
+    /// Nur in der Galerie nimmt Strg das Bild bei `pos` zur bisherigen Markierung dazu (es wird
+    /// zum neuen Anker); ohne Taste ist nur `pos` markiert.
     fn move_to(&mut self, pos: usize, ctrl: bool, shift: bool) {
         let grid = self.mode == Mode::Grid;
         if grid && ctrl && !shift {
@@ -292,7 +293,7 @@ impl App {
             self.set_cur(pos, false, false);
             self.selected.extend(keep);
         } else {
-            self.set_cur(pos, false, shift && grid);
+            self.set_cur(pos, false, shift && (grid || self.mode == Mode::Loupe));
         }
     }
 }

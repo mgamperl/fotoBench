@@ -75,7 +75,7 @@ Liegt neben einem Video (MOV, MP4 …) ein PNG gleichen Namens, gehören beide z
 <p>Gespeichert wird wie mit den Tasten im XMP-Sidecar. Die Tasten (<kbd>0</kbd>–<kbd>5</kbd>, <kbd>6</kbd>–<kbd>9</kbd> …) wirken weiter auf die ganze Auswahl.</p>
 <h3 id="verschieben">Auswählen und in Ordner ziehen</h3>
 <p>In der Galerie ziehst du auf freier Fläche oder auf einem <b>nicht</b> ausgewählten Foto einen <b>Auswahlrahmen</b> auf (mit <kbd>Strg</kbd>/<kbd>⇧</kbd> kommt er zur bestehenden Auswahl hinzu).
-Mit der Tastatur geht es auch: <kbd>⇧</kbd> + Pfeiltaste markiert alles vom zuerst gewählten Foto bis zum Foto in Pfeilrichtung (mit <kbd>↓</kbd> also bis zum Foto eine Zeile tiefer; ebenso <kbd>Pos1</kbd>, <kbd>Ende</kbd>, <kbd>Bild↑</kbd>, <kbd>Bild↓</kbd>). <kbd>Strg</kbd> + Pfeiltaste geht weiter und nimmt genau dieses eine Foto zur Auswahl dazu. Eine Pfeiltaste ohne Zusatztaste wählt wieder nur ein Foto.
+Mit der Tastatur geht es auch: <kbd>⇧</kbd> + Pfeiltaste markiert alles vom zuerst gewählten Foto bis zum Foto in Pfeilrichtung (mit <kbd>↓</kbd> also bis zum Foto eine Zeile tiefer; ebenso <kbd>Pos1</kbd>, <kbd>Ende</kbd>, <kbd>Bild↑</kbd>, <kbd>Bild↓</kbd>). <kbd>Strg</kbd> + Pfeiltaste geht weiter und nimmt genau dieses eine Foto zur Auswahl dazu. Eine Pfeiltaste ohne Zusatztaste wählt wieder nur ein Foto. Im <b>Einzelbild</b> markiert <kbd>⇧</kbd> + Pfeiltaste genauso – zu sehen im Filmstreifen –, und <kbd>C</kbd> vergleicht dann gleich die markierten Bilder.
 Beginnst du das Ziehen dagegen auf einem <b>ausgewählten</b> Foto, nimmst du die ganze Auswahl mit: Ein Schild am Mauszeiger zeigt die Anzahl, der Ordner unter dem Mauszeiger im Ordnerbaum leuchtet auf.
 Lässt du dort los, fragt fotoLib nach und <b>verschiebt</b> die Aufnahmen mit allen Formaten (JPG, RAF, HIF …) und Sidecars unter gleichem Namen in diesen Ordner. Bewertungen, Alben und Gesichter ziehen mit.
 Gibt es im Ziel schon eine Aufnahme gleichen Namens, bleibt die eigene liegen und wird im Ergebnis gemeldet – überschrieben wird nie etwas.</p>
@@ -101,7 +101,7 @@ Grundlage ist das Aufnahmedatum in der Reihenfolge der Galerie. Fotos ohne Aufna
 <kbd>←</kbd> <kbd>→</kbd> wählt das aktive Bild (gelber Rahmen). Liegen die Bilder in mehreren Reihen, springt <kbd>↑</kbd> <kbd>↓</kbd> zum Bild in der Reihe darüber oder darunter. <kbd>⇧</kbd> oder <kbd>Strg</kbd> + <kbd>↑</kbd> <kbd>↓</kbd> tauscht das aktive Bild gegen das vorige oder nächste der Reihenfolge aus (in nur einer Reihe auch <kbd>↑</kbd> <kbd>↓</kbd> allein). Die Bewertungstasten gelten für das aktive Bild, und die Info-Spalte und Statusleiste zeigen seine Daten.
 <b>Synchron</b> (<kbd>L</kbd>) zoomt und schwenkt alle Bilder gemeinsam. Mit gehaltener <kbd>Strg</kbd>-Taste bewegst du nur das Bild unter der Maus.</p>
 <ul>
-  <li><kbd>Strg</kbd>+<kbd>→</kbd> nimmt das nächste Bild der Reihenfolge dazu, <kbd>Strg</kbd>+<kbd>←</kbd> nimmt das zuletzt dazugekommene wieder weg. Verglichen werden mindestens 2 und höchstens 9 Bilder; die Anordnung passt sich an, so dass die Bilder möglichst groß bleiben (2 nebeneinander, 4 als 2 × 2, 6 als 3 × 2, 9 als 3 × 3).</li>
+  <li><kbd>Strg</kbd>+<kbd>→</kbd> (oder <kbd>⇧</kbd>+<kbd>→</kbd>) nimmt das nächste Bild der Reihenfolge dazu, <kbd>Strg</kbd>+<kbd>←</kbd> (oder <kbd>⇧</kbd>+<kbd>←</kbd>) nimmt das zuletzt dazugekommene wieder weg. Verglichen werden mindestens 2 und höchstens 9 Bilder; die Anordnung passt sich an, so dass die Bilder möglichst groß bleiben (2 nebeneinander, 4 als 2 × 2, 6 als 3 × 2, 9 als 3 × 3).</li>
   <li><kbd>Leertaste</kbd> zoomt alle Bilder gemeinsam auf die Bildmitte, <kbd>Strg</kbd>+<kbd>Leertaste</kbd> jedes Bild auf seinen eigenen Fokuspunkt (aus den Kameradaten bzw. der Schärfeanalyse; ohne Fokuspunkt auf die Mitte). Dieselbe Taste noch einmal passt wieder ein; nach Zoomen mit der Maus passt die Leertaste ein.</li>
   <li><kbd>C</kbd> oder <kbd>Esc</kbd> beendet den Vergleich und kehrt in die Ansicht zurück, aus der du gekommen bist – in die Galerie oder ins Einzelbild. <kbd>Enter</kbd> geht immer ins Einzelbild.</li>
 </ul>
@@ -428,7 +428,7 @@ Wenn du fertig bist, zeigt die obere Leiste <b>🗑 Vorgemerkte löschen (n)</b>
   <tr><th>Navigation</th><th></th></tr>
   <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>vorheriges / nächstes Bild</td></tr>
   <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Galerie: Zeile hoch / runter (über Trennzeilen hinweg)</td></tr>
-  <tr><td><kbd>Pos1</kbd> <kbd>Ende</kbd>, <kbd>Bild↑</kbd> <kbd>Bild↓</kbd></td><td>erstes / letztes Bild, seitenweise</td></tr>
+  <tr><td><kbd>Pos1</kbd> <kbd>Ende</kbd>, <kbd>Bild↑</kbd> <kbd>Bild↓</kbd></td><td>erstes / letztes Bild, seitenweise; im Einzelbild zoomen <kbd>Bild↑</kbd>/<kbd>Bild↓</kbd> eine Stufe ein / aus</td></tr>
   <tr><td><kbd>Strg</kbd>/<kbd>⇧</kbd> + Klick, <kbd>Strg</kbd>+<kbd>A</kbd></td><td>Mehrfachauswahl, alles auswählen</td></tr>
   <tr><td><kbd>⇧</kbd> / <kbd>Strg</kbd> + Pfeiltaste</td><td>Galerie: alles bis dorthin markieren / das Foto dort zusätzlich markieren</td></tr>
   <tr><td>Auswahl auf einen Ordner ziehen</td><td>Aufnahmen in diesen Ordner verschieben</td></tr>
@@ -442,7 +442,7 @@ Wenn du fertig bist, zeigt die obere Leiste <b>🗑 Vorgemerkte löschen (n)</b>
   <tr><td><kbd>Strg</kbd>+<kbd>F</kbd></td><td>Suche</td></tr>
   <tr><td><kbd>?</kbd> <kbd>F1</kbd></td><td>Tastenkürzel</td></tr>
   <tr><th>Vergleich</th><th></th></tr>
-  <tr><td><kbd>Strg</kbd>+<kbd>→</kbd> / <kbd>Strg</kbd>+<kbd>←</kbd></td><td>Bild dazunehmen / letztes wegnehmen (2–9 Bilder)</td></tr>
+  <tr><td><kbd>Strg</kbd>/<kbd>⇧</kbd>+<kbd>→</kbd> / <kbd>Strg</kbd>/<kbd>⇧</kbd>+<kbd>←</kbd></td><td>Bild dazunehmen / letztes wegnehmen (2–9 Bilder)</td></tr>
   <tr><td><kbd>Leertaste</kbd> · <kbd>Strg</kbd>+<kbd>Leertaste</kbd></td><td>alle auf die Bildmitte · jedes auf seinen Fokuspunkt zoomen (noch einmal: einpassen)</td></tr>
   <tr><td><kbd>C</kbd> / <kbd>Esc</kbd></td><td>Vergleich beenden, zurück in die vorige Ansicht</td></tr>
 </table>

@@ -25,6 +25,9 @@ written for users.
   pattern is explained, with an example and a "Restore default" button.
 
 ### Changed
+- fotoLib single view: Shift+arrow selects images (shown in the filmstrip), C then compares
+  them; Page Up/Down zoom in/out one step.
+- fotoLib compare: Shift+Left/Right add/remove images like Ctrl+Left/Right.
 - fotoLib: with auto-advance on, pick and reject in compare now move on to the next
   compared image.
 - fotoLib filter bar: instead of one long "+ Photo data" menu, each group has its own

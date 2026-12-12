@@ -505,3 +505,6 @@ Eigenes Programm	Custom program
 Öffnen in …	Open in …
 Programme, in denen du Fotos über Rechtsklick → „Öffnen in“ öffnest. Explorer und fotoViewer stehen dort immer. Bekannte Programme sucht fotoLib selbst; findet es eines nicht, gib den Pfad an.	Programs in which you open photos via right-click → “Open in”. Explorer and fotoViewer are always there. fotoLib looks for known programs itself; if it can't find one, enter the path.
 Name im Menü	Name in the menu
+seitenweise · Einzelbild: zoomen	page by page · single view: zoom
+Galerie, Einzelbild: alles bis dorthin markieren	Gallery, single view: select everything up to there
+Strg oder ⇧	Ctrl or ⇧

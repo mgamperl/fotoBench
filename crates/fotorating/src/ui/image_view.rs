@@ -87,6 +87,8 @@ impl App {
         // Zoomstufe anzeigen, beim Darüberfahren mit Knöpfen
         let pct = scale_pts * ppp * 100.0;
         let zoom_cmd = loupe::zoom_bar(ui, rect, id, pct, view.scale.is_none(), self.force_overlays);
+        // Bild auf/ab (nur im Einzelbild gesetzt, dort gibt es genau eine Ansicht)
+        let zoom_cmd = zoom_cmd.or_else(|| self.key_zoom.take().map(loupe::ZoomCmd::Step));
 
         // Eingaben
         // Rechtsklick neben das Bild: Hintergrund wählen, sonst das Foto-Menü
