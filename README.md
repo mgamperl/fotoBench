@@ -74,6 +74,8 @@ that is tested; macOS and Linux are expected to compile but are not maintained.
   works but is considerably slower on large libraries.
 * **No build for Intel Macs.** ONNX Runtime ships no prebuilt runtime for `x86_64-apple-darwin`,
   so releases only contain Apple silicon (`macos-arm64`) packages for macOS.
+* **Linux needs a recent distribution.** The prebuilt ONNX Runtime requires glibc 2.38 or newer
+  (e.g. Ubuntu 24.04, Debian 13, Fedora 39 or later); the Linux package is built on Ubuntu 24.04.
 * **macOS and Linux are untested.** Packages are built automatically but never tried on a real machine.
 
 Optional runtime components:

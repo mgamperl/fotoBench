@@ -37,7 +37,8 @@ jobs:
             platform: windows-x64
           - os: macos-15
             platform: macos-arm64
-          - os: ubuntu-22.04
+          # ubuntu-24.04: die fertige ONNX Runtime braucht glibc ≥ 2.38 und eine neue libstdc++
+          - os: ubuntu-24.04
             platform: linux-x64
     runs-on: ${{ matrix.os }}
     env:

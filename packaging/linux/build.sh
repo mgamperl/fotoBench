@@ -76,7 +76,7 @@ Section: graphics
 Priority: optional
 Architecture: $DEBARCH
 Installed-Size: $SIZE
-Depends: libgtk-3-0, libxdo3, libssl3 | libssl1.1
+Depends: libc6 (>= 2.38), libgtk-3-0, libxdo3, libssl3
 Recommends: libayatana-appindicator3-1 | libappindicator3-1, vlc
 Maintainer: fotoSync <noreply@localhost>
 Description: SD-Karten-Import, Foto-Bewertung und Bildbetrachter

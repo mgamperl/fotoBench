@@ -84,7 +84,7 @@ develop settings and keywords from other programs stay untouched.</p>
 </table>
 <p id="einschraenkungen"><b>Limitations outside Windows:</b> Only Windows is tested; macOS and Linux are built but not checked.
 On macOS and Linux, face recognition, image quality and AI rating always run on the CPU (GPU acceleration via DirectML is Windows-only) –
-this works, but takes considerably longer on large libraries. There is currently no package for Intel Macs, because ONNX Runtime ships no prebuilt runtime for that platform.</p>
+this works, but takes considerably longer on large libraries. There is currently no package for Intel Macs, because ONNX Runtime ships no prebuilt runtime for that platform. The Linux package needs a recent distribution with glibc 2.38 or newer (e.g. Ubuntu 24.04, Debian 13).</p>
 <p>On macOS and Linux, fotoSync sets up autostart itself on first launch; you can switch it on and off at any time
 in fotoSync under <b>Settings › General</b>. Uninstalling keeps the configuration, the library database and of course all photos.</p>
 <p>To verify a download by hand, every release includes <code>SHA256SUMS.txt</code>. On Windows, for example:

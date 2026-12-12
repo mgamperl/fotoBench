@@ -84,7 +84,7 @@ Entwicklungseinstellungen und Stichwörter anderer Programme bleiben unveränder
 </table>
 <p id="einschraenkungen"><b>Einschränkungen außerhalb von Windows:</b> Getestet wird nur unter Windows; macOS und Linux werden mitgebaut, aber nicht geprüft.
 Gesichtserkennung, Bildqualität und KI-Bewertung rechnen unter macOS und Linux immer auf der CPU (die GPU-Beschleunigung DirectML gibt es nur unter Windows) –
-das funktioniert, dauert bei großen Libraries aber deutlich länger. Für Intel-Macs gibt es derzeit kein Paket, weil ONNX Runtime für diese Plattform keine fertige Laufzeit liefert.</p>
+das funktioniert, dauert bei großen Libraries aber deutlich länger. Für Intel-Macs gibt es derzeit kein Paket, weil ONNX Runtime für diese Plattform keine fertige Laufzeit liefert. Das Linux-Paket braucht eine aktuelle Distribution mit glibc 2.38 oder neuer (z. B. Ubuntu 24.04, Debian 13).</p>
 <p>Den Autostart richtet fotoSync unter macOS und Linux beim ersten Start selbst ein; ein- und ausschalten lässt er sich jederzeit
 in fotoSync unter <b>Einstellungen › Allgemein</b>. Beim Deinstallieren bleiben Konfiguration, Library-Datenbank und natürlich alle Fotos erhalten.</p>
 <p>Zum Überprüfen von Hand liegt jedem Release <code>SHA256SUMS.txt</code> bei, z. B. unter Windows:
