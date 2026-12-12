@@ -1,0 +1,90 @@
+# fotoBench
+
+> ⚠️ **Experimental software – use at your own risk.**
+>
+> This is a personal hobby project in an early, experimental state. It copies, renames,
+> moves and deletes photo files, writes metadata sidecars and creates backups. Bugs can
+> cause **data loss**, corrupt metadata or incomplete backups.
+>
+> * The software is provided **"as is", without warranty of any kind**, express or implied,
+>   including but not limited to merchantability, fitness for a particular purpose and
+>   non-infringement.
+> * The author accepts **no liability** for any damage or loss of any kind – in particular
+>   lost or damaged photos, metadata, catalogs or backups – arising from the use of this
+>   software, to the extent permitted by law.
+> * **No obligations:** there is no support, no maintenance, no guaranteed updates, no
+>   response to issues or pull requests and no promise that anything keeps working.
+>   The project may change incompatibly or disappear at any time.
+> * Always keep **independent backups** of your photos made with other tools, and test the
+>   programs on copies before pointing them at your real library.
+
+A small photo toolset for Windows, written in Rust with [egui](https://github.com/emilk/egui):
+import photos from SD cards, back up the catalog, browse, compare and rate photos, and view
+them quickly. The user interface is in **German**.
+
+## Programs
+
+| Program | What it does |
+|---|---|
+| **fotoSync** (`fotosync.exe`) | Background service with a tray icon. Detects SD cards, copies new photos into the catalog (verified with BLAKE3 before anything is deleted from the card), backs up the catalog to external drives, reorganizes folders and precomputes checksums for duplicate detection. |
+| **fotoLib** (`fotolib.exe`) | Library browser: gallery, single view and side-by-side compare, star ratings, pick/reject, color labels, keywords, albums (static and dynamic), face recognition and people, duplicates, image quality and series detection, filters on EXIF data, album export. |
+| **fotoViewer** (`fotoviewer.exe`) | Fast image viewer that can be registered as the Windows photo viewer; rating, crop, rotate, flip, print. |
+
+![fotoLib gallery](crates/core/help/img/rating-galerie.jpg)
+
+![fotoLib compare view](crates/core/help/img/rating-vergleich.jpg)
+
+| fotoSync | fotoViewer |
+|---|---|
+| ![fotoSync overview](crates/core/help/img/sync-uebersicht.jpg) | ![fotoViewer](crates/core/help/img/viewer.jpg) |
+
+(The screenshots show generated test images.)
+
+## How it stores data
+
+* **The files are the truth.** Ratings, pick/reject, "to delete" marks, keywords and face
+  regions are written to **XMP sidecars** (`<name>.xmp`), compatible with Lightroom,
+  digiKam and similar tools. The SQLite library database is only an index and cache and can
+  be rebuilt from the files.
+* A "shot" is one file name without extension in one folder, so `DSCF0001.RAF`,
+  `DSCF0001.JPG` and `DSCF0001.HIF` belong together.
+* Deleting goes to the recycle bin and always asks first.
+* Configuration lives in `%APPDATA%\fotoSync\`. Database, preview cache, AI models and logs
+  can be moved in the settings.
+* Each program can run a small **MCP server** (HTTP, `127.0.0.1` only) so a local AI
+  assistant can search and rate photos. It never deletes or moves files.
+
+## Building
+
+Requires a recent stable Rust toolchain (edition 2024).
+
+```powershell
+cargo build --release
+```
+
+The executables end up in `target\release`. Windows is the main target and the only one
+that is tested; macOS and Linux are expected to compile but are not maintained.
+
+Optional runtime components:
+
+* **Video playback** uses libVLC, loaded at runtime if VLC is installed.
+* **Face recognition and AI quality rating** use ONNX Runtime (DirectML or CPU). The models
+  (YuNet, SFace, SigLIP) are downloaded on first use and verified by SHA-256; see the
+  built-in help for their sources and licenses.
+
+## Help
+
+Each program has an embedded German help (`?` button), see `crates/core/help/`.
+
+## License
+
+Licensed under the [PolyForm Shield License 1.0.0](LICENSE.md).
+
+* **Free to use for any purpose** – privately and professionally, for example by
+  photographers in their business.
+* You may **modify** the software and **share** original or modified copies, together with
+  the license terms and the `Required Notice` line from [LICENSE.md](LICENSE.md).
+* **Not permitted:** providing any product that **competes** with this software – for
+  example selling it, or a renamed or modified version of it, as your own photo management
+  software, or offering it as a service. This applies even if the competing product is free.
+* As stated above and in the license: no warranty, no liability, no obligations.

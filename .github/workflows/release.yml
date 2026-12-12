@@ -1,0 +1,135 @@
+# Release-Build: bei einem Tag „v1.2.3“ für Windows, macOS und Linux bauen und die Pakete
+# samt Prüfsummen als Release-Assets hochladen.
+#
+# Assets (Namen passen zu fotocore::update – package_name, installer_name, SUMS_NAME):
+#   fotoSync-<V>-windows-x64.tar.gz      Update-Paket (Updater) / portabel
+#   fotoSync-<V>-windows-x64-setup.exe   Installer (Inno Setup)
+#   fotoSync-<V>-macos-arm64.tar.gz      Update-Paket (die .app-Bündel)
+#   fotoSync-<V>-macos-arm64.dmg         Disk-Image
+#   fotoSync-<V>-macos-x64.tar.gz / .dmg
+#   fotoSync-<V>-linux-x64.tar.gz        Programmordner / Update-Paket
+#   fotoSync-<V>-linux-x64.deb           Debian/Ubuntu
+#   SHA256SUMS.txt                       SHA-256 aller Assets (der Updater prüft dagegen)
+#
+# Ablauf für ein Release: Version in Cargo.toml ([workspace.package]) erhöhen, committen,
+# `git tag v<Version>` und Tag pushen. Tags mit Bindestrich (v1.2.0-beta.1) werden als
+# Vorabversion veröffentlicht; der Updater bietet sie nicht an.
+# Von Hand (workflow_dispatch) wird nur gebaut, nichts veröffentlicht (Artefakte im Lauf).
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Bauen (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows-x64
+          - os: macos-14
+            platform: macos-arm64
+          - os: macos-15-intel
+            platform: macos-x64
+          - os: ubuntu-22.04
+            platform: linux-x64
+    runs-on: ${{ matrix.os }}
+    env:
+      # Repository, aus dem die gebauten Programme später Updates holen (fotocore::update::BUILD_REPO)
+      FOTOSYNC_UPDATE_REPO: ${{ github.repository }}
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag passt zur Version in Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          v="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -n1)"
+          if [ "v$v" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} passt nicht zur Version $v in Cargo.toml"
+            exit 1
+          fi
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.platform }}
+
+      - name: Abhängigkeiten (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libxdo-dev libayatana-appindicator3-dev libssl-dev pkg-config
+
+      - name: Inno Setup (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Updater-Tests
+        run: cargo test -p fotocore --lib update
+
+      - name: Bauen und packen (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/windows/build.ps1
+
+      - name: Bauen und packen (macOS)
+        if: runner.os == 'macOS'
+        run: bash packaging/macos/build.sh
+
+      - name: Bauen und packen (Linux)
+        if: runner.os == 'Linux'
+        run: bash packaging/linux/build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.platform }}
+          path: |
+            dist/fotoSync-*.tar.gz
+            dist/fotoSync-*.exe
+            dist/fotoSync-*.dmg
+            dist/fotoSync-*.deb
+          if-no-files-found: error
+
+  release:
+    name: Release veröffentlichen
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: dist-*
+          merge-multiple: true
+
+      - name: Prüfsummen
+        working-directory: dist
+        run: |
+          sha256sum fotoSync-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: GitHub-Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=""
+          case "${GITHUB_REF_NAME}" in *-*) pre="--prerelease" ;; esac
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "fotoSync ${GITHUB_REF_NAME#v}" \
+            --generate-notes --verify-tag $pre

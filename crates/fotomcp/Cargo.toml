@@ -1,0 +1,14 @@
+[package]
+name = "fotomcp"
+description = "MCP-Server (Model Context Protocol) für fotoSync, fotoLib und fotoViewer: HTTP auf 127.0.0.1, gemeinsame Werkzeuge für die Foto-Library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+fotocore = { path = "../core" }
+anyhow.workspace = true
+log.workspace = true
+rusqlite = { version = "0.39", features = ["bundled"] }
+serde_json = "1.0.156"
+tiny_http = "0.12.0"

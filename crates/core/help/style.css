@@ -1,0 +1,106 @@
+/* Hilfe zu fotoLib, fotoViewer und fotoSync – offline, ohne externe Dateien */
+:root {
+  --bg: #15171b;
+  --panel: #1e2127;
+  --panel2: #252932;
+  --border: #323743;
+  --text: #e6e8ec;
+  --muted: #9aa1ad;
+  --accent: #f0b43c;
+  --accent2: #3fb8a5;
+  --sync: #4a8df0;
+  --code: #2b303a;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --panel2: #f0f2f5;
+    --border: #d9dde4;
+    --text: #1d2026;
+    --muted: #5d6470;
+    --accent: #b77a00;
+    --accent2: #16846f;
+    --sync: #2463c7;
+    --code: #eceff3;
+    color-scheme: light;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+a { color: var(--accent); }
+header.top {
+  position: sticky; top: 0; z-index: 10;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+header.top nav {
+  max-width: 1100px; margin: 0 auto; padding: 10px 20px;
+  display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+}
+header.top nav a {
+  color: var(--text); text-decoration: none; padding: 6px 12px; border-radius: 8px; font-weight: 600;
+}
+header.top nav a:hover { background: var(--panel2); }
+header.top nav a.on { background: var(--panel2); color: var(--accent); }
+header.top nav .brand { color: var(--muted); font-weight: 600; margin-right: 10px; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 80px; }
+.layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 36px; }
+.layout > div { min-width: 0; }
+td code, td kbd { white-space: nowrap; }
+td { overflow-wrap: anywhere; }
+@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } .toc { display: none; } }
+.toc { position: sticky; top: 70px; align-self: start; font-size: 14px; }
+.toc a { display: block; color: var(--muted); text-decoration: none; padding: 3px 0; }
+.toc a:hover { color: var(--text); }
+h1 { font-size: 34px; line-height: 1.2; margin: 8px 0 6px; }
+h2 { font-size: 24px; margin: 48px 0 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+h3 { font-size: 18px; margin: 28px 0 6px; }
+.lead { font-size: 19px; color: var(--muted); max-width: 46em; }
+figure { margin: 18px 0 24px; }
+figure img {
+  width: 100%; height: auto; display: block;
+  border-radius: 10px; border: 1px solid var(--border);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .25);
+}
+figcaption { color: var(--muted); font-size: 14px; margin-top: 6px; }
+kbd {
+  display: inline-block; min-width: 1.6em; text-align: center;
+  font: 600 13px/1 "Segoe UI", system-ui, sans-serif;
+  padding: 4px 6px; border-radius: 5px;
+  background: var(--panel2); border: 1px solid var(--border); border-bottom-width: 2px;
+}
+code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+pre { background: var(--code); padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 14px; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; font-size: 15px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.tip, .warn {
+  border-left: 4px solid var(--accent2); background: var(--panel);
+  padding: 10px 14px; border-radius: 6px; margin: 14px 0;
+}
+.warn { border-left-color: #e0604a; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 24px 0; }
+.card {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+  text-decoration: none; color: var(--text); display: block;
+}
+.card:hover { border-color: var(--accent); }
+.card h3 { margin: 0 0 6px; }
+.card p { margin: 0; color: var(--muted); font-size: 15px; }
+.card.rating h3 { color: var(--accent); }
+.card.viewer h3 { color: var(--accent2); }
+.card.sync h3 { color: var(--sync); }
+.flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+.flow span { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; }
+.flow b { color: var(--muted); }
+ul.tight li { margin: 2px 0; }
+footer { color: var(--muted); font-size: 13px; margin-top: 60px; }

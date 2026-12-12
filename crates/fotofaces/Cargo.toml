@@ -1,0 +1,17 @@
+[package]
+name = "fotofaces"
+description = "Gesichtserkennung für fotoRating: YuNet (Erkennung) + SFace (Merkmale) über ONNX Runtime mit DirectML (GPU) bzw. CPU"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+fotocore = { path = "../core" }
+anyhow.workspace = true
+log.workspace = true
+image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
+# ONNX Runtime: beim Bauen vorgefertigt von pyke geladen und statisch gelinkt
+# (download-binaries); DirectML.dll wird dabei neben die exe kopiert (copy-dylibs).
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-native", "copy-dylibs", "api-24", "directml"] }
+ureq = { version = "3.6.0", default-features = false, features = ["native-tls"] }
+sha2 = "0.10.9"

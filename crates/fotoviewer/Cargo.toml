@@ -1,0 +1,39 @@
+[package]
+name = "fotoviewer"
+description = "fotoViewer – schneller Bildbetrachter mit RAF+JPG-Gruppierung"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+fotocore = { path = "../core", features = ["ui"] }
+fotomcp = { path = "../fotomcp" }
+fotovideo = { path = "../video" }
+serde_json = "1.0.156"
+anyhow.workspace = true
+eframe = { version = "0.38.0", default-features = false, features = ["default_fonts", "glow"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp", "tiff", "ico"] }
+rfd = "0.18.0"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56.0"
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
+    "Win32_Storage_EnhancedStorage",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_System_Console",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# Linux: Fensteranbindung für X11 und Wayland (unter Windows/macOS nicht nötig)
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.38.0", default-features = false, features = ["x11", "wayland"] }
+
+[build-dependencies]
+embed-resource = "3.0.12"

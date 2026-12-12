@@ -1,0 +1,332 @@
+//! Aufnahmedaten als Zahlen für Filter: Blende, Belichtungszeit, ISO, Brennweite (echt und
+//! KB-äquivalent), Belichtungskorrektur, Blitz, Kamera, Objektiv, Belichtungsprogramm.
+//!
+//! Tabelle `exif_values` (eine Zeile pro Datei, Schlüssel `path` wie `files.path`) ist reiner
+//! Index: die Werte stammen aus dem EXIF der Datei und lassen sich jederzeit neu auslesen.
+//! Eine Zeile mit lauter `NULL` heißt „ausgelesen, aber keine Daten“ (z. B. PNG).
+//!
+//! Ablauf:
+//! * Import: [`crate::meta::read`] liest die Werte gleich mit aus, `Library::upsert_file`
+//!   speichert sie ([`store`]).
+//! * Bestand: [`spawn_background`] trägt fehlende/veraltete Zeilen (andere `mtime`) im
+//!   Hintergrund nach – niedrige Priorität, pausiert während Sync/Backup, Sperrdatei
+//!   `exif-values.lock`, damit fotoSync und fotoLib nicht doppelt lesen.
+//! * Filter: [`FILTERS`] meldet die Felder beim Filtergerüst ([`crate::filter`]) an.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use anyhow::Result;
+use rusqlite::{params, Connection};
+
+use crate::filter::{Field, Format, Kind, Source, GROUP_SHOOTING};
+use crate::library::Library;
+
+/// Zahlenwerte einer Datei (fehlende Angaben `None`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Values {
+    pub aperture: Option<f64>,
+    /// Belichtungszeit in Sekunden
+    pub shutter_s: Option<f64>,
+    pub iso: Option<i64>,
+    pub focal_mm: Option<f64>,
+    /// Brennweite umgerechnet auf Kleinbild (EXIF `FocalLengthIn35mmFilm`)
+    pub focal35_mm: Option<f64>,
+    /// Belichtungskorrektur in EV
+    pub exposure_comp: Option<f64>,
+    /// Blitz ausgelöst
+    pub flash: Option<bool>,
+    /// „FUJIFILM X-T5“
+    pub camera: String,
+    /// Objektiv (mit Hersteller, falls im Namen nicht enthalten)
+    pub lens: String,
+    /// Belichtungsprogramm (Manuell, Zeitautomatik …)
+    pub program: String,
+}
+
+/// Legt die Tabelle an.
+pub fn ensure_table(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS exif_values (
+            path          TEXT PRIMARY KEY COLLATE NOCASE,
+            mtime         INTEGER NOT NULL,      -- mtime der Datei beim Auslesen
+            aperture      REAL,
+            shutter_s     REAL,
+            iso           INTEGER,
+            focal_mm      REAL,
+            focal35_mm    REAL,
+            exposure_comp REAL,
+            flash         INTEGER,               -- 1 ausgelöst, 0 nicht, NULL unbekannt
+            camera        TEXT NOT NULL DEFAULT '',
+            lens          TEXT NOT NULL DEFAULT '',
+            program       TEXT NOT NULL DEFAULT ''
+        );",
+    )
+}
+
+/// Werte aus einem gelesenen EXIF-Block.
+pub(crate) fn from_exif(exif: &exif::Exif) -> Values {
+    let rational = |t| -> Option<f64> {
+        match &exif.get_field(t, exif::In::PRIMARY)?.value {
+            exif::Value::Rational(v) => v.first().map(|r| r.to_f64()),
+            exif::Value::SRational(v) => v.first().map(|r| r.to_f64()),
+            _ => None,
+        }
+        .filter(|v| v.is_finite())
+    };
+    let uint = |t| exif.get_field(t, exif::In::PRIMARY).and_then(|f| f.value.get_uint(0));
+    let text = |t| crate::meta::field_text(exif, t);
+    let camera = crate::meta::camera_name(&text(exif::Tag::Make), &text(exif::Tag::Model));
+    let lens_make = text(exif::Tag::LensMake);
+    let mut lens = text(exif::Tag::LensModel);
+    if !lens_make.is_empty() && !lens.is_empty() && !lens.to_lowercase().contains(&lens_make.to_lowercase()) {
+        lens = format!("{lens_make} {lens}");
+    }
+    let program = match uint(exif::Tag::ExposureProgram) {
+        Some(1) => "Manuell",
+        Some(2) => "Programmautomatik",
+        Some(3) => "Zeitautomatik (A)",
+        Some(4) => "Blendenautomatik (S)",
+        Some(5) => "Kreativprogramm",
+        Some(6) => "Actionprogramm",
+        Some(7) => "Porträt",
+        Some(8) => "Landschaft",
+        _ => "",
+    };
+    Values {
+        aperture: rational(exif::Tag::FNumber).filter(|f| *f > 0.0),
+        shutter_s: rational(exif::Tag::ExposureTime).filter(|t| *t > 0.0),
+        iso: uint(exif::Tag::PhotographicSensitivity).filter(|i| *i > 0).map(|i| i as i64),
+        focal_mm: rational(exif::Tag::FocalLength).filter(|f| *f > 0.0),
+        focal35_mm: uint(exif::Tag::FocalLengthIn35mmFilm).filter(|f| *f > 0).map(|f| f as f64),
+        exposure_comp: rational(exif::Tag::ExposureBiasValue).map(|e| (e * 100.0).round() / 100.0),
+        flash: uint(exif::Tag::Flash).map(|v| v & 1 == 1),
+        camera,
+        lens,
+        program: program.to_string(),
+    }
+}
+
+/// Liest die Werte einer Datei (leer, wenn sie kein EXIF hat).
+pub fn read(path: &Path) -> Values {
+    crate::meta::open_exif(path).map(|e| from_exif(&e)).unwrap_or_default()
+}
+
+/// Speichert die Werte einer Datei (`mtime` wie in `files`).
+pub fn store(conn: &Connection, path: &str, mtime: i64, v: &Values) -> Result<()> {
+    conn.prepare_cached(
+        "INSERT INTO exif_values (path, mtime, aperture, shutter_s, iso, focal_mm, focal35_mm, exposure_comp, flash, camera, lens, program)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+         ON CONFLICT(path) DO UPDATE SET mtime = excluded.mtime, aperture = excluded.aperture, shutter_s = excluded.shutter_s,
+           iso = excluded.iso, focal_mm = excluded.focal_mm, focal35_mm = excluded.focal35_mm, exposure_comp = excluded.exposure_comp,
+           flash = excluded.flash, camera = excluded.camera, lens = excluded.lens, program = excluded.program",
+    )?
+    .execute(params![
+        path,
+        mtime,
+        v.aperture,
+        v.shutter_s,
+        v.iso,
+        v.focal_mm,
+        v.focal35_mm,
+        v.exposure_comp,
+        v.flash.map(i64::from),
+        v.camera,
+        v.lens,
+        v.program
+    ])?;
+    Ok(())
+}
+
+/// Dateien ohne (aktuelle) Werte, neueste zuerst. Videos haben kein EXIF.
+pub fn pending(conn: &Connection, limit: usize) -> Result<Vec<(PathBuf, i64)>> {
+    let mut st = conn.prepare_cached(
+        "SELECT x.path, x.mtime FROM files x LEFT JOIN exif_values e ON e.path = x.path
+         WHERE x.kind IN ('raw', 'jpeg', 'heif', 'png') AND (e.path IS NULL OR e.mtime <> x.mtime)
+         ORDER BY x.taken DESC LIMIT ?1",
+    )?;
+    let rows = st.query_map([limit as i64], |r| Ok((PathBuf::from(r.get::<_, String>(0)?), r.get(1)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Anzahl Dateien ohne Werte (für Statusanzeigen).
+pub fn pending_count(conn: &Connection) -> Result<i64> {
+    Ok(conn.query_row(
+        "SELECT COUNT(*) FROM files x LEFT JOIN exif_values e ON e.path = x.path
+         WHERE x.kind IN ('raw', 'jpeg', 'heif', 'png') AND (e.path IS NULL OR e.mtime <> x.mtime)",
+        [],
+        |r| r.get(0),
+    )?)
+}
+
+/// Ein Schritt des Nachtragens: liest bis zu `budget` Dateien. Nicht lesbare Dateien (Laufwerk
+/// fehlt …) merkt sich `failed` und übergeht sie bis Programmende. Gibt die Zahl gelesener zurück.
+pub fn step(lib: &Library, budget: usize, failed: &mut HashSet<PathBuf>, cancel: &AtomicBool) -> Result<usize> {
+    let rows = crate::os::fetch_skipping(budget, |k| pending(&lib.conn, k), |t| failed.contains(&t.0))?;
+    let mut out = Vec::new();
+    for (path, mtime) in rows {
+        if out.len() >= budget || cancel.load(Ordering::Relaxed) {
+            break;
+        }
+        if failed.contains(&path) {
+            continue;
+        }
+        // Datei nicht erreichbar: nicht als „ohne EXIF“ speichern, später erneut versuchen
+        if !path.is_file() {
+            failed.insert(path);
+            continue;
+        }
+        out.push((path.clone(), mtime, read(&path)));
+    }
+    if out.is_empty() {
+        return Ok(0);
+    }
+    let tx = lib.conn.unchecked_transaction()?;
+    for (p, m, v) in &out {
+        store(&tx, &p.to_string_lossy(), *m, v)?;
+    }
+    tx.commit()?;
+    Ok(out.len())
+}
+
+/// Trägt die Werte für den Bestand auf einem Thread mit Hintergrund-Priorität nach.
+/// `pause()` = gerade nicht arbeiten (Sync, Backup). `hold_lock`: Sperrdatei bis Programmende
+/// behalten (fotoSync); sonst nur je Schritt (fotoLib arbeitet nur, solange fotoSync nicht läuft).
+pub fn spawn_background(pause: impl Fn() -> bool + Send + 'static, hold_lock: bool) {
+    let _ = std::thread::Builder::new().name("exif-values".into()).spawn(move || {
+        crate::os::background_thread();
+        // Programmstart nicht ausbremsen
+        std::thread::sleep(std::time::Duration::from_secs(25));
+        let mut held: Option<std::fs::File> = None;
+        let mut lib: Option<Library> = None;
+        let mut failed = HashSet::new();
+        let cancel = AtomicBool::new(false);
+        let (mut total, mut started) = (0usize, std::time::Instant::now());
+        loop {
+            let mut wait = std::time::Duration::from_secs(60);
+            if !pause() {
+                let mut lock = if held.is_some() { None } else { crate::os::try_lock_file("exif-values.lock") };
+                if hold_lock && lock.is_some() {
+                    held = lock.take();
+                }
+                let have = held.is_some() || lock.is_some();
+                if have && lib.is_none() {
+                    lib = Library::open_default().map_err(|e| log::warn!("Aufnahmedaten: Library: {e:#}")).ok();
+                }
+                if have && let Some(l) = &lib {
+                    match step(l, 50, &mut failed, &cancel) {
+                        Ok(0) => {
+                            if total > 0 {
+                                log::info!("Aufnahmedaten: {total} Dateien in {:.0} s ausgelesen", started.elapsed().as_secs_f32());
+                                total = 0;
+                            }
+                        }
+                        Ok(n) => {
+                            if total == 0 {
+                                started = std::time::Instant::now();
+                            }
+                            total += n;
+                            wait = std::time::Duration::from_millis(100);
+                        }
+                        Err(e) => log::warn!("Aufnahmedaten: {e:#}"),
+                    }
+                }
+                drop(lock);
+            }
+            std::thread::sleep(wait);
+        }
+    });
+}
+
+const FROM: &str = "files x JOIN exif_values e ON e.path = x.path";
+
+const fn range(key: &'static str, label: &'static str, help: &'static str, format: Format, log: bool, value: &'static str) -> Field {
+    Field { key, label, group: GROUP_SHOOTING, help, kind: Kind::Range { format, log, bounds: None }, from: FROM, value }
+}
+
+const fn choice(key: &'static str, label: &'static str, help: &'static str, value: &'static str) -> Field {
+    Field { key, label, group: GROUP_SHOOTING, help, kind: Kind::Choice, from: FROM, value }
+}
+
+/// Filterfelder der Aufnahmedaten (Schlüssel dauerhaft, siehe [`crate::filter`]).
+pub static FILTERS: Source = Source {
+    ensure: ensure_table,
+    fields: &[
+        range("aperture", "Blende", "Blendenzahl (f/1,4 = offen, f/16 = geschlossen)", Format::Aperture, true, "e.aperture"),
+        range("shutter", "Belichtungszeit", "Verschlusszeit in Sekunden, z. B. 1/250 oder 2", Format::Shutter, true, "e.shutter_s"),
+        range("iso", "ISO", "Empfindlichkeit", Format::Number { decimals: 0, unit: "" }, true, "e.iso"),
+        range("focal", "Brennweite", "Echte Brennweite des Objektivs", Format::Number { decimals: 0, unit: "mm" }, true, "e.focal_mm"),
+        range(
+            "focal35",
+            "Brennweite (KB)",
+            "Brennweite umgerechnet auf Kleinbild (Bildwinkel vergleichbar über Kameras hinweg)",
+            Format::Number { decimals: 0, unit: "mm" },
+            true,
+            "e.focal35_mm",
+        ),
+        range("exposure_comp", "Belichtungskorrektur", "Belichtungskorrektur in Lichtwerten (EV)", Format::Ev, false, "e.exposure_comp"),
+        choice("camera", "Kamera", "Kameramodell laut EXIF", "e.camera"),
+        choice("lens", "Objektiv", "Objektiv laut EXIF", "e.lens"),
+        choice("program", "Belichtungsprogramm", "Manuell, Zeitautomatik, Blendenautomatik …", "e.program"),
+        Field {
+            key: "flash",
+            label: "Blitz",
+            group: GROUP_SHOOTING,
+            help: "Wurde der Blitz ausgelöst?",
+            kind: Kind::Bool { yes: "ausgelöst", no: "nicht ausgelöst" },
+            from: FROM,
+            value: "e.flash",
+        },
+    ],
+};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn store_pending_and_import() {
+        let dir = std::env::temp_dir().join(format!("fotocore-exifv-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let lib = Library::open(Path::new(":memory:")).unwrap();
+        let a = dir.join("A.JPG");
+        let b = dir.join("B.PNG");
+        let v = dir.join("C.MP4");
+        for p in [&a, &b, &v] {
+            std::fs::write(p, b"x").unwrap();
+        }
+        // Import mit Werten (wie aus `meta::read`) speichert sie gleich mit
+        let vals = Values { aperture: Some(2.8), iso: Some(800), flash: Some(false), lens: "XF33".into(), ..Values::default() };
+        let meta = crate::meta::Meta { shot: Some(vals.clone()), ..Default::default() };
+        lib.upsert_file(&a, &meta, "", None).unwrap();
+        lib.upsert_file(&b, &crate::meta::Meta::default(), "", None).unwrap();
+        lib.upsert_file(&v, &crate::meta::Meta::default(), "", None).unwrap();
+        let pend: Vec<PathBuf> = pending(&lib.conn, 10).unwrap().into_iter().map(|p| p.0).collect();
+        assert_eq!(pend, vec![b.clone()], "Video nie, A schon beim Import");
+        assert_eq!(pending_count(&lib.conn).unwrap(), 1);
+        let mut failed = HashSet::new();
+        assert_eq!(step(&lib, 10, &mut failed, &AtomicBool::new(false)).unwrap(), 1);
+        assert_eq!(pending_count(&lib.conn).unwrap(), 0);
+        let (ap, iso, flash): (Option<f64>, Option<i64>, Option<i64>) =
+            lib.conn.query_row("SELECT aperture, iso, flash FROM exif_values WHERE path = ?1", [a.to_string_lossy()], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+        assert_eq!((ap, iso, flash), (Some(2.8), Some(800), Some(0)));
+        // Geänderte Datei (andere mtime) wird neu gelesen
+        lib.conn.execute("UPDATE files SET mtime = mtime + 1 WHERE path = ?1", [b.to_string_lossy()]).unwrap();
+        assert_eq!(pending_count(&lib.conn).unwrap(), 1);
+        // Fehlende Datei: nicht speichern, bis Programmende übergehen
+        std::fs::remove_file(&b).unwrap();
+        assert_eq!(step(&lib, 10, &mut failed, &AtomicBool::new(false)).unwrap(), 0);
+        assert!(failed.contains(&b));
+        // Verschieben/Entfernen eines Ordners nimmt die Werte mit
+        let new = std::env::temp_dir().join(format!("fotocore-exifv-neu-{}", std::process::id()));
+        lib.move_folder(&dir, &new).unwrap();
+        let n: i64 = lib.conn.query_row("SELECT COUNT(*) FROM exif_values WHERE path = ?1", [new.join("A.JPG").to_string_lossy()], |r| r.get(0)).unwrap();
+        assert_eq!(n, 1);
+        lib.remove_folder(&new).unwrap();
+        let n: i64 = lib.conn.query_row("SELECT COUNT(*) FROM exif_values", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fotoLib – Hilfe</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><nav>
+  <span class="brand">Hilfe</span>
+  <a href="index.html">Überblick</a>
+  <a href="fotorating.html" class="on">fotoLib</a>
+  <a href="fotoviewer.html">fotoViewer</a>
+  <a href="fotosync.html">fotoSync</a>
+</nav></header>
+<main class="layout">
+<aside class="toc">
+  <a href="#start">Erste Schritte</a>
+  <a href="#ansichten">Galerie, Einzelbild, Vergleich</a>
+  <a href="#bewerten">Bewerten</a>
+  <a href="#zoom">Zoom und Fokus</a>
+  <a href="#suche">Suche und Filter</a>
+  <a href="#alben">Alben</a>
+  <a href="#ordner">Ordner und Ereignisse</a>
+  <a href="#personen">Personen</a>
+  <a href="#umsortieren">Umsortieren</a>
+  <a href="#duplikate">Duplikate</a>
+  <a href="#loeschen">Vorgemerkte löschen</a>
+  <a href="#entfernen">Aus Library entfernen</a>
+  <a href="#statistik">Library-Statistik</a>
+  <a href="#kaputt">Kaputte Dateien</a>
+  <a href="#formate">Dateiformate</a>
+  <a href="#einstellungen">Einstellungen</a>
+  <a href="#tasten">Tastenkürzel</a>
+  <a href="#mehr">KI-Assistenten und Aufruf</a>
+</aside>
+<div>
+<h1>★ fotoLib</h1>
+<p class="lead">Fotos schnell sichten, vergleichen und bewerten. Alles geht mit der Tastatur, und die Bewertungen landen in XMP-Dateien,
+die Lightroom, digiKam, DxO und LightCraft lesen können (<a href="index.html#sidecars">mehr dazu</a>).</p>
+
+<figure><img src="img/rating-galerie.jpg" alt="Galerie in fotoLib">
+<figcaption>Galerie: links Alben, Ordner und Importe, oben Ansicht, Filter und Suche. Jede Miniatur zeigt Sterne, Markierung (✓ Pick, ✗ Reject, 🗑 zu löschen), einen kleinen Schärfebalken und den Farbpunkt.</figcaption></figure>
+
+<h2 id="start">Erste Schritte</h2>
+<ol>
+  <li>Mit <b>+ Ordner</b> (oben rechts) einen Foto-Ordner aufnehmen, z. B. den Katalog, in den fotoSync kopiert. Fotos, die fotoSync von der SD-Karte importiert, kommen von selbst dazu und stehen unter <b>Importe</b>.</li>
+  <li>Links einen Ordner, ein Album oder einen Import anklicken. Die Galerie zeigt die Aufnahmen. RAF, JPG und HIF mit gleichem Namen sind <i>eine</i> Aufnahme.</li>
+  <li><kbd>Enter</kbd> öffnet das Einzelbild. Mit <kbd>←</kbd> <kbd>→</kbd> blättern, mit <kbd>1</kbd>–<kbd>5</kbd> Sterne vergeben, mit <kbd>P</kbd> picken, mit <kbd>X</kbd> verwerfen.</li>
+</ol>
+<div class="tip"><kbd>?</kbd> oder <kbd>F1</kbd> zeigt jederzeit alle Tastenkürzel. Dort führt auch ein Knopf zu dieser Hilfe.</div>
+
+<h3>Die Seitenleiste</h3>
+<ul class="tight">
+  <li><b>Favoriten</b>: Ordner, die du über das Ordnermenü „★ Zu Favoriten hinzufügen“ markierst.</li>
+  <li><b>Bibliothek &amp; Alben</b>: „Alle Fotos“ (die ganze Library, mit der Suche filterbar) und deine Alben.</li>
+  <li><b>Ordner</b>: der Ordnerbaum mit Anzahl der Aufnahmen. Ein Klick auf den Ordnernamen klappt ihn auf und zeigt seine Fotos <b>samt aller Unterordner</b>. Ein Klick auf den Pfeil davor klappt den Ordner nur auf oder zu, ohne ihn anzuzeigen. Das Feld „Ordner filtern …“ grenzt den Baum ein.</li>
+  <li><b>Importe</b>: jede SD-Karten-Übertragung von fotoSync als eigener Eintrag.</li>
+  <li><b>Library-Ordner</b>: die aufgenommenen Ordner. <b>↻</b> liest neu ein, das Menü bietet „Aus Library entfernen …“.</li>
+</ul>
+
+<h2 id="ansichten">Galerie, Einzelbild, Vergleich</h2>
+<p>Oben links schaltest du zwischen <b>Galerie</b> (<kbd>G</kbd>), <b>Einzelbild</b> (<kbd>Enter</kbd>), <b>Vergleich</b> (<kbd>C</kbd>) und <b>Personen</b> um.
+Der Umschalter <b>JPG / RAF</b> (<kbd>R</kbd>) zeigt statt des Kamera-JPGs das im RAF eingebettete Bild.
+Liegt neben einem Video (MOV, MP4 …) ein PNG gleichen Namens, gehören beide zu einer Aufnahme: Standardmäßig läuft das <b>Video</b>, derselbe Umschalter heißt dann <b>Video / PNG</b> und zeigt mit <kbd>R</kbd> das Standbild. Bei Live-Fotos (JPG + MOV) bleibt das Foto die Hauptansicht.</p>
+<p>Wählst du links eine andere Quelle (Ordner, „Alle Fotos“, Album …), beginnt die Galerie oben beim ersten Foto. Aktualisiert fotoLib die Liste im Hintergrund – etwa wenn ein anderes Programm Bewertungen geändert hat –, bleibt die Galerie an ihrer Stelle stehen.</p>
+<h3 id="kachel">Bewerten direkt auf der Kachel</h3>
+<ul>
+  <li><b>Sterne</b>: Fährst du über die Sternreihe einer Miniatur, zeigt sie vorab, wie viele Sterne ein Klick setzt. Der Klick gilt nur für <b>dieses</b> Foto – die Auswahl bleibt, wie sie ist, und Auto-Weiter springt nicht. Ein Klick auf die schon gesetzte Zahl entfernt die Sterne. Auswählen, Doppelklick, Rechtsklick und Ziehen funktionieren auf der Kachel weiter wie gewohnt.</li>
+  <li><b>Farbe</b>: Rechts unten auf der Kachel sitzt der Farbpunkt (ohne Farbe erscheint beim Darüberfahren ein leerer Kreis). Ein Klick öffnet die Farbauswahl; ein Klick auf die gesetzte Farbe oder auf ∅ entfernt sie.</li>
+  <li><b>Qualität</b>: Der kleine Balken links vom Farbpunkt zeigt die <a href="#qualitaet">Bildqualität</a> von 0 bis 100 (länger und grün = besser, kurz und orange = schwächer). Gehört das Foto zu einer Serie, steht daneben sein Rang, etwa „1/3“ für das beste von drei, oder „≈“, wenn die besten Fotos der Serie etwa gleich gut gemessen sind. Der Tooltip nennt Wert und Gründe und ob das beste von dir gewählt oder gemessen ist.</li>
+</ul>
+<p>Gespeichert wird wie mit den Tasten im XMP-Sidecar. Die Tasten (<kbd>0</kbd>–<kbd>5</kbd>, <kbd>6</kbd>–<kbd>9</kbd> …) wirken weiter auf die ganze Auswahl.</p>
+<h3 id="verschieben">Auswählen und in Ordner ziehen</h3>
+<p>In der Galerie ziehst du auf freier Fläche oder auf einem <b>nicht</b> ausgewählten Foto einen <b>Auswahlrahmen</b> auf (mit <kbd>Strg</kbd>/<kbd>⇧</kbd> kommt er zur bestehenden Auswahl hinzu).
+Beginnst du das Ziehen dagegen auf einem <b>ausgewählten</b> Foto, nimmst du die ganze Auswahl mit: Ein Schild am Mauszeiger zeigt die Anzahl, der Ordner unter dem Mauszeiger im Ordnerbaum leuchtet auf.
+Lässt du dort los, fragt fotoLib nach und <b>verschiebt</b> die Aufnahmen mit allen Formaten (JPG, RAF, HIF …) und Sidecars unter gleichem Namen in diesen Ordner. Bewertungen, Alben und Gesichter ziehen mit.
+Gibt es im Ziel schon eine Aufnahme gleichen Namens, bleibt die eigene liegen und wird im Ergebnis gemeldet – überschrieben wird nie etwas.</p>
+<h3 id="trenner">Trennzeilen nach Datum und Farbtönung</h3>
+<p>Unter <b>Ansicht → Trenner</b> wählst du <b>keine</b>, <b>pro Tag</b> oder <b>pro Monat</b>. Ist z. B. ein Jahresordner mit vielen Unterordnern offen, gliedert die Galerie die Fotos dann mit einer Trennzeile wie „Samstag, 27. Dezember 2025“ bzw. „Dezember 2025“; daneben steht die Zahl der Fotos.
+Grundlage ist das Aufnahmedatum in der Reihenfolge der Galerie. Fotos ohne Aufnahmedatum stehen in einer eigenen Gruppe „Ohne Aufnahmedatum“. Liegen alle Fotos am selben Tag bzw. im selben Monat, erscheint keine Trennzeile. Die Wahl bleibt gespeichert.</p>
+<p>Ein <b>Klick auf eine Trennzeile</b> wählt alle Fotos dieses Tages bzw. Monats aus. Pfeiltasten, Bild auf/ab, Auswahlrahmen und Mehrfachauswahl funktionieren wie gewohnt; <kbd>↑</kbd>/<kbd>↓</kbd> springen über die Trennzeilen hinweg in die nächste Fotozeile.</p>
+<p>Hat ein Foto eine <b>Farbmarkierung</b> (<kbd>6</kbd>–<kbd>9</kbd>), ist der Hintergrund seiner Kachel leicht in dieser Farbe getönt – so fallen markierte Gruppen schon beim Überfliegen auf.</p>
+<figure><img src="img/rating-trenner.jpg" alt="Galerie mit Trennzeilen pro Tag und farbig getönten Kacheln">
+<figcaption>Galerie mit Trennern pro Tag: Fotos mit Farbmarkierung haben eine leicht getönte Kachel.</figcaption></figure>
+<figure><img src="img/rating-einzelbild.jpg" alt="Einzelbild">
+<figcaption>Einzelbild: oben links die Bewertung, unten Aufnahmedaten, Kamera, Objektiv, Schärfe und Fokusmodus.</figcaption></figure>
+<h3 id="einzelbild">Bedienung im Einzelbild</h3>
+<ul>
+  <li><b>Bewertung am Bild</b>: Fährst du mit der Maus über die Sterne oben links, wird daraus eine Leiste. Ein Klick auf einen Stern setzt die Sterne (ein Klick auf die schon gesetzte Zahl entfernt sie), daneben stehen <b>Pick</b>, <b>Reject</b>, <b>🗑 zu löschen</b>, <b>NSFW</b> und die <b>Farbpunkte</b>. Gespeichert wird wie mit den Tasten im XMP-Sidecar.</li>
+  <li><b>Blättern am Rand</b>: Ein Klick am linken oder rechten Rand des Bildes geht zum vorherigen bzw. nächsten Bild; beim Darüberfahren erscheint dort ein Pfeil. Ziehen, Schwenken und Rahmen aufziehen funktionieren auch am Rand wie gewohnt.</li>
+  <li><b>Hintergrund</b>: Rechtsklick <b>neben</b> das Bild (auf den Rand) wählt <b>Dunkel</b>, <b>Grau</b> oder <b>Weiß</b> – auch unter <b>Ansicht → Hintergrund</b>. Die Wahl gilt auch für den Vergleich und bleibt gespeichert. Rechtsklick aufs Bild öffnet weiter das Menü mit Bewertung und Befehlen.</li>
+  <li><b>NSFW-Markierung setzen</b> (Menü <b>Ansicht</b>): Ohne Haken verschwinden die Knöpfe zum Markieren als NSFW aus Rechtsklickmenü, Bewertungsleiste und Info-Spalte. Vorhandene Markierungen bleiben, und ob NSFW-Fotos angezeigt werden, regelt weiter „NSFW ausblenden“.</li>
+</ul>
+<h3>Vergleich</h3>
+<p>Wähle in der Galerie mehrere Aufnahmen (<kbd>Strg</kbd>/<kbd>⇧</kbd> + Klick) und drücke <kbd>C</kbd>. Ohne Auswahl vergleicht fotoLib das aktuelle mit dem nächsten Bild.
+<kbd>←</kbd> <kbd>→</kbd> wählt das aktive Bild (gelber Rahmen), <kbd>↑</kbd> <kbd>↓</kbd> tauscht es gegen das vorige oder nächste der Reihe aus. Die Bewertungstasten gelten für das aktive Bild.
+<b>Synchron</b> (<kbd>L</kbd>) zoomt und schwenkt alle Bilder gemeinsam. Mit gehaltener <kbd>Strg</kbd>-Taste bewegst du nur das Bild unter der Maus.</p>
+<ul>
+  <li><kbd>Strg</kbd>+<kbd>→</kbd> nimmt das nächste Bild der Reihenfolge dazu, <kbd>Strg</kbd>+<kbd>←</kbd> nimmt das zuletzt dazugekommene wieder weg. Verglichen werden mindestens 2 und höchstens 9 Bilder; die Anordnung passt sich an, so dass die Bilder möglichst groß bleiben (2 nebeneinander, 4 als 2 × 2, 6 als 3 × 2, 9 als 3 × 3).</li>
+  <li><kbd>Leertaste</kbd> zoomt alle Bilder gemeinsam auf die Bildmitte, <kbd>Strg</kbd>+<kbd>Leertaste</kbd> jedes Bild auf seinen eigenen Fokuspunkt (aus den Kameradaten bzw. der Schärfeanalyse; ohne Fokuspunkt auf die Mitte). Dieselbe Taste noch einmal passt wieder ein; nach Zoomen mit der Maus passt die Leertaste ein.</li>
+  <li><kbd>C</kbd> oder <kbd>Esc</kbd> beendet den Vergleich und kehrt in die Ansicht zurück, aus der du gekommen bist – in die Galerie oder ins Einzelbild. <kbd>Enter</kbd> geht immer ins Einzelbild.</li>
+</ul>
+<p><b>Bewerten per Maus</b>: Fährst du über die Sterne unter einem Bild, öffnet sich dieselbe Bewertungsleiste wie im Einzelbild (Sterne, Pick, Reject, zu löschen, NSFW, Farbe). Sie gilt nur für dieses Bild, auch wenn es nicht das aktive ist.</p>
+<figure><img src="img/rating-vergleich.jpg" alt="Vergleich zweier Aufnahmen">
+<figcaption>Vergleich: Bewertung und Schärfe stehen unter jedem Bild; über den Sternen öffnet sich die Bewertungsleiste.</figcaption></figure>
+
+<h2 id="bewerten">Bewerten</h2>
+<table>
+  <tr><th>Taste</th><th>Wirkung</th></tr>
+  <tr><td><kbd>0</kbd>–<kbd>5</kbd></td><td>Sterne setzen (0 = keine)</td></tr>
+  <tr><td><kbd>P</kbd> oder <kbd>Z</kbd></td><td>Pick (ausgewählt) an/aus</td></tr>
+  <tr><td><kbd>X</kbd></td><td>Reject (abgelehnt) an/aus</td></tr>
+  <tr><td><kbd>U</kbd></td><td>Markierung entfernen</td></tr>
+  <tr><td><kbd>D</kbd></td><td>„zu löschen“ vormerken (Stichwort <code>toDelete</code>), siehe <a href="#loeschen">Vorgemerkte löschen</a></td></tr>
+  <tr><td><kbd>6</kbd> – <kbd>9</kbd></td><td><b>Farbmarkierung</b> Rot, Gelb, Grün, Blau an/aus wie in Lightroom (Lila über das Rechtsklick-Menü oder die Info-Spalte). Gespeichert als <code>xmp:Label</code>; die Farbe erscheint als Punkt an der Miniatur und im Einzelbild.</td></tr>
+  <tr><td><kbd>A</kbd></td><td><b>Auto-Weiter</b>: nach Pick, Reject oder „zu löschen“ geht es automatisch zum nächsten Bild. Ob das auch nach Sternen passiert, stellst du unter ⚙ ein.</td></tr>
+</table>
+<p>Wirkt in Galerie, Einzelbild und Vergleich und bei Mehrfachauswahl auf alle gewählten Aufnahmen. Das Rechtsklickmenü bietet dieselben Befehle,
+außerdem „Zu Album hinzufügen“, „Im Explorer zeigen“, „In fotoViewer öffnen“ und „Pfad kopieren“.</p>
+<p><b>Abgelehnte überspringen</b> (Schalter oben): Im Einzelbild lässt fotoLib beim Blättern die Fotos aus, die schon abgelehnt waren, als du das Einzelbild geöffnet hast. So gehst du einen zweiten Durchgang nur durch die übrigen. Was du in dieser Runde ablehnst, bleibt erreichbar – mit <kbd>←</kbd> kommst du zurück und kannst dich umentscheiden. Erst wenn du zur Galerie zurückgehst und das Einzelbild neu öffnest, fallen auch diese weg. Die Galerie zeigt immer alle; ganz ausblenden kannst du Abgelehnte mit dem Filter.</p>
+
+<h2 id="zoom">Zoom, Fokuspunkt und Schärfe</h2>
+<ul>
+  <li><kbd>Leertaste</kbd> zoomt auf den <b>Fokuspunkt</b> der Kamera (bei Fujifilm aus den Aufnahmedaten) und wieder zurück. Die Zoomstufe, 100 % oder 200 %, stellst du unter ⚙ ein.</li>
+  <li><b>Doppelklick</b> zoomt an der angeklickten Stelle, ein weiterer Doppelklick passt das Bild wieder ein. Das <b>Mausrad</b> zoomt stufenlos, <b>Ziehen</b> verschiebt das gezoomte Bild.</li>
+  <li><b>Rahmen ziehen</b> im eingepassten Bild zoomt genau auf diesen Ausschnitt. Sehr kleine Rahmen werden ignoriert.</li>
+  <li><b>Kleiner als eingepasst</b>: Mausrad nach hinten oder <b>−</b> verkleinert das Bild unter die Fenstergröße (bis auf ein Zehntel), drumherum bleibt Rand. Beim Zoomen über „Einpassen“ hinweg rastet das Bild dort kurz ein.</li>
+  <li><b>Zoomknöpfe</b>: Fährst du über die Zoomanzeige unten links, erscheinen <b>Einpassen</b>, <b>50 %</b>, <b>100 %</b>, <b>200 %</b>, <b>−</b> und <b>+</b>. − und + springen zur nächsten festen Stufe; „Einpassen“ ist eine davon.</li>
+  <li><kbd>F</kbd> blendet das Fokusquadrat ein und aus, <kbd>N</kbd> die erkannten Personen.</li>
+  <li>Unten in der Statusleiste und unter jedem Vergleichsbild steht die <b>Qualität</b> mit Serienrang („Qualität 97 · Serie 1/3“ bzw. „Serie ≈“), die Einzelwerte zeigt die Info-Spalte (<kbd>I</kbd>), siehe <a href="#qualitaet">Bildqualität</a>.</li>
+</ul>
+<figure><img src="img/rating-zoom.jpg" alt="Zoom auf den Fokuspunkt">
+<figcaption>Gezoomt: Die Zoomstufe steht unten links.</figcaption></figure>
+
+<h2 id="suche">Suche und Filter</h2>
+<p>Das Auswahlfeld <b>Filter</b> zeigt schnell nur einen Teil: „ab 1 ★“ bis „ab 5 ★“, „Picks“, „Rejects“, „ohne Flag“, „zu löschen“ oder „unbewertet“.</p>
+<p><b>Suche</b> (<kbd>Strg</kbd>+<kbd>F</kbd>) öffnet die Suchleiste. Alle Bedingungen gelten zusammen. Unter <b>Farbe</b> wählst du eine Farbmarkierung (∅ = nur Fotos ohne Farbe; ein zweiter Klick hebt den Filter auf).</p>
+<p><b>Stichwörter</b> vergibst du per Rechtsklick → „🏷 Stichwörter“ oder in der Info-Spalte (<kbd>I</kbd>) – für ein Foto oder die ganze Auswahl. Beim Tippen schlägt fotoLib vorhandene Stichwörter der Library vor (<kbd>↓</kbd>/<kbd>↑</kbd> wählen, <kbd>Tab</kbd> vervollständigen, <kbd>Enter</kbd> übernehmen); ein neues Wort wird mit <kbd>Enter</kbd> angelegt, mehrere trennst du durch Komma. Klick auf ein Stichwort benennt es um, × entfernt es, + gibt es allen ausgewählten Fotos. Gespeichert wird in der XMP-Sidecar (<code>dc:subject</code>), sodass Lightroom und digiKam die Stichwörter sehen.</p>
+<p><b>NSFW:</b> Rechtsklick → „Als NSFW markieren“ vergibt das Stichwort <code>nsfw</code>. Mit <b>Ansicht → NSFW ausblenden</b> verschwinden solche Fotos überall – Galerie, Alben, Personen, Suche und Duplikate –, bis du den Haken wieder entfernst.</p>
+<figure><img src="img/rating-suche.jpg" alt="Suchleiste">
+<figcaption>Die Suchleiste unter der oberen Leiste.</figcaption></figure>
+<table>
+  <tr><th>Feld</th><th>findet</th></tr>
+  <tr><td>Textfeld</td><td>Text in Ordner, Dateiname oder Stichwort</td></tr>
+  <tr><td>+ Stichwort</td><td>Fotos mit allen gewählten Stichwörtern</td></tr>
+  <tr><td>+ Person</td><td>Fotos mit dieser Person (bestätigtes Gesicht oder Name als Stichwort)</td></tr>
+  <tr><td>Datum von … bis …</td><td>Jahr, Monat oder Tag, z. B. <code>2025</code>, <code>2025-12</code>, <code>2025-12-24</code>, jeweils einschließlich: „bis 2025“ heißt bis Silvester</td></tr>
+  <tr><td>Kamera, Objektiv</td><td>Auswahl aus allen Kameras und Objektiven der Library</td></tr>
+  <tr><td>+ Ordner 📁</td><td>Ein Ordner dieses Namens kommt irgendwo im Pfad vor. <code>*</code> steht für beliebige Zeichen, z. B. <code>2025*</code> oder <code>2025\12</code>.</td></tr>
+  <tr><td>+ Ereignis 📅</td><td>Ereignis im Ordnernamen (<code>20251224_Weihnachten</code> → „Weihnachten“)</td></tr>
+  <tr><td>+ Laufwerk 💾</td><td>Fotos auf einem Laufwerk oder einer Netzfreigabe, z. B. <code>Z:</code> oder <code>\\nas\fotos</code></td></tr>
+</table>
+<p id="stichwort-menue"><b>+ Stichwort</b> öffnet eine Liste: oben die <b>drei zuletzt verwendeten</b> Stichwörter (die du zuletzt in der Suche gewählt oder an Fotos vergeben hast), darunter die <b>am häufigsten</b> vergebenen der Library mit der Zahl der Fotos in Klammern. Tippen filtert beide Abschnitte, danach erscheinen alle Treffer. <kbd>↓</kbd>/<kbd>↑</kbd> markiert einen Eintrag, <kbd>Enter</kbd> übernimmt ihn (ohne Treffer den getippten Text), ein Klick tut dasselbe. Mit „NSFW ausblenden“ fehlen das Stichwort <code>nsfw</code> und die markierten Fotos auch in dieser Liste. Ein eben zum ersten Mal vergebenes Stichwort steht sofort in der Liste. Die zuletzt verwendeten merkt sich fotoLib in seinen Einstellungen, nicht in den Fotos.</p>
+<figure><img src="img/rating-stichwort.jpg" alt="Menü + Stichwort">
+<figcaption>Zuletzt verwendete und häufigste Stichwörter im Menü „+ Stichwort“.</figcaption></figure>
+<p>Über das Ordnermenü „In diesem Ordner suchen …“ bleibt die Suche auf einen Ordner beschränkt. „In ganzer Bibliothek“ hebt das wieder auf, „Zurücksetzen“ leert alles.</p>
+
+<h3 id="bilddaten">Nach Aufnahmedaten und Bildqualität filtern</h3>
+<p><b>+ Bilddaten</b> in der Suchleiste filtert nach den Aufnahmedaten aus dem EXIF: <b>Blende</b>, <b>Belichtungszeit</b>, <b>ISO</b>, <b>Brennweite</b> (echt und <b>KB</b>, also auf Kleinbild umgerechnet), <b>Belichtungskorrektur</b>, <b>Kamera</b>, <b>Objektiv</b>, <b>Belichtungsprogramm</b> und <b>Blitz</b>. Unter „Bildqualität“ stehen dort auch die Qualitätswerte, sobald sie berechnet sind.</p>
+<ul>
+  <li><b>Zahlenbereiche</b> (Blende, Zeit, ISO, mm, EV): Schalter „ab“ und „bis“ wählen die Seiten, der Regler fährt durch die vorhandenen Werte. Du kannst den Wert auch eintippen, z. B. <code>1/250</code>, <code>f/2.8</code>, <code>2,8</code>, <code>+0,7</code> oder <code>35</code>. Die Grenzen zählen mit.</li>
+  <li><b>Auswahl</b> (Kamera, Objektiv, Programm): Werte ankreuzen, die Zahl in Klammern nennt die Dateien. Bei mehreren Haken reicht einer davon.</li>
+  <li><b>Ja/Nein</b> (Blitz): ausgelöst oder nicht ausgelöst.</li>
+</ul>
+<p>Der Dialog zeigt gleich, wie viele Fotos mit den übrigen Filtern passen. Gezählt wird im Hintergrund, sobald der Regler kurz stillsteht; währenddessen steht „wird neu gezählt“ neben der letzten Zahl, das Fenster bleibt flüssig. Jede Bedingung erscheint danach als <b>Chip</b> in der Suchleiste: Ein Klick darauf ändert sie, <b>×</b> entfernt sie. Alle Bedingungen gelten zusammen. Mit „Als dynamisches Album …“ speicherst du sie auch als Album.</p>
+<p>Die Aufnahmedaten liest fotoLib beim Import gleich mit. Für ältere Fotos trägt fotoSync (oder fotoLib, solange fotoSync nicht läuft) sie im Hintergrund nach. Das läuft mit niedriger Priorität und ruht während eines Syncs oder Backups. Videos und Bilder ohne EXIF passen nie zu solchen Bedingungen.</p>
+<p id="motiv"><b>Motiv</b>: Unter <b>+ Bilddaten → Motiv</b> filterst du nach den Gesichtern, die die <a href="#personen">Gesichtererkennung</a> gefunden hat. <b>Motiv</b> ist eine Auswahl: <b>Porträt</b> (das größte Gesicht ist mindestens 15 % so hoch wie das Bild, etwa Kopf und Schultern oder ein halbes Bild), <b>Personen</b> (Gesichter, aber alle kleiner, etwa Gruppen und Ganzkörperfotos) und <b>Ohne Personen</b> (durchsucht, kein Gesicht). Feiner geht es mit <b>Größtes Gesicht</b> (Höhe des größten Gesichts in Prozent der Bildhöhe) und <b>Anzahl Gesichter</b>, z. B. „Anzahl Gesichter ab 5“ für Gruppenfotos. Es zählen erkannte, vorgeschlagene, bestätigte und von Hand eingezeichnete Gesichter; <b>ignorierte</b> Gesichter (Fehlerkennungen, Fremde im Hintergrund) nicht. Fotos, die die Gesichtererkennung noch nicht durchsucht hat, passen nie – auch nicht zu „Ohne Personen“.</p>
+<p id="kopfdrehung"><b>Kopfdrehung</b> (ebenfalls unter <b>Motiv</b>) zeigt, wie weit das größte Gesicht zur Seite gedreht ist: <b>0°</b> heißt Blick zur Kamera, <b>90°</b> Profil. „Kopfdrehung bis 20°“ findet also Fotos, auf denen die Hauptperson in die Kamera schaut, „ab 60°“ Fotos, auf denen sie wegschaut. Der Wert ist eine grobe Schätzung (etwa ±15°) aus der Lage von Augen, Nase und Mund; starke Profile erkennt die Gesichtererkennung oft gar nicht. Einen Wert gibt es nur für automatisch erkannte Gesichter, nicht für von Hand eingezeichnete oder aus Lightroom/digiKam übernommene. Die Info-Spalte (<kbd>I</kbd>) zeigt die Kopfdrehung je Gesicht unter <b>Personen</b>.</p>
+<figure><img src="img/rating-bilddaten.jpg" alt="Filter nach Belichtungszeit">
+<figcaption>Drei aktive Bedingungen als Chips (Blende, Objektiv, ISO). Darunter der Dialog für die Belichtungszeit mit der aktuellen Trefferzahl.</figcaption></figure>
+
+<h3 id="ki-bewertung">KI-Bewertung: Qualität, Schärfe und Szene</h3>
+<p>fotoLib bewertet deine Fotos im Hintergrund mit einem KI-Modell. Es entstehen zwei Werte zwischen 0 % und 100 %:</p>
+<ul>
+  <li><b>KI-Qualität</b>: der Gesamteindruck des ganzen Bilds, etwa Licht, Motiv und Bildaufbau. Der Wert ist eine grobe Einschätzung und ersetzt dein eigenes Urteil nicht.</li>
+  <li><b>KI-Schärfe</b>: wie scharf der schärfste Bildteil wirkt. Das Modell prüft fünf Ausschnitte, so gilt ein scharfes Motiv vor unscharfem Hintergrund als scharf. Der Wert ergänzt die klassisch gemessene Schärfe am Fokuspunkt.</li>
+</ul>
+<p>Beide Werte findest du unter <b>+ Bilddaten → Bildqualität</b> als Filter, z. B. „KI-Schärfe bis 30 %“ für die unscharfen Fotos einer Reise. Außerdem fließen sie in den Qualitätswert der Galerie ein.</p>
+<p id="ki-szene"><b>Szene</b>: Im selben Durchgang ordnet das Modell jedes Foto einer Szene zu: <b>Landschaft/Natur</b>, <b>Stadt/Architektur</b>, <b>Personenaufnahme</b>, <b>Gruppe/Menschenmenge</b>, <b>Essen</b>, <b>Tier</b>, <b>Makro/Pflanze</b>, <b>Innenraum</b>, <b>Dokument/Screenshot</b>, <b>Sport/Action</b> oder <b>Nacht/Feuerwerk</b>. Für jede Szene gibt es einen Anteil, alle zusammen ergeben 100 %. Die Info-Spalte zeigt unter „Qualität“ die wahrscheinlichste Szene mit ihrem Anteil, z. B. „Tier (93 %)“.</p>
+<p>Filtern kannst du unter <b>+ Bilddaten → Szene (KI)</b>: <b>Szene</b> ist eine Auswahl wie beim Objektiv und findet die Fotos, deren wahrscheinlichste Szene passt. Darunter steht je Szene ein Zahlenbereich mit ihrem Anteil, z. B. „Landschaft/Natur ab 50 %“ – das findet auch Fotos, bei denen die Landschaft nur knapp vorn liegt, und lässt unsichere weg. Ab etwa 50 % ist die Einordnung recht sicher. Fotos ohne Ergebnis (noch nicht berechnet, Videos) passen nie. Die Einordnung ist eine Schätzung: Ein Hund im Garten kann als Tier oder als Landschaft gelten, ein Bildschirmfoto mit vielen Fotos als Landschaft. Nicht zu verwechseln mit dem Filter <b>Motiv</b>: Der misst Zahl und Größe der erkannten Gesichter („Porträt“, „Personen“), die Szene ist dagegen die Einschätzung des KI-Modells zum ganzen Bildinhalt.</p>
+<p>Außerdem legt fotoLib für jedes Foto einen <b>Merkmalsvektor</b> ab, eine Zahlenreihe, die den Bildinhalt beschreibt (etwa 1,5 KB je Foto in der Library). Er ist für eine spätere Suche mit freiem Text gedacht und hat noch keine sichtbare Funktion.</p>
+<div class="tip">Nach dem Update mit der Szenenerkennung rechnet fotoLib <b>einmal alle Fotos neu</b>, im Hintergrund wie gewohnt. Bis ein Foto an der Reihe ist, bleiben seine bisherigen Werte für Qualität und Schärfe sichtbar; nur die Szene fehlt noch.</div>
+<p>Beim ersten Mal lädt fotoLib das Modell (372 MB) in den Modellordner (Standard <code>%APPDATA%\fotoSync\models</code>, änderbar unter <a href="#pfade">Pfade und Speicherorte</a>). Danach rechnet es mit niedriger Priorität: mit Grafikkarte etwa 0,15 s je Foto, nur mit dem Prozessor etwa 0,5 s. Die neuesten Fotos kommen zuerst dran. Den Fortschritt zeigt die Statusleiste unten („KI-Bewertung 1200 / 30000“). Während eines Backups ruht die Berechnung. Geänderte Fotos werden neu bewertet. Fotos auf einem gerade nicht erreichbaren Laufwerk werden übersprungen und etwa stündlich erneut versucht; das gilt auch für die Qualitätsmessung. Die Werte liegen nur in der Library, nicht in den XMP-Dateien. Ausschalten kannst du die Berechnung unter ⚙ → „KI-Bewertung“. Die Berechnung läuft ganz auf deinem Rechner, es werden keine Fotos hochgeladen. Einzelne Fotos, Ordner oder Alben lassen sich gezielt <a href="#neu-berechnen">neu berechnen</a>.</p>
+<div class="tip">Modell: SigLIP base/16 von Google, Lizenz Apache-2.0 (ONNX-Fassung von Xenova). Verfahren nach CLIP-IQA: Das Modell vergleicht das Foto mit Beschreibungen wie „a sharp photo“ und „a blurry photo“. Die Szene entsteht genauso aus Beschreibungen wie „a photo of a landscape“ oder „a photo of food“, mehrere je Szene.</div>
+
+<h3 id="qualitaet">Bildqualität und Serien</h3>
+<p>fotoLib misst für jedes Foto mehrere Faktoren und fasst sie zu einer <b>Qualität</b> von 0 bis 100 zusammen. Sie zeigt sich als Balken auf der Kachel, in der Statusleiste und unter den Vergleichsbildern; der Tooltip nennt die Gründe („unscharf“, „Lichter ausgefressen“, „verrauscht“, „verwackelt“ …). Die Info-Spalte (<kbd>I</kbd>) zeigt unter <b>QUALITÄT</b> alle Einzelwerte.</p>
+<ul>
+  <li><b>Schärfe</b> (0–100): gemessen wird die Breite der Kanten im Bild, unabhängig von Kontrast und Motiv. Vorher wird leicht entrauscht, damit Rauschen nicht als Schärfe zählt. Erkannte <b>Gesichter</b> haben Vorrang, sonst zählt der <b>Fokuspunkt</b> der Kamera, sonst der schärfste Bildteil. Gemessen wird in 3000 Pixeln Breite, also feiner als die Vorschau.</li>
+  <li><b>Belichtung</b>: Anteil ausgefressener Lichter (fast reines Weiß) und abgesoffener Schatten (fast reines Schwarz) sowie die mittlere Helligkeit.</li>
+  <li><b>Rauschen</b>: Stärke des Bildrauschens in ruhigen Flächen (Standardabweichung in Graustufen).</li>
+  <li><b>Verwacklung</b>: sind die Kanten in einer Richtung deutlich breiter als quer dazu, ist das Foto wahrscheinlich verwackelt; die Richtung steht dabei.</li>
+</ul>
+<p><b>Formel</b>: Qualität = Schärfe − Abzug Lichter − Abzug Schatten − Abzug Rauschen − Abzug Verwacklung.
+Lichter: 2 Punkte je 1 % über 1 % (höchstens 25). Schatten: 2 Punkte je 1 % über 3 % (höchstens 20). Rauschen: 4 Punkte je Stufe über 2,5 (höchstens 15). Verwackelt: 10 Punkte.
+Liegt auch eine <a href="#ki-bewertung">KI-Qualität</a> vor, zählt die gemessene Qualität zu 60 % und die KI-Qualität zu 40 %. Ab 65 gilt ein Foto als gut (grün), unter 40 als schwach (orange).</p>
+<p><b>Serien</b>: Fotos desselben Ordners und derselben Kamera, die höchstens 2 Sekunden auseinander liegen und dasselbe Motiv zeigen, bilden eine Serie. Innerhalb der Serie bekommen sie einen Rang, „1/3“ ist das beste von drei:</p>
+<ul>
+  <li><b>Deine Wahl gewinnt.</b> Zuerst zählt deine Bewertung: Pick ✓ vor ohne Markierung, mehr Sterne vor weniger, abgelehnte und „zu löschen“ markierte Fotos ganz hinten. Hebst du so ein Foto heraus, ist es das beste der Serie – auch wenn es schlechter gemessen ist. Der Tooltip und die Info-Spalte sagen dann „von dir gewählt“. Der Rang folgt jeder Bewertung sofort.</li>
+  <li>Ohne eigene Wahl (oder bei gleicher Bewertung) entscheidet die <b>Messung</b>. Dabei zählt ein abgewandtes Gesicht etwas weniger: ist der Kopf des größten Gesichts mehr als etwa 15° zur Seite gedreht, gibt es bis zu 8 Punkte Abzug (voll ab etwa 35°, also im Halbprofil). Der Abzug gilt nur für die Reihenfolge in der Serie, nicht für den Qualitätswert. Ohne bekannte Blickrichtung gibt es keinen Abzug.</li>
+  <li><b>≈ gleichauf</b>: Liegen die besten Fotos nach Messung weniger als 3 Punkte auseinander, kann die Messung sie nicht verlässlich unterscheiden. Statt eines Rangs steht dann „≈“, der Tooltip nennt die etwa gleich guten Fotos – hier entscheidest du selbst (Pick oder Sterne), danach verschwindet das „≈“.</li>
+  <li>Ein Foto, das mehr als 20 Punkte hinter dem besten liegt (dem von dir gewählten, sonst dem gemessen besten), gilt als <b>deutlich schlechter</b>; sein Rang erscheint orange.</li>
+</ul>
+<p><b>Serie vergleichen</b> in der Info-Spalte oder <kbd>⇧</kbd>+<kbd>C</kbd> öffnet alle Fotos der Serie im Vergleich, das beste zuerst.</p>
+<p><b>Filtern</b>: Unter <b>+ Bilddaten → Bildqualität</b> stehen Qualität, Schärfe (auch einzeln an Gesicht und Fokus), Lichter, Schatten, Helligkeit, Rauschen, Verwackelt, Bestes der Serie, Teil einer Serie, Deutlich schlechter als die Serie, Rang und Größe der Serie. Beispiel: „Qualität bis 40“ und „Deutlich schlechter: ja“ findet Kandidaten zum Aussortieren.</p>
+<p><b>Bestes der Serie: ja</b> zeigt von jeder Serie nur das beste Foto <i>und</i> alle Fotos, die zu keiner Serie gehören – so siehst du jede Szene genau einmal. Hast du gewählt, ist es dein Foto; liegen die besten gleichauf (≈), erscheinen alle, damit du zwischen ihnen wählen kannst. <b>Rang in der Serie</b> folgt derselben Ordnung (gleichauf beste haben alle Rang 1). Willst du nur die Sieger echter Serien sehen, setze zusätzlich <b>Teil einer Serie: ja</b>. „Teil einer Serie: nein“ zeigt nur die Einzelbilder.</p>
+<p>Gemessen wird im Hintergrund mit niedriger Priorität, die neuesten Fotos zuerst (etwa 1 s je 40-MP-Foto). Das übernimmt fotoSync, solange es läuft, sonst fotoLib; während eines Syncs oder Backups ruht die Messung. Öffnest du ein noch nicht gemessenes Foto, misst fotoLib es sofort. Geänderte Fotos und neu erkannte Gesichter lösen eine neue Messung aus. Die Werte liegen nur in der Library, nicht in den XMP-Dateien. Ein KI-Assistent fragt sie über das Werkzeug <code>get_quality</code> ab. Gezielt neu messen lassen kannst du einzelne Fotos, Ordner oder Alben, siehe <a href="#neu-berechnen">Bildqualität neu berechnen</a>.</p>
+
+<h3 id="neu-berechnen">Bildqualität neu berechnen</h3>
+<p>Wirkt eine Bewertung nicht stimmig (etwa nach dem Bearbeiten außerhalb von fotoLib, das die Datei nicht verändert hat) oder willst du eine Auswahl gleich jetzt durchrechnen lassen, nutze <b>Bildqualität neu berechnen</b>:</p>
+<ul>
+  <li>im Kontextmenü eines Fotos in Galerie, Einzelbild oder Vergleich – mit mehreren ausgewählten Fotos für die ganze Auswahl,</li>
+  <li>im Kontextmenü eines Ordners in der Seitenleiste – samt aller Unterordner,</li>
+  <li>im Kontextmenü eines Albums (statisch oder dynamisch).</li>
+</ul>
+<p>Neu berechnet werden beide Teile: die gemessene <a href="#qualitaet">Bildqualität</a> (Schärfe, Belichtung, Rauschen, Verwacklung, Serien) und die KI-Bewertung (Qualität, Schärfe, Szene). Die Fotos kommen vor allen anderen dran; ein schon entladenes Modell lädt fotoLib dafür wieder. Bis zur Neuberechnung bleiben die bisherigen Werte stehen. Den Fortschritt zeigt die Statusleiste („Neu berechnen 12 / 40“), fertige Fotos zeigen die neuen Werte sofort. Ab 200 Fotos fragt fotoLib vorher nach und nennt die ungefähre Dauer. Videos und HEIF-Fotos werden nicht gemessen; ausgeblendete Ordner und Alben bleiben außen vor.</p>
+<p>Ist die KI-Bewertung unter ⚙ ausgeschaltet, läuft nur die Messung sofort; die KI-Werte bleiben vorgemerkt und kommen beim Einschalten zuerst dran. Ein KI-Assistent stößt dasselbe über das Werkzeug <code>recompute_quality</code> an (Ordner, Album oder Dateien).</p>
+
+<h2 id="alben">Alben</h2>
+<ul>
+  <li><b>Statische Alben</b> sind feste Listen. Fotos kommen per Rechtsklick „Zu Album hinzufügen“ hinein, mit „Aus Album … entfernen“ wieder heraus. Das Foto selbst bleibt dabei immer erhalten.</li>
+  <li><b>Dynamische Alben</b> speichern eine Suche und zeigen bei jedem Öffnen die aktuell passenden Fotos. Du legst sie an mit „Als dynamisches Album …“ in der Suchleiste oder über <b>+ Album › Dynamisches Album</b>.</li>
+  <li>Das Albummenü (Rechtsklick) bietet „Umbenennen …“, „Exportieren …“, „Mit aktuellem Filter überschreiben“ (nur dynamische Alben) und „Album löschen …“. Beim Löschen eines Albums bleiben die Fotos erhalten.</li>
+</ul>
+<figure><img src="img/rating-album.jpg" alt="Dialog Dynamisches Album">
+<figcaption>Dynamisches Album aus Ordner (<code>2025</code>), Ereignis („Herbst“) und Laufwerk (<code>Q:</code>). Der Dialog zeigt gleich, wie viele Fotos derzeit passen.</figcaption></figure>
+
+<h3 id="album-export">Album exportieren</h3>
+<p>Rechtsklick auf ein Album › <b>Exportieren …</b> kopiert alle Fotos des Albums in einen Ordner, etwa für einen USB-Stick, zum Weitergeben oder für ein Fotobuch. Es wird nur kopiert: Die Originale bleiben, wo sie sind, und unverändert. Exportiert wird, was das Album in der Ansicht zeigt. Ist „NSFW ausblenden“ an, fehlen auch die NSFW-markierten Fotos.</p>
+<ul>
+  <li><b>Zielordner</b>: eintippen oder mit „Wählen …“ aussuchen. Er darf leer sein oder schon Dateien enthalten, aber kein Ordner mit Fotos des Albums sein.</li>
+  <li><b>Formate</b>: „JPG + RAW“ (JPG und RAF, soweit vorhanden), „nur JPG“, „nur RAW“ oder „alle Formate“ (auch HIF). Fehlt einer Aufnahme das gewählte Format (z. B. nur RAF, aber „nur JPG“ gewählt), nimmt fotoLib mit <b>„Fehlt das Format: ein anderes nehmen“</b> ersatzweise das andere. Ohne diesen Haken bleibt die Aufnahme weg. Die Zusammenfassung zählt solche Aufnahmen; „Betroffene Aufnahmen“ listet sie auf.</li>
+  <li><b>Videos mitnehmen</b>: Videos im Album werden mitkopiert.</li>
+  <li><b>XMP-Sidecars</b>: Die <code>.xmp</code>-Dateien mit Sternen, Pick/Reject, Stichwörtern und Personen. Damit sehen Lightroom, digiKam und Co. die Bewertung auch in der Kopie. <b>Weitere Sidecars</b> kopiert die Bearbeitungsstände von DxO (<code>.dop</code>), RawTherapee (<code>.pp3</code>) und Greycard (<code>.gcd</code>).</li>
+  <li><b>Gleiche Namen</b> werden nie überschrieben. Liegen zwei Aufnahmen <code>DSCF0001</code> aus verschiedenen Ordnern im Album oder liegt der Name schon im Ziel, bekommt die ganze Aufnahme ein Suffix: <code>DSCF0001_2.JPG</code>, <code>DSCF0001_2.RAF</code> und passend <code>DSCF0001_2.xmp</code>. „Schon im Ziel: gleiche überspringen“ kopiert Dateien nicht noch einmal, die von einem früheren Export schon gleich groß und mit gleichem Datum dort liegen. „Immer daneben legen“ legt auch diese mit Suffix daneben.</li>
+</ul>
+<p>Vor dem Start zeigt der Dialog, wie viele Dateien und wie viel Platz nötig sind und wie viel am Ziel frei ist. Reicht der Platz nicht, lässt sich der Export nicht starten. Beim Kopieren prüft fotoLib jede Kopie über eine Prüfsumme (BLAKE3) und übernimmt Datum und Uhrzeit der Originaldateien. „Abbrechen“ hört nach der aktuellen Datei auf, schon kopierte Dateien bleiben im Ziel. Am Ende stehen Anzahl, Größe, übersprungene Dateien und gegebenenfalls Fehler; „Zielordner öffnen“ zeigt das Ergebnis im Explorer.</p>
+<figure><img src="img/rating-export.jpg" alt="Dialog Album exportieren">
+<figcaption>Export „nur JPG“: Eine Aufnahme ohne JPG wird übersprungen, eine zweite <code>DSCF0001</code> aus einem anderen Ordner bekommt das Suffix <code>_2</code>.</figcaption></figure>
+
+<h2 id="ordner">Ordner und Ereignisse</h2>
+<p>Rechtsklick auf einen Ordner öffnet das Ordnermenü:</p>
+<ul class="tight">
+  <li>„★ Zu Favoriten hinzufügen“</li>
+  <li>„Alle Unterordner aufklappen“ und „Alle Unterordner zuklappen“</li>
+  <li>„Ereignis hinzufügen …“</li>
+  <li>„In diesem Ordner suchen …“</li>
+  <li>„Umsortieren …“ (siehe <a href="#umsortieren">Umsortieren</a>)</li>
+  <li>„Neu einlesen“</li>
+  <li>„Ganzen Ordner zum Löschen vormerken …“ und „Vormerkung im Ordner aufheben …“: wirkt auf alle Aufnahmen samt Unterordnern. Bewertete Aufnahmen werden in der Rückfrage eigens erwähnt; gelöscht wird erst über <a href="#loeschen">Vorgemerkte löschen</a></li>
+  <li>„Gesichter in diesem Ordner suchen“</li>
+  <li>„Im Explorer öffnen“</li>
+  <li>„Aus Library entfernen …“</li>
+</ul>
+<p><b>Ereignis</b> (oben „+ Ereignis“ bzw. „Ereignis ändern“): hängt einen Namen an den Datumsordner an, z. B. <code>20261206</code> → <code>20261206_Weihnachtsmarkt</code>.
+Der Ordner wird dabei umbenannt; Bewertungen, Library und Vorschauen wandern mit. Auf Wunsch wird der passende Video-Ordner von fotoSync mit umbenannt.
+Ein leeres Ereignis entfernt den Zusatz wieder.</p>
+<p id="ereignis-stichwort"><b>Ereignis als Stichwort:</b> Fotos in einem Ordner mit Ereignis bekommen das Ereignis automatisch als Stichwort – aus <code>20130828_Hamburg</code> wird „Hamburg“. Auch Unterordner zählen dazu (<code>20130828_Hamburg\auswahl</code>); hat ein Unterordner ein eigenes Ereignis, gilt dieses. Das passiert gleich nach dem Import von der SD-Karte, nach dem Umsortieren oder Verschieben in einen Ereignis-Ordner und nach „Ereignis ändern“; ältere Fotos holt fotoSync (bzw. fotoLib, wenn fotoSync nicht läuft) langsam im Hintergrund nach und pausiert dabei während Sync und Backup.
+Das Stichwort steht in der XMP-Sidecar wie jedes andere (für Lightroom und digiKam), Bewertungen bleiben unverändert, Kamera-JPGs werden nicht angefasst. Es wird nur ergänzt, nie entfernt: Nach dem Umbenennen eines Ereignisses bleibt das alte Stichwort stehen – entferne es bei Bedarf in der Info-Spalte. Hast du das Stichwort an einem Foto von Hand entfernt, setzt fotoLib es dort nicht wieder. Videos bekommen kein Stichwort. Abschalten unter ⚙ → „Ereignis des Ordners als Stichwort“.</p>
+
+<h2 id="personen">Personen und Gesichter</h2>
+<p>Der Reiter <b>Personen</b> findet Gesichter in deinen Fotos und ordnet sie Personen zu. Die Erkennung läuft auf deinem Rechner; es werden keine Fotos hochgeladen.</p>
+<ol>
+  <li><b>Gesichter suchen</b>: wähle den Umfang, also „Ganze Library“, den aktuellen Ordner oder einen anderen Ordner (wahlweise mit Unterordnern). Beim ersten Mal lädt fotoLib die Erkennungsmodelle (ca. 39 MB). Später werden nur neue oder geänderte Fotos untersucht. Namen, die Lightroom oder digiKam schon in die XMP-Dateien geschrieben haben, übernimmt fotoLib.</li>
+  <li><b>Unbekannt</b>: Gesichter markieren und einer Person zuordnen (die ähnlichsten stehen oben) oder mit „Name eingeben …“ eine neue Person anlegen.</li>
+  <li><b>Vorschläge</b>: fotoLib schlägt Zuordnungen vor. Du übernimmst sie mit <kbd>A</kbd>/<kbd>Enter</kbd> oder lehnst sie mit <kbd>X</kbd>/<kbd>Entf</kbd> ab.</li>
+</ol>
+<p>In der Personenliste kannst du Personen in <b>Ordner</b> sortieren (z. B. „Familie“, „Freunde“) und ihre Reihenfolge per Ziehen ändern.
+Je Person gibt es: Name und Stichwörter ändern, „Zusammenführen“ mit einer anderen Person, „Alle Fotos in fotoLib zeigen“ und ein eigenes Personenbild.
+Im Einzelbild blendet <kbd>N</kbd> die Namen ein. Ein Klick auf ein Gesicht bestätigt oder korrigiert die Zuordnung.
+Die Personen werden als Gesichtsbereiche in die XMP-Dateien geschrieben, so wie Lightroom und digiKam es auch tun.</p>
+<p><b>Kopfdrehung:</b> Neben dem Rahmen merkt sich die Gesichtererkennung fünf Merkmalspunkte (Augen, Nasenspitze, Mundwinkel) und schätzt daraus, wie weit der Kopf zur Seite gedreht ist (<a href="#kopfdrehung">Filter „Kopfdrehung“</a>). Für Gesichter, die vor dieser Funktion gefunden wurden, trägt fotoLib das <b>einmalig im Hintergrund</b> nach: Es sucht die Gesichter dieser Fotos noch einmal (mit niedriger Priorität, nicht während eines Backups) und ergänzt nur die Merkmalspunkte – Personen, Bestätigungen und Vorschläge bleiben, wie sie sind. Bei einer großen Library dauert das einige Minuten bis etwa eine halbe Stunde; bis dahin fehlt bei älteren Fotos der Wert.</p>
+
+<h2 id="umsortieren">Ordner umsortieren</h2>
+<p>„Umsortieren …“ im Ordnermenü sortiert die Fotos eines bestehenden Ordners nach einem Schema ein, so wie fotoSync beim Import: Zielordner, Ordner- und Dateinamen-Muster (z. B. <code>{date:yyyy}\{date:mm}\{date:yyyymmdd}_{event}</code>). Muster lassen sich als Vorlagen speichern.</p>
+<ul>
+  <li><b>Unterordner einbeziehen</b> nimmt auch die Fotos aus Unterordnern mit. <b>Unterordner erhalten</b> legt sie im neuen Zielordner wieder im gleichen Unterordner ab (aus <code>…\20261206_Markt\auswahl\B1.JPG</code> wird <code>…\2026\12\20261206_Markt\auswahl\…</code>), sonst landen sie direkt im Zielordner.</li>
+  <li><b>Ereignis aus dem Ordnernamen übernehmen</b> und <b>Leere Ordner danach entfernen</b> wirken wie beschrieben.</li>
+</ul>
+<p>Vor dem Verschieben prüft fotoLib jedes Ziel und zeigt unter <b>Konflikte</b> links, was schon da ist, und rechts, was einsortiert werden soll. Byte-gleiche Aufnahmen sind „= identisch“, sonst „≠ verschieden“. Je Konflikt wählst du:</p>
+<ul class="tight">
+  <li><b>Vorhandene behalten</b>: die neue Aufnahme kommt in den Papierkorb. Hat sie Formate, die der vorhandenen fehlen (z. B. das RAF), wandern diese zur vorhandenen („+RAF ergänzen“).</li>
+  <li><b>Neue behalten</b>: ersetzt die vorhandene, diese kommt in den Papierkorb.</li>
+  <li><b>Beide behalten</b>: die neue bekommt einen freien Namen (<code>…_1</code>).</li>
+  <li><b>Überspringen</b>: die neue bleibt, wo sie ist.</li>
+</ul>
+<p>Vorgeschlagen ist bei Duplikaten „Vorhandene behalten“, bei verschiedenen „Beide behalten“. Die Knöpfe hinter <b>Alle:</b> stellen eine ganze Gruppe auf einmal um und nennen in Klammern, wie viele Konflikte dazugehören: <b>Duplikate: vorhandene behalten</b>, <b>Verschiedene: vorhandene behalten</b> (die abweichenden neuen kommen dann ebenfalls in den Papierkorb), <b>Verschiedene: beide behalten</b> und <b>Alle überspringen</b>. Ein grauer Knopf heißt: alle stehen schon so.</p>
+<p><b>Duplikate in bevorzugten Ordnern:</b> Liegt ein Foto schon byte-gleich in einem <a href="#bevorzugt">bevorzugten Ordner</a>, zeigt fotoLib das als Konflikt „★ Schon im bevorzugten Ordner“, auch wenn das Ziel selbst frei wäre. So entstehen beim Umsortieren mit einer anderen Vorlage keine neuen Duplikate. Vorgeschlagen ist „Im bevorzugten Ordner behalten“ (fehlende Formate wandern dorthin); „Trotzdem einsortieren“ legt das Foto zusätzlich am Ziel ab.</p>
+
+<h2 id="duplikate">Duplikate</h2>
+<p>Der Reiter <b>Duplikate</b> findet byte-gleiche Fotos in der ganzen Library, egal wie sie heißen oder wo sie liegen. Die Prüfsummen berechnen fotoSync (und fotoLib, solange es offen ist) ständig im Hintergrund vor, deshalb ist die Suche schnell. Die Kopfzeile zeigt, wie weit das ist. Für Dateien, die noch nicht vorberechnet sind, vergleicht die Suche nur Stichproben (Anfang, Mitte, Ende) – so bleibt sie auch auf großen Libraries schnell. Bevor eine Kopie gelöscht wird, prüft fotoLib sie vollständig („Prüfe, ob die Kopien byte-gleich sind …“). Stimmt eine Kopie doch nicht überein, bleibt ihre ganze Gruppe unangetastet und erscheint im Ergebnis als Hinweis. Ist eine Kopie inzwischen gar nicht mehr da (z. B. im Explorer verschoben), gibt es nichts zu löschen: fotoLib entfernt nur ihren veralteten Eintrag aus der Library.</p>
+<p><b>Gleiches Bild, andere Datei:</b> Zusätzlich findet fotoLib Fotos, die dasselbe Bild zeigen, aber nicht byte-gleich sind – etwa weil ein Programm sie gedreht, mit neuen Metadaten oder neu komprimiert gespeichert hat. Dazu berechnen fotoSync und fotoLib im Hintergrund für jedes Bild einen kleinen <b>Fingerabdruck des Bildinhalts</b> (aus der Miniatur oder einem auf 1/8 verkleinert gelesenen JPEG, deshalb schnell). Verglichen wird über die ganze Library, unabhängig von Name und Aufnahmezeit. Solche Gruppen tragen in der Kopfzeile „≈ Gleiches Bild, andere Datei“, die betroffenen Karten „≈ gleiches Bild, andere Datei“; sonst werden sie genauso behandelt wie byte-gleiche Duplikate (Vorschlag, Abschnitte, Sichere/Alle übernehmen). Auch verkleinerte Kopien aus Messengern (WhatsApp, Telegram, Facebook) werden erkannt. Serienbilder bleiben getrennt: Kandidaten werden Block für Block genau verglichen, im selben Ordner besonders streng; eine Gruppe wächst nur, wenn alle Bilder darin paarweise passen. Haben beide Aufnahmen verschiedene RAW-Dateien, gelten sie nie als Duplikat. Die erste Suche nach dem Einschalten prüft die Kandidatenpaare einmal genau (dauert etwas länger), danach ist das Ergebnis zwischengespeichert. Vor dem Löschen vergleicht fotoLib beide Dateien erneut; die Rückfrage nennt, wie viele Kopien nur dem Bild nach gleich sind.</p>
+<p><b>Bessere Fassung hierher:</b> Liegt im bevorzugten Ordner die schlechtere Fassung (geringere Auflösung oder bei gleicher Auflösung die kleinere Datei), zeigt ihre Karte den Knopf <b>Bessere Fassung hierher</b>. Nach einer Rückfrage kommt die schlechtere Datei in den Papierkorb, und die bessere wandert unter ihrem Namen an ihren Platz. Ordner, Dateiname, XMP, Personen und Stichwörter der Aufnahme bleiben also, wie sie sind; Bewertung und Alben der anderen Kopie werden übernommen. Formate, die hier fehlen, wandern mit, und was von der anderen Kopie übrig bleibt (z. B. ihre Sidecar), kommt in den Papierkorb. RAW-Dateien werden dabei nie ersetzt.
+<b>Sichere übernehmen</b> und <b>Alle übernehmen</b> machen das automatisch: Liegt in einem bevorzugten Ordner die schlechtere Fassung und außerhalb eine bessere, kommt die bessere in den bevorzugten Ordner, statt dass dort gelöscht wird. Die Karten zeigen das vorher mit „Bekommt bessere Fassung“ und „Kommt in ★-Ordner“, und der Knopf der Gruppe heißt dann „Bessere Fassung in ★-Ordner“.</p>
+<p>Je Gruppe schlägt fotoLib eine Aufnahme zum <b>Behalten</b> vor, in dieser Reihenfolge: <b>höhere Auflösung</b> (wenn eine Kopie z. B. nur ein verkleinertes JPG hat; die Karte zeigt die Pixelmaße), liegt in einem <b>Ordner mit Ereignis</b> statt im gleichnamigen ohne (z. B. <code>20160701_Geburt</code> vor <code>20160701</code> im selben Überordner), liegt in einem bevorzugten Ordner, enthält alle Formate, liegt im Originalordner (nicht in einem Unterordner wie <code>auswahl</code>), Dateiname nach dem Namensschema, Ordnerdatum passt, hat Bewertung, Personen, Stichwörter oder Alben. Die Begründung steht über der Gruppe.</p>
+<ul>
+  <li><b>Diese behalten</b> wählt von Hand eine andere Aufnahme.</li>
+  <li><b>n löschen</b> bzw. <b>Alle Vorschläge übernehmen …</b> legen die übrigen Kopien nach einer Rückfrage in den Papierkorb. Vorher wandern Bewertung und Alben auf die behaltene Aufnahme.</li>
+  <li><b>Fehlende Formate werden ergänzt:</b> Hat die behaltene Aufnahme z. B. kein RAF, eine Kopie aber schon, wandert das RAF vor dem Löschen zur behaltenen (Karte: „RAF → behaltene Aufnahme“). Am Ende gibt es jede Datei genau einmal.</li>
+  <li>Kopien mit Dateien, die sich nicht ergänzen lassen (z. B. ein anderes JPG), werden nie gelöscht („Bleibt – weitere Dateien“).</li>
+  <li><b>Ignorieren</b> blendet eine Gruppe dauerhaft aus.</li>
+</ul>
+<p><b>Gruppieren:</b> Standardmäßig steht die Liste <b>nach Ordnern</b> gruppiert: Alle Duplikate, deren Aufnahmen in denselben Ordnern liegen (z. B. <code>Archiv\2025</code> und <code>Fotos\20250614_Ausflug</code>), bilden einen Abschnitt; die größten Abschnitte stehen oben, bevorzugte Ordner sind mit ★ markiert. Mit <b>Nach bevorzugtem Ordner</b> gibt es stattdessen je bevorzugtem Ordner einen Abschnitt mit den Gruppen, deren behaltene Aufnahme dort liegt, danach „Ohne bevorzugten Ordner“.</p>
+<p>Jeder Abschnitt lässt sich <b>gesamt übernehmen</b>:</p>
+<ul>
+  <li><b>Sichere übernehmen (n) …</b> löscht nur die Kopien aus Gruppen, deren behaltene Aufnahme in einem bevorzugten Ordner liegt und bei denen keine zu löschende Kopie in einem bevorzugten Ordner liegt – außer im gleichnamigen Ordner ohne Ereignis neben dem behaltenen Ereignis-Ordner. Die Klammer nennt, wie viele Kopien und wie viele Bild-/Videodateien gelöscht werden (jede Kopie außer der behaltenen zählt; Formate, die zur behaltenen Aufnahme wandern, nicht). Sidecars kommen erst in der Rückfrage dazu. Dieselbe Schaltfläche oben wirkt auf alle angezeigten Gruppen.</li>
+  <li><b>Alle übernehmen (n) …</b> übernimmt jeden Vorschlag des Abschnitts.</li>
+</ul>
+<p>Vor dem Löschen kommt immer die Rückfrage mit der Zusammenfassung; gelöscht wird in den Papierkorb.</p>
+<p><b>Einklappen:</b> Ein Klick auf die Überschrift eines Abschnitts (Pfeil, Anzahl, Ordner) klappt ihn zu bzw. wieder auf; <b>Alle einklappen</b> und <b>Alle ausklappen</b> stehen neben dem Ordnerfilter. Eingeklappte Abschnitte bleiben auch nach „Neu suchen“ zu. Ihre Gruppen zählen nicht zu den angezeigten – die Schaltflächen oben („Angezeigte Vorschläge übernehmen …“, „Sichere übernehmen …“) lassen sie aus.</p>
+<p><b>Nach Ordner filtern:</b> Im Feld unter der Kopfzeile einen Ordner eintragen (oder mit <b>Ordner wählen …</b> aussuchen) – dann erscheinen nur Duplikate, von denen mindestens eine Aufnahme in diesem Ordner oder darunter liegt. Ein Teil des Pfads genügt, z. B. <code>2025\06</code>. Schneller geht es über <b>★ Ordner → Nur Duplikate aus diesem Ordner zeigen</b> an einer Karte. <b>Angezeigte Vorschläge übernehmen …</b> wirkt dann nur auf die gefilterten Gruppen; <b>Alle zeigen</b> hebt den Filter auf.</p>
+<h3 id="bevorzugt">Bevorzugte Ordner</h3>
+<p>Mit <b>★ Ordner</b> an einer Aufnahme markierst du ihren Ordner oder einen übergeordneten Ordner als bevorzugt. Aufnahmen darin werden bei allen Duplikaten zuerst behalten. Die Liste verwaltest du oben unter <b>★ Bevorzugte Ordner (n) …</b>: Ordner hinzufügen, entfernen und mit ↑ wichtiger machen (weiter oben gewinnt). Von Hand gewählte Vorschläge („Diese behalten“) bleiben beim Ändern der Liste erhalten, ebenso bei „Neu suchen“ und nach dem Löschen anderer Gruppen (fotoLib sucht danach automatisch neu). Die bevorzugten Ordner gelten auch beim <a href="#umsortieren">Umsortieren</a>.</p>
+
+<h2 id="loeschen">Vorgemerkte löschen</h2>
+<p>Mit <kbd>D</kbd> merkst du missratene Aufnahmen zum Löschen vor, ohne den Arbeitsfluss zu unterbrechen. Auch Lightroom und digiKam sehen die Vormerkung als Stichwort <code>toDelete</code>.
+Wenn du fertig bist, zeigt die obere Leiste <b>🗑 Vorgemerkte löschen (n)</b>.</p>
+<figure><img src="img/rating-vorgemerkte.jpg" alt="Rückfrage Vorgemerkte löschen" style="max-width:600px">
+<figcaption>Vor dem Löschen kommt immer eine Rückfrage, mit Anzahl der Aufnahmen und Dateien.</figcaption></figure>
+<ul>
+  <li>Gelöscht werden alle Dateien der Aufnahme (RAF, JPG, HIF, Videos) samt Sidecars (<code>.xmp</code>, <code>.dop</code>, <code>.pp3</code>). Bewertungen, Gesichter und Albumeinträge verschwinden aus der Library.</li>
+  <li>Die Dateien kommen in den <b>Papierkorb</b> und lassen sich von dort wiederherstellen. Auf Laufwerken ohne Papierkorb (Netzlaufwerk, manche USB-Platten) warnt fotoLib vorher, denn dort wird endgültig gelöscht.</li>
+  <li>Gibt es eine Auswahl, wirkt der Befehl nur auf die vorgemerkten Aufnahmen darin.</li>
+  <li>Die Rückfrage nennt den <b>Speicherplatz, der frei wird</b>. Das gilt auch beim Löschen von Duplikaten. Bei Dateien im Papierkorb wird er erst frei, wenn du den Papierkorb leerst. Nach dem Löschen steht die tatsächlich frei gewordene Größe in der Statuszeile.</li>
+</ul>
+
+<h2 id="entfernen">Ordner aus der Library entfernen</h2>
+<p>„Aus Library entfernen …“ (Ordnermenü oder Library-Ordner) nimmt einen Ordner samt Unterordnern aus fotoLib heraus.
+<b>Die Dateien auf der Platte bleiben unverändert</b>, und beim Einlesen wird der Ordner künftig übersprungen.</p>
+<figure><img src="img/rating-entfernen.jpg" alt="Rückfrage Aus Library entfernen" style="max-width:600px"></figure>
+
+<h2 id="statistik">Library-Statistik</h2>
+<p><b>Ansicht → Library-Statistik …</b> zeigt einen Überblick über die ganze Library:</p>
+<ul>
+  <li><b>Umfang:</b> Aufnahmen, Dateien, Ordner und belegter Speicherplatz, aufgeteilt nach RAW, JPG, HEIF, PNG und Videos.</li>
+  <li><b>Zeitraum:</b> erste und letzte Aufnahme und eine Säule je Jahr. Beim Darüberfahren steht die Zahl der Aufnahmen und ihr Speicherplatz.</li>
+  <li><b>Personen:</b> wie viele Personen auf wie vielen Aufnahmen bestätigt sind, und die häufigsten.</li>
+  <li><b>Orte:</b> die Ereignisnamen der Ordner (<code>20130828_Hamburg</code> → „Hamburg“), gleiche Namen zusammengezählt. GPS-Positionen stehen nicht im Index und zählen daher nicht.</li>
+  <li><b>Kameras</b> und <b>Bewertungen</b> (Sterne, Pick, Reject).</li>
+</ul>
+<p>NSFW-markierte Fotos zählen nicht mit, solange „NSFW ausblenden“ an ist.</p>
+
+<h2 id="kaputt">Kaputte Dateien suchen</h2>
+<p><b>Ansicht → Kaputte Dateien suchen …</b> liest jede Bild- und Videodatei der Library kurz an und listet die, die sich in keinem Programm mehr öffnen lassen: leere Dateien, Dateien, die am Anfang nur Nullen enthalten (typisch für abgebrochene Kopien), und Dateien ohne zur Endung passenden Dateikopf. Die Suche läuft im Hintergrund, zeigt den Fortschritt und lässt sich abbrechen; dabei wird nichts verändert.</p>
+<ul>
+  <li>Steckt in der Datei ein anderes Format, als die Endung sagt (z. B. ein PNG namens <code>.jpeg</code> oder ein JPEG namens <code>.heic</code>), ist sie <b>nicht kaputt</b>, sondern nur falsch benannt. Sie steht grau in der Liste und lässt sich nicht zum Löschen auswählen.</li>
+  <li><b>Im Ordner zeigen</b> öffnet den Explorer an der Datei.</li>
+  <li>Ausgewählte Dateien kommen mit der üblichen Rückfrage in den <b>Papierkorb</b>.</li>
+  <li>Hat die Aufnahme noch heile Formate (z. B. „RAF heil“ neben einem kaputten JPG), kommt nur die kaputte Datei weg. XMP, Bewertung, Stichwörter und Alben bleiben bei den heilen Dateien.</li>
+</ul>
+<p>Kaputte Dateien ohne Aufnahmedatum landen beim Einsortieren oft im falschen Ordner, weil nur das Dateidatum bleibt. Eine heile Fassung findest du meist unter demselben Uhrzeit-Namen in einem anderen Ordner.</p>
+
+<h2 id="formate">Dateiformate</h2>
+<ul>
+  <li><b>RAF + JPG + HIF</b> gleichen Namens sind eine Aufnahme mit einer gemeinsamen Bewertung.</li>
+  <li><b>JPG, PNG</b>, GIF, WebP, BMP, TIFF und ICO werden direkt angezeigt; RAF über das eingebettete Vorschaubild.</li>
+  <li>Videos spielst du in fotoViewer ab.</li>
+</ul>
+
+<h2 id="einstellungen">Einstellungen (⚙)</h2>
+<p>⚙ oben rechts öffnet das Einstellungsfenster mit drei Tabs: <b>Allgemein</b>, <b>Pfade und Speicherorte</b> und <b>Backups</b>. Das Fenster lässt sich verschieben und in der Größe ändern.</p>
+<h3>Allgemein</h3>
+<ul>
+  <li><b>Bewertung zusätzlich in JPGs einbetten</b>: schreibt die Bewertung auch in das Kamera-JPG. Sinnvoll für Lightroom, wenn JPGs dort eigene Fotos sind, und für DxO und LightCraft. Die Bilddaten bleiben unverändert.</li>
+  <li><b>Ereignis des Ordners als Stichwort</b>: Fotos in Ordnern wie <code>20130828_Hamburg</code> bekommen „Hamburg“ als Stichwort, siehe <a href="#ereignis-stichwort">Ereignis als Stichwort</a>. Gilt auch für fotoSync.</li>
+  <li><b>KI-Bewertung (Qualität, Schärfe)</b>: bewertet alle Fotos im Hintergrund mit einem KI-Modell und erkennt die Szene, siehe <a href="#ki-bewertung">KI-Bewertung</a>. Aus bedeutet keine Rechenlast und keinen Download.</li>
+  <li><b>Auto-Weiter auch nach Sternen</b>: ist es aus, springt Auto-Weiter nur nach Pick, Reject und „zu löschen“ weiter. Die Sterne kannst du dann in Ruhe ändern.</li>
+  <li><b>Zoom mit Leertaste</b>: 100 % oder 200 %</li>
+  <li><b>Miniaturen</b>: Größe der Galeriebilder (auch mit <kbd>+</kbd> und <kbd>−</kbd>)</li>
+  <li><b>Seitenleiste mit Quellen anzeigen</b>: Ordner, Importe und Alben links</li>
+  <li><b>📖 Hilfe im Browser öffnen</b>: diese Seite; <b>Tastenkürzel</b>: die Übersicht wie mit <kbd>?</kbd></li>
+</ul>
+
+<h3 id="pfade">Pfade und Speicherorte</h3>
+<figure><img src="img/rating-pfade.jpg" alt="Einstellungen, Tab Pfade und Speicherorte"><figcaption>Jeder Speicherort mit aktuellem Ordner, „Ändern …“, „Im Explorer zeigen“ und „Auf Standard zurücksetzen“</figcaption></figure>
+<p>Hier legst du fest, wo die Programme ihre Daten ablegen. fotoSync, fotoLib, fotoViewer und die KI-Assistenten verwenden immer dieselben Ordner.</p>
+<table>
+  <tr><th>Speicherort</th><th>Standard</th><th>Hinweis</th></tr>
+  <tr><td>Datenbank (Library)</td><td><code>%APPDATA%\fotoSync</code></td><td><code>library.sqlite</code> mit Dateien, Alben, Personen, Messwerten. Bewertungen und Stichwörter stehen zusätzlich in den XMP-Dateien.</td></tr>
+  <tr><td>Vorschau-Cache</td><td><code>%LOCALAPPDATA%\fotoSync\previews</code></td><td>Miniaturen, Vorschauen, Gesichtsausschnitte – jederzeit neu erzeugbar. Am besten auf einer SSD.</td></tr>
+  <tr><td>Modelle</td><td><code>%APPDATA%\fotoSync\models</code></td><td>KI-Modelle für Gesichter und KI-Bewertung (etwa 410 MB), werden bei Bedarf geladen.</td></tr>
+  <tr><td>Protokolle</td><td><code>%APPDATA%\fotoSync\logs</code></td><td>Logs aller Programme, Listen von Umbenennen und Umsortieren.</td></tr>
+</table>
+<p>Unter jedem Ordner steht, wie viel Platz er belegt und wie viel auf dem Laufwerk noch frei ist, zum Beispiel „Belegt: 1,8 GB in 52.310 Dateien · 120,4 GB frei auf dem Laufwerk“. Gezählt wird im Hintergrund, solange steht dort „Belegung wird berechnet …“; beim großen Vorschau-Cache kann das einige Sekunden dauern. Gezählt werden nur die Dateien des Speicherorts, andere Dateien im selben Ordner nicht. Die Anzeige wird beim Öffnen des Tabs und nach einem Umzug neu berechnet, von Hand mit <b>Belegung neu zählen</b>.</p>
+<p><b>Ändern …</b> fragt nach dem neuen Ordner und prüft ihn: beschreibbar, genug freier Platz, nicht im bisherigen Ordner. Bei Netzlaufwerken und Wechseldatenträgern (USB-Stick, externe Platte) warnt fotoLib – fehlt das Laufwerk, fehlen auch die Daten; die Datenbank gehört nicht auf ein Netzlaufwerk. Danach kannst du wählen, ob die vorhandenen Dateien mitkommen:</p>
+<ul>
+  <li><b>Vorschau-Cache</b>: mitnehmen oder neu erzeugen (dann wird der alte Cache gelöscht – es sind nur Vorschauen, keine Fotos).</li>
+  <li><b>Modelle, Protokolle</b>: mitnehmen oder liegen lassen.</li>
+  <li><b>Datenbank</b>: zieht nur um, wenn kein anderes Programm sie offen hat. Läuft fotoViewer oder ein zweites fotoLib, nennt fotoLib es und wartet, bis du es beendest. fotoSync wird automatisch angehalten (sobald kein Sync oder Backup läuft) und danach wieder gestartet. fotoLib startet neu, kopiert die Datenbank, prüft die Kopie (Prüfsumme und SQLite-Prüfung) und legt erst dann die alte Datei in den Papierkorb. Liegt am Ziel schon eine <code>library.sqlite</code>, kannst du sie übernehmen; überschrieben wird sie nie.</li>
+</ul>
+<p>Beim Verschieben wird jede Datei geprüft, bevor das Original verschwindet. Nie wird eine Datei am Ziel überschrieben; was sich nicht verschieben lässt (z. B. ein gerade geöffnetes Protokoll), bleibt am alten Ort und wird angezeigt. Fremde Dateien im Ordner fasst fotoLib nicht an. Laufende Programme übernehmen Cache und Modelle nach wenigen Sekunden; Protokolle wechseln beim nächsten Start. <b>Auf Standard zurücksetzen</b> zieht genauso zurück.</p>
+<p>Fest bleiben die Einstellungen sowie Sperr- und Statusdateien in <code>%APPDATA%\fotoSync</code> (die Pfade selbst stehen in <code>paths.toml</code>) – daran finden sich die Programme gegenseitig.</p>
+
+<h3 id="ki-modelle">KI-Modelle</h3>
+<figure><img src="img/rating-modelle.jpg" alt="Abschnitt KI-Modelle mit Zustand je Modell"><figcaption>Jedes Modell mit Zweck, Größe und Zustand; darunter nicht mehr benutzte Dateien</figcaption></figure>
+<p>Unter den Speicherorten listet fotoLib die KI-Modelle: YuNet und SFace für die Gesichtserkennung, SigLIP für die KI-Bewertung. Der Zustand zeigt, ob ein Modell <b>vorhanden</b> ist, <b>fehlt</b> (es wird beim ersten Gebrauch automatisch geladen), <b>beschädigt</b> ist (Größe oder Prüfsumme passen nicht) oder <b>veraltet</b> ist (Datei einer früheren Programmversion).</p>
+<ul>
+  <li><b>Prüfen</b> rechnet die Prüfsummen (SHA-256) aller Modelle nach. Das dauert einige Sekunden; ohne Prüfen vergleicht fotoLib nur die Dateigröße.</li>
+  <li><b>Neu herunterladen</b> (je Modell), <b>Fehlende und beschädigte laden</b> und <b>Alle neu herunterladen</b> laden aus dem Internet, mit Fortschritt und <b>Abbrechen</b>. Die neue Datei ersetzt die alte erst, wenn ihre Prüfsumme stimmt – bei einem Abbruch oder Fehler bleibt alles, wie es war.</li>
+  <li>Lädt die Hintergrundarbeit das Modell gerade, ist die alte Datei kurz gesperrt. Dann wartet die neue Fassung und wird beim nächsten Start von fotoLib eingesetzt (Zustand „wird beim nächsten Start übernommen“).</li>
+  <li>Nach dem Neuladen sagt fotoLib, ob etwas neu gerechnet werden muss. Bei derselben Modellfassung bleiben KI-Bewertungen, Gesichter und Personen gültig. Nur wenn eine veraltete Fassung ersetzt wurde, rechnet die Hintergrundarbeit neu.</li>
+</ul>
+<p>Welche Modellfassung gilt, legt die Programmversion fest: Adresse und Prüfsumme jedes Modells sind im Programm hinterlegt. Eine neuere Fassung kommt deshalb mit einem Programm-Update, nicht über eine Abfrage im Internet. Bleiben danach alte Modelldateien oder abgebrochene Downloads (<code>.part</code>) im Modellordner liegen, zeigt fotoLib sie unter <b>Nicht mehr benutzte Dateien</b> an. <b>In den Papierkorb …</b> fragt nach und legt nur diese Dateien in den Papierkorb; die benutzten Modelle und fremde Dateien bleiben.</p>
+
+<h3>Backups</h3>
+<p>Die Backup-Jobs von fotoSync: Stand, letzter Lauf, bearbeiten, „Backup jetzt starten“. Derselbe Tab öffnet sich über das Kontextmenü eines Ordners → „Backup“.</p>
+<p><b>Library-Datenbank mitsichern:</b> Im Dialog „Bearbeiten …“ eines Jobs legst du fest, ob fotoSync bei jedem Lauf auch eine Kopie der Library-Datenbank in <code>&lt;Zielordner&gt;\_fotoSync</code> ablegt (Standard: ja) und wie viele Stände bleiben (Standard 10, ältere Kopien werden gelöscht). Neu geschrieben wird nur, wenn sich die Datenbank geändert hat. Die Zeile „Library-DB“ zeigt, wann zuletzt gesichert wurde. Wie man eine Kopie zurückspielt, steht in der <a href="fotosync.html#library-db">fotoSync-Hilfe</a>.</p>
+
+<h2 id="tasten">Tastenkürzel</h2>
+<figure><img src="img/rating-tasten.jpg" alt="Übersicht der Tastenkürzel" style="max-width:900px">
+<figcaption>Die Übersicht in fotoLib öffnest du mit <kbd>?</kbd> oder <kbd>F1</kbd>.</figcaption></figure>
+<table>
+  <tr><th>Navigation</th><th></th></tr>
+  <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>vorheriges / nächstes Bild</td></tr>
+  <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Galerie: Zeile hoch / runter (über Trennzeilen hinweg)</td></tr>
+  <tr><td><kbd>Pos1</kbd> <kbd>Ende</kbd>, <kbd>Bild↑</kbd> <kbd>Bild↓</kbd></td><td>erstes / letztes Bild, seitenweise</td></tr>
+  <tr><td><kbd>Strg</kbd>/<kbd>⇧</kbd> + Klick, <kbd>Strg</kbd>+<kbd>A</kbd></td><td>Mehrfachauswahl, alles auswählen</td></tr>
+  <tr><td>Auswahl auf einen Ordner ziehen</td><td>Aufnahmen in diesen Ordner verschieben</td></tr>
+  <tr><th>Ansicht</th><th></th></tr>
+  <tr><td><kbd>Enter</kbd> · <kbd>G</kbd>/<kbd>Esc</kbd> · <kbd>C</kbd></td><td>Einzelbild · Galerie · Vergleich</td></tr>
+  <tr><td><kbd>⇧</kbd>+<kbd>C</kbd></td><td>Serie des Fotos vergleichen</td></tr>
+  <tr><td><kbd>Leertaste</kbd></td><td>Zoom auf den Fokuspunkt ↔ Einpassen</td></tr>
+  <tr><td>Doppelklick, Mausrad, Rahmen ziehen</td><td>zoomen</td></tr>
+  <tr><td>Klick am linken / rechten Rand</td><td>Einzelbild: vorheriges / nächstes Bild</td></tr>
+  <tr><td><kbd>F</kbd> · <kbd>N</kbd> · <kbd>R</kbd></td><td>Fokusquadrat · Personen · JPG ↔ RAF bzw. Video ↔ PNG</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>F</kbd></td><td>Suche</td></tr>
+  <tr><td><kbd>?</kbd> <kbd>F1</kbd></td><td>Tastenkürzel</td></tr>
+  <tr><th>Vergleich</th><th></th></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>→</kbd> / <kbd>Strg</kbd>+<kbd>←</kbd></td><td>Bild dazunehmen / letztes wegnehmen (2–9 Bilder)</td></tr>
+  <tr><td><kbd>Leertaste</kbd> · <kbd>Strg</kbd>+<kbd>Leertaste</kbd></td><td>alle auf die Bildmitte · jedes auf seinen Fokuspunkt zoomen (noch einmal: einpassen)</td></tr>
+  <tr><td><kbd>C</kbd> / <kbd>Esc</kbd></td><td>Vergleich beenden, zurück in die vorige Ansicht</td></tr>
+</table>
+
+<h2 id="mehr">KI-Assistenten und Aufruf</h2>
+<p>Solange fotoLib läuft, kann ein KI-Assistent über <code>http://127.0.0.1:47812/mcp</code> die Library durchsuchen, Fotos bewerten,
+Alben anlegen, nach Bilddaten und KI-Bewertung filtern, eine Suche einstellen oder ein bestimmtes Foto anzeigen (<a href="index.html#mcp">mehr</a>). Löschen kann er nicht.</p>
+<p>Aufruf von der Kommandozeile:</p>
+<pre>fotolib.exe [--folder &lt;pfad&gt; | --album &lt;id&gt; | --import &lt;id&gt; | --all | &lt;pfad&gt;] [--select &lt;datei&gt;]</pre>
+<p>fotoViewer öffnet ein Foto mit <kbd>Strg</kbd>+<kbd>B</kbd> direkt in fotoLib.</p>
+<footer>fotoLib gehört zu fotoSync. Einstellungen: <code>%APPDATA%\fotoSync\fotorating.toml</code>, Protokoll: <code>fotorating.log</code> im Protokollordner (siehe <a href="#pfade">Pfade und Speicherorte</a>).</footer>
+</div>
+</main>
+</body>
+</html>

@@ -1,0 +1,332 @@
+//! Auslesen von Aufnahmedatum und Kameradaten aus JPEG, HEIF, RAF, TIFF-RAWs
+//! und QuickTime/MP4-Videos.
+
+use std::fs::File;
+use std::io::{BufReader, Cursor, Read, Seek, SeekFrom};
+use std::path::Path;
+
+use chrono::{Local, NaiveDate, NaiveDateTime, TimeZone, Utc};
+
+#[derive(Debug, Clone, Default)]
+pub struct Meta {
+    /// Aufnahmezeitpunkt (lokale Zeit der Kamera).
+    pub taken: Option<NaiveDateTime>,
+    /// Woher `taken` stammt ("EXIF", "Video", "Dateidatum").
+    pub source: &'static str,
+    pub make: String,
+    pub model: String,
+    pub lens: String,
+    pub iso: String,
+    pub serial: String,
+    /// Aufnahmedaten als Zahlen für Filter (nur Bilder mit EXIF), siehe [`crate::exif_values`]
+    pub shot: Option<crate::exif_values::Values>,
+}
+
+/// Liest die Metadaten einer Datei. Fehlt das Aufnahmedatum, wird das
+/// Änderungsdatum der Datei verwendet.
+pub fn read(path: &Path, is_video: bool) -> Meta {
+    let mut meta = if is_video {
+        read_video(path).unwrap_or_default()
+    } else {
+        read_exif(path).unwrap_or_default()
+    };
+    if meta.taken.is_some() {
+        meta.source = if is_video { "Video" } else { "EXIF" };
+    } else if let Ok(md) = std::fs::metadata(path) {
+        if let Ok(mtime) = md.modified() {
+            let dt: chrono::DateTime<Local> = mtime.into();
+            meta.taken = Some(dt.naive_local());
+            meta.source = "Dateidatum";
+        }
+    }
+    meta
+}
+
+/// EXIF-Block einer Datei (bei RAF aus dem eingebetteten JPEG).
+pub(crate) fn open_exif(path: &Path) -> Option<exif::Exif> {
+    let mut file = File::open(path).ok()?;
+    let mut head = [0u8; 16];
+    file.read_exact(&mut head).ok()?;
+    file.seek(SeekFrom::Start(0)).ok()?;
+
+    let exif = if &head[..15] == b"FUJIFILMCCD-RAW" {
+        // RAF: bei Offset 84 steht Offset/Länge des eingebetteten JPEG, das die
+        // vollständigen EXIF-Daten enthält.
+        let mut hdr = [0u8; 92];
+        file.read_exact(&mut hdr).ok()?;
+        let off = u32::from_be_bytes(hdr[84..88].try_into().ok()?) as u64;
+        let len = u32::from_be_bytes(hdr[88..92].try_into().ok()?) as u64;
+        file.seek(SeekFrom::Start(off)).ok()?;
+        let mut jpeg = Vec::new();
+        file.take(len.min(512 * 1024)).read_to_end(&mut jpeg).ok()?;
+        exif::Reader::new().read_from_container(&mut Cursor::new(jpeg)).ok()?
+    } else {
+        exif::Reader::new().read_from_container(&mut BufReader::new(file)).ok()?
+    };
+    Some(exif)
+}
+
+/// Text eines EXIF-Felds (ASCII ohne Nullen, sonst die Standarddarstellung).
+pub(crate) fn field_text(exif: &exif::Exif, tag: exif::Tag) -> String {
+    exif.get_field(tag, exif::In::PRIMARY)
+        .map(|f| match &f.value {
+            exif::Value::Ascii(v) => v
+                .iter()
+                .map(|s| String::from_utf8_lossy(s).trim().trim_end_matches('\0').to_string())
+                .collect::<Vec<_>>()
+                .join(" "),
+            _ => f.display_value().to_string(),
+        })
+        .unwrap_or_default()
+        .trim()
+        .to_string()
+}
+
+fn read_exif(path: &Path) -> Option<Meta> {
+    let exif = open_exif(path)?;
+    let text = |tag: exif::Tag| field_text(&exif, tag);
+    let date = |tag: exif::Tag| -> Option<NaiveDateTime> {
+        let f = exif.get_field(tag, exif::In::PRIMARY)?;
+        if let exif::Value::Ascii(v) = &f.value {
+            let dt = exif::DateTime::from_ascii(v.first()?).ok()?;
+            NaiveDate::from_ymd_opt(dt.year as i32, dt.month as u32, dt.day as u32)?.and_hms_opt(
+                dt.hour as u32,
+                dt.minute as u32,
+                dt.second as u32,
+            )
+        } else {
+            None
+        }
+    };
+
+    let taken = date(exif::Tag::DateTimeOriginal)
+        .or_else(|| date(exif::Tag::DateTimeDigitized))
+        .or_else(|| date(exif::Tag::DateTime));
+
+    Some(Meta {
+        taken,
+        source: "",
+        make: text(exif::Tag::Make),
+        model: text(exif::Tag::Model),
+        lens: text(exif::Tag::LensModel),
+        iso: text(exif::Tag::PhotographicSensitivity),
+        serial: text(exif::Tag::BodySerialNumber),
+        shot: Some(crate::exif_values::from_exif(&exif)),
+    })
+}
+
+/// Aufnahmedaten für die Info-Anzeige, fertig formatiert (leer = nicht vorhanden).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Shooting {
+    pub camera: String,
+    pub lens: String,
+    /// z. B. „33 mm (50 mm KB)“
+    pub focal: String,
+    /// z. B. „f/1.4“
+    pub aperture: String,
+    /// z. B. „1/250 s“
+    pub shutter: String,
+    pub iso: String,
+    /// z. B. „+0,7 EV“ (leer bei 0)
+    pub exposure_comp: String,
+    /// Belichtungsprogramm (Manuell, Zeitautomatik …)
+    pub program: String,
+    pub metering: String,
+    pub flash: String,
+    pub white_balance: String,
+    /// Aufnahmezeitpunkt „TT.MM.JJJJ HH:MM:SS“
+    pub taken: String,
+    /// GPS-Position „48.20830, 16.37380“
+    pub gps: String,
+}
+
+/// Liest Kamera-/Belichtungsdaten (JPEG, RAF, TIFF-RAWs, HEIF).
+pub fn shooting(path: &Path) -> Option<Shooting> {
+    let exif = open_exif(path)?;
+    let text = |t| field_text(&exif, t);
+    let rational = |t| -> Option<f64> {
+        match &exif.get_field(t, exif::In::PRIMARY)?.value {
+            exif::Value::Rational(v) => v.first().map(|r| r.to_f64()),
+            exif::Value::SRational(v) => v.first().map(|r| r.to_f64()),
+            _ => None,
+        }
+    };
+    let uint = |t| exif.get_field(t, exif::In::PRIMARY).and_then(|f| f.value.get_uint(0));
+
+    let (make, model) = (text(exif::Tag::Make), text(exif::Tag::Model));
+    let camera = camera_name(&make, &model);
+    let lens_make = text(exif::Tag::LensMake);
+    let mut lens = text(exif::Tag::LensModel);
+    if !lens_make.is_empty() && !lens.is_empty() && !lens.to_lowercase().contains(&lens_make.to_lowercase()) {
+        lens = format!("{lens_make} {lens}");
+    }
+    let focal = match (rational(exif::Tag::FocalLength), uint(exif::Tag::FocalLengthIn35mmFilm)) {
+        (Some(f), Some(kb)) if kb > 0 && (kb as f64 - f).abs() >= 1.0 => format!("{} mm ({kb} mm KB)", num(f, 1)),
+        (Some(f), _) => format!("{} mm", num(f, 1)),
+        (None, Some(kb)) if kb > 0 => format!("{kb} mm KB"),
+        _ => String::new(),
+    };
+    let aperture = rational(exif::Tag::FNumber).filter(|f| *f > 0.0).map(|f| format!("f/{}", num(f, 1).replace(',', "."))).unwrap_or_default();
+    let shutter = rational(exif::Tag::ExposureTime).filter(|t| *t > 0.0).map(shutter_text).unwrap_or_default();
+    let iso = uint(exif::Tag::PhotographicSensitivity).map(|i| i.to_string()).unwrap_or_default();
+    let exposure_comp = rational(exif::Tag::ExposureBiasValue)
+        .filter(|e| e.abs() >= 0.05)
+        .map(|e| format!("{}{} EV", if e > 0.0 { "+" } else { "−" }, num(e.abs(), 1)))
+        .unwrap_or_default();
+    let program = match uint(exif::Tag::ExposureProgram) {
+        Some(1) => "Manuell",
+        Some(2) => "Programmautomatik",
+        Some(3) => "Zeitautomatik (A)",
+        Some(4) => "Blendenautomatik (S)",
+        Some(5) => "Kreativprogramm",
+        Some(6) => "Actionprogramm",
+        Some(7) => "Porträt",
+        Some(8) => "Landschaft",
+        _ => "",
+    }
+    .to_string();
+    let metering = match uint(exif::Tag::MeteringMode) {
+        Some(1) => "Integral",
+        Some(2) => "Mittenbetont",
+        Some(3) => "Spot",
+        Some(4) => "Mehrfeld-Spot",
+        Some(5) => "Mehrfeld",
+        Some(6) => "Teilmessung",
+        _ => "",
+    }
+    .to_string();
+    let flash = match uint(exif::Tag::Flash) {
+        Some(v) if v & 1 == 1 => "ausgelöst",
+        Some(_) => "nicht ausgelöst",
+        None => "",
+    }
+    .to_string();
+    let white_balance = match uint(exif::Tag::WhiteBalance) {
+        Some(0) => "Automatisch",
+        Some(1) => "Manuell",
+        _ => "",
+    }
+    .to_string();
+    let taken = (|| {
+        let f = exif.get_field(exif::Tag::DateTimeOriginal, exif::In::PRIMARY)?;
+        let exif::Value::Ascii(v) = &f.value else { return None };
+        let d = exif::DateTime::from_ascii(v.first()?).ok()?;
+        Some(format!("{:02}.{:02}.{:04} {:02}:{:02}:{:02}", d.day, d.month, d.year, d.hour, d.minute, d.second))
+    })()
+    .unwrap_or_default();
+    let coord = |val: exif::Tag, refr: exif::Tag| -> Option<f64> {
+        let exif::Value::Rational(v) = &exif.get_field(val, exif::In::PRIMARY)?.value else { return None };
+        if v.len() < 3 {
+            return None;
+        }
+        let deg = v[0].to_f64() + v[1].to_f64() / 60.0 + v[2].to_f64() / 3600.0;
+        let r = text(refr);
+        Some(if r.starts_with('S') || r.starts_with('W') { -deg } else { deg })
+    };
+    let gps = match (coord(exif::Tag::GPSLatitude, exif::Tag::GPSLatitudeRef), coord(exif::Tag::GPSLongitude, exif::Tag::GPSLongitudeRef)) {
+        (Some(la), Some(lo)) if la.is_finite() && lo.is_finite() && (la != 0.0 || lo != 0.0) => format!("{la:.5}, {lo:.5}"),
+        _ => String::new(),
+    };
+    Some(Shooting { camera, lens, focal, aperture, shutter, iso, exposure_comp, program, metering, flash, white_balance, taken, gps })
+}
+
+/// „FUJIFILM“ + „X-T5“ → „FUJIFILM X-T5“; doppelte Herstellernamen im Modell weglassen.
+pub(crate) fn camera_name(make: &str, model: &str) -> String {
+    let first = make.split_whitespace().next().unwrap_or("").to_lowercase();
+    if model.is_empty() {
+        make.to_string()
+    } else if make.is_empty() || (!first.is_empty() && model.to_lowercase().starts_with(&first)) {
+        model.to_string()
+    } else {
+        format!("{make} {model}")
+    }
+}
+
+/// Zahl mit höchstens `dec` Nachkommastellen, deutsches Komma, ohne „,0“.
+fn num(v: f64, dec: usize) -> String {
+    let s = format!("{v:.dec$}");
+    let s = if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s };
+    s.replace('.', ",")
+}
+
+/// Belichtungszeit: „1/250 s“ unter einer halben Sekunde, sonst „0,5 s“, „2 s“.
+fn shutter_text(t: f64) -> String {
+    if t < 0.5 {
+        format!("1/{} s", (1.0 / t).round() as u64)
+    } else {
+        format!("{} s", num(t, 1))
+    }
+}
+
+/// Liest die Erstellungszeit aus dem `mvhd`-Atom (UTC seit 1904) eines
+/// QuickTime/MP4-Videos und rechnet sie in lokale Zeit um.
+fn read_video(path: &Path) -> Option<Meta> {
+    let mut file = File::open(path).ok()?;
+    let file_len = file.metadata().ok()?.len();
+    let moov = find_atom(&mut file, 0, file_len, b"moov")?;
+    let mvhd = find_atom(&mut file, moov.0, moov.1, b"mvhd")?;
+    file.seek(SeekFrom::Start(mvhd.0)).ok()?;
+    let mut buf = [0u8; 12];
+    file.read_exact(&mut buf).ok()?;
+    let secs = if buf[0] == 1 {
+        u64::from_be_bytes(buf[4..12].try_into().ok()?)
+    } else {
+        u32::from_be_bytes(buf[4..8].try_into().ok()?) as u64
+    };
+    // Sekunden zwischen 1904-01-01 und 1970-01-01
+    const EPOCH_DIFF: i64 = 2_082_844_800;
+    let unix = secs as i64 - EPOCH_DIFF;
+    let taken = if secs == 0 || unix < 0 {
+        None
+    } else {
+        let utc = Utc.timestamp_opt(unix, 0).single()?;
+        Some(utc.with_timezone(&Local).naive_local())
+    };
+    Some(Meta { taken, ..Default::default() })
+}
+
+/// Sucht ein Atom innerhalb [start, end) und gibt (Inhaltsbeginn, Inhaltsende) zurück.
+fn find_atom(file: &mut File, start: u64, end: u64, name: &[u8; 4]) -> Option<(u64, u64)> {
+    let mut pos = start;
+    while pos + 8 <= end {
+        file.seek(SeekFrom::Start(pos)).ok()?;
+        let mut hdr = [0u8; 8];
+        file.read_exact(&mut hdr).ok()?;
+        let mut size = u32::from_be_bytes(hdr[0..4].try_into().ok()?) as u64;
+        let mut header_len = 8;
+        if size == 1 {
+            let mut ext = [0u8; 8];
+            file.read_exact(&mut ext).ok()?;
+            size = u64::from_be_bytes(ext);
+            header_len = 16;
+        } else if size == 0 {
+            size = end - pos;
+        }
+        if size < header_len {
+            return None;
+        }
+        if &hdr[4..8] == name {
+            return Some((pos + header_len, (pos + size).min(end)));
+        }
+        pos += size;
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shooting_formatting() {
+        assert_eq!(shutter_text(1.0 / 250.0), "1/250 s");
+        assert_eq!(shutter_text(1.0 / 3.0), "1/3 s");
+        assert_eq!(shutter_text(0.5), "0,5 s");
+        assert_eq!(shutter_text(2.0), "2 s");
+        assert_eq!(num(33.0, 1), "33");
+        assert_eq!(num(0.66666, 1), "0,7");
+        assert_eq!(camera_name("FUJIFILM", "X-T5"), "FUJIFILM X-T5");
+        assert_eq!(camera_name("Canon", "Canon EOS R5"), "Canon EOS R5");
+        assert_eq!(camera_name("", "iPhone"), "iPhone");
+    }
+}

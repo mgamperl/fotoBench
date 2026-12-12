@@ -1,0 +1,309 @@
+//! Gemeinsame Bedienelemente der drei Programme (Feature `ui`): einheitliche Schriftgrößen,
+//! verschiebbare Dialoge und eine einheitliche Darstellung für Verläufe und Protokolle.
+//! Farben und Größen kommen aus [`crate::theme`].
+
+use egui::{Align2, Color32, FontId, Id, LayerId, Order, RichText, Sense, Stroke, TextStyle, Vec2};
+
+use crate::theme::{color, font, signal, space};
+
+const fn c(rgb: [u8; 3]) -> Color32 {
+    Color32::from_rgb(rgb[0], rgb[1], rgb[2])
+}
+
+/// Schriftgrößen aller Programme (Text, Knöpfe, Klein, Überschrift, Monospace).
+/// `semibold`: Schrift für Überschriften, falls das Programm eine eigene Familie lädt.
+pub fn apply_text_styles(ctx: &egui::Context, heading: Option<FontId>) {
+    let heading = heading.unwrap_or(FontId::proportional(font::HEADING));
+    ctx.all_styles_mut(|s| {
+        s.text_styles = [
+            (TextStyle::Small, FontId::proportional(font::SMALL)),
+            (TextStyle::Body, FontId::proportional(font::BODY)),
+            (TextStyle::Button, FontId::proportional(font::BODY)),
+            (TextStyle::Heading, heading.clone()),
+            (TextStyle::Monospace, FontId::monospace(font::CAPTION)),
+        ]
+        .into();
+    });
+}
+
+/// Dialog, der den Rest des Fensters sperrt (wie ein Modal), sich aber an jeder freien
+/// Stelle verschieben lässt. `resizable`: Größe mit der Maus änderbar (dann füllt der Inhalt
+/// die gewählte Größe). Gibt das Ergebnis des Inhalts zurück.
+pub fn dialog<R>(ctx: &egui::Context, id: &str, width: f32, resizable: bool, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let id = Id::unique(("fotodialog", id));
+    let screen = ctx.content_rect();
+    // abgedunkelter Hintergrund (nur Malen – die Sperre macht die Modal-Ebene)
+    ctx.layer_painter(LayerId::new(Order::Middle, id.with("scrim"))).rect_filled(screen, 0.0, Color32::from_black_alpha(110));
+    let mut out = None;
+    let mut w = egui::Window::new("")
+        .id(id)
+        .title_bar(false)
+        .collapsible(false)
+        .order(Order::Foreground)
+        .pivot(Align2::CENTER_CENTER)
+        .default_pos(screen.center())
+        .constrain(true)
+        .frame(egui::Frame::popup(&ctx.global_style()).inner_margin(egui::Margin::same(16)))
+        .resizable(resizable);
+    if resizable {
+        w = w.default_width(width).min_width(320.0).min_height(160.0);
+    } else {
+        w = w.fixed_size(Vec2::new(width, 0.0)).resizable(false);
+    }
+    w.show(ctx, |ui| {
+        if !resizable {
+            ui.set_width(width);
+        }
+        out = Some(add(ui));
+    });
+    ctx.memory_mut(|m| m.set_modal_layer(LayerId::new(Order::Foreground, id)));
+    out.expect("Dialog wurde nicht gezeichnet")
+}
+
+/// Zustand eines Eintrags im Verlauf.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    Ok,
+    Warn,
+    Error,
+    Info,
+    Running,
+}
+
+impl Status {
+    pub fn color(self) -> Color32 {
+        match self {
+            Status::Ok => c(signal::PICK),
+            Status::Warn => c(signal::WARNING),
+            Status::Error => c(signal::REJECT),
+            Status::Info => c(color::TEXT_MUTED),
+            Status::Running => c(signal::INFO),
+        }
+    }
+}
+
+/// Zelle einer Verlaufszeile.
+#[derive(Debug, Clone, Default)]
+pub struct Cell {
+    pub text: String,
+    pub color: Option<Color32>,
+    pub tip: String,
+}
+
+impl Cell {
+    pub fn new(text: impl Into<String>) -> Cell {
+        Cell { text: text.into(), ..Default::default() }
+    }
+    pub fn color(mut self, c: Color32) -> Cell {
+        self.color = Some(c);
+        self
+    }
+    pub fn tip(mut self, t: impl Into<String>) -> Cell {
+        self.tip = t.into();
+        self
+    }
+}
+
+impl From<String> for Cell {
+    fn from(s: String) -> Cell {
+        Cell::new(s)
+    }
+}
+impl From<&str> for Cell {
+    fn from(s: &str) -> Cell {
+        Cell::new(s)
+    }
+}
+
+/// Zeile im Verlauf: Zustand (farbiger Punkt), Zellen.
+#[derive(Debug, Clone)]
+pub struct Row {
+    pub status: Status,
+    pub cells: Vec<Cell>,
+}
+
+/// Einheitliche Verlaufstabelle (Sync-, Backup-Läufe …): Spaltenköpfe, Zeilen mit Statuspunkt,
+/// ein Klick auf eine Zeile klappt darunter die Details auf (`details`). Breiten der Spalten
+/// richten sich nach dem längsten Eintrag.
+pub fn history_table(ui: &mut egui::Ui, id: &str, headers: &[&str], rows: &[Row], expanded: &mut Option<usize>, mut details: impl FnMut(&mut egui::Ui, usize)) {
+    let id = Id::unique(("history", id));
+    let body = FontId::proportional(font::BODY);
+    let head = FontId::proportional(font::CAPTION);
+    let gap = 18.0;
+    let dot_w = 20.0;
+    let ncol = headers.len();
+    let mut widths = vec![0.0f32; ncol];
+    ui.fonts_mut(|f| {
+        for (i, h) in headers.iter().enumerate() {
+            widths[i] = widths[i].max(f.layout_no_wrap(h.to_string(), head.clone(), Color32::WHITE).size().x);
+        }
+        for r in rows {
+            for (i, cell) in r.cells.iter().enumerate().take(ncol) {
+                widths[i] = widths[i].max(f.layout_no_wrap(cell.text.clone(), body.clone(), Color32::WHITE).size().x);
+            }
+        }
+    });
+    let row_h = font::BODY + 14.0;
+    let text = c(color::TEXT);
+    let muted = c(color::TEXT_MUTED);
+    // Kopf
+    let (hr, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), font::CAPTION + 10.0), Sense::hover());
+    let mut x = hr.left() + dot_w;
+    for (i, h) in headers.iter().enumerate() {
+        ui.painter().text(egui::pos2(x, hr.center().y), Align2::LEFT_CENTER, *h, head.clone(), muted);
+        x += widths[i] + gap;
+    }
+    ui.painter().hline(hr.x_range(), hr.bottom(), Stroke::new(1.0, c(color::BORDER)));
+    for (ri, r) in rows.iter().enumerate() {
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), row_h), Sense::click());
+        let open = *expanded == Some(ri);
+        let bg = if open {
+            c(color::SURFACE_ACTIVE)
+        } else if resp.hovered() {
+            c(color::SURFACE_HOVER)
+        } else if ri % 2 == 1 {
+            Color32::from_white_alpha(6)
+        } else {
+            Color32::TRANSPARENT
+        };
+        ui.painter().rect_filled(rect, 4.0, bg);
+        ui.painter().circle_filled(egui::pos2(rect.left() + 9.0, rect.center().y), 4.5, r.status.color());
+        let mut x = rect.left() + dot_w;
+        let mut tip = None;
+        for (i, cell) in r.cells.iter().enumerate().take(ncol) {
+            let cr = egui::Rect::from_min_size(egui::pos2(x, rect.top()), Vec2::new(widths[i], row_h));
+            ui.painter().text(egui::pos2(x, rect.center().y), Align2::LEFT_CENTER, &cell.text, body.clone(), cell.color.unwrap_or(text));
+            if !cell.tip.is_empty() && resp.hovered() && ui.rect_contains_pointer(cr) {
+                tip = Some(cell.tip.clone());
+            }
+            x += widths[i] + gap;
+        }
+        // Pfeil gezeichnet (nicht jede Schrift hat ▾/▴)
+        let cx = egui::pos2(rect.right() - 14.0, rect.center().y);
+        let pts = if open {
+            vec![cx + Vec2::new(-5.0, 3.0), cx + Vec2::new(5.0, 3.0), cx + Vec2::new(0.0, -3.0)]
+        } else {
+            vec![cx + Vec2::new(-5.0, -3.0), cx + Vec2::new(5.0, -3.0), cx + Vec2::new(0.0, 3.0)]
+        };
+        ui.painter().add(egui::Shape::convex_polygon(pts, muted, Stroke::NONE));
+        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+        if let Some(t) = tip {
+            resp.clone().on_hover_text(t);
+        }
+        if resp.clicked() {
+            *expanded = if open { None } else { Some(ri) };
+        }
+        if *expanded == Some(ri) {
+            egui::Frame::new()
+                .fill(c(color::SURFACE))
+                .corner_radius(4.0)
+                .inner_margin(egui::Margin { left: dot_w as i8, right: 12, top: 8, bottom: 10 })
+                .outer_margin(egui::Margin { left: 0, right: 0, top: 0, bottom: 6 })
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.push_id(id.with(ri), |ui| details(ui, ri));
+                });
+        }
+    }
+}
+
+/// Protokollzeilen (Fehler, Hinweise) einheitlich: Statuspunkt + Text, markierbar, in einer
+/// Bildlaufleiste bis `max_height`.
+pub fn log_lines(ui: &mut egui::Ui, id: &str, lines: &[(Status, String)], max_height: f32) {
+    egui::ScrollArea::vertical().id_salt(("log", id)).max_height(max_height).auto_shrink([false, true]).show(ui, |ui| {
+        for (st, line) in lines {
+            ui.horizontal_top(|ui| {
+                let (r, _) = ui.allocate_exact_size(Vec2::new(12.0, font::BODY + 4.0), Sense::hover());
+                ui.painter().circle_filled(r.center(), 3.5, st.color());
+                let col = if *st == Status::Error { st.color() } else { c(color::TEXT) };
+                ui.add(egui::Label::new(RichText::new(line).font(FontId::proportional(font::CAPTION)).color(col)).selectable(true).wrap());
+            });
+        }
+    });
+}
+
+/// Wie [`dialog`], aber in der Größe veränderbar mit Startgröße `size`. Der Inhalt bekommt
+/// die aktuelle Größe des Dialogs (`ui.max_rect()`).
+pub fn dialog_sized<R>(ctx: &egui::Context, id: &str, size: Vec2, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let id = Id::unique(("fotodialog", id));
+    let screen = ctx.content_rect();
+    ctx.layer_painter(LayerId::new(Order::Middle, id.with("scrim"))).rect_filled(screen, 0.0, Color32::from_black_alpha(110));
+    let mut out = None;
+    egui::Window::new("")
+        .id(id)
+        .title_bar(false)
+        .collapsible(false)
+        .order(Order::Foreground)
+        .pivot(Align2::CENTER_CENTER)
+        .default_pos(screen.center())
+        .default_size(size)
+        .min_size(Vec2::new(480.0, 320.0))
+        .max_size(screen.size() - Vec2::splat(16.0))
+        .constrain(true)
+        .resizable(true)
+        .frame(egui::Frame::popup(&ctx.global_style()).inner_margin(egui::Margin::same(16)))
+        .show(ctx, |ui| {
+            ui.set_min_size(ui.available_size());
+            out = Some(add(ui));
+        });
+    ctx.memory_mut(|m| m.set_modal_layer(LayerId::new(Order::Foreground, id)));
+    out.expect("Dialog wurde nicht gezeichnet")
+}
+
+/// Einzeiliges Textfeld mit einheitlichem Innenabstand. Ohne festen Rand nimmt egui
+/// `button_padding`, das in Menüs und Ausklapplisten (2, 0) ist – dort klebte der Cursor
+/// sonst an der Umrandung. Für alle Eingabefelder statt `TextEdit::singleline`.
+pub fn text_field(text: &mut dyn egui::TextBuffer) -> egui::TextEdit<'_> {
+    egui::TextEdit::singleline(text).margin(text_margin())
+}
+
+/// Mehrzeiliges Textfeld mit demselben Innenabstand wie [`text_field`].
+pub fn text_area(text: &mut dyn egui::TextBuffer) -> egui::TextEdit<'_> {
+    egui::TextEdit::multiline(text).margin(text_margin())
+}
+
+fn text_margin() -> egui::Margin {
+    egui::Margin::symmetric(space::S as i8, space::XS as i8)
+}
+
+/// Hinweis auf Programm-Updates für fotoLib und fotoViewer (in deren Werkzeugleiste).
+/// Zeigt nichts, solange es nichts zu melden gibt. Den Stand schreibt fotoSync
+/// (`crate::update::Status`); ein Klick bittet fotoSync, das Update zu installieren.
+pub fn update_hint(ui: &mut egui::Ui) {
+    use crate::update::{self, Request, Status};
+    let id = Id::unique("fotocore-update-hint");
+    let now = ui.input(|i| i.time);
+    let cached: Option<(f64, Status)> = ui.ctx().data(|d| d.get_temp(id));
+    let st = match cached {
+        Some((t, st)) if now - t < 30.0 => st,
+        _ => {
+            let st = Status::load();
+            ui.ctx().data_mut(|d| d.insert_temp(id, (now, st.clone())));
+            st
+        }
+    };
+    if let Some(v) = st.restart_needed() {
+        ui.label(RichText::new(format!("Version {v} installiert")).color(c(signal::INFO)))
+            .on_hover_text(format!("Dieses Fenster läuft noch mit Version {}. Zum Wechseln das Programm schließen und wieder öffnen.", update::VERSION));
+    } else if !st.activity.is_empty() {
+        ui.label(RichText::new(format!("Update: {}", st.activity)).color(c(color::TEXT_MUTED)));
+    } else if let Some(v) = st.newer_available() {
+        let b = ui
+            .button(RichText::new(format!("Update {v}")).color(c(signal::INFO)))
+            .on_hover_text(format!(
+                "Version {v} ist verfügbar (installiert: {}).\nKlick: fotoSync lädt das Update, prüft die Prüfsumme und installiert es, sobald kein Sync und kein Backup läuft.\nfotoSync muss dafür laufen.",
+                update::VERSION
+            ));
+        if b.clicked() {
+            match update::request(Request::Install) {
+                Ok(()) => {
+                    let mut st = st.clone();
+                    st.activity = "angefordert …".into();
+                    ui.ctx().data_mut(|d| d.insert_temp(id, (now, st)));
+                }
+                Err(e) => log::warn!("Update anfordern: {e}"),
+            }
+        }
+    }
+    ui.ctx().request_repaint_after(std::time::Duration::from_secs(30));
+}

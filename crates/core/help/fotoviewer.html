@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fotoViewer – Hilfe</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><nav>
+  <span class="brand">Hilfe</span>
+  <a href="index.html">Überblick</a>
+  <a href="fotorating.html">fotoLib</a>
+  <a href="fotoviewer.html" class="on">fotoViewer</a>
+  <a href="fotosync.html">fotoSync</a>
+</nav></header>
+<main class="layout">
+<aside class="toc">
+  <a href="#bedienung">Bedienung</a>
+  <a href="#formate">Formate</a>
+  <a href="#video">Videos</a>
+  <a href="#bewerten">Bewerten</a>
+  <a href="#bearbeiten">Zuschneiden und Größe</a>
+  <a href="#loeschen">Löschen</a>
+  <a href="#tasten">Tasten</a>
+  <a href="#standard">Als Standard einrichten</a>
+  <a href="#mcp">KI-Assistenten</a>
+</aside>
+<div>
+<h1>🖼 fotoViewer</h1>
+<p class="lead">Ein schneller Bildbetrachter als Ersatz für die Windows-Fotos-App. Er zeigt das angeklickte Bild sofort,
+liest den Ordner im Hintergrund und fasst RAF, JPG und HIF gleichen Namens zu <i>einem</i> Eintrag zusammen.</p>
+
+<figure><img src="img/viewer.jpg" alt="fotoViewer mit einem Bild">
+<figcaption>Oben Blättern, Format und Bewertung, rechts die Befehle. Unten links die Infozeile mit Datum, Größe und Auflösung (<kbd>I</kbd>).</figcaption></figure>
+
+<h2 id="bedienung">Bedienung</h2>
+<ul>
+  <li>Bild per Doppelklick im Explorer öffnen, mit <kbd>Strg</kbd>+<kbd>O</kbd> wählen oder ins Fenster ziehen.</li>
+  <li>Blättern mit <kbd>←</kbd> <kbd>→</kbd>, <kbd>Leertaste</kbd> oder dem Mausrad.</li>
+  <li><kbd>Enter</kbd> oder <kbd>G</kbd> wechselt zur <b>Galerie</b> mit allen Bildern des Ordners. Die Größe der Miniaturen stellst du mit <kbd>+</kbd> / <kbd>−</kbd> oder dem Regler ein.</li>
+  <li><b>Zoom</b>: <kbd>Strg</kbd>+Mausrad oder <kbd>+</kbd> / <kbd>−</kbd>. Doppelklick wechselt zwischen 100 % und Einpassen. Ziehen verschiebt den Ausschnitt.</li>
+  <li><kbd>F11</kbd> schaltet Vollbild ohne Leisten ein und aus.</li>
+  <li><kbd>Tab</kbd> oder <kbd>R</kbd> wechselt zwischen JPG, RAF und HIF derselben Aufnahme. Das geht auch über die Knöpfe neben dem Dateinamen.</li>
+  <li><b>„?“</b> oder <kbd>F1</kbd> öffnet diese Hilfe.</li>
+</ul>
+
+<h2 id="formate">Formate</h2>
+<table>
+  <tr><th>Format</th><th>Hinweis</th></tr>
+  <tr><td>JPG, PNG, GIF, WebP, BMP, TIFF, ICO</td><td>eingebaut</td></tr>
+  <tr><td>RAF (Fujifilm)</td><td>zeigt das eingebettete Vorschau-JPEG, sehr schnell</td></tr>
+  <tr><td>HEIF / HEIC / HIF, AVIF</td><td>braucht unter Windows die „HEIF-Bilderweiterungen“ aus dem Microsoft Store</td></tr>
+  <tr><td>andere RAWs (DNG, CR3, NEF, ARW …)</td><td>braucht unter Windows die „Raw-Bilderweiterung“ aus dem Microsoft Store</td></tr>
+  <tr><td>Videos (MP4, MOV …)</td><td>Wiedergabe im Fenster mit VLC, siehe unten</td></tr>
+</table>
+
+<h2 id="video">Videos</h2>
+<p>Ist <b>VLC</b> installiert, spielt fotoViewer Videos direkt im Fenster ab. Sie starten beim Öffnen und beim Hinblättern von selbst.</p>
+<ul class="tight">
+  <li><kbd>Leertaste</kbd>: Abspielen / Pause</li>
+  <li><kbd>L</kbd>: Wiederholen an/aus (bleibt gespeichert)</li>
+  <li><kbd>M</kbd>: Ton an/aus; die Lautstärke stellst du mit dem Regler ein</li>
+  <li>„Mit VLC öffnen“ und „Standardplayer“ öffnen das Video in einem eigenen Programm.</li>
+</ul>
+
+<h2 id="bewerten">Bewerten</h2>
+<p>Die Sterne und Markierungen in der oberen Leiste funktionieren wie in fotoLib und landen in derselben XMP-Datei:
+<kbd>0</kbd>–<kbd>5</kbd> Sterne, <kbd>P</kbd> Pick, <kbd>X</kbd> Ablehnen, <kbd>U</kbd> Markierung entfernen, <kbd>D</kbd> zum Löschen vormerken.
+Ein zweiter Klick auf denselben Stern nimmt die Sterne weg.
+<kbd>Strg</kbd>+<kbd>B</kbd> oder der Knopf <b>fotoLib</b> öffnet das Bild in fotoLib.</p>
+
+<h2 id="bearbeiten">Zuschneiden und Größe ändern</h2>
+<ul>
+  <li><b>Zuschneiden</b> (<kbd>C</kbd>): Rahmen aufziehen, an Ecken und Kanten anpassen. Seitenverhältnisse: Frei, Original, 3:2, 4:3, 16:9, 1:1. Mit <kbd>X</kbd> drehst du das Verhältnis, mit <kbd>[</kbd> <kbd>]</kbd> drehst du das Bild um 90°, <kbd>H</kbd> richtet den Horizont aus. <kbd>Enter</kbd> übernimmt, <kbd>Esc</kbd> bricht ab.</li>
+  <li><b>Spiegeln</b>: Rechtsklick aufs Bild › <i>Horizontal spiegeln</i> (links und rechts tauschen) oder <i>Vertikal spiegeln</i> (oben und unten tauschen). Im Zuschneiden gibt es dafür die Knöpfe „Spiegeln H“ und „Spiegeln V“ bzw. <kbd>Umschalt</kbd>+<kbd>H</kbd> und <kbd>Umschalt</kbd>+<kbd>V</kbd>. Wie jede Bearbeitung wird das Ergebnis erst mit <i>Speichern</i> oder <i>Als Kopie speichern</i> geschrieben; <i>Verwerfen</i> lässt die Datei unverändert.</li>
+  <li><b>Größe</b> (<kbd>Strg</kbd>+<kbd>R</kbd>): Breite und Höhe frei eingeben, in Prozent (25/50/75 %) oder über die lange Kante (1920/2560/3840 px).</li>
+  <li>Danach: <b>Speichern</b> überschreibt das Original (JPG, PNG, TIFF, BMP, WebP). <b>Als Kopie speichern</b> legt <code>&lt;name&gt;_bearbeitet</code> an; RAF und HEIF werden dabei als JPG gespeichert. EXIF-Daten und Farbprofil bleiben erhalten.</li>
+  <li><b>Drucken</b>: <kbd>Strg</kbd>+<kbd>P</kbd> öffnet den Windows-Druckassistenten.</li>
+</ul>
+
+<h2 id="loeschen">Löschen</h2>
+<p><kbd>Entf</kbd> verschiebt die ganze Aufnahme (RAF, JPG, HIF und Sidecars) <b>ohne Rückfrage in den Papierkorb</b>. Von dort lässt sie sich wiederherstellen.
+<kbd>⇧</kbd>+<kbd>Entf</kbd> löscht nur die gerade angezeigte Datei.</p>
+
+<h2 id="tasten">Alle Tasten</h2>
+<table>
+  <tr><th>Taste</th><th>Einzelbild</th><th>Galerie</th></tr>
+  <tr><td><kbd>→</kbd> <kbd>↓</kbd> <kbd>Leertaste</kbd></td><td>nächstes Bild</td><td>Auswahl bewegen</td></tr>
+  <tr><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>Rücktaste</kbd></td><td>vorheriges Bild</td><td>Auswahl bewegen</td></tr>
+  <tr><td><kbd>Pos1</kbd> / <kbd>Ende</kbd></td><td>erstes / letztes</td><td>erstes / letztes</td></tr>
+  <tr><td><kbd>Enter</kbd>, <kbd>G</kbd></td><td>Galerie</td><td>Bild öffnen</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>Vollbild verlassen, sonst Galerie</td><td>schließen</td></tr>
+  <tr><td><kbd>F11</kbd></td><td>Vollbild</td><td>Vollbild</td></tr>
+  <tr><td><kbd>Strg</kbd>+Rad, <kbd>+</kbd> <kbd>−</kbd></td><td>Zoom</td><td>Miniaturgröße</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>0</kbd> / <kbd>1</kbd></td><td>Einpassen / 100 %</td><td>–</td></tr>
+  <tr><td><kbd>Tab</kbd>, <kbd>R</kbd></td><td>JPG ↔ RAF ↔ HIF</td><td>–</td></tr>
+  <tr><td><kbd>C</kbd> · <kbd>Strg</kbd>+<kbd>R</kbd> · <kbd>Strg</kbd>+<kbd>S</kbd></td><td>Zuschneiden · Größe · Speichern</td><td>–</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>P</kbd></td><td>Drucken</td><td>–</td></tr>
+  <tr><td><kbd>I</kbd></td><td>Infozeile</td><td>–</td></tr>
+  <tr><td><kbd>Entf</kbd> / <kbd>⇧</kbd>+<kbd>Entf</kbd></td><td>Aufnahme / Datei in den Papierkorb</td><td>Aufnahme in den Papierkorb</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>O</kbd></td><td>Datei öffnen</td><td>Datei öffnen</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>B</kbd></td><td>in fotoLib öffnen</td><td>–</td></tr>
+  <tr><td><kbd>F1</kbd></td><td>Hilfe</td><td>Hilfe</td></tr>
+</table>
+
+<h2 id="standard">Als Standard-Bildbetrachter einrichten (Windows)</h2>
+<ol>
+  <li><code>fotoviewer.exe</code> an ihren festen Platz legen und einmal <code>fotoviewer.exe --register</code> ausführen. Danach öffnen sich die Windows-Einstellungen bei fotoViewer.</li>
+  <li>Dort oben auf <b>„Standard festlegen“</b> klicken. Alternativ: Rechtsklick auf ein Bild › <i>Öffnen mit</i> › <i>Andere App auswählen</i> › <b>fotoViewer</b> › <b>Immer</b>.</li>
+</ol>
+<p>Windows erlaubt Programmen nicht, sich selbst als Standard einzutragen; diesen Klick musst du selbst machen. Rückgängig: <code>fotoviewer.exe --unregister</code>.</p>
+<p>Mit dem <a href="index.html#installation">Installer</a> geht Schritt 1 von selbst: Die Aufgabe „fotoViewer als Bildbetrachter anmelden“ ist vorausgewählt (beim Deinstallieren wird der Eintrag wieder entfernt). Unter macOS und Linux trägt das Paket fotoViewer als Programm für Bilder ein.</p>
+<p><b>Updates:</b> Hat fotoSync eine neue Version gefunden, erscheint oben rechts neben „?“ der Knopf <b>Update &lt;Version&gt;</b>; ein Klick lässt fotoSync sie installieren. „Version … installiert“ bedeutet: fotoViewer schließen und neu öffnen. Mehr unter <a href="index.html#updates">Updates</a>.</p>
+
+<h2 id="mcp">KI-Assistenten</h2>
+<p>Solange fotoViewer läuft, kann ein KI-Assistent über <code>http://127.0.0.1:47813/mcp</code> das aktuelle Bild abfragen, ein Bild öffnen, blättern,
+bewerten und es in fotoLib öffnen (<a href="index.html#mcp">mehr</a>).</p>
+</div>
+</main>
+</body>
+</html>

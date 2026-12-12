@@ -1,0 +1,27 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "PolyForm-Shield-1.0.0"
+
+[workspace.dependencies]
+anyhow = "1.0.105"
+blake3 = "1.8.9"
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+kamadak-exif = "0.6.2"
+log = "0.4.35"
+regex = "1.13.2"
+
+# Release ohne LTO und inkrementell: nach einer Änderung ~15 s statt >1 min.
+# Abhängigkeiten werden trotzdem voll optimiert (inkrementell gilt nur fürs Workspace).
+[profile.release]
+lto = false
+incremental = true
+
+# Debug-Builds: nur Zeilentabellen statt voller Debuginfo – deutlich kleinere
+# .pdb/.exe und schnelleres Linken; Stacktraces mit Zeilennummern bleiben.
+[profile.dev]
+debug = "line-tables-only"

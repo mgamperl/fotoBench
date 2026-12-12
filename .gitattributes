@@ -1,0 +1,5 @@
+# Packaging-Skripte: Shell-Skripte laufen auf macOS/Linux (LF), Inno Setup und
+# Windows PowerShell 5.1 unter Windows (CRLF; dort zusätzlich UTF-8 mit BOM).
+*.sh  text eol=lf
+*.ps1 text eol=crlf
+*.iss text eol=crlf
