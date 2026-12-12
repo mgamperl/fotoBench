@@ -15,6 +15,7 @@ use fotocore::update::Http;
 use fotocore::update::{self, Release, Request, Status, Version};
 
 use crate::config::Config;
+use fotocore::tr;
 use crate::system::notify;
 
 /// Während des Austauschs: keine neuen Syncs oder Backups beginnen.
@@ -64,11 +65,11 @@ pub fn start(busy: impl Fn() -> bool + Send + 'static) {
                         if notified.as_deref() != Some(v.as_str()) && !manual {
                             notified = Some(v.clone());
                             notify(
-                                "Update verfügbar",
+                                tr!("Update verfügbar"),
                                 &if cfg.update_auto {
-                                    format!("Version {v} wird installiert, sobald kein Sync oder Backup läuft.")
+                                    tr!("Version {v} wird installiert, sobald kein Sync oder Backup läuft.", v)
                                 } else {
-                                    format!("Version {v} ist verfügbar. Installieren im Tray-Menü oder unter Einstellungen → Allgemein.")
+                                    tr!("Version {v} ist verfügbar. Installieren im Tray-Menü oder unter Einstellungen → Allgemein.", v)
                                 },
                             );
                         }
@@ -82,7 +83,7 @@ pub fn start(busy: impl Fn() -> bool + Send + 'static) {
             }
             if pending_install {
                 if busy() {
-                    set_activity("Wartet, bis Sync und Backup fertig sind");
+                    set_activity(tr!("Wartet, bis Sync und Backup fertig sind"));
                     continue;
                 }
                 pending_install = false;
@@ -90,9 +91,9 @@ pub fn start(busy: impl Fn() -> bool + Send + 'static) {
                     log::error!("Update: {e:#}");
                     let mut st = Status::load();
                     st.activity.clear();
-                    st.error = format!("Update fehlgeschlagen: {e:#}");
+                    st.error = tr!("Update fehlgeschlagen: {e}", e = format!("{e:#}"));
                     save(&st);
-                    notify("Update fehlgeschlagen", &format!("{e:#}"));
+                    notify(tr!("Update fehlgeschlagen"), &format!("{e:#}"));
                 }
             }
         }
@@ -112,11 +113,11 @@ fn check_now(cfg: &Config, manual: bool) -> Result<Option<Release>> {
     let mut st = Status::load();
     let Some(repo) = update::repo(&cfg.update_repo) else {
         st.checked_at = now();
-        st.error = if manual { "Kein Update-Repository eingetragen (Entwickler-Build).".into() } else { String::new() };
+        st.error = if manual { tr!("Kein Update-Repository eingetragen (Entwickler-Build).").into() } else { String::new() };
         save(&st);
         return Ok(None);
     };
-    set_activity("Suche nach Updates …");
+    set_activity(tr!("Suche nach Updates …"));
     let res = update::check(&update::UreqHttp::default(), &repo, &Version::current());
     let mut st = Status::load();
     st.activity.clear();
@@ -134,7 +135,7 @@ fn check_now(cfg: &Config, manual: bool) -> Result<Option<Release>> {
             st.notes.clear();
             st.error.clear();
         }
-        Err(e) => st.error = format!("Prüfung fehlgeschlagen: {e:#}"),
+        Err(e) => st.error = tr!("Prüfung fehlgeschlagen: {e}", e = format!("{e:#}")),
     }
     let root = update::install_root().ok();
     st.blocked = root.as_deref().and_then(update::self_update_blocker).unwrap_or_default();
@@ -156,7 +157,7 @@ fn install(cfg: &Config, busy: &dyn Fn() -> bool) -> Result<()> {
         // Programmordner nicht beschreibbar (z. B. für alle Benutzer installiert):
         // Installer laden und starten, der fragt selbst nach Administratorrechten.
         #[cfg(windows)]
-        if !why.contains("Entwickler") {
+        if !dev_build(&root) {
             return run_installer(&http, &rel, &platform);
         }
         anyhow::bail!("{why}");
@@ -168,14 +169,14 @@ fn install(cfg: &Config, busy: &dyn Fn() -> bool) -> Result<()> {
         if last.elapsed() > Duration::from_millis(700) {
             last = Instant::now();
             let pct = if total > 0 { format!(" {} %", got * 100 / total) } else { String::new() };
-            set_activity(&format!("Lade Version {ver} …{pct}"));
+            set_activity(&tr!("Lade Version {ver} …{pct}", ver, pct));
         }
         true
     })?;
 
     // Während des Downloads kann ein Sync begonnen haben
     while busy() {
-        set_activity("Wartet, bis Sync und Backup fertig sind");
+        set_activity(tr!("Wartet, bis Sync und Backup fertig sind"));
         std::thread::sleep(Duration::from_secs(5));
     }
     UPDATING.store(true, Ordering::SeqCst);
@@ -183,7 +184,7 @@ fn install(cfg: &Config, busy: &dyn Fn() -> bool) -> Result<()> {
         UPDATING.store(false, Ordering::SeqCst);
         anyhow::bail!("Sync oder Backup hat gerade begonnen – nächster Versuch später");
     }
-    set_activity(&format!("Installiere Version {ver} …"));
+    set_activity(&tr!("Installiere Version {ver} …", ver));
     let applied = match update::apply(&staged, &root) {
         Ok(a) => a,
         Err(e) => {
@@ -199,7 +200,7 @@ fn install(cfg: &Config, busy: &dyn Fn() -> bool) -> Result<()> {
     st.activity.clear();
     st.error.clear();
     save(&st);
-    notify("Aktualisiert", &format!("fotoSync {ver} ist installiert. Offene Fenster von fotoLib und fotoViewer bitte neu starten."));
+    notify(tr!("Aktualisiert"), &tr!("fotoSync {ver} ist installiert. Offene Fenster von fotoLib und fotoViewer bitte neu starten.", ver));
 
     // Neustart mit der neuen EXE (gleicher Pfad); der neue Prozess wartet, bis dieser endet.
     match std::process::Command::new(&exe).arg("--after-update").spawn() {
@@ -214,6 +215,14 @@ fn install(cfg: &Config, busy: &dyn Fn() -> bool) -> Result<()> {
     }
 }
 
+/// Entwickler-Build (Cargo-Zielordner)? Nicht am Text von `self_update_blocker` erkennen –
+/// der ist übersetzt.
+#[cfg(windows)]
+fn dev_build(root: &std::path::Path) -> bool {
+    let comps: Vec<String> = root.components().map(|c| c.as_os_str().to_string_lossy().to_ascii_lowercase()).collect();
+    comps.windows(2).any(|w| w[0] == "target" && (w[1] == "debug" || w[1] == "release")) || comps.last().is_some_and(|c| c == "deps")
+}
+
 /// Windows ohne Schreibrecht im Programmordner: Installer laden, prüfen und starten.
 #[cfg(windows)]
 fn run_installer(http: &dyn Http, rel: &Release, platform: &str) -> Result<()> {
@@ -223,7 +232,7 @@ fn run_installer(http: &dyn Http, rel: &Release, platform: &str) -> Result<()> {
     std::fs::create_dir_all(&work)?;
     let sums = update::parse_sums(&http.get_text(&sel.sums.browser_download_url)?);
     let path = work.join(&inst.name);
-    set_activity(&format!("Lade Installer {} …", sel.version));
+    set_activity(&tr!("Lade Installer {ver} …", ver = &sel.version));
     http.download(&inst.browser_download_url, &path, &mut |_, _| true)?;
     update::verify(&path, inst, &sums)?;
     set_activity("");
@@ -236,7 +245,7 @@ fn run_installer(http: &dyn Http, rel: &Release, platform: &str) -> Result<()> {
 /// Text für den Menüeintrag im Tray (None = Eintrag „Nach Updates suchen“).
 pub fn menu_text(st: &Status) -> Option<String> {
     if !st.activity.is_empty() {
-        return Some(format!("Update: {}", st.activity));
+        return Some(tr!("Update: {what}", what = &st.activity));
     }
-    st.newer_available().map(|v| format!("Update auf Version {v} installieren"))
+    st.newer_available().map(|v| tr!("Update auf Version {v} installieren", v))
 }

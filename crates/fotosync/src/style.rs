@@ -88,6 +88,7 @@ pub fn logo_texture(ctx: &egui::Context) -> egui::TextureHandle {
 }
 
 /// Kopfzeile mit Logo, Titel und Reitern. Gibt `true` zurück, wenn der Reiter gewechselt wurde.
+/// Reiternamen sind Übersetzungsschlüssel (`tk!`), übersetzt wird beim Zeichnen.
 pub fn header<T: PartialEq + Copy>(
     ui: &mut egui::Ui,
     logo: &egui::TextureHandle,
@@ -112,7 +113,7 @@ pub fn header<T: PartialEq + Copy>(
                 ui.spacing_mut().item_spacing.x = 2.0;
                 for (t, name) in tabs {
                     let sel = *current == *t;
-                    let text = RichText::new(*name).color(if sel { Color32::WHITE } else { MUTED });
+                    let text = RichText::new(fotocore::i18n::t(name)).color(if sel { Color32::WHITE } else { MUTED });
                     let r = ui.add(egui::Button::new(text).frame(false).min_size(egui::vec2(0.0, 30.0)));
                     if sel {
                         let rect = r.rect;
@@ -133,11 +134,12 @@ pub fn header<T: PartialEq + Copy>(
 }
 
 /// Unterreiter (Pillen) unter der Reiterleiste. Gibt `true` zurück, wenn gewechselt wurde.
+/// Namen sind Übersetzungsschlüssel (`tk!`).
 pub fn subtabs<T: PartialEq + Copy>(ui: &mut egui::Ui, current: &mut T, tabs: &[(T, &str)]) -> bool {
     let mut switched = false;
     for (t, name) in tabs {
         let sel = *current == *t;
-        let text = RichText::new(*name).color(if sel { Color32::WHITE } else { MUTED });
+        let text = RichText::new(fotocore::i18n::t(name)).color(if sel { Color32::WHITE } else { MUTED });
         let b = egui::Button::new(text).fill(if sel { ACCENT.linear_multiply(0.45) } else { CARD }).corner_radius(14);
         if ui.add(b.min_size(egui::vec2(96.0, 28.0))).clicked() && !sel {
             *current = *t;

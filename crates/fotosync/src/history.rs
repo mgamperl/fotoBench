@@ -228,7 +228,8 @@ impl History {
                 folders: folders.join("
 "),
                 errors: String::new(),
-                drive: "(aus der Library übernommen)".into(),
+                // bleibt deutsch gespeichert, die Anzeige übersetzt mit `i18n::t`
+                drive: fotocore::tk!("(aus der Library übernommen)").into(),
                 ..Default::default()
             };
             self.add(&run, &files)?;

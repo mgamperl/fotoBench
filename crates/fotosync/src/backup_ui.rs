@@ -11,6 +11,7 @@ use crate::config::{BackupPair, Config};
 use crate::drive_link::Link;
 use crate::style::{self, ACCENT, ERR, MUTED, OK, WARN};
 use crate::system::format_bytes;
+use fotocore::{tk, tr, trn};
 
 /// Unterreiter des Reiters „Backup“ (der Backup-Verlauf steht unter „Verlauf“).
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -77,27 +78,28 @@ pub fn incomplete_box(ui: &mut egui::Ui, info: &RunInfo, drive_connected: bool) 
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 style::dot(ui, WARN);
-                ui.label(RichText::new("Backup nicht fertig").strong().color(WARN));
+                ui.label(RichText::new(tr!("Backup nicht fertig")).strong().color(WARN));
             });
             let when = if info.last_end > 0 && info.open_start <= info.last_start {
-                format!(" – {}", local(info.last_end, "%d.%m. um %H:%M"))
+                format!(" – {}", local(info.last_end, tr!("%d.%m. um %H:%M")))
             } else {
                 String::new()
             };
-            ui.label(format!("{reason}{when}"));
+            // Gespeicherter Grund (feste Gründe sind Schlüssel, siehe backup_state)
+            ui.label(format!("{}{when}", fotocore::i18n::t(&reason)));
             let p = info.pending_text();
             if !p.is_empty() {
                 ui.label(RichText::new(p).strong());
             }
-            ui.label(RichText::new(format!("Bisher gesichert: {} Dateien · {}", info.files, format_bytes(info.bytes))).color(MUTED));
+            ui.label(RichText::new(trn!(info.files, "Bisher gesichert: {n} Datei · {size}", "Bisher gesichert: {n} Dateien · {size}", size = format_bytes(info.bytes))).color(MUTED));
             let next = if info.interrupted == backup::REASON_CANCELLED {
-                "Mit „Backup jetzt starten“ geht es dort weiter, wo es aufgehört hat."
+                tr!("Mit „Backup jetzt starten“ geht es dort weiter, wo es aufgehört hat.")
             } else if info.interrupted == backup::REASON_ERROR {
-                "Details im Verlauf. Der nächste Lauf setzt fort."
+                tr!("Details im Verlauf. Der nächste Lauf setzt fort.")
             } else if drive_connected {
-                "Platte ist wieder da – das Backup wird in Kürze automatisch fortgesetzt."
+                tr!("Platte ist wieder da – das Backup wird in Kürze automatisch fortgesetzt.")
             } else {
-                "Wird automatisch fortgesetzt, sobald die Platte wieder angeschlossen ist."
+                tr!("Wird automatisch fortgesetzt, sobald die Platte wieder angeschlossen ist.")
             };
             ui.label(RichText::new(next).small().color(MUTED));
         });
@@ -114,7 +116,7 @@ pub fn speed_box(ui: &mut egui::Ui, text: &str) {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 style::dot(ui, WARN);
-                ui.label(RichText::new("Backup-Platte langsamer als möglich").strong().color(WARN));
+                ui.label(RichText::new(tr!("Backup-Platte langsamer als möglich")).strong().color(WARN));
             });
             ui.label(text);
         });
@@ -142,8 +144,14 @@ fn pending_root(p: &BackupPair) -> String {
 }
 
 fn drive_text(d: &DriveInfo) -> String {
-    let label = if d.label.is_empty() { "Laufwerk".to_string() } else { d.label.clone() };
-    format!("{} {}  ({} frei von {})", d.root.trim_end_matches('\\'), label, format_bytes(d.free), format_bytes(d.total))
+    let label = if d.label.is_empty() { tr!("Laufwerk").to_string() } else { d.label.clone() };
+    tr!(
+        "{root} {label}  ({free} frei von {total})",
+        root = d.root.trim_end_matches('\\'),
+        label,
+        free = format_bytes(d.free),
+        total = format_bytes(d.total)
+    )
 }
 
 impl BackupPanel {
@@ -224,7 +232,7 @@ impl BackupPanel {
     }
 
     fn pair_name(&self, id: &str) -> String {
-        self.saved.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_else(|| "(entfernt)".into())
+        self.saved.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_else(|| tr!("(entfernt)").into())
     }
 
     /// Wechselt in die Einstellungen und legt ein erstes Paar an, falls noch keins existiert.
@@ -257,34 +265,34 @@ impl BackupPanel {
         for p in &self.pairs {
             let n = &p.name;
             if n.trim().is_empty() {
-                return Err("Jedes Backup braucht einen Namen.".into());
+                return Err(tr!("Jedes Backup braucht einen Namen.").into());
             }
             if p.source.trim().is_empty() || !Path::new(p.source.trim()).is_dir() {
-                return Err(format!("„{n}“: Quellordner „{}“ existiert nicht.", p.source));
+                return Err(tr!("„{n}“: Quellordner „{source}“ existiert nicht.", n, source = &p.source));
             }
             if p.drive_id.is_empty() && p.bind_drive_letter.is_empty() && !self.chosen_drive.contains_key(&p.id) {
-                return Err(format!("„{n}“: bitte eine Backup-Platte wählen."));
+                return Err(tr!("„{n}“: bitte eine Backup-Platte wählen.", n));
             }
             let t = p.target_folder.trim().trim_matches('\\');
             if t.is_empty() || t.contains(':') || t.starts_with('\\') || t.split('\\').any(|s| s == ".." || s == ".") {
-                return Err(format!("„{n}“: Zielordner muss ein Ordner auf der Platte sein, z. B. „FotoBackup\\Catalog“."));
+                return Err(tr!("„{n}“: Zielordner muss ein Ordner auf der Platte sein, z. B. „FotoBackup\\Catalog“.", n));
             }
             if t.eq_ignore_ascii_case(backup::REMOVED_DIR) {
-                return Err(format!("„{n}“: „{}“ ist reserviert.", backup::REMOVED_DIR));
+                return Err(tr!("„{n}“: „{dir}“ ist reserviert.", n, dir = backup::REMOVED_DIR));
             }
             if let Some(d) = self.drive_of(p) {
                 let target = format!("{}{}", d.root, t);
                 if is_within(&target, &p.source) || is_within(&p.source, &target) {
-                    return Err(format!("„{n}“: Quelle und Ziel dürfen nicht ineinander liegen."));
+                    return Err(tr!("„{n}“: Quelle und Ziel dürfen nicht ineinander liegen.", n));
                 }
                 if let Some(f) = p.folders.iter().find(|f| is_within(&target, f) || is_within(f, &target)) {
-                    return Err(format!("„{n}“: Ordner „{f}“ und das Ziel dürfen nicht ineinander liegen."));
+                    return Err(tr!("„{n}“: Ordner „{f}“ und das Ziel dürfen nicht ineinander liegen.", n, f));
                 }
             }
             let drive_key = self.chosen_drive.get(&p.id).cloned().unwrap_or_else(|| p.drive_id.clone());
             let key = (drive_key, norm(t));
             if seen.contains(&key) {
-                return Err(format!("„{n}“: dieses Ziel nutzt bereits ein anderes Backup."));
+                return Err(tr!("„{n}“: dieses Ziel nutzt bereits ein anderes Backup.", n));
             }
             seen.push(key);
         }
@@ -312,7 +320,7 @@ impl BackupPanel {
                     }
                 }
                 Err(e) => {
-                    self.message = Some((format!("Platte {root} konnte nicht vorbereitet werden: {e:#}"), false));
+                    self.message = Some((tr!("Platte {root} konnte nicht vorbereitet werden: {e}", root, e = format!("{e:#}")), false));
                     return false;
                 }
             }
@@ -336,12 +344,12 @@ impl BackupPanel {
                 }
                 self.pairs = c.backups.clone();
                 self.saved = c.backups;
-                self.message = Some(("Gespeichert. Neue Backups starten automatisch, sobald die Platte erkannt wird.".into(), true));
+                self.message = Some((tr!("Gespeichert. Neue Backups starten automatisch, sobald die Platte erkannt wird.").into(), true));
                 self.refresh(true);
                 true
             }
             Err(e) => {
-                self.message = Some((format!("Speichern fehlgeschlagen: {e:#}"), false));
+                self.message = Some((tr!("Speichern fehlgeschlagen: {e}", e = format!("{e:#}")), false));
                 false
             }
         }
@@ -352,8 +360,8 @@ impl BackupPanel {
             return;
         }
         match std::fs::write(backup::now_request_path(), b"now") {
-            Ok(()) => self.message = Some(("Backup angefordert – startet in wenigen Sekunden.".into(), true)),
-            Err(e) => self.message = Some((format!("Backup konnte nicht angefordert werden: {e}"), false)),
+            Ok(()) => self.message = Some((tr!("Backup angefordert – startet in wenigen Sekunden.").into(), true)),
+            Err(e) => self.message = Some((tr!("Backup konnte nicht angefordert werden: {e}", e), false)),
         }
         self.tab = Tab::Status;
     }
@@ -361,7 +369,7 @@ impl BackupPanel {
     fn request_cancel(&mut self) {
         if std::fs::write(backup::cancel_request_path(), b"cancel").is_ok() {
             self.cancel_requested = true;
-            self.message = Some(("Abbruch angefordert – der Lauf endet nach der aktuellen Datei.".into(), true));
+            self.message = Some((tr!("Abbruch angefordert – der Lauf endet nach der aktuellen Datei.").into(), true));
         }
     }
 
@@ -381,13 +389,13 @@ impl BackupPanel {
                             ui.add(egui::Spinner::new().size(22.0).color(ACCENT));
                         }
                         ui.vertical(|ui| {
-                            ui.label(RichText::new(format!("Backup „{}“ läuft", l.name)).size(17.0).strong().color(Color32::WHITE));
+                            ui.label(RichText::new(tr!("Backup „{name}“ läuft", name = &l.name)).size(17.0).strong().color(Color32::WHITE));
                             ui.label(
-                                RichText::new(format!(
-                                    "auf {} · seit {} ({})",
-                                    l.drive.trim_end_matches('\\'),
-                                    local(l.started, "%H:%M"),
-                                    dur(now() - l.started)
+                                RichText::new(tr!(
+                                    "auf {drive} · seit {time} ({dur})",
+                                    drive = l.drive.trim_end_matches('\\'),
+                                    time = local(l.started, "%H:%M"),
+                                    dur = dur(now() - l.started)
                                 ))
                                 .color(MUTED),
                             );
@@ -395,10 +403,10 @@ impl BackupPanel {
                     });
                     ui.add_space(6.0);
                     if l.paused {
-                        ui.label(RichText::new("Pausiert, solange eine SD-Karte synchronisiert wird.").color(WARN));
+                        ui.label(RichText::new(tr!("Pausiert, solange eine SD-Karte synchronisiert wird.")).color(WARN));
                     }
                     if stale {
-                        ui.label(RichText::new("Seit über 10 Minuten keine Rückmeldung – läuft fotoSync noch?").color(WARN));
+                        ui.label(RichText::new(tr!("Seit über 10 Minuten keine Rückmeldung – läuft fotoSync noch?")).color(WARN));
                     }
                     egui::Frame::new()
                         .fill(Color32::from_rgb(22, 24, 28))
@@ -419,11 +427,11 @@ impl BackupPanel {
                     }
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        let txt = if self.cancel_requested { "Abbruch angefordert …" } else { "Backup abbrechen" };
+                        let txt = if self.cancel_requested { tr!("Abbruch angefordert …") } else { tr!("Backup abbrechen") };
                         if ui.add_enabled(!self.cancel_requested, egui::Button::new(txt)).clicked() {
                             self.request_cancel();
                         }
-                        style::hint(ui, "Ein abgebrochener Lauf hinterlässt keine halben Dateien und wird beim nächsten Mal fortgesetzt.");
+                        style::hint(ui, tr!("Ein abgebrochener Lauf hinterlässt keine halben Dateien und wird beim nächsten Mal fortgesetzt."));
                     });
                 }
                 _ => {
@@ -431,23 +439,23 @@ impl BackupPanel {
                     ui.horizontal(|ui| {
                         if unfinished {
                             style::dot(ui, WARN);
-                            ui.label(RichText::new("Backup nicht fertig").size(17.0).strong().color(WARN));
+                            ui.label(RichText::new(tr!("Backup nicht fertig")).size(17.0).strong().color(WARN));
                         } else {
                             style::dot(ui, MUTED);
-                            ui.label(RichText::new("Kein Backup aktiv").size(17.0).strong().color(Color32::WHITE));
+                            ui.label(RichText::new(tr!("Kein Backup aktiv")).size(17.0).strong().color(Color32::WHITE));
                         }
                     });
                     if let Some(l) = &live
                         && l.updated > 0
                     {
                         ui.label(
-                            RichText::new(format!("Letzter Lauf „{}“ endete {}:", l.name, local(l.updated, "%d.%m.%Y um %H:%M")))
+                            RichText::new(tr!("Letzter Lauf „{name}“ endete {time}:", name = &l.name, time = local(l.updated, tr!("%d.%m.%Y um %H:%M"))))
                                 .color(MUTED),
                         );
                         ui.label(RichText::new(&l.text).color(if l.ok { OK } else { WARN }));
                     }
                     ui.add_space(4.0);
-                    if !self.saved.is_empty() && ui.add(style::primary("Backup jetzt starten")).clicked() {
+                    if !self.saved.is_empty() && ui.add(style::primary(tr!("Backup jetzt starten"))).clicked() {
                         self.request_now();
                     }
                 }
@@ -455,9 +463,9 @@ impl BackupPanel {
         });
 
         if self.saved.is_empty() {
-            style::section(ui, "Noch kein Backup eingerichtet", |ui| {
-                ui.label("Lege fest, welcher Ordner auf welche Platte gesichert wird.");
-                if ui.add(style::primary("Backup einrichten …")).clicked() {
+            style::section(ui, tr!("Noch kein Backup eingerichtet"), |ui| {
+                ui.label(tr!("Lege fest, welcher Ordner auf welche Platte gesichert wird."));
+                if ui.add(style::primary(tr!("Backup einrichten …"))).clicked() {
                     if self.pairs.is_empty() {
                         self.add_pair();
                     }
@@ -475,33 +483,33 @@ impl BackupPanel {
             style::section(ui, &p.name, |ui| {
                 ui.horizontal(|ui| {
                     let (c, t) = match (&drive, p.enabled) {
-                        (_, false) => (MUTED, "deaktiviert".to_string()),
-                        (Some(d), _) => (OK, format!("{} angeschlossen", drive_text(d))),
-                        (None, _) => (WARN, format!("Platte „{}“ nicht angeschlossen", p.drive_label)),
+                        (_, false) => (MUTED, tr!("deaktiviert").to_string()),
+                        (Some(d), _) => (OK, tr!("{drive} angeschlossen", drive = drive_text(d))),
+                        (None, _) => (WARN, tr!("Platte „{name}“ nicht angeschlossen", name = &p.drive_label)),
                     };
                     style::dot(ui, c);
                     ui.label(RichText::new(t).color(MUTED));
                 });
                 egui::Grid::new(format!("st-{}", p.id)).num_columns(2).spacing([16.0, 4.0]).show(ui, |ui| {
-                    ui.label(RichText::new("Quelle").color(MUTED));
+                    ui.label(RichText::new(tr!("Quelle")).color(MUTED));
                     ui.label(&p.source);
                     ui.end_row();
                     if !p.folders.is_empty() {
-                        ui.label(RichText::new("Weitere Ordner").color(MUTED));
+                        ui.label(RichText::new(tr!("Weitere Ordner")).color(MUTED));
                         ui.label(p.folders.join("\n"));
                         ui.end_row();
                     }
-                    ui.label(RichText::new("Ziel").color(MUTED));
+                    ui.label(RichText::new(tr!("Ziel")).color(MUTED));
                     ui.label(format!("{}{}", drive.as_ref().map(|d| d.root.clone()).unwrap_or_else(|| pending_root(&p)), p.target_folder));
                     ui.end_row();
-                    ui.label(RichText::new("Gesichert").color(MUTED));
-                    ui.label(format!("{} Dateien · {}", info.files, format_bytes(info.bytes)));
+                    ui.label(RichText::new(tr!("Gesichert")).color(MUTED));
+                    ui.label(trn!(info.files, "{n} Datei · {size}", "{n} Dateien · {size}", size = format_bytes(info.bytes)));
                     ui.end_row();
                     if let Some(l) = &link {
-                        ui.label(RichText::new("Verbindung").color(MUTED));
+                        ui.label(RichText::new(tr!("Verbindung")).color(MUTED));
                         let c = if l.problem().is_some() { WARN } else { OK };
                         let cap = match l.usb {
-                            Some(u) if u.capable > u.speed => format!(" (kann {})", u.capable.name()),
+                            Some(u) if u.capable > u.speed => tr!(" (kann {speed})", speed = u.capable.name()),
                             _ => String::new(),
                         };
                         ui.label(RichText::new(format!("{}{cap} · {}", l.text(), l.product)).color(c));
@@ -509,57 +517,66 @@ impl BackupPanel {
                     }
                     let rate = backup::throughput_text(info.write_mb_s, info.verify_mb_s);
                     if !rate.is_empty() {
-                        ui.label(RichText::new("Tempo").color(MUTED));
-                        let via = if info.link.is_empty() { String::new() } else { format!(" (über {})", info.link) };
-                        ui.label(format!("{rate}{via} – letzter Lauf"));
+                        ui.label(RichText::new(tr!("Tempo")).color(MUTED));
+                        let via = if info.link.is_empty() { String::new() } else { tr!(" (über {link})", link = fotocore::i18n::t(&info.link)) };
+                        ui.label(tr!("{rate}{via} – letzter Lauf", rate, via));
                         ui.end_row();
                     }
                     if info.removed_pending > 0 {
-                        ui.label(RichText::new("Wartend").color(MUTED));
-                        ui.label(format!("{} Dateien in „{}“ (endgültig nach {} Tagen)", info.removed_pending, backup::REMOVED_DIR, p.grace_days));
+                        ui.label(RichText::new(tr!("Wartend")).color(MUTED));
+                        ui.label(tr!(
+                            "{n} Dateien in „{dir}“ (endgültig nach {days} Tagen)",
+                            n = info.removed_pending,
+                            dir = backup::REMOVED_DIR,
+                            days = p.grace_days
+                        ));
                         ui.end_row();
                     }
-                    ui.label(RichText::new("Letzter Lauf").color(MUTED));
+                    ui.label(RichText::new(tr!("Letzter Lauf")).color(MUTED));
                     if info.last_end > 0 {
                         let unfinished = !is_running && info.incomplete().is_some();
                         ui.label(
                             RichText::new(format!(
                                 "{} ({}){}",
-                                local(info.last_end, "%d.%m.%Y %H:%M"),
+                                local(info.last_end, tr!("%d.%m.%Y %H:%M")),
                                 dur(info.last_end - info.last_start),
-                                if unfinished { " · nicht fertig" } else { "" }
+                                if unfinished { tr!(" · nicht fertig") } else { "" }
                             ))
                             .color(if info.ok { OK } else { WARN }),
                         );
                     } else {
-                        ui.label("noch nie");
+                        ui.label(tr!("noch nie"));
                     }
                     ui.end_row();
-                    ui.label(RichText::new("Nächster Lauf").color(MUTED));
+                    ui.label(RichText::new(tr!("Nächster Lauf")).color(MUTED));
                     ui.label(if is_running {
-                        "läuft gerade".to_string()
+                        tr!("läuft gerade").to_string()
                     } else if !p.enabled {
                         "–".into()
                     } else if drive.is_none() {
-                        "sobald die Platte angesteckt wird".into()
+                        tr!("sobald die Platte angesteckt wird").into()
                     } else if info.last_end == 0 {
-                        "in Kürze".into()
+                        tr!("in Kürze").into()
                     } else if info.should_resume() {
-                        "in Kürze – setzt den unterbrochenen Lauf fort".into()
+                        tr!("in Kürze – setzt den unterbrochenen Lauf fort").into()
                     } else {
                         let next = info.last_end + p.interval_hours.max(1) as i64 * 3600;
-                        if next <= now() { "in Kürze".into() } else { format!("{} (alle {} h)", local(next, "%d.%m. %H:%M"), p.interval_hours) }
+                        if next <= now() {
+                            tr!("in Kürze").into()
+                        } else {
+                            tr!("{time} (alle {h} h)", time = local(next, tr!("%d.%m. %H:%M")), h = p.interval_hours)
+                        }
                     });
                     ui.end_row();
                     ui.label(RichText::new("Library-DB").color(MUTED));
                     if !p.library_db {
-                        ui.label(RichText::new("wird nicht mitgesichert").color(MUTED));
+                        ui.label(RichText::new(tr!("wird nicht mitgesichert")).color(MUTED));
                     } else if !info.db_backup_error.is_empty() {
                         ui.label(RichText::new(&info.db_backup_error).color(WARN));
                     } else if info.db_backup_at > 0 {
-                        ui.label(format!("{} · {}", local(info.db_backup_at, "%d.%m.%Y %H:%M"), info.db_backup));
+                        ui.label(format!("{} · {}", local(info.db_backup_at, tr!("%d.%m.%Y %H:%M")), info.db_backup));
                     } else {
-                        ui.label("noch nie");
+                        ui.label(tr!("noch nie"));
                     }
                     ui.end_row();
                 });
@@ -588,14 +605,14 @@ impl BackupPanel {
         let mut refilter = false;
         ui.horizontal(|ui| {
             ui.label("Backup:");
-            let sel = self.history_filter.as_ref().map(|id| self.pair_name(id)).unwrap_or_else(|| "Alle".into());
+            let sel = self.history_filter.as_ref().map(|id| self.pair_name(id)).unwrap_or_else(|| tr!("Alle").into());
             egui::ComboBox::from_id_salt("hist-filter").selected_text(sel).show_ui(ui, |ui| {
-                refilter |= ui.selectable_value(&mut self.history_filter, None, "Alle").changed();
+                refilter |= ui.selectable_value(&mut self.history_filter, None, tr!("Alle")).changed();
                 for p in self.saved.clone() {
                     refilter |= ui.selectable_value(&mut self.history_filter, Some(p.id.clone()), p.name.clone()).changed();
                 }
             });
-            ui.label(RichText::new(format!("{} Läufe", self.history.len())).color(MUTED));
+            ui.label(RichText::new(trn!(self.history.len(), "{n} Lauf", "{n} Läufe")).color(MUTED));
         });
         if refilter {
             self.expanded = None;
@@ -604,18 +621,18 @@ impl BackupPanel {
         ui.add_space(6.0);
         if self.history.is_empty() {
             style::section(ui, "", |ui| {
-                ui.label("Noch keine Backup-Läufe aufgezeichnet.");
+                ui.label(tr!("Noch keine Backup-Läufe aufgezeichnet."));
             });
             return;
         }
         use fotocore::ui_kit::{self, Cell, Row, Status};
         let multi = self.history_filter.is_none() && self.saved.len() > 1;
         let names: HashMap<String, String> = self.saved.iter().map(|p| (p.id.clone(), p.name.clone())).collect();
-        let mut headers = vec!["Beginn", "Dauer"];
+        let mut headers = vec![tr!("Beginn"), tr!("Dauer")];
         if multi {
             headers.push("Backup");
         }
-        headers.extend(["Kopiert", "Tempo", "Entfernt", "Geprüft"]);
+        headers.extend([tr!("Kopiert"), tr!("Tempo"), tr!("Entfernt"), tr!("Geprüft")]);
         let rows: Vec<Row> = self
             .history
             .iter()
@@ -629,14 +646,16 @@ impl BackupPanel {
                 };
                 let mut cells = vec![
                     if h.interrupted.is_empty() {
-                        Cell::new(local(h.started, "%d.%m.%Y %H:%M"))
+                        Cell::new(local(h.started, tr!("%d.%m.%Y %H:%M")))
                     } else {
-                        Cell::new(format!("{} · nicht fertig", local(h.started, "%d.%m.%Y %H:%M"))).color(WARN).tip(h.interrupted.clone())
+                        Cell::new(tr!("{time} · nicht fertig", time = local(h.started, tr!("%d.%m.%Y %H:%M"))))
+                            .color(WARN)
+                            .tip(fotocore::i18n::t(&h.interrupted))
                     },
                     Cell::new(dur(h.ended - h.started)),
                 ];
                 if multi {
-                    cells.push(Cell::new(names.get(&h.pair).cloned().unwrap_or_else(|| "(entfernt)".into())));
+                    cells.push(Cell::new(names.get(&h.pair).cloned().unwrap_or_else(|| tr!("(entfernt)").into())));
                 }
                 cells.push(Cell::new(if h.copied > 0 { format!("{} ({})", h.copied, format_bytes(h.copied_bytes)) } else { "–".into() }));
                 let tip = [backup::throughput_text(h.write_mb_s, h.verify_mb_s), h.link.clone(), h.speed_warning.clone()]
@@ -652,9 +671,9 @@ impl BackupPanel {
                 cells.push(rate);
                 cells.push(
                     Cell::new(if h.removed + h.purged > 0 { format!("{} / {}", h.removed, h.purged) } else { "–".into() })
-                        .tip("nach „_entfernt“ verschoben / endgültig gelöscht"),
+                        .tip(tr!("nach „_entfernt“ verschoben / endgültig gelöscht")),
                 );
-                cells.push(Cell::new(if h.repaired > 0 { format!("{} ({} repariert)", h.verified, h.repaired) } else { h.verified.to_string() }));
+                cells.push(Cell::new(if h.repaired > 0 { tr!("{n} ({m} repariert)", n = h.verified, m = h.repaired) } else { h.verified.to_string() }));
                 Row { status, cells }
             })
             .collect();
@@ -663,7 +682,7 @@ impl BackupPanel {
         style::section(ui, "", |ui| {
             ui_kit::history_table(ui, "backup-history", &headers, &rows, expanded, |ui, i| {
                 let h = &history[i];
-                ui.label(RichText::new(format!("Lauf vom {}", local(h.started, "%d.%m.%Y %H:%M:%S"))).strong());
+                ui.label(RichText::new(tr!("Lauf vom {time}", time = local(h.started, tr!("%d.%m.%Y %H:%M:%S")))).strong());
                 ui.label(&h.summary);
                 let rate = backup::throughput_text(h.write_mb_s, h.verify_mb_s);
                 let line = [rate, h.link.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
@@ -674,13 +693,13 @@ impl BackupPanel {
                     ui.label(RichText::new(&h.speed_warning).color(WARN));
                 }
                 if !h.interrupted.is_empty() {
-                    ui.label(RichText::new(format!("Nicht fertig: {}.", h.interrupted)).strong().color(WARN));
+                    ui.label(RichText::new(tr!("Nicht fertig: {why}.", why = fotocore::i18n::t(&h.interrupted))).strong().color(WARN));
                     let p = backup::pending_text(h.pending_files, h.pending_bytes);
                     if !p.is_empty() {
                         ui.label(RichText::new(p).color(WARN));
                     }
                 } else if h.cancelled {
-                    ui.label(RichText::new("Abgebrochen.").color(WARN));
+                    ui.label(RichText::new(tr!("Abgebrochen.")).color(WARN));
                 }
                 if !h.errors.is_empty() {
                     ui.add_space(4.0);
@@ -695,13 +714,13 @@ impl BackupPanel {
 
     fn tab_settings(&mut self, ui: &mut egui::Ui) {
         style::section(ui, "", |ui| {
-            ui.label(RichText::new("So funktioniert das Backup").strong());
+            ui.label(RichText::new(tr!("So funktioniert das Backup")).strong());
             style::hint(
                 ui,
-                "Die Ordnerstruktur der Quelle wird auf die Platte gespiegelt. Neue und geänderte Dateien werden kopiert und geprüft, \
+                tr!("Die Ordnerstruktur der Quelle wird auf die Platte gespiegelt. Neue und geänderte Dateien werden kopiert und geprüft, \
                  umbenannte erkannt. Im Katalog gelöschte Dateien wandern auf der Platte zuerst nach „_entfernt\\<Datum>“ und werden erst \
                  nach der Wartefrist endgültig gelöscht. Andere Daten auf der Platte bleiben unberührt. Jede Datei wird regelmäßig \
-                 erneut gelesen und mit ihrer Prüfsumme verglichen.",
+                 erneut gelesen und mit ihrer Prüfsumme verglichen."),
             );
         });
         let drives = self.drives.clone();
@@ -711,23 +730,23 @@ impl BackupPanel {
             let current = self.drive_of(&self.pairs[i]).cloned();
             let mut chosen: Option<String> = None;
             let mut msg: Option<String> = None;
-            let title =if self.pairs[i].name.trim().is_empty() { "Backup".to_string() } else { self.pairs[i].name.clone() };
+            let title = if self.pairs[i].name.trim().is_empty() { "Backup".to_string() } else { self.pairs[i].name.clone() };
             style::section(ui, &title, |ui| {
                 let p = &mut self.pairs[i];
                 let w = (ui.available_width() - 190.0).max(240.0);
                 egui::Grid::new(format!("bk-{pid}")).num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
-                    ui.label("Name:");
+                    ui.label(tr!("Name:"));
                     ui.horizontal(|ui| {
                         ui.add(egui::TextEdit::singleline(&mut p.name).desired_width(220.0));
-                        ui.checkbox(&mut p.enabled, "aktiv");
+                        ui.checkbox(&mut p.enabled, tr!("aktiv"));
                     });
                     ui.end_row();
 
-                    ui.label("Quelle:");
+                    ui.label(tr!("Quelle:"));
                     ui.horizontal(|ui| {
                         ui.add(egui::TextEdit::singleline(&mut p.source).desired_width(w - 115.0));
-                        if ui.button("Durchsuchen …").clicked() {
-                            let mut dlg = rfd::FileDialog::new().set_title("Zu sichernden Ordner wählen");
+                        if ui.button(tr!("Durchsuchen …")).clicked() {
+                            let mut dlg = rfd::FileDialog::new().set_title(tr!("Zu sichernden Ordner wählen"));
                             if Path::new(p.source.trim()).is_dir() {
                                 dlg = dlg.set_directory(p.source.trim());
                             }
@@ -739,13 +758,13 @@ impl BackupPanel {
                     ui.end_row();
 
                     // Weitere Ordner (z. B. in fotoLib per Rechtsklick „Zu Backup hinzufügen“)
-                    ui.label("Weitere Ordner:");
+                    ui.label(tr!("Weitere Ordner:"));
                     ui.vertical(|ui| {
                         let mut drop = None;
                         for (i, f) in p.folders.iter().enumerate() {
                             ui.horizontal(|ui| {
                                 ui.label(f);
-                                if ui.small_button("✕").on_hover_text("Nicht mehr sichern – die Kopien wandern nach „_entfernt“").clicked() {
+                                if ui.small_button("✕").on_hover_text(tr!("Nicht mehr sichern – die Kopien wandern nach „_entfernt“")).clicked() {
                                     drop = Some(i);
                                 }
                             });
@@ -753,8 +772,8 @@ impl BackupPanel {
                         if let Some(i) = drop {
                             p.folders.remove(i);
                         }
-                        if ui.button("Ordner hinzufügen …").on_hover_text("Ordner außerhalb der Quelle zusätzlich sichern").clicked()
-                            && let Some(f) = rfd::FileDialog::new().set_title("Ordner zum Backup hinzufügen").pick_folder()
+                        if ui.button(tr!("Ordner hinzufügen …")).on_hover_text(tr!("Ordner außerhalb der Quelle zusätzlich sichern")).clicked()
+                            && let Some(f) = rfd::FileDialog::new().set_title(tr!("Ordner zum Backup hinzufügen")).pick_folder()
                             && let Err(e) = p.add_folder(&f)
                         {
                             msg = Some(e);
@@ -762,26 +781,26 @@ impl BackupPanel {
                     });
                     ui.end_row();
 
-                    ui.label("Backup-Platte:");
+                    ui.label(tr!("Backup-Platte:"));
                     let sel = match &current {
                         Some(d) => drive_text(d),
                         None if !p.bind_drive_letter.is_empty() => {
-                            format!("{} – wird beim Anstecken eingerichtet", p.bind_drive_letter)
+                            tr!("{drive} – wird beim Anstecken eingerichtet", drive = &p.bind_drive_letter)
                         }
                         None if !p.drive_id.is_empty() => {
-                            format!("{} – nicht angeschlossen", if p.drive_label.is_empty() { "Platte" } else { &p.drive_label })
+                            tr!("{drive} – nicht angeschlossen", drive = if p.drive_label.is_empty() { tr!("Platte") } else { p.drive_label.as_str() })
                         }
-                        None => "Platte wählen …".into(),
+                        None => tr!("Platte wählen …").into(),
                     };
                     egui::ComboBox::from_id_salt(format!("drv-{pid}")).width(w).selected_text(sel).show_ui(ui, |ui| {
                         if drives.is_empty() {
-                            ui.label("Keine geeignete Platte gefunden.");
+                            ui.label(tr!("Keine geeignete Platte gefunden."));
                         }
                         for d in &drives {
                             let is_sel = current.as_ref().is_some_and(|c| c.root == d.root);
                             let mut text = drive_text(d);
                             if d.id.is_some() {
-                                text.push_str("  · bereits Backup-Platte");
+                                text.push_str(tr!("  · bereits Backup-Platte"));
                             }
                             if ui.selectable_label(is_sel, text).clicked() {
                                 chosen = Some(d.root.clone());
@@ -790,7 +809,7 @@ impl BackupPanel {
                     });
                     ui.end_row();
 
-                    ui.label("Zielordner:");
+                    ui.label(tr!("Zielordner:"));
                     ui.horizontal(|ui| {
                         let root = current.as_ref().map(|d| d.root.clone()).unwrap_or_else(|| pending_root(p));
                         ui.label(RichText::new(root).monospace().color(MUTED));
@@ -798,36 +817,39 @@ impl BackupPanel {
                     });
                     ui.end_row();
 
-                    ui.label("Gelöschte behalten:");
-                    ui.add(egui::DragValue::new(&mut p.grace_days).range(0..=3650).suffix(" Tage in „_entfernt“"));
+                    ui.label(tr!("Gelöschte behalten:"));
+                    ui.add(egui::DragValue::new(&mut p.grace_days).range(0..=3650).suffix(tr!(" Tage in „_entfernt“")));
                     ui.end_row();
-                    ui.label("Prüflauf:");
-                    ui.add(egui::DragValue::new(&mut p.scrub_days).range(7..=3650).prefix("jede Datei alle ").suffix(" Tage"));
+                    ui.label(tr!("Prüflauf:"));
+                    ui.add(egui::DragValue::new(&mut p.scrub_days).range(7..=3650).prefix(tr!("jede Datei alle ")).suffix(tr!(" Tage")));
                     ui.end_row();
-                    ui.label("Intervall:");
-                    ui.add(egui::DragValue::new(&mut p.interval_hours).range(1..=720).prefix("alle ").suffix(" h, und beim Anstecken"));
+                    ui.label(tr!("Intervall:"));
+                    ui.add(egui::DragValue::new(&mut p.interval_hours).range(1..=720).prefix(tr!("alle ")).suffix(tr!(" h, und beim Anstecken")));
                     ui.end_row();
-                    ui.label("Schutzgrenze:");
-                    ui.add(egui::DragValue::new(&mut p.max_removal_percent).range(1..=100).suffix(" %")).on_hover_text(
+                    ui.label(tr!("Schutzgrenze:"));
+                    ui.add(egui::DragValue::new(&mut p.max_removal_percent).range(1..=100).suffix(" %")).on_hover_text(tr!(
                         "Fehlen im Katalog auf einmal mehr Dateien als dieser Anteil (z. B. Platte nicht erreichbar), \
-                         wird auf dem Backup nichts entfernt.",
-                    );
+                         wird auf dem Backup nichts entfernt."
+                    ));
                     ui.end_row();
                     ui.label("Library-DB:");
                     ui.horizontal(|ui| {
-                        ui.checkbox(&mut p.library_db, "mitsichern").on_hover_text(
+                        ui.checkbox(&mut p.library_db, tr!("mitsichern")).on_hover_text(tr!(
                             "Bei jedem Lauf eine geprüfte Kopie der Library-Datenbank in „_fotoSync“ im Zielordner ablegen \
-                             (nur wenn sie sich geändert hat). Ausgeblendete Ordner, Alben und Personen werden daraus entfernt.",
+                             (nur wenn sie sich geändert hat). Ausgeblendete Ordner, Alben und Personen werden daraus entfernt."
+                        ));
+                        ui.add_enabled(
+                            p.library_db,
+                            egui::DragValue::new(&mut p.library_db_keep).range(1..=100).prefix(tr!("die letzten ")).suffix(tr!(" Stände behalten")),
                         );
-                        ui.add_enabled(p.library_db, egui::DragValue::new(&mut p.library_db_keep).range(1..=100).prefix("die letzten ").suffix(" Stände behalten"));
                     });
                     ui.end_row();
                 });
                 ui.add_space(2.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
-                        .button(RichText::new("Backup entfernen").color(ERR))
-                        .on_hover_text("Entfernt nur die Einrichtung und den Verlauf – die Dateien auf der Platte bleiben.")
+                        .button(RichText::new(tr!("Backup entfernen")).color(ERR))
+                        .on_hover_text(tr!("Entfernt nur die Einrichtung und den Verlauf – die Dateien auf der Platte bleiben."))
                         .clicked()
                     {
                         remove = Some(i);
@@ -848,17 +870,18 @@ impl BackupPanel {
                 self.removed_pairs.push(p.id);
             }
         }
-        if ui.button("+ Backup hinzufügen").clicked() {
+        if ui.button(tr!("+ Backup hinzufügen")).clicked() {
             self.add_pair();
         }
     }
 }
 
-/// „5,0 GB“ → Bytes (Gegenstück zu `format_bytes`).
+/// „5,0 GB“ → Bytes (Gegenstück zu `format_bytes`, Zahlformat der aktuellen Sprache).
 fn parse_bytes(s: &str) -> Option<f64> {
+    use fotocore::i18n::{decimal_sep, lang, thousands_sep};
     let s = s.trim();
     let (num, unit) = s.rsplit_once(' ')?;
-    let v: f64 = num.trim().replace('.', "").replace(',', ".").parse().ok()?;
+    let v: f64 = num.trim().replace(thousands_sep(lang()), "").replace(decimal_sep(lang()), ".").parse().ok()?;
     let f = match unit {
         "B" => 1.0,
         "KB" | "kB" => 1e3,
@@ -870,9 +893,12 @@ fn parse_bytes(s: &str) -> Option<f64> {
     Some(v * f)
 }
 
-/// Fortschritt (0..1) aus „Sichere i / n · a / b“.
+/// Fortschritt (0..1) aus „Sichere i / n · a / b“ (Text von `backup::run`, übersetzt: der
+/// Anfang bis zum ersten Platzhalter kommt aus derselben Vorlage).
 fn live_progress(text: &str) -> Option<f32> {
-    let rest = text.strip_prefix("Sichere ")?;
+    let tpl = tr!("Sichere {i} / {n} · {done} / {total}");
+    let prefix = &tpl[..tpl.find('{').unwrap_or(0)];
+    let rest = text.strip_prefix(prefix).or_else(|| text.strip_prefix("Sichere "))?;
     let (files, bytes) = rest.split_once(" · ")?;
     if let Some((a, b)) = bytes.split_once(" / ")
         && let (Some(a), Some(b)) = (parse_bytes(a), parse_bytes(b))
@@ -915,17 +941,22 @@ impl BackupPanel {
                     } else {
                         ui.add(egui::Spinner::new().size(16.0).color(ACCENT));
                     }
-                    ui.label(RichText::new(format!("Backup „{}“ läuft", l.name)).strong().color(Color32::WHITE));
+                    ui.label(RichText::new(tr!("Backup „{name}“ läuft", name = &l.name)).strong().color(Color32::WHITE));
                     ui.label(
-                        RichText::new(format!("auf {} · seit {} ({})", l.drive.trim_end_matches('\\'), local(l.started, "%H:%M"), dur(now() - l.started)))
+                        RichText::new(tr!(
+                            "auf {drive} · seit {time} ({dur})",
+                            drive = l.drive.trim_end_matches('\\'),
+                            time = local(l.started, "%H:%M"),
+                            dur = dur(now() - l.started)
+                        ))
                             .color(MUTED),
                     );
                 });
                 let elapsed = (now() - l.started).max(1) as f32;
                 match live_progress(&l.text) {
                     Some(p) => {
-                        let eta = if p > 0.002 { format!(" · noch ca. {}", dur((elapsed / p * (1.0 - p)) as i64)) } else { String::new() };
-                        ui.add(egui::ProgressBar::new(p).fill(ACCENT).text(format!("{:.1} %{eta}", p * 100.0)));
+                        let eta = if p > 0.002 { tr!(" · noch ca. {dur}", dur = dur((elapsed / p * (1.0 - p)) as i64)) } else { String::new() };
+                        ui.add(egui::ProgressBar::new(p).fill(ACCENT).text(format!("{} %{eta}", fotocore::i18n::decimal(p as f64 * 100.0, 1))));
                     }
                     None => {
                         ui.add(egui::ProgressBar::new(0.0).animate(true).fill(ACCENT));
@@ -940,7 +971,7 @@ impl BackupPanel {
                     ui.label(RichText::new(&l.speed_warning).small().color(WARN));
                 }
                 if l.paused {
-                    ui.label(RichText::new("Pausiert, solange eine SD-Karte synchronisiert wird.").small().color(WARN));
+                    ui.label(RichText::new(tr!("Pausiert, solange eine SD-Karte synchronisiert wird.")).small().color(WARN));
                 }
             });
         ui.add_space(6.0);
@@ -954,12 +985,12 @@ impl BackupPanel {
         }
         ui.ctx().request_repaint_after(Duration::from_millis(1000));
         ui.horizontal(|ui| {
-            if style::subtabs(ui, &mut self.tab, &[(Tab::Status, "Status"), (Tab::Settings, "Einstellungen")]) {
+            if style::subtabs(ui, &mut self.tab, &[(Tab::Status, tk!("Status")), (Tab::Settings, tk!("Einstellungen"))]) {
                 self.message = None;
             }
             if self.tab == Tab::Settings && !self.pairs.is_empty() {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Speichern und jetzt sichern").clicked() {
+                    if ui.button(tr!("Speichern und jetzt sichern")).clicked() {
                         self.request_now();
                     }
                 });

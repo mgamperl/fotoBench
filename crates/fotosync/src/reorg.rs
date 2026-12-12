@@ -292,7 +292,7 @@ pub fn execute(a: &Analysis, remove_empty_dirs: bool, mut progress: impl FnMut(u
                 continue;
             }
             if d.exists() {
-                rep.errors.push(format!("Sidecar nicht verschoben, Ziel existiert: {}", d.display()));
+                rep.errors.push(fotocore::tr!("Sidecar nicht verschoben, Ziel existiert: {path}", path = d.display()));
                 continue;
             }
             match move_file(&s, &d, true) {

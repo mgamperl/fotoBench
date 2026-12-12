@@ -14,6 +14,7 @@ use crate::style::{self, ERR, MUTED, OK, WARN};
 use crate::system::{self, format_bytes};
 use fotocore::meta::Meta;
 use fotocore::naming::{self, Values};
+use fotocore::{tk, tr, trn};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -26,11 +27,11 @@ enum Tab {
 
 impl Tab {
     const ALL: [(Tab, &'static str); 5] = [
-        (Tab::Overview, "Übersicht"),
-        (Tab::History, "Verlauf"),
-        (Tab::Backup, "Backup"),
-        (Tab::Cards, "SD-Karten"),
-        (Tab::General, "Allgemein"),
+        (Tab::Overview, tk!("Übersicht")),
+        (Tab::History, tk!("Verlauf")),
+        (Tab::Backup, tk!("Backup")),
+        (Tab::Cards, tk!("SD-Karten")),
+        (Tab::General, tk!("Allgemein")),
     ];
 }
 
@@ -56,7 +57,8 @@ struct Target {
     cards: Option<CardsTab>,
 }
 
-const TITLE: &str = "fotoSync – Einstellungen";
+/// Fenstertitel (Schlüssel; über ihn findet ein zweiter Aufruf das offene Fenster)
+const TITLE: &str = tk!("fotoSync – Einstellungen");
 
 fn tab_request_path() -> std::path::PathBuf {
     crate::config::app_dir().join("settings-tab.request")
@@ -101,7 +103,7 @@ struct Settings {
 }
 
 pub fn run_settings(tab: &str) -> eframe::Result {
-    if crate::system::focus_existing(TITLE) {
+    if crate::system::focus_existing(fotocore::i18n::t(TITLE)) || crate::system::focus_existing(TITLE) {
         let _ = std::fs::write(tab_request_path(), tab);
         return Ok(());
     }
@@ -109,7 +111,7 @@ pub fn run_settings(tab: &str) -> eframe::Result {
     let target = parse_tab(tab);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title(TITLE)
+            .with_title(fotocore::i18n::t(TITLE))
             .with_inner_size([820.0, 700.0])
             .with_min_inner_size([620.0, 460.0])
             .with_icon(crate::ui::app_icon()),
@@ -160,7 +162,7 @@ pub fn catalog_root(cfg: &Config) -> String {
 
 fn fmt_time(ts: i64) -> String {
     chrono::DateTime::from_timestamp(ts, 0)
-        .map(|d| d.with_timezone(&chrono::Local).format("%d.%m.%Y %H:%M").to_string())
+        .map(|d| d.with_timezone(&chrono::Local).format(tr!("%d.%m.%Y %H:%M")).to_string())
         .unwrap_or_default()
 }
 
@@ -238,7 +240,7 @@ impl Settings {
             return false;
         }
         if let Err(e) = self.preview("DSCF0001", "RAF", false, "Test").and_then(|_| self.preview("DSCF0001", "MOV", true, "")) {
-            self.message = Some((format!("Vorlage ungültig: {e}"), false));
+            self.message = Some((tr!("Vorlage ungültig: {e}", e), false));
             return false;
         }
         let edited = self.cfg.clone();
@@ -281,14 +283,14 @@ impl Settings {
                 self.video_ext = self.cfg.video_extensions.join(", ");
                 self.dirty = false;
                 self.message = Some(match auto {
-                    Ok(()) => ("Gespeichert.".into(), true),
-                    Err(e) => (format!("Gespeichert, aber Autostart fehlgeschlagen: {e}"), false),
+                    Ok(()) => (tr!("Gespeichert.").into(), true),
+                    Err(e) => (tr!("Gespeichert, aber Autostart fehlgeschlagen: {e}", e), false),
                 });
                 self.refresh();
                 true
             }
             Err(e) => {
-                self.message = Some((format!("Speichern fehlgeschlagen: {e:#}"), false));
+                self.message = Some((tr!("Speichern fehlgeschlagen: {e}", e = format!("{e:#}")), false));
                 false
             }
         }
@@ -297,16 +299,19 @@ impl Settings {
     // -- Reiter ----------------------------------------------------------
 
     fn tab_overview(&mut self, ui: &mut egui::Ui) {
-        style::section(ui, "SD-Karten", |ui| {
-            ui.label(if self.cfg.last_sync.is_empty() { "Noch kein Sync durchgeführt.".to_string() } else { format!("Letzter Sync: {}", self.cfg.last_sync) });
+        style::section(ui, tr!("SD-Karten"), |ui| {
+            ui.label(if self.cfg.last_sync.is_empty() { tr!("Noch kein Sync durchgeführt.").to_string() } else { tr!("Letzter Sync: {last}", last = &self.cfg.last_sync) });
             let n = self.cfg.cards.iter().filter(|c| c.mode == CardMode::Sync).count();
-            style::hint(ui, &format!("{n} Karte(n) werden automatisch synchronisiert, sobald sie eingesteckt werden."));
+            style::hint(
+                ui,
+                &trn!(n, "{n} Karte wird automatisch synchronisiert, sobald sie eingesteckt wird.", "{n} Karten werden automatisch synchronisiert, sobald sie eingesteckt werden."),
+            );
         });
         style::section(ui, "Backup", |ui| {
             let running = self.backup.overview_live(ui);
             if self.cfg.backups.is_empty() {
-                ui.label("Noch kein Backup eingerichtet.");
-                if ui.add(style::primary("Backup einrichten")).clicked() {
+                ui.label(tr!("Noch kein Backup eingerichtet."));
+                if ui.add(style::primary(tr!("Backup einrichten"))).clicked() {
                     self.tab = Tab::Backup;
                     self.backup.open_setup();
                 }
@@ -316,9 +321,9 @@ impl Settings {
                 let info = self.run_info.get(&p.id);
                 ui.horizontal(|ui| {
                     let (dot, txt) = match (&connected, p.enabled) {
-                        (_, false) => (MUTED, "deaktiviert".to_string()),
-                        (Some(r), _) => (OK, format!("Platte angeschlossen ({r})")),
-                        (None, _) => (WARN, format!("Platte „{}“ nicht angeschlossen", p.drive_label)),
+                        (_, false) => (MUTED, tr!("deaktiviert").to_string()),
+                        (Some(r), _) => (OK, tr!("Platte angeschlossen ({drive})", drive = r)),
+                        (None, _) => (WARN, tr!("Platte „{name}“ nicht angeschlossen", name = &p.drive_label)),
                     };
                     style::dot(ui, dot);
                     ui.label(RichText::new(&p.name).strong());
@@ -326,12 +331,14 @@ impl Settings {
                 });
                 if let Some(i) = info {
                     if i.last_end > 0 {
-                        ui.label(format!(
-                            "Zuletzt {}: {} Dateien, {}{}",
-                            fmt_time(i.last_end),
+                        let removed = if i.removed_pending > 0 { tr!(", {n} in „_entfernt“", n = i.removed_pending) } else { String::new() };
+                        ui.label(trn!(
                             i.files,
-                            format_bytes(i.bytes),
-                            if i.removed_pending > 0 { format!(", {} in „_entfernt“", i.removed_pending) } else { String::new() }
+                            "Zuletzt {time}: {n} Datei, {size}{removed}",
+                            "Zuletzt {time}: {n} Dateien, {size}{removed}",
+                            time = fmt_time(i.last_end),
+                            size = format_bytes(i.bytes),
+                            removed
                         ));
                         if !running && i.incomplete().is_some() {
                             crate::backup_ui::incomplete_box(ui, i, connected.is_some());
@@ -339,45 +346,45 @@ impl Settings {
                             ui.label(RichText::new(&i.summary).small().color(if i.ok { MUTED } else { WARN }));
                         }
                     } else if !running {
-                        style::hint(ui, "Noch nicht gelaufen.");
+                        style::hint(ui, tr!("Noch nicht gelaufen."));
                     }
                 }
                 ui.add_space(4.0);
             }
             ui.horizontal(|ui| {
                 if !self.cfg.backups.is_empty() {
-                    if ui.add(style::primary("Backup-Status")).clicked() {
+                    if ui.add(style::primary(tr!("Backup-Status"))).clicked() {
                         self.tab = Tab::Backup;
                         self.backup.tab = crate::backup_ui::Tab::Status;
                     }
-                    if ui.button("Backup-Verlauf").clicked() {
+                    if ui.button(tr!("Backup-Verlauf")).clicked() {
                         self.tab = Tab::History;
                         self.history_tab = HistoryTab::Backup;
                     }
-                    if ui.button("Backup-Einstellungen").clicked() {
+                    if ui.button(tr!("Backup-Einstellungen")).clicked() {
                         self.tab = Tab::Backup;
                         self.backup.tab = crate::backup_ui::Tab::Settings;
                     }
                 }
             });
         });
-        style::section(ui, "Werkzeuge", |ui| {
+        style::section(ui, tr!("Werkzeuge"), |ui| {
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Ordner prüfen und umbenennen …").clicked() {
+                if ui.button(tr!("Ordner prüfen und umbenennen …")).clicked() {
                     crate::daemon::open_reorganize();
                 }
-                if ui.button("Fotos bewerten (fotoLib) …").clicked() {
+                if ui.button(tr!("Fotos bewerten (fotoLib) …")).clicked() {
                     crate::daemon::open_rating();
                 }
-                if ui.button("Konfigurationsordner").clicked() {
+                if ui.button(tr!("Konfigurationsordner")).clicked() {
                     system::open_path(&crate::config::app_dir());
                 }
-                if ui.button("Log").clicked() {
+                if ui.button(tr!("Log")).clicked() {
                     system::open_path(&crate::config::log_dir());
                 }
-                if ui.button("📖 Hilfe").on_hover_text("Anleitung zu fotoSync, fotoLib und fotoViewer im Browser").clicked() {
+                if ui.button(tr!("📖 Hilfe")).on_hover_text(tr!("Anleitung zu fotoSync, fotoLib und fotoViewer im Browser")).clicked() {
                     if let Err(e) = fotocore::help::open(fotocore::help::Page::Sync) {
-                        self.message = Some((format!("Hilfe öffnen: {e:#}"), true));
+                        self.message = Some((tr!("Hilfe öffnen: {e}", e = format!("{e:#}")), true));
                     }
                 }
             });
@@ -388,7 +395,7 @@ impl Settings {
         use fotocore::ui_kit::{self, Cell, Row, Status};
         if self.sync_runs.is_empty() {
             style::section(ui, "", |ui| {
-                ui.label("Noch keine SD-Karten synchronisiert.");
+                ui.label(tr!("Noch keine SD-Karten synchronisiert."));
             });
             return;
         }
@@ -419,19 +426,20 @@ impl Settings {
         let runs = &self.sync_runs;
         let open_files = self.sync_open.as_ref().map(|(_, f)| f.clone()).unwrap_or_default();
         style::section(ui, "", |ui| {
-            ui_kit::history_table(ui, "sync-history", &["Zeitpunkt", "Karte", "Ereignis", "Kopiert", "Vorhanden", "Gelöscht"], &rows, &mut expanded, |ui, i| {
+            ui_kit::history_table(ui, "sync-history", &[tr!("Zeitpunkt"), tr!("Karte"), tr!("Ereignis"), tr!("Kopiert"), tr!("Vorhanden"), tr!("Gelöscht")], &rows, &mut expanded, |ui, i| {
                 let r = &runs[i];
-                ui.label(format!(
-                    "{} Dateien von {} · Dauer {} s{}",
+                ui.label(trn!(
                     r.files,
-                    r.drive,
-                    (r.ended - r.started).max(0),
-                    if r.cancelled { " · abgebrochen" } else { "" }
+                    "{n} Datei von {drive} · Dauer {secs} s{cancelled}",
+                    "{n} Dateien von {drive} · Dauer {secs} s{cancelled}",
+                    drive = fotocore::i18n::t(&r.drive),
+                    secs = (r.ended - r.started).max(0),
+                    cancelled = if r.cancelled { tr!(" · abgebrochen") } else { "" }
                 ));
                 for f in r.folders.lines() {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(f).monospace());
-                        if ui.small_button("Öffnen").clicked() {
+                        if ui.small_button(tr!("Öffnen")).clicked() {
                             system::open_path(Path::new(f));
                         }
                     });
@@ -441,17 +449,17 @@ impl Settings {
                     ui_kit::log_lines(ui, "sync-errors", &errors, 200.0);
                 }
                 ui.add_space(4.0);
-                egui::CollapsingHeader::new(format!("{} Dateien", open_files.len())).id_salt(("files", r.id)).show(ui, |ui| {
+                egui::CollapsingHeader::new(trn!(open_files.len(), "{n} Datei", "{n} Dateien")).id_salt(("files", r.id)).show(ui, |ui| {
                     let lines: Vec<(Status, String)> = open_files
                         .iter()
                         .map(|f| {
                             let (txt, st) = match f.outcome.as_str() {
-                                "copied" => ("kopiert", Status::Ok),
-                                "present" => ("vorhanden", Status::Info),
-                                _ => ("Fehler", Status::Error),
+                                "copied" => (tr!("kopiert"), Status::Ok),
+                                "present" => (tr!("vorhanden"), Status::Info),
+                                _ => (tr!("Fehler"), Status::Error),
                             };
                             let name = Path::new(&f.src).file_name().unwrap_or_default().to_string_lossy().to_string();
-                            (st, format!("{txt}: {name} » {}{}", f.dest, if f.deleted { " (von Karte gelöscht)" } else { "" }))
+                            (st, format!("{txt}: {name} » {}{}", f.dest, if f.deleted { tr!(" (von Karte gelöscht)") } else { "" }))
                         })
                         .collect();
                     ui_kit::log_lines(ui, "sync-files", &lines, 360.0);
@@ -469,34 +477,36 @@ impl Settings {
     fn tab_naming(&mut self, ui: &mut egui::Ui) {
         let w = (ui.available_width() - 170.0).max(250.0);
         let mut changed = false;
-        style::section(ui, "Zielordner und Dateiname", |ui| {
+        style::section(ui, tr!("Zielordner und Dateiname"), |ui| {
             egui::Grid::new("paths").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
-                ui.label("Fotos:");
+                ui.label(tr!("Fotos:"));
                 changed |= ui.add(egui::TextEdit::singleline(&mut self.cfg.photo_folder).desired_width(w)).changed();
                 ui.end_row();
-                ui.label("Videos:");
+                ui.label(tr!("Videos:"));
                 changed |= ui.add(egui::TextEdit::singleline(&mut self.cfg.video_folder).desired_width(w)).changed();
                 ui.end_row();
-                ui.label("Dateiname:");
+                ui.label(tr!("Dateiname:"));
                 ui.horizontal(|ui| {
                     changed |= ui.add(egui::TextEdit::singleline(&mut self.cfg.file_name).desired_width(w - 50.0)).changed();
                     ui.label(RichText::new(".{ext}").color(MUTED));
                 });
                 ui.end_row();
-                ui.label("Aus Original-\nnamen entfernen:");
+                ui.label(tr!("Aus Original-\nnamen entfernen:"));
                 changed |= ui.add(egui::TextEdit::multiline(&mut self.patterns_text).desired_rows(4).desired_width(w).code_editor()).changed();
                 ui.end_row();
             });
-            style::hint(ui, "Reguläre Ausdrücke, einer pro Zeile.");
+            style::hint(ui, tr!("Reguläre Ausdrücke, einer pro Zeile."));
         });
         self.dirty |= changed;
-        style::section(ui, "Vorschau", |ui| {
-            style::hint(ui, "Aufnahme am 06.12.2026 um 21:59:34, Ereignis „Weihnachtsmarkt“:");
+        style::section(ui, tr!("Vorschau"), |ui| {
+            // Beispiel-Ereignis (nur für die Vorschau)
+            let event = tr!("Weihnachtsmarkt");
+            style::hint(ui, &tr!("Aufnahme am 06.12.2026 um 21:59:34, Ereignis „{event}“:", event));
             for (orig, ext, video, ev) in [
-                ("DSCF0064", "RAF", false, "Weihnachtsmarkt"),
-                ("DSCF0064", "JPG", false, "Weihnachtsmarkt"),
+                ("DSCF0064", "RAF", false, event),
+                ("DSCF0064", "JPG", false, event),
                 ("DSCF0065", "HIF", false, ""),
-                ("DSCF0066", "MOV", true, "Weihnachtsmarkt"),
+                ("DSCF0066", "MOV", true, event),
                 ("20261206_215934_DSCF0064 (1)", "JPG", false, ""),
             ] {
                 match self.preview(orig, ext, video, ev) {
@@ -513,32 +523,32 @@ impl Settings {
                 }
             }
         });
-        style::section(ui, "Platzhalter", |ui| {
+        style::section(ui, tr!("Platzhalter"), |ui| {
             ui.label(RichText::new(naming::PLACEHOLDER_HELP).small().color(MUTED));
         });
     }
 
     fn tab_cards(&mut self, ui: &mut egui::Ui) {
-        style::section(ui, "Bekannte SD-Karten", |ui| {
+        style::section(ui, tr!("Bekannte SD-Karten"), |ui| {
             if self.cfg.cards.is_empty() {
-                ui.label("Noch keine Karten gespeichert. Beim Einstecken einer neuen Karte wird nachgefragt.");
+                ui.label(tr!("Noch keine Karten gespeichert. Beim Einstecken einer neuen Karte wird nachgefragt."));
                 return;
             }
             let mut remove = None;
             egui::Grid::new("cards").num_columns(4).striped(true).spacing([10.0, 8.0]).show(ui, |ui| {
-                ui.strong("Name");
-                ui.strong("Modus");
-                ui.strong("Nach dem Sync");
+                ui.strong(tr!("Name"));
+                ui.strong(tr!("Modus"));
+                ui.strong(tr!("Nach dem Sync"));
                 ui.strong("");
                 ui.end_row();
                 for card in &mut self.cfg.cards {
                     self.dirty |= ui.add(egui::TextEdit::singleline(&mut card.name).desired_width(200.0)).changed();
                     let before = (card.mode, card.delete_policy);
                     egui::ComboBox::from_id_salt(format!("mode-{}", card.id))
-                        .selected_text(if card.mode == CardMode::Sync { "Synchronisieren" } else { "Ignorieren" })
+                        .selected_text(if card.mode == CardMode::Sync { tr!("Synchronisieren") } else { tr!("Ignorieren") })
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut card.mode, CardMode::Sync, "Synchronisieren");
-                            ui.selectable_value(&mut card.mode, CardMode::Ignore, "Ignorieren");
+                            ui.selectable_value(&mut card.mode, CardMode::Sync, tr!("Synchronisieren"));
+                            ui.selectable_value(&mut card.mode, CardMode::Ignore, tr!("Ignorieren"));
                         });
                     egui::ComboBox::from_id_salt(format!("del-{}", card.id)).selected_text(card.delete_policy.label()).show_ui(ui, |ui| {
                         for p in DeletePolicy::ALL {
@@ -546,7 +556,7 @@ impl Settings {
                         }
                     });
                     self.dirty |= before != (card.mode, card.delete_policy);
-                    if ui.button("Entfernen").on_hover_text(format!("ID {}", card.id)).clicked() {
+                    if ui.button(tr!("Entfernen")).on_hover_text(format!("ID {}", card.id)).clicked() {
                         remove = Some(card.id.clone());
                     }
                     ui.end_row();
@@ -558,35 +568,39 @@ impl Settings {
                 self.dirty = true;
             }
         });
-        style::hint(ui, "Gelöscht wird nur, wenn jede Datei auf dem Ziel Byte für Byte geprüft wurde. Im Zweifel bleibt die Datei auf der Karte.");
+        style::hint(ui, tr!("Gelöscht wird nur, wenn jede Datei auf dem Ziel Byte für Byte geprüft wurde. Im Zweifel bleibt die Datei auf der Karte."));
     }
 
     fn tab_general(&mut self, ui: &mut egui::Ui) {
         // Gilt sofort und für alle Programme (eigene Datei, nicht im Speichern-Knopf)
-        style::section(ui, "Sprache", |ui| {
+        style::section(ui, tr!("Sprache"), |ui| {
             fotocore::ui_kit::language_choice(ui);
         });
-        style::section(ui, "Allgemein", |ui| {
+        style::section(ui, tr!("Allgemein"), |ui| {
             egui::Grid::new("general").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
-                ui.label("Foto-Endungen:");
+                ui.label(tr!("Foto-Endungen:"));
                 self.dirty |= ui.add(egui::TextEdit::singleline(&mut self.photo_ext).desired_width(420.0)).changed();
                 ui.end_row();
-                ui.label("Video-Endungen:");
+                ui.label(tr!("Video-Endungen:"));
                 self.dirty |= ui.add(egui::TextEdit::singleline(&mut self.video_ext).desired_width(420.0)).changed();
                 ui.end_row();
-                ui.label("Ereignis-Abfrage:");
-                self.dirty |= ui.add(egui::Slider::new(&mut self.cfg.event_timeout_secs, 5..=300).suffix(" s bis Sync ohne Ereignis")).changed();
+                ui.label(tr!("Ereignis-Abfrage:"));
+                self.dirty |= ui.add(egui::Slider::new(&mut self.cfg.event_timeout_secs, 5..=300).suffix(tr!(" s bis Sync ohne Ereignis"))).changed();
                 ui.end_row();
-                ui.label("Autostart:");
-                self.dirty |= ui.checkbox(&mut self.cfg.autostart, "Mit Windows starten").changed();
+                ui.label(tr!("Autostart:"));
+                self.dirty |= ui.checkbox(&mut self.cfg.autostart, tr!("Mit Windows starten")).changed();
                 ui.end_row();
             });
         });
         self.section_update(ui);
-        style::section(ui, "Ereignisse", |ui| {
+        style::section(ui, tr!("Ereignisse"), |ui| {
             ui.horizontal(|ui| {
-                ui.label(format!("{} gespeicherte Ereignisnamen für die Autovervollständigung", self.cfg.event_history.len()));
-                if !self.cfg.event_history.is_empty() && ui.small_button("Liste leeren").clicked() {
+                ui.label(trn!(
+                    self.cfg.event_history.len(),
+                    "{n} gespeicherter Ereignisname für die Autovervollständigung",
+                    "{n} gespeicherte Ereignisnamen für die Autovervollständigung"
+                ));
+                if !self.cfg.event_history.is_empty() && ui.small_button(tr!("Liste leeren")).clicked() {
                     self.cfg.event_history.clear();
                     self.dirty = true;
                 }
@@ -601,13 +615,13 @@ impl Settings {
     fn section_update(&mut self, ui: &mut egui::Ui) {
         use fotocore::update::{self, Request, Status};
         let st = Status::load();
-        style::section(ui, "Programm-Updates", |ui| {
-            ui.label(format!("Installierte Version: {}", update::VERSION));
+        style::section(ui, tr!("Programm-Updates"), |ui| {
+            ui.label(tr!("Installierte Version: {v}", v = update::VERSION));
             if let Some(v) = st.newer_available() {
                 ui.horizontal(|ui| {
                     style::dot(ui, WARN);
-                    ui.label(RichText::new(format!("Version {v} ist verfügbar.")).strong());
-                    if !st.url.is_empty() && ui.link("Versionshinweise").on_hover_text(&st.url).clicked() {
+                    ui.label(RichText::new(tr!("Version {v} ist verfügbar.", v)).strong());
+                    if !st.url.is_empty() && ui.link(tr!("Versionshinweise")).on_hover_text(&st.url).clicked() {
                         ui.ctx().open_url(egui::OpenUrl::new_tab(&st.url));
                     }
                 });
@@ -619,7 +633,7 @@ impl Settings {
             } else if st.checked_at > 0 && st.error.is_empty() {
                 ui.horizontal(|ui| {
                     style::dot(ui, OK);
-                    ui.label(format!("Aktuell (zuletzt geprüft {})", fmt_time(st.checked_at)));
+                    ui.label(tr!("Aktuell (zuletzt geprüft {time})", time = fmt_time(st.checked_at)));
                 });
             }
             if !st.activity.is_empty() {
@@ -632,37 +646,43 @@ impl Settings {
                 ui.colored_label(ERR, &st.error);
             }
             if !st.blocked.is_empty() {
-                ui.colored_label(WARN, format!("Automatischer Austausch nicht möglich: {}", st.blocked));
+                ui.colored_label(WARN, tr!("Automatischer Austausch nicht möglich: {why}", why = &st.blocked));
             }
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 let idle = st.activity.is_empty();
-                if ui.add_enabled(idle, egui::Button::new("Jetzt suchen")).on_hover_text("Fragt GitHub nach einer neuen Version.").clicked() {
+                if ui.add_enabled(idle, egui::Button::new(tr!("Jetzt suchen"))).on_hover_text(tr!("Fragt GitHub nach einer neuen Version.")).clicked() {
                     self.update_request(Request::Check);
                 }
                 if st.newer_available().is_some()
                     && ui
-                        .add_enabled(idle, style::primary("Jetzt installieren"))
-                        .on_hover_text("Lädt das Update, prüft die SHA-256-Prüfsumme und tauscht die Programmdateien. Läuft gerade ein Sync oder Backup, wird bis zu dessen Ende gewartet. fotoSync startet danach neu.")
+                        .add_enabled(idle, style::primary(tr!("Jetzt installieren")))
+                        .on_hover_text(tr!(
+                            "Lädt das Update, prüft die SHA-256-Prüfsumme und tauscht die Programmdateien. Läuft gerade ein Sync oder Backup, \
+                             wird bis zu dessen Ende gewartet. fotoSync startet danach neu."
+                        ))
                         .clicked()
                 {
                     self.update_request(Request::Install);
                 }
             });
             ui.add_space(4.0);
-            self.dirty |= ui.checkbox(&mut self.cfg.update_check, "Täglich nach Updates suchen").changed();
+            self.dirty |= ui.checkbox(&mut self.cfg.update_check, tr!("Täglich nach Updates suchen")).changed();
             self.dirty |= ui
-                .checkbox(&mut self.cfg.update_auto, "Updates automatisch installieren")
-                .on_hover_text("Ohne Rückfrage installieren, sobald kein Sync und kein Backup läuft. Sonst meldet fotoSync das Update und wartet auf „Jetzt installieren“.")
+                .checkbox(&mut self.cfg.update_auto, tr!("Updates automatisch installieren"))
+                .on_hover_text(tr!(
+                    "Ohne Rückfrage installieren, sobald kein Sync und kein Backup läuft. Sonst meldet fotoSync das Update und wartet \
+                     auf „Jetzt installieren“."
+                ))
                 .changed();
         });
     }
 
     fn update_request(&mut self, r: fotocore::update::Request) {
         if let Err(e) = fotocore::update::request(r) {
-            self.message = Some((format!("Anforderung fehlgeschlagen: {e}"), false));
+            self.message = Some((tr!("Anforderung fehlgeschlagen: {e}", e), false));
         } else {
-            self.message = Some(("Angefordert – fotoSync kümmert sich im Hintergrund darum.".into(), true));
+            self.message = Some((tr!("Angefordert – fotoSync kümmert sich im Hintergrund darum.").into(), true));
         }
     }
 }
@@ -672,6 +692,7 @@ impl eframe::App for Settings {
         fotocore::os::set_taskbar_icon_once();
         crate::style::debug_shot(ui.ctx());
         if fotocore::i18n::poll() {
+            ui.ctx().send_viewport_cmd(ViewportCommand::Title(fotocore::i18n::t(TITLE).into()));
             ui.ctx().request_repaint();
         }
         if self.last_refresh.elapsed() > Duration::from_secs(3) {
@@ -685,20 +706,20 @@ impl eframe::App for Settings {
 
         let logo = self.logo.clone().expect("Logo");
         let mut tab = self.tab;
-        style::header(ui, &logo, "fotoSync", "SD-Karten-Import und Katalog-Backup", &mut tab, &Tab::ALL);
+        style::header(ui, &logo, "fotoSync", tr!("SD-Karten-Import und Katalog-Backup"), &mut tab, &Tab::ALL);
         self.tab = tab;
         let backup_msg = if self.tab == Tab::Backup { self.backup.message.clone() } else { None };
         let msg = match backup_msg.as_ref().or(self.message.as_ref()) {
             Some((m, ok)) => Some((m.clone(), if *ok { OK } else { ERR })),
-            None if self.dirty || self.backup.dirty() => Some(("Nicht gespeicherte Änderungen".to_string(), WARN)),
+            None if self.dirty || self.backup.dirty() => Some((tr!("Nicht gespeicherte Änderungen").to_string(), WARN)),
             None => None,
         };
         let mut save = false;
         style::footer(ui, msg.as_ref().map(|(m, c)| (m.as_str(), *c)), |ui| {
-            if ui.button("Schließen").clicked() {
+            if ui.button(tr!("Schließen")).clicked() {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
             }
-            if ui.add(style::primary("Speichern")).clicked() {
+            if ui.add(style::primary(tr!("Speichern"))).clicked() {
                 save = true;
             }
         });
@@ -709,7 +730,7 @@ impl eframe::App for Settings {
         style::body(ui, |ui| match self.tab {
             Tab::Overview => self.tab_overview(ui),
             Tab::History => {
-                ui.horizontal(|ui| style::subtabs(ui, &mut self.history_tab, &[(HistoryTab::Sync, "SD-Karten-Sync"), (HistoryTab::Backup, "Backups")]));
+                ui.horizontal(|ui| style::subtabs(ui, &mut self.history_tab, &[(HistoryTab::Sync, tk!("SD-Karten-Sync")), (HistoryTab::Backup, tk!("Backups"))]));
                 ui.add_space(10.0);
                 match self.history_tab {
                     HistoryTab::Sync => self.tab_history(ui),
@@ -718,7 +739,7 @@ impl eframe::App for Settings {
             }
             Tab::Backup => self.backup.show(ui),
             Tab::Cards => {
-                ui.horizontal(|ui| style::subtabs(ui, &mut self.cards_tab, &[(CardsTab::Cards, "Karten"), (CardsTab::Naming, "Ziel & Benennung")]));
+                ui.horizontal(|ui| style::subtabs(ui, &mut self.cards_tab, &[(CardsTab::Cards, tk!("Karten")), (CardsTab::Naming, tk!("Ziel & Benennung"))]));
                 ui.add_space(10.0);
                 match self.cards_tab {
                     CardsTab::Cards => self.tab_cards(ui),
@@ -727,7 +748,7 @@ impl eframe::App for Settings {
             }
             Tab::General => self.tab_general(ui),
         });
-        if self.dirty && self.message.as_ref().is_some_and(|m| m.1 && m.0 == "Gespeichert.") {
+        if self.dirty && self.message.as_ref().is_some_and(|m| m.1 && m.0 == tr!("Gespeichert.")) {
             self.message = None;
         }
     }

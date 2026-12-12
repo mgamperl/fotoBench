@@ -14,6 +14,7 @@ use crate::card;
 use crate::config::{Card, CardMode, Config, DeletePolicy};
 use crate::ipc::{CardChoice, FromUi, Recv, ToUi, UiSession};
 use fotocore::meta;
+use fotocore::{tk, tr, trn};
 use crate::sync::{self, Outcome};
 use crate::system::{self, format_bytes, notify};
 
@@ -47,16 +48,18 @@ enum BackupCmd {
 
 fn backup_label(info: &crate::backup::RunInfo) -> String {
     if info.last_end == 0 {
-        return "Backup: noch nicht gelaufen".into();
+        return tr!("Backup: noch nicht gelaufen").into();
     }
     let t = chrono::DateTime::from_timestamp(info.last_end, 0)
-        .map(|d| d.with_timezone(&chrono::Local).format("%d.%m. %H:%M").to_string())
+        .map(|d| d.with_timezone(&chrono::Local).format(tr!("%d.%m. %H:%M")).to_string())
         .unwrap_or_default();
     if info.incomplete().is_some() {
         let p = info.pending_text();
-        return format!("Backup NICHT FERTIG ({t}){}", if p.is_empty() { String::new() } else { format!(" – {p}") });
+        let rest = if p.is_empty() { String::new() } else { format!(" – {p}") };
+        return tr!("Backup NICHT FERTIG ({t}){rest}", t, rest);
     }
-    format!("Backup {t}: {} Dateien, {}{}", info.files, format_bytes(info.bytes), if info.ok { "" } else { " ⚠" })
+    let warn = if info.ok { "" } else { " ⚠" };
+    trn!(info.files, "Backup {t}: {n} Datei, {size}{warn}", "Backup {t}: {n} Dateien, {size}{warn}", t, size = format_bytes(info.bytes), warn)
 }
 
 /// Verknüpft Backup-Paare, die auf ihre Platte unter einem bestimmten Laufwerksbuchstaben
@@ -80,7 +83,7 @@ fn bind_pending_drives(cfg: &Config, drives: &[crate::backup::DriveInfo]) -> boo
                 .is_ok()
                 {
                     log::info!("Backup „{}“: Platte {} ({label}) verknüpft", p.name, d.root);
-                    notify(&format!("Backup {}", p.name), &format!("Platte {} ({label}) als Backup-Platte eingerichtet – Sicherung startet.", d.root));
+                    notify(&format!("Backup {}", p.name), &tr!("Platte {root} ({label}) als Backup-Platte eingerichtet – Sicherung startet.", root = &d.root, label));
                     changed = true;
                 }
             }
@@ -100,7 +103,7 @@ fn backup_scheduler(rx: Receiver<BackupCmd>, status: Sender<Status>) {
     {
         l.running = false;
         l.ok = false;
-        l.text = "Unterbrochen (fotoSync wurde beendet). Wird beim nächsten Lauf fortgesetzt.".into();
+        l.text = tr!("Unterbrochen (fotoSync wurde beendet). Wird beim nächsten Lauf fortgesetzt.").into();
         backup::write_live(&l);
     }
     let mut first = true;
@@ -153,7 +156,7 @@ fn backup_scheduler(rx: Receiver<BackupCmd>, status: Sender<Status>) {
             let Some(drive) = drives.iter().find(|d| d.id.as_deref() == Some(pair.drive_id.as_str())) else {
                 present.remove(&pair.id);
                 if label.is_empty() {
-                    label = format!("{} (Platte nicht angeschlossen)", backup_label(&info));
+                    label = tr!("{label} (Platte nicht angeschlossen)", label = backup_label(&info));
                 }
                 continue;
             };
@@ -181,7 +184,7 @@ fn backup_scheduler(rx: Receiver<BackupCmd>, status: Sender<Status>) {
             if let Some(p) = link.as_ref().and_then(|l| l.problem()) {
                 log::warn!("Backup-Platte {}: {p}", drive.root);
                 if link_warned.insert(format!("{}|{p}", pair.id)) {
-                    notify(&format!("Backup {}: Platte langsam angeschlossen", pair.name), &p);
+                    notify(&tr!("Backup {name}: Platte langsam angeschlossen", name = &pair.name), &p);
                 }
             } else {
                 link_warned.retain(|k| !k.starts_with(&format!("{}|", pair.id)));
@@ -196,7 +199,7 @@ fn backup_scheduler(rx: Receiver<BackupCmd>, status: Sender<Status>) {
                 name: pair.name.clone(),
                 drive: drive.root.clone(),
                 started: chrono::Utc::now().timestamp(),
-                text: "startet …".into(),
+                text: tr!("startet …").into(),
                 link: link.as_ref().map(|l| l.text()).unwrap_or_default(),
                 speed_warning: meter.warning().unwrap_or_default(),
                 ..Default::default()
@@ -220,7 +223,7 @@ fn backup_scheduler(rx: Receiver<BackupCmd>, status: Sender<Status>) {
                 }
             };
             let mut ctl = backup::Control { cancel: &BACKUP_CANCEL, pause: &SYNC_ACTIVE, progress: &mut progress, meter: &meter, hidden: None, library: Some(fotocore::paths::library_path()) };
-            let _ = status.send(Status::Backup(format!("Backup {}: startet …", pair.name)));
+            let _ = status.send(Status::Backup(tr!("Backup {name}: startet …", name = &pair.name)));
             let result = backup::run(pair, &drive.root, &idx, &mut ctl);
             backup::write_live(&backup::Live {
                 running: false,
@@ -243,29 +246,27 @@ fn backup_scheduler(rx: Receiver<BackupCmd>, status: Sender<Status>) {
             if let Some(w) = result.as_ref().ok().and_then(|st| st.speed_warning.clone())
                 && link_warned.insert(format!("{}|{w}", pair.id))
             {
-                notify(&format!("Backup {}: Platte langsam", pair.name), &w);
+                notify(&tr!("Backup {name}: Platte langsam", name = &pair.name), &w);
             }
             match result {
                 Ok(st) => {
                     if let Some(b) = &st.removal_blocked {
-                        notify(&format!("Backup {}: nichts entfernt", pair.name), b);
+                        notify(&tr!("Backup {name}: nichts entfernt", name = &pair.name), b);
                     }
                     if let Some(r) = st.interrupted.as_ref().filter(|_| st.drive_lost()) {
                         let p = backup::pending_text(st.pending_files as u64, st.pending_bytes);
+                        let pending = if p.is_empty() { String::new() } else { format!(" {p}.") };
                         notify(
-                            &format!("Backup {} NICHT fertig", pair.name),
-                            &format!(
-                                "{r}.{} Es geht automatisch weiter, sobald die Platte wieder angeschlossen ist.",
-                                if p.is_empty() { String::new() } else { format!(" {p}.") }
-                            ),
+                            &tr!("Backup {name} NICHT fertig", name = &pair.name),
+                            &tr!("{r}.{pending} Es geht automatisch weiter, sobald die Platte wieder angeschlossen ist.", r, pending),
                         );
                     } else if st.noteworthy() || cmd == Some(BackupCmd::Now) {
                         let title = if st.cancelled {
-                            format!("Backup {} abgebrochen", pair.name)
+                            tr!("Backup {name} abgebrochen", name = &pair.name)
                         } else if st.errors.is_empty() {
-                            format!("Backup {} fertig", pair.name)
+                            tr!("Backup {name} fertig", name = &pair.name)
                         } else {
-                            format!("Backup {}: Probleme", pair.name)
+                            tr!("Backup {name}: Probleme", name = &pair.name)
                         };
                         let mut text = st.summary();
                         if let Some(e) = st.errors.first() {
@@ -282,11 +283,11 @@ fn backup_scheduler(rx: Receiver<BackupCmd>, status: Sender<Status>) {
             label = backup_label(&idx.run_info(&pair.id));
         }
         if cfg.backups.is_empty() {
-            label = "Backup: nicht eingerichtet".into();
+            label = tr!("Backup: nicht eingerichtet").into();
         } else if label.is_empty() {
             label = match cfg.backups.iter().find(|p| p.drive_id.is_empty() && !p.bind_drive_letter.is_empty()) {
-                Some(p) => format!("Backup: wartet auf Platte {}", p.bind_drive_letter),
-                None => "Backup: deaktiviert".into(),
+                Some(p) => tr!("Backup: wartet auf Platte {drive}", drive = &p.bind_drive_letter),
+                None => tr!("Backup: deaktiviert").into(),
             };
         }
         let _ = status.send(Status::BackupIdle(label));
@@ -382,22 +383,46 @@ pub fn run() -> Result<()> {
     std::thread::spawn(move || worker(job_rx, status_tx));
 
     // Tray-Icon (benötigt Nachrichtenschleife im Hauptthread)
-    let status_item = MenuItem::new("Bereit – warte auf SD-Karte", false, None);
-    let settings_item = MenuItem::new("Einstellungen…", true, None);
-    let sync_item = MenuItem::new("Eingesteckte Karte jetzt synchronisieren", true, None);
-    let reorg_item = MenuItem::new("Ordner prüfen und umbenennen…", true, None);
-    let rating_item = MenuItem::new("Fotos bewerten (fotoLib)…", true, None);
+    // Beschriftet werden die Einträge von `label_tray` (beim Start und nach einer Sprachumstellung)
+    let status_item = MenuItem::new("", false, None);
+    let settings_item = MenuItem::new("", true, None);
+    let sync_item = MenuItem::new("", true, None);
+    let reorg_item = MenuItem::new("", true, None);
+    let rating_item = MenuItem::new("", true, None);
     let backup_status_item = MenuItem::new("Backup: …", false, None);
-    let backup_now_item = MenuItem::new("Backup jetzt ausführen", true, None);
-    let backup_window_item = MenuItem::new("Backup-Status…", true, None);
-    let history_item = MenuItem::new("Verlauf…", true, None);
-    let backup_settings_item = MenuItem::new("Backup-Einstellungen…", true, None);
-    let backup_cancel_item = MenuItem::new("Laufendes Backup abbrechen", false, None);
-    let pause_item = CheckMenuItem::new("Automatischen Sync pausieren", true, false, None);
-    let log_item = MenuItem::new("Log-Ordner öffnen", true, None);
-    let update_item = MenuItem::new("Nach Updates suchen", true, None);
-    let help_item = MenuItem::new("Hilfe …", true, None);
-    let quit_item = MenuItem::new("Beenden", true, None);
+    let backup_now_item = MenuItem::new("", true, None);
+    let backup_window_item = MenuItem::new("", true, None);
+    let history_item = MenuItem::new("", true, None);
+    let backup_settings_item = MenuItem::new("", true, None);
+    let backup_cancel_item = MenuItem::new("", false, None);
+    let pause_item = CheckMenuItem::new("", true, false, None);
+    let log_item = MenuItem::new("", true, None);
+    let update_item = MenuItem::new("", true, None);
+    let help_item = MenuItem::new("", true, None);
+    let quit_item = MenuItem::new("", true, None);
+    let fixed_items: [(&MenuItem, &str); 13] = [
+        (&settings_item, tk!("Einstellungen…")),
+        (&sync_item, tk!("Eingesteckte Karte jetzt synchronisieren")),
+        (&reorg_item, tk!("Ordner prüfen und umbenennen…")),
+        (&rating_item, tk!("Fotos bewerten (fotoLib)…")),
+        (&backup_now_item, tk!("Backup jetzt ausführen")),
+        (&backup_window_item, tk!("Backup-Status…")),
+        (&history_item, tk!("Verlauf…")),
+        (&backup_settings_item, tk!("Backup-Einstellungen…")),
+        (&backup_cancel_item, tk!("Laufendes Backup abbrechen")),
+        (&log_item, tk!("Log-Ordner öffnen")),
+        (&update_item, tk!("Nach Updates suchen")),
+        (&help_item, tk!("Hilfe …")),
+        (&quit_item, tk!("Beenden")),
+    ];
+    let label_tray = || {
+        for (item, key) in &fixed_items {
+            item.set_text(fotocore::i18n::t(key));
+        }
+        pause_item.set_text(tr!("Automatischen Sync pausieren"));
+    };
+    label_tray();
+    status_item.set_text(idle_text(&cfg.last_sync));
     let menu = Menu::new();
     menu.append_items(&[
         &status_item,
@@ -426,15 +451,13 @@ pub fn run() -> Result<()> {
     let tray = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false)
-        .with_tooltip("fotoSync – bereit")
+        .with_tooltip(format!("fotoSync – {}", tr!("bereit")))
         .with_icon(idle_icon.clone())
         .build()?;
 
-    if !cfg.last_sync.is_empty() {
-        status_item.set_text(format!("Letzter Sync: {}", cfg.last_sync));
-    }
-
     let mut backup_running = false;
+    // Läuft gerade ein Sync? (sonst darf eine Sprachumstellung die Statuszeile neu setzen)
+    let mut sync_busy = false;
     let mut update_refresh = Instant::now() - Duration::from_secs(60);
     let mut update_available = false;
     let set_status = |t: &str| {
@@ -442,16 +465,27 @@ pub fn run() -> Result<()> {
             *s = t.to_string();
         }
     };
-    set_status(&if cfg.last_sync.is_empty() { "Bereit – warte auf SD-Karte".to_string() } else { format!("Bereit · letzter Sync: {}", cfg.last_sync) });
+    set_status(&idle_text(&cfg.last_sync));
     loop {
         pump_messages(Duration::from_millis(100));
+        // Sprache in einem anderen Programm oder im Einstellungsfenster umgestellt: Menü neu beschriften
+        if fotocore::i18n::poll() {
+            label_tray();
+            update_refresh = Instant::now() - Duration::from_secs(60);
+            if !sync_busy {
+                let text = idle_text(&Config::load().map(|c| c.last_sync).unwrap_or_default());
+                set_status(&text);
+                status_item.set_text(&text);
+                let _ = tray.set_tooltip(Some(format!("fotoSync – {text}")));
+            }
+        }
         while let Ok(ev) = MenuEvent::receiver().try_recv() {
             if ev.id == settings_item.id() {
                 open_settings();
             } else if ev.id == sync_item.id() {
                 let drives = card::camera_drives();
                 if drives.is_empty() {
-                    notify("Keine Karte", "Es ist keine SD-Karte mit DCIM-Ordner eingesteckt.");
+                    notify(tr!("Keine Karte"), tr!("Es ist keine SD-Karte mit DCIM-Ordner eingesteckt."));
                 }
                 for root in drives {
                     let _ = job_tx.send(Job { root, manual: true });
@@ -512,7 +546,7 @@ pub fn run() -> Result<()> {
             }
             let st = fotocore::update::Status::load();
             update_available = st.newer_available().is_some();
-            let text = crate::updater::menu_text(&st).unwrap_or_else(|| "Nach Updates suchen".into());
+            let text = crate::updater::menu_text(&st).unwrap_or_else(|| tr!("Nach Updates suchen").into());
             if update_item.text() != text {
                 update_item.set_text(&text);
             }
@@ -542,12 +576,14 @@ pub fn run() -> Result<()> {
                     }
                 }
                 Status::Idle(text) => {
+                    sync_busy = false;
                     set_status(&text);
                     status_item.set_text(&text);
                     let _ = tray.set_tooltip(Some(format!("fotoSync – {text}")));
                     let _ = tray.set_icon(Some(idle_icon.clone()));
                 }
                 Status::Busy(text) => {
+                    sync_busy = true;
                     set_status(&text);
                     status_item.set_text(&text);
                     let _ = tray.set_tooltip(Some(format!("fotoSync – {text}")));
@@ -556,6 +592,11 @@ pub fn run() -> Result<()> {
             }
         }
     }
+}
+
+/// Statuszeile im Ruhezustand: „Bereit“ oder der letzte Sync.
+fn idle_text(last_sync: &str) -> String {
+    if last_sync.trim().is_empty() { tr!("Bereit – warte auf SD-Karte").into() } else { tr!("Letzter Sync: {last}", last = last_sync) }
 }
 
 /// macOS/Linux: noch keine eigene Ereignisschleife für das Tray-Symbol
@@ -590,7 +631,7 @@ pub fn open_reorganize() {
 pub fn open_rating() {
     let Some(exe) = fotocore::os::sibling_exe("fotolib") else { return };
     if !exe.is_file() {
-        notify("fotoLib nicht gefunden", &format!("{} fehlt.", exe.display()));
+        notify(tr!("fotoLib nicht gefunden"), &tr!("{path} fehlt.", path = exe.display()));
         return;
     }
     let mut cmd = std::process::Command::new(&exe);
@@ -883,7 +924,7 @@ fn worker(rx: Receiver<Job>, status: Sender<Status>) {
         if !std::path::Path::new(&job.root).join("DCIM").is_dir() {
             continue; // Karte inzwischen entfernt
         }
-        let _ = status.send(Status::Busy(format!("Synchronisiere {}", job.root)));
+        let _ = status.send(Status::Busy(tr!("Synchronisiere {drive}", drive = &job.root)));
         SYNC_ACTIVE.store(true, Ordering::SeqCst);
         let result = handle_card(&job.root, job.manual, &status);
         SYNC_ACTIVE.store(false, Ordering::SeqCst);
@@ -894,14 +935,14 @@ fn worker(rx: Receiver<Job>, status: Sender<Status>) {
         }
         let text = match result {
             Ok(Some(summary)) => summary,
-            Ok(None) => Config::load().map(|c| format!("Letzter Sync: {}", c.last_sync)).unwrap_or_default(),
+            Ok(None) => idle_text(&Config::load().map(|c| c.last_sync).unwrap_or_default()),
             Err(e) => {
                 log::error!("Sync {}: {e:#}", job.root);
-                notify("Fehler", &format!("{e:#}"));
-                format!("Fehler: {e}")
+                notify(tr!("Fehler"), &format!("{e:#}"));
+                tr!("Fehler: {e}", e)
             }
         };
-        let text = if text.trim().is_empty() || text == "Letzter Sync: " { "Bereit – warte auf SD-Karte".to_string() } else { text };
+        let text = if text.trim().is_empty() { idle_text("") } else { text };
         let _ = status.send(Status::Idle(text));
     }
 }
@@ -937,9 +978,9 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
     }
     if files.is_empty() {
         if let Some(c) = &known {
-            notify(&c.name, "Keine Fotos oder Videos auf der Karte.");
+            notify(&c.name, tr!("Keine Fotos oder Videos auf der Karte."));
         } else if manual {
-            notify("Leere Karte", "Keine Fotos oder Videos auf der Karte.");
+            notify(tr!("Leere Karte"), tr!("Keine Fotos oder Videos auf der Karte."));
         }
         return Ok(None);
     }
@@ -974,14 +1015,14 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
             card_id = Some(c.id.clone());
         }
         None => {
-            let suggested = if model.is_empty() { "SD-Karte".to_string() } else { model.clone() };
+            let suggested = if model.is_empty() { tr!("SD-Karte").to_string() } else { model.clone() };
             let sample_file = files.iter().find(|f| !f.is_video).or(files.first()).map(|f| f.path.to_string_lossy().to_string()).unwrap_or_default();
             send(&mut ui, ToUi::AskCard { drive: root.to_string(), files: files.len(), bytes: total_bytes, suggested_name: suggested, sample_file });
             let (choice, name, policy) = match recv(&ui) {
                 Recv::Msg(FromUi::Card { choice, name, delete_policy }) => (choice, name, delete_policy),
                 _ => (CardChoice::Skip, String::new(), DeletePolicy::Ask),
             };
-            card_name = if name.trim().is_empty() { "SD-Karte".into() } else { name.trim().to_string() };
+            card_name = if name.trim().is_empty() { tr!("SD-Karte").into() } else { name.trim().to_string() };
             delete_policy = policy;
             match choice {
                 CardChoice::Skip => return Ok(None),
@@ -990,7 +1031,10 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
                     let id = marker.clone().unwrap_or_else(|| card::new_card_id(root));
                     if let Err(e) = card::write_marker(root, &id) {
                         log::warn!("ID-Datei schreiben: {e:#}");
-                        notify("Karte nicht gespeichert", "Auf die Karte kann nicht geschrieben werden (Schreibschutz?). Sie wird beim nächsten Mal erneut abgefragt.");
+                        notify(
+                            tr!("Karte nicht gespeichert"),
+                            tr!("Auf die Karte kann nicht geschrieben werden (Schreibschutz?). Sie wird beim nächsten Mal erneut abgefragt."),
+                        );
                     }
                     let mode = if choice == CardChoice::Never { CardMode::Ignore } else { CardMode::Sync };
                     let new_card = Card {
@@ -1013,7 +1057,7 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
         }
     }
     if card_name.is_empty() {
-        card_name = "SD-Karte".into();
+        card_name = tr!("SD-Karte").into();
     }
 
     // Ereignisname
@@ -1030,14 +1074,14 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
     let event = match recv(&ui) {
         Recv::Msg(FromUi::Event { event }) => event.unwrap_or_default().trim().to_string(),
         Recv::Msg(FromUi::Cancel) => {
-            notify(&card_name, "Sync abgebrochen.");
+            notify(&card_name, tr!("Sync abgebrochen."));
             return Ok(None);
         }
         _ => String::new(),
     };
     let ui_closed_early = !ui.as_mut().map(|u| u.is_open()).unwrap_or(false);
     if ui_closed_early {
-        notify(&card_name, &format!("Synchronisiere {} Dateien ({}) …", files.len(), format_bytes(total_bytes)));
+        notify(&card_name, &trn!(files.len(), "Synchronisiere {n} Datei ({size}) …", "Synchronisiere {n} Dateien ({size}) …", size = format_bytes(total_bytes)));
     }
 
     // Planen und kopieren
@@ -1057,7 +1101,8 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
             if last_send.elapsed() >= Duration::from_millis(150) || p.bytes_done == p.bytes_total {
                 last_send = Instant::now();
                 u.send(&ToUi::Progress {
-                    phase: "Kopiere".into(),
+                    // Schlüssel, das Popup übersetzt ihn erst beim Anzeigen (und vergleicht ihn)
+                    phase: tk!("Kopiere").into(),
                     index: p.file_index,
                     count: p.file_count,
                     bytes_done: p.bytes_done,
@@ -1069,11 +1114,11 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
         }
         if last_status.elapsed() >= Duration::from_secs(2) {
             last_status = Instant::now();
-            let _ = status.send(Status::Busy(format!(
-                "Sync {}: {} von {} Dateien",
-                card_name,
-                p.file_index.min(p.file_count),
-                p.file_count
+            let _ = status.send(Status::Busy(tr!(
+                "Sync {card}: {i} von {n} Dateien",
+                card = &card_name,
+                i = p.file_index.min(p.file_count),
+                n = p.file_count
             )));
         }
     });
@@ -1133,7 +1178,7 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
                 send(
                     &mut ui,
                     ToUi::Progress {
-                        phase: "Prüfe und lösche".into(),
+                        phase: tk!("Prüfe und lösche").into(),
                         index: i,
                         count: verified.len(),
                         bytes_done: done,
@@ -1158,25 +1203,25 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
     }
 
     // Zusammenfassung
-    let mut lines = vec![format!("{copied} Dateien kopiert und verifiziert")];
+    let mut lines = vec![trn!(copied, "{n} Datei kopiert und verifiziert", "{n} Dateien kopiert und verifiziert")];
     if present > 0 {
-        lines.push(format!("{present} Dateien waren bereits vorhanden"));
+        lines.push(trn!(present, "{n} Datei war bereits vorhanden", "{n} Dateien waren bereits vorhanden"));
     }
     if deleted > 0 {
-        lines.push(format!("{deleted} Dateien von der Karte gelöscht"));
+        lines.push(trn!(deleted, "{n} Datei von der Karte gelöscht", "{n} Dateien von der Karte gelöscht"));
     }
     if !event.is_empty() {
-        lines.push(format!("Ereignis: {event}"));
+        lines.push(tr!("Ereignis: {event}", event = &event));
     }
     if cancelled {
-        lines.push("Sync wurde abgebrochen – nichts gelöscht".into());
+        lines.push(tr!("Sync wurde abgebrochen – nichts gelöscht").into());
     }
     if !failed.is_empty() {
-        lines.push(format!("{} Fehler beim Kopieren (Dateien bleiben auf der Karte):", failed.len()));
+        lines.push(tr!("{n} Fehler beim Kopieren (Dateien bleiben auf der Karte):", n = failed.len()));
         lines.extend(failed.iter().take(10).cloned());
     }
     if !delete_failed.is_empty() {
-        lines.push(format!("{} Dateien nicht gelöscht:", delete_failed.len()));
+        lines.push(trn!(delete_failed.len(), "{n} Datei nicht gelöscht:", "{n} Dateien nicht gelöscht:"));
         lines.extend(delete_failed.iter().take(10).cloned());
     }
     let ok = failed.is_empty() && delete_failed.is_empty() && !cancelled;
@@ -1195,13 +1240,15 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
         cancelled,
         ok,
     });
-    let title = if ok { format!("{card_name}: Sync abgeschlossen") } else { format!("{card_name}: Sync mit Problemen") };
+    let title = if ok { tr!("{card}: Sync abgeschlossen", card = &card_name) } else { tr!("{card}: Sync mit Problemen", card = &card_name) };
     send(&mut ui, ToUi::Done { title: title.clone(), lines: lines.clone(), ok });
     notify(&title, &lines.iter().take(3).cloned().collect::<Vec<_>>().join("\n"));
     log::info!("{title}: {}", lines.join(" | "));
 
-    let stamp = chrono::Local::now().format("%d.%m.%Y %H:%M").to_string();
-    let summary = format!("{stamp}, {card_name}, {} Dateien{}", copied + present, if ok { "" } else { ", mit Fehlern" });
+    // Wird in der Konfiguration gespeichert – in der Sprache, die beim Sync eingestellt war
+    let stamp = chrono::Local::now().format(tr!("%d.%m.%Y %H:%M")).to_string();
+    let problems = if ok { "" } else { tr!(", mit Fehlern") };
+    let summary = trn!(copied + present, "{stamp}, {card}, {n} Datei{problems}", "{stamp}, {card}, {n} Dateien{problems}", stamp, card = &card_name, problems);
     Config::update(|c| {
         c.last_sync = summary.clone();
         c.remember_event(&event);
@@ -1216,5 +1263,5 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
             }
         }
     })?;
-    Ok(Some(format!("Letzter Sync: {summary}")))
+    Ok(Some(idle_text(&summary)))
 }

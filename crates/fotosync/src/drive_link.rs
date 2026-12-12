@@ -6,6 +6,8 @@
 //! Weg: Laufwerksbuchstabe → Datenträgernummer → Datenträger-Geräteknoten →
 //! übergeordnetes USB-Gerät (Port-Nummer) → Hub → `IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX(_V2)`.
 
+use fotocore::tr;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(not(windows), allow(dead_code))]
 pub enum UsbSpeed {
@@ -19,7 +21,7 @@ pub enum UsbSpeed {
 impl UsbSpeed {
     pub fn name(self) -> &'static str {
         match self {
-            UsbSpeed::Low => "USB 1.0 (1,5 Mbit/s)",
+            UsbSpeed::Low => fotocore::tr!("USB 1.0 (1,5 Mbit/s)"),
             UsbSpeed::Full => "USB 1.1 (12 Mbit/s)",
             UsbSpeed::High => "USB 2.0 (480 Mbit/s)",
             UsbSpeed::Super => "USB 3 (5 Gbit/s)",
@@ -75,28 +77,31 @@ impl Link {
         }
         if u.speed <= UsbSpeed::High {
             let cause = match u.port_usb3 {
-                Some(true) => "Platte und Anschluss können USB 3, aber die USB-3-Leitungen haben keinen Kontakt. Meist liegt es am Kabel \
-                               (USB-2-Kabel, Adapter, Verlängerung oder Hub) oder der Stecker sitzt nicht ganz – Stecker abziehen, \
-                               zügig ganz einstecken und das mitgelieferte Kabel verwenden."
-                    .to_string(),
-                Some(false) => "Windows meldet für diesen Anschluss nur USB 2.0 – an einen USB-3-Anschluss stecken (meist blau, rot, \
-                                „SS“ oder USB-C) und das mitgelieferte Kabel verwenden."
-                    .to_string(),
-                None => "Kabel und Anschluss prüfen (USB-2-Kabel, Hub oder USB-2-Anschluss).".to_string(),
+                Some(true) => tr!(
+                    "Platte und Anschluss können USB 3, aber die USB-3-Leitungen haben keinen Kontakt. Meist liegt es am Kabel \
+                     (USB-2-Kabel, Adapter, Verlängerung oder Hub) oder der Stecker sitzt nicht ganz – Stecker abziehen, \
+                     zügig ganz einstecken und das mitgelieferte Kabel verwenden."
+                ),
+                Some(false) => tr!(
+                    "Windows meldet für diesen Anschluss nur USB 2.0 – an einen USB-3-Anschluss stecken (meist blau, rot, \
+                     „SS“ oder USB-C) und das mitgelieferte Kabel verwenden."
+                ),
+                None => tr!("Kabel und Anschluss prüfen (USB-2-Kabel, Hub oder USB-2-Anschluss)."),
             };
-            return Some(format!(
-                "Die Platte läuft nur mit {} (max. ca. {:.0} MB/s), kann aber {}. {cause}",
-                u.speed.name(),
-                u.speed.practical_mb_s(),
-                u.capable.name()
+            return Some(tr!(
+                "Die Platte läuft nur mit {speed} (max. ca. {mb} MB/s), kann aber {capable}. {cause}",
+                speed = u.speed.name(),
+                mb = format!("{:.0}", u.speed.practical_mb_s()),
+                capable = u.capable.name(),
+                cause
             ));
         }
-        Some(format!(
-            "Die Platte kann {}, ist aber nur mit {} verbunden (max. ca. {:.0} MB/s). Anschluss oder Kabel unterstützen \
+        Some(tr!(
+            "Die Platte kann {capable}, ist aber nur mit {speed} verbunden (max. ca. {mb} MB/s). Anschluss oder Kabel unterstützen \
              nicht die volle Geschwindigkeit – für volles Tempo einen 10-Gbit/s-Anschluss und das mitgelieferte Kabel verwenden.",
-            u.capable.name(),
-            u.speed.name(),
-            u.speed.practical_mb_s()
+            capable = u.capable.name(),
+            speed = u.speed.name(),
+            mb = format!("{:.0}", u.speed.practical_mb_s())
         ))
     }
 }
@@ -115,14 +120,16 @@ pub fn assess_rate(link: Option<&Link>, write_mb_s: f64, bytes: u64) -> Option<S
         return Some(p);
     }
     match link.and_then(|l| l.usb) {
-        Some(u) if u.speed >= UsbSpeed::Super && write_mb_s < 60.0 => Some(format!(
-            "Schreiben nur {write_mb_s:.0} MB/s – {} schafft ca. {:.0} MB/s. Mögliche Ursachen: Wackelkontakt oder schlechtes Kabel, \
+        Some(u) if u.speed >= UsbSpeed::Super && write_mb_s < 60.0 => Some(tr!(
+            "Schreiben nur {write} MB/s – {speed} schafft ca. {mb} MB/s. Mögliche Ursachen: Wackelkontakt oder schlechtes Kabel, \
              Platte überhitzt oder fast voll.",
-            u.speed.name(),
-            u.speed.practical_mb_s()
+            write = format!("{write_mb_s:.0}"),
+            speed = u.speed.name(),
+            mb = format!("{:.0}", u.speed.practical_mb_s())
         )),
-        None if link.is_none_or(|l| l.bus == "USB") && write_mb_s < 45.0 => Some(format!(
-            "Schreiben nur {write_mb_s:.0} MB/s – das entspricht etwa USB 2.0. Kabel und Anschluss prüfen."
+        None if link.is_none_or(|l| l.bus == "USB") && write_mb_s < 45.0 => Some(tr!(
+            "Schreiben nur {write} MB/s – das entspricht etwa USB 2.0. Kabel und Anschluss prüfen.",
+            write = format!("{write_mb_s:.0}")
         )),
         _ => None,
     }
@@ -237,10 +244,10 @@ mod win {
             8 => "RAID",
             10 => "SAS",
             11 => "SATA",
-            12 => "SD-Karte",
+            12 => fotocore::tr!("SD-Karte"),
             13 => "MMC",
-            14 | 15 => "virtuell",
-            16 => "Speicherplätze",
+            14 | 15 => fotocore::tr!("virtuell"),
+            16 => fotocore::tr!("Speicherplätze"),
             17 => "NVMe",
             _ => "",
         };

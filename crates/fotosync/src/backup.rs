@@ -62,6 +62,7 @@ pub fn ensure_drive_marker(root: &str) -> Result<String> {
 // ---------------------------------------------------------------------------
 
 pub use fotocore::backup_state::{index_path, pending_text, RunInfo, REASON_CANCELLED, REASON_ERROR};
+use fotocore::{tr, trn};
 
 pub struct Index {
     pub conn: Connection,
@@ -246,7 +247,7 @@ impl Index {
     fn add_history(&self, pair: &str, start: i64, end: i64, st: &Stats) -> Result<()> {
         let errors = st.errors.iter().take(50).cloned().collect::<Vec<_>>().join("
 ");
-        let blocked = st.removal_blocked.clone().map(|b| format!("Entfernen blockiert: {b}"));
+        let blocked = st.removal_blocked.clone().map(|b| tr!("Entfernen blockiert: {b}", b));
         let errors = match blocked {
             Some(b) if errors.is_empty() => b,
             Some(b) => format!("{b}
@@ -416,7 +417,7 @@ fn check_drive(tgt_root: &Path, drive_root: &str) -> Result<()> {
     if tgt_root.is_dir() {
         return Ok(());
     }
-    Err(Interrupted(format!("Platte {} wurde getrennt", drive_root.trim_end_matches('\\'))).into())
+    Err(Interrupted(tr!("Platte {drive} wurde getrennt", drive = drive_root.trim_end_matches('\\'))).into())
 }
 
 impl Stats {
@@ -431,35 +432,36 @@ impl Stats {
     }
 
     pub fn summary(&self) -> String {
-        let mut parts = vec![format!("{} Dateien im Katalog", self.source_files)];
+        // Landet auch im Verlauf (in der Sprache, die beim Lauf eingestellt war)
+        let mut parts = vec![trn!(self.source_files, "{n} Datei im Katalog", "{n} Dateien im Katalog")];
         if self.copied > 0 {
-            parts.push(format!("{} gesichert ({})", self.copied, crate::system::format_bytes(self.copied_bytes)));
+            parts.push(tr!("{n} gesichert ({size})", n = self.copied, size = crate::system::format_bytes(self.copied_bytes)));
         }
         if self.renamed > 0 {
-            parts.push(format!("{} umbenannt", self.renamed));
+            parts.push(tr!("{n} umbenannt", n = self.renamed));
         }
         if self.removed > 0 {
-            parts.push(format!("{} nach {REMOVED_DIR} verschoben", self.removed));
+            parts.push(tr!("{n} nach {dir} verschoben", n = self.removed, dir = REMOVED_DIR));
         }
         if self.purged > 0 {
-            parts.push(format!("{} endgültig gelöscht", self.purged));
+            parts.push(tr!("{n} endgültig gelöscht", n = self.purged));
         }
         if self.verified > 0 {
-            parts.push(format!("{} geprüft", self.verified));
+            parts.push(tr!("{n} geprüft", n = self.verified));
         }
         if self.repaired > 0 {
-            parts.push(format!("{} repariert", self.repaired));
+            parts.push(tr!("{n} repariert", n = self.repaired));
         }
         if !self.db_backup.is_empty() {
-            parts.push("Library-DB gesichert".into());
+            parts.push(tr!("Library-DB gesichert").into());
         }
         if !self.errors.is_empty() {
-            parts.push(format!("{} Fehler", self.errors.len()));
+            parts.push(tr!("{n} Fehler", n = self.errors.len()));
         }
         if let Some(r) = &self.interrupted {
-            parts.push(format!("NICHT FERTIG: {r}"));
+            parts.push(tr!("NICHT FERTIG: {r}", r = fotocore::i18n::t(r)));
         } else if self.cancelled {
-            parts.push("abgebrochen".into());
+            parts.push(tr!("abgebrochen").into());
         }
         let p = pending_text(self.pending_files as u64, self.pending_bytes);
         if !p.is_empty() {
@@ -550,10 +552,10 @@ impl Meter {
 pub fn throughput_text(write_mb_s: f64, verify_mb_s: f64) -> String {
     let mut parts = Vec::new();
     if write_mb_s > 0.0 {
-        parts.push(format!("Schreiben {write_mb_s:.0} MB/s"));
+        parts.push(tr!("Schreiben {mb} MB/s", mb = format!("{write_mb_s:.0}")));
     }
     if verify_mb_s > 0.0 {
-        parts.push(format!("Prüfen {verify_mb_s:.0} MB/s"));
+        parts.push(tr!("Prüfen {mb} MB/s", mb = format!("{verify_mb_s:.0}")));
     }
     parts.join(" · ")
 }
@@ -790,7 +792,7 @@ pub fn run(pair: &BackupPair, drive_root: &str, idx: &Index, ctl: &mut Control) 
             && !fotocore::library_backup::changed_since(lib, last.db_backup_at)
             && !fotocore::library_backup::list_copies(&target).is_empty();
         if !unchanged {
-            (ctl.progress)("Sichere Library-Datenbank …");
+            (ctl.progress)(tr!("Sichere Library-Datenbank …"));
             let at = now();
             match fotocore::library_backup::backup_library(lib, &target, pair.library_db_keep) {
                 Ok(r) => {
@@ -805,7 +807,7 @@ pub fn run(pair: &BackupPair, drive_root: &str, idx: &Index, ctl: &mut Control) 
                     db_result = Some((at, st.db_backup.clone(), String::new()));
                 }
                 Err(e) => {
-                    let msg = format!("Library-Datenbank sichern: {e:#}");
+                    let msg = tr!("Library-Datenbank sichern: {e}", e = format!("{e:#}"));
                     st.errors.push(msg.clone());
                     db_result = Some((at, String::new(), msg));
                 }
@@ -874,7 +876,7 @@ fn run_inner(pair: &BackupPair, drive_root: &str, idx: &Index, ctl: &mut Control
     std::fs::create_dir_all(&tgt_root).with_context(|| format!("{} anlegen", tgt_root.display()))?;
     let removed_root = tgt_root.join(REMOVED_DIR);
 
-    (ctl.progress)("Durchsuche Katalog …");
+    (ctl.progress)(tr!("Durchsuche Katalog …"));
     // Ausgeblendete Ordner und Alben kommen nie aufs Backup (bereits gesicherte Kopien gelten
     // damit als entfernt und wandern wie gelöschte Dateien nach `_entfernt`)
     let hidden = ctl.hidden.clone().unwrap_or_else(fotocore::hidden::Hidden::load_default);
@@ -887,15 +889,15 @@ fn run_inner(pair: &BackupPair, drive_root: &str, idx: &Index, ctl: &mut Control
     // entfernt, ihre gesicherten Dateien bleiben.
     for (prefix, root) in roots.iter().skip(1) {
         if fotocore::sync_config::within(root, &tgt_root) || fotocore::sync_config::within(&tgt_root, root) {
-            st.errors.push(format!("Ordner {} liegt im Backup-Ziel – übersprungen", root.display()));
+            st.errors.push(tr!("Ordner {path} liegt im Backup-Ziel – übersprungen", path = root.display()));
             continue;
         }
         if !root.is_dir() {
             walk_errors += 1;
-            st.errors.push(format!("Ordner {} ist nicht erreichbar – seine Dateien bleiben im Backup", root.display()));
+            st.errors.push(tr!("Ordner {path} ist nicht erreichbar – seine Dateien bleiben im Backup", path = root.display()));
             continue;
         }
-        (ctl.progress)(&format!("Durchsuche {} …", root.display()));
+        (ctl.progress)(&tr!("Durchsuche {path} …", path = root.display()));
         let (more, errs) = walk(root, prefix, &hidden);
         walk_errors += errs;
         files.extend(more);
@@ -971,11 +973,13 @@ fn run_inner(pair: &BackupPair, drive_root: &str, idx: &Index, ctl: &mut Control
             st.pending_bytes = total_bytes - done_bytes;
             return Err(e);
         }
-        (ctl.progress)(&format!(
-            "Sichere {} / {n} · {} / {}",
-            i + 1,
-            crate::system::format_bytes(done_bytes),
-            crate::system::format_bytes(total_bytes)
+        // backup_ui::live_progress liest den Fortschritt aus diesem Text
+        (ctl.progress)(&tr!(
+            "Sichere {i} / {n} · {done} / {total}",
+            i = i + 1,
+            n,
+            done = crate::system::format_bytes(done_bytes),
+            total = crate::system::format_bytes(total_bytes)
         ));
         let src = f.abs.clone();
         match copy_verified(&src, &tgt_root.join(&f.rel), ctl) {
@@ -997,9 +1001,10 @@ fn run_inner(pair: &BackupPair, drive_root: &str, idx: &Index, ctl: &mut Control
                 } else if in_a_row >= MAX_ERRORS_IN_A_ROW {
                     st.errors.push(format!("{}: {e:#}", f.rel));
                     Some(
-                        Interrupted(format!(
-                            "Platte {} reagiert nicht mehr ({in_a_row} Fehler in Folge)",
-                            drive_root.trim_end_matches('\\')
+                        Interrupted(tr!(
+                            "Platte {drive} reagiert nicht mehr ({n} Fehler in Folge)",
+                            drive = drive_root.trim_end_matches('\\'),
+                            n = in_a_row
                         ))
                         .into(),
                     )
@@ -1029,12 +1034,13 @@ fn run_inner(pair: &BackupPair, drive_root: &str, idx: &Index, ctl: &mut Control
         let unexpected = missing.keys().filter(|k| !deselected(k)).count();
         let pct = unexpected as f64 * 100.0 / entries.len().max(1) as f64;
         if walk_errors > 0 {
-            st.removal_blocked = Some(format!("{walk_errors} Ordner im Katalog waren nicht lesbar – nichts entfernt"));
+            st.removal_blocked = Some(tr!("{n} Ordner im Katalog waren nicht lesbar – nichts entfernt", n = walk_errors));
         } else if entries.len() >= 20 && pct > pair.max_removal_percent as f64 {
-            st.removal_blocked = Some(format!(
-                "{} Dateien ({pct:.0} %) fehlen im Katalog – mehr als {} %, daher nichts entfernt. Ist der Katalog vollständig?",
-                unexpected,
-                pair.max_removal_percent
+            st.removal_blocked = Some(tr!(
+                "{n} Dateien ({pct} %) fehlen im Katalog – mehr als {max} %, daher nichts entfernt. Ist der Katalog vollständig?",
+                n = unexpected,
+                pct = format!("{pct:.0}"),
+                max = pair.max_removal_percent
             ));
         } else {
             let day = day_stamp();
@@ -1125,7 +1131,7 @@ fn run_inner(pair: &BackupPair, drive_root: &str, idx: &Index, ctl: &mut Control
         if verified > recent {
             continue;
         }
-        (ctl.progress)(&format!("Prüfe Backup {} / {}", i + 1, to_check.len()));
+        (ctl.progress)(&tr!("Prüfe Backup {i} / {n}", i = i + 1, n = to_check.len()));
         let t = tgt_root.join(&e.rel);
         let started = Instant::now();
         let good = hash_file(&t, true).map(|h| h.to_hex().to_string() == e.hash).unwrap_or(false);
@@ -1150,12 +1156,12 @@ fn run_inner(pair: &BackupPair, drive_root: &str, idx: &Index, ctl: &mut Control
                 Ok(h) => {
                     idx.upsert(&pair.id, &e.rel, e.size, e.mtime, &h)?;
                     st.repaired += 1;
-                    st.errors.push(format!("{}: Backup war beschädigt und wurde repariert", e.rel));
+                    st.errors.push(tr!("{file}: Backup war beschädigt und wurde repariert", file = &e.rel));
                 }
-                Err(err) => st.errors.push(format!("{}: Backup beschädigt, Reparatur fehlgeschlagen: {err:#}", e.rel)),
+                Err(err) => st.errors.push(tr!("{file}: Backup beschädigt, Reparatur fehlgeschlagen: {e}", file = &e.rel, e = format!("{err:#}"))),
             }
         } else {
-            st.errors.push(format!("{}: Backup beschädigt und Quelle verändert – wird beim nächsten Lauf neu gesichert", e.rel));
+            st.errors.push(tr!("{file}: Backup beschädigt und Quelle verändert – wird beim nächsten Lauf neu gesichert", file = &e.rel));
             idx.conn.execute("UPDATE entries SET size = -1 WHERE pair = ?1 AND rel = ?2 AND state = 'ok'", params![pair.id, e.rel])?;
         }
     }

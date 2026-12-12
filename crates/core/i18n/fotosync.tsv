@@ -1,0 +1,409 @@
+# Übersetzungen Deutsch → Englisch: deutsch<TAB>englisch (\n, \t, \\ maskiert). Siehe fotocore::i18n.
+# Bereich: fotoSync (Tray, Sync-Popup, Einstellungen, Backup, Umbenennen, Benachrichtigungen)
+Entfernen blockiert: {b}	Removal blocked: {b}
+Platte {drive} wurde getrennt	Drive {drive} was disconnected
+{n} Datei im Katalog	{n} file in catalog
+{n} Dateien im Katalog	{n} files in catalog
+{n} gesichert ({size})	{n} backed up ({size})
+{n} umbenannt	{n} renamed
+{n} nach {dir} verschoben	{n} moved to {dir}
+{n} endgültig gelöscht	{n} permanently deleted
+{n} geprüft	{n} verified
+{n} repariert	{n} repaired
+Library-DB gesichert	Library DB backed up
+{n} Fehler	{n} errors
+NICHT FERTIG: {r}	NOT FINISHED: {r}
+abgebrochen	cancelled
+Schreiben {mb} MB/s	Write {mb} MB/s
+Prüfen {mb} MB/s	Verify {mb} MB/s
+Sichere Library-Datenbank …	Backing up library database …
+Library-Datenbank sichern: {e}	Back up library database: {e}
+Durchsuche Katalog …	Scanning catalog …
+Ordner {path} liegt im Backup-Ziel – übersprungen	Folder {path} is inside the backup destination – skipped
+Ordner {path} ist nicht erreichbar – seine Dateien bleiben im Backup	Folder {path} is not reachable – its files stay in the backup
+Durchsuche {path} …	Scanning {path} …
+Sichere {i} / {n} · {done} / {total}	Backing up {i} / {n} · {done} / {total}
+Platte {drive} reagiert nicht mehr ({n} Fehler in Folge)	Drive {drive} stopped responding ({n} errors in a row)
+{n} Ordner im Katalog waren nicht lesbar – nichts entfernt	{n} folders in the catalog were not readable – nothing removed
+{n} Dateien ({pct} %) fehlen im Katalog – mehr als {max} %, daher nichts entfernt. Ist der Katalog vollständig?	{n} files ({pct} %) are missing from the catalog – more than {max} %, so nothing was removed. Is the catalog complete?
+Prüfe Backup {i} / {n}	Verifying backup {i} / {n}
+{file}: Backup war beschädigt und wurde repariert	{file}: backup was damaged and has been repaired
+{file}: Backup beschädigt, Reparatur fehlgeschlagen: {e}	{file}: backup damaged, repair failed: {e}
+{file}: Backup beschädigt und Quelle verändert – wird beim nächsten Lauf neu gesichert	{file}: backup damaged and source changed – will be backed up again on the next run
+Backup nicht fertig	Backup not finished
+%d.%m. um %H:%M	%b %-d at %H:%M
+Bisher gesichert: {n} Datei · {size}	Backed up so far: {n} file · {size}
+Bisher gesichert: {n} Dateien · {size}	Backed up so far: {n} files · {size}
+Mit „Backup jetzt starten“ geht es dort weiter, wo es aufgehört hat.	“Start backup now” continues where it left off.
+Details im Verlauf. Der nächste Lauf setzt fort.	Details in the history. The next run continues.
+Platte ist wieder da – das Backup wird in Kürze automatisch fortgesetzt.	Drive is back – the backup will resume automatically shortly.
+Wird automatisch fortgesetzt, sobald die Platte wieder angeschlossen ist.	Resumes automatically as soon as the drive is connected again.
+Backup-Platte langsamer als möglich	Backup drive slower than possible
+Laufwerk	Drive
+{root} {label}  ({free} frei von {total})	{root} {label}  ({free} free of {total})
+(entfernt)	(removed)
+Jedes Backup braucht einen Namen.	Every backup needs a name.
+„{n}“: Quellordner „{source}“ existiert nicht.	“{n}”: source folder “{source}” does not exist.
+„{n}“: bitte eine Backup-Platte wählen.	“{n}”: please choose a backup drive.
+„{n}“: Zielordner muss ein Ordner auf der Platte sein, z. B. „FotoBackup\\Catalog“.	“{n}”: the destination must be a folder on the drive, e.g. “FotoBackup\\Catalog”.
+„{n}“: „{dir}“ ist reserviert.	“{n}”: “{dir}” is reserved.
+„{n}“: Quelle und Ziel dürfen nicht ineinander liegen.	“{n}”: source and destination must not be inside each other.
+„{n}“: Ordner „{f}“ und das Ziel dürfen nicht ineinander liegen.	“{n}”: folder “{f}” and the destination must not be inside each other.
+„{n}“: dieses Ziel nutzt bereits ein anderes Backup.	“{n}”: another backup already uses this destination.
+Platte {root} konnte nicht vorbereitet werden: {e}	Drive {root} could not be prepared: {e}
+Gespeichert. Neue Backups starten automatisch, sobald die Platte erkannt wird.	Saved. New backups start automatically as soon as the drive is detected.
+Speichern fehlgeschlagen: {e}	Saving failed: {e}
+Backup angefordert – startet in wenigen Sekunden.	Backup requested – starts in a few seconds.
+Backup konnte nicht angefordert werden: {e}	Backup could not be requested: {e}
+Abbruch angefordert – der Lauf endet nach der aktuellen Datei.	Cancellation requested – the run ends after the current file.
+Backup „{name}“ läuft	Backup “{name}” running
+auf {drive} · seit {time} ({dur})	on {drive} · since {time} ({dur})
+Pausiert, solange eine SD-Karte synchronisiert wird.	Paused while an SD card is being synced.
+Seit über 10 Minuten keine Rückmeldung – läuft fotoSync noch?	No response for over 10 minutes – is fotoSync still running?
+Abbruch angefordert …	Cancellation requested …
+Backup abbrechen	Cancel backup
+Ein abgebrochener Lauf hinterlässt keine halben Dateien und wird beim nächsten Mal fortgesetzt.	A cancelled run leaves no partial files and continues next time.
+Kein Backup aktiv	No backup running
+Letzter Lauf „{name}“ endete {time}:	Last run “{name}” ended {time}:
+%d.%m.%Y um %H:%M	%Y-%m-%d at %H:%M
+Backup jetzt starten	Start backup now
+Noch kein Backup eingerichtet	No backup set up yet
+Lege fest, welcher Ordner auf welche Platte gesichert wird.	Choose which folder is backed up to which drive.
+Backup einrichten …	Set up backup …
+deaktiviert	disabled
+{drive} angeschlossen	{drive} connected
+Platte „{name}“ nicht angeschlossen	Drive “{name}” not connected
+Quelle	Source
+Weitere Ordner	Other folders
+Ziel	Destination
+Gesichert	Backed up
+{n} Datei · {size}	{n} file · {size}
+{n} Dateien · {size}	{n} files · {size}
+Verbindung	Connection
+ (kann {speed})	 (capable of {speed})
+Tempo	Speed
+ (über {link})	 (via {link})
+{rate}{via} – letzter Lauf	{rate}{via} – last run
+Wartend	Pending
+{n} Dateien in „{dir}“ (endgültig nach {days} Tagen)	{n} files in “{dir}” (permanently after {days} days)
+Letzter Lauf	Last run
+%d.%m.%Y %H:%M	%Y-%m-%d %H:%M
+ · nicht fertig	 · not finished
+noch nie	never
+Nächster Lauf	Next run
+läuft gerade	running now
+sobald die Platte angesteckt wird	as soon as the drive is plugged in
+in Kürze	shortly
+in Kürze – setzt den unterbrochenen Lauf fort	shortly – resumes the interrupted run
+{time} (alle {h} h)	{time} (every {h} h)
+%d.%m. %H:%M	%b %-d %H:%M
+wird nicht mitgesichert	not backed up
+Alle	All
+{n} Lauf	{n} run
+{n} Läufe	{n} runs
+Noch keine Backup-Läufe aufgezeichnet.	No backup runs recorded yet.
+Beginn	Start
+Dauer	Duration
+Kopiert	Copied
+Entfernt	Removed
+Geprüft	Verified
+{time} · nicht fertig	{time} · not finished
+nach „_entfernt“ verschoben / endgültig gelöscht	moved to “_entfernt” / permanently deleted
+{n} ({m} repariert)	{n} ({m} repaired)
+Lauf vom {time}	Run of {time}
+%d.%m.%Y %H:%M:%S	%Y-%m-%d %H:%M:%S
+Nicht fertig: {why}.	Not finished: {why}.
+Abgebrochen.	Cancelled.
+So funktioniert das Backup	How the backup works
+Die Ordnerstruktur der Quelle wird auf die Platte gespiegelt. Neue und geänderte Dateien werden kopiert und geprüft, umbenannte erkannt. Im Katalog gelöschte Dateien wandern auf der Platte zuerst nach „_entfernt\\<Datum>“ und werden erst nach der Wartefrist endgültig gelöscht. Andere Daten auf der Platte bleiben unberührt. Jede Datei wird regelmäßig erneut gelesen und mit ihrer Prüfsumme verglichen.	The folder structure of the source is mirrored to the drive. New and changed files are copied and verified, renamed ones are detected. Files deleted from the catalog first move to “_entfernt\\<date>” on the drive and are only deleted permanently after the grace period. Other data on the drive stays untouched. Every file is regularly read again and compared with its checksum.
+Name:	Name:
+aktiv	active
+Quelle:	Source:
+Durchsuchen …	Browse …
+Zu sichernden Ordner wählen	Choose folder to back up
+Weitere Ordner:	Other folders:
+Nicht mehr sichern – die Kopien wandern nach „_entfernt“	Stop backing up – the copies move to “_entfernt”
+Ordner hinzufügen …	Add folder …
+Ordner außerhalb der Quelle zusätzlich sichern	Also back up a folder outside the source
+Ordner zum Backup hinzufügen	Add folder to backup
+Backup-Platte:	Backup drive:
+{drive} – wird beim Anstecken eingerichtet	{drive} – set up when plugged in
+{drive} – nicht angeschlossen	{drive} – not connected
+Platte	Drive
+Platte wählen …	Choose drive …
+Keine geeignete Platte gefunden.	No suitable drive found.
+  · bereits Backup-Platte	  · already a backup drive
+Zielordner:	Destination folder:
+Gelöschte behalten:	Keep deleted:
+ Tage in „_entfernt“	 days in “_entfernt”
+Prüflauf:	Verification run:
+jede Datei alle 	each file every 
+ Tage	 days
+Intervall:	Interval:
+alle 	every 
+ h, und beim Anstecken	 h, and when plugged in
+Schutzgrenze:	Safety limit:
+Fehlen im Katalog auf einmal mehr Dateien als dieser Anteil (z. B. Platte nicht erreichbar), wird auf dem Backup nichts entfernt.	If more files than this share are suddenly missing from the catalog (e.g. drive not reachable), nothing is removed from the backup.
+mitsichern	include
+Bei jedem Lauf eine geprüfte Kopie der Library-Datenbank in „_fotoSync“ im Zielordner ablegen (nur wenn sie sich geändert hat). Ausgeblendete Ordner, Alben und Personen werden daraus entfernt.	On every run, place a verified copy of the library database in “_fotoSync” in the destination folder (only if it has changed). Hidden folders, albums and people are removed from it.
+die letzten 	keep the last 
+ Stände behalten	 versions
+Backup entfernen	Remove backup
+Entfernt nur die Einrichtung und den Verlauf – die Dateien auf der Platte bleiben.	Only removes the setup and the history – the files on the drive stay.
++ Backup hinzufügen	+ Add backup
+ · noch ca. {dur}	 · about {dur} left
+Status	Status
+Einstellungen	Settings
+Speichern und jetzt sichern	Save and back up now
+Backup: noch nicht gelaufen	Backup: not run yet
+Backup NICHT FERTIG ({t}){rest}	Backup NOT FINISHED ({t}){rest}
+Backup {t}: {n} Datei, {size}{warn}	Backup {t}: {n} file, {size}{warn}
+Backup {t}: {n} Dateien, {size}{warn}	Backup {t}: {n} files, {size}{warn}
+Platte {root} ({label}) als Backup-Platte eingerichtet – Sicherung startet.	Drive {root} ({label}) set up as backup drive – backup is starting.
+Unterbrochen (fotoSync wurde beendet). Wird beim nächsten Lauf fortgesetzt.	Interrupted (fotoSync was closed). Continues on the next run.
+{label} (Platte nicht angeschlossen)	{label} (drive not connected)
+Backup {name}: Platte langsam angeschlossen	Backup {name}: drive connected slowly
+startet …	starting …
+Backup {name}: startet …	Backup {name}: starting …
+Backup {name}: Platte langsam	Backup {name}: drive slow
+Backup {name}: nichts entfernt	Backup {name}: nothing removed
+Backup {name} NICHT fertig	Backup {name} NOT finished
+{r}.{pending} Es geht automatisch weiter, sobald die Platte wieder angeschlossen ist.	{r}.{pending} It continues automatically as soon as the drive is connected again.
+Backup {name} abgebrochen	Backup {name} cancelled
+Backup {name} fertig	Backup {name} finished
+Backup {name}: Probleme	Backup {name}: problems
+Backup: nicht eingerichtet	Backup: not set up
+Backup: wartet auf Platte {drive}	Backup: waiting for drive {drive}
+Backup: deaktiviert	Backup: disabled
+Einstellungen…	Settings…
+Eingesteckte Karte jetzt synchronisieren	Sync inserted card now
+Ordner prüfen und umbenennen…	Check and rename folders…
+Fotos bewerten (fotoLib)…	Rate photos (fotoLib)…
+Backup jetzt ausführen	Run backup now
+Backup-Status…	Backup status…
+Verlauf…	History…
+Backup-Einstellungen…	Backup settings…
+Laufendes Backup abbrechen	Cancel running backup
+Log-Ordner öffnen	Open log folder
+Nach Updates suchen	Check for updates
+Hilfe …	Help …
+Beenden	Quit
+Automatischen Sync pausieren	Pause automatic sync
+bereit	ready
+Keine Karte	No card
+Es ist keine SD-Karte mit DCIM-Ordner eingesteckt.	No SD card with a DCIM folder is inserted.
+Bereit – warte auf SD-Karte	Ready – waiting for SD card
+Letzter Sync: {last}	Last sync: {last}
+fotoLib nicht gefunden	fotoLib not found
+{path} fehlt.	{path} is missing.
+Synchronisiere {drive}	Syncing {drive}
+Fehler	Error
+Fehler: {e}	Error: {e}
+Keine Fotos oder Videos auf der Karte.	No photos or videos on the card.
+Leere Karte	Empty card
+SD-Karte	SD card
+Karte nicht gespeichert	Card not saved
+Auf die Karte kann nicht geschrieben werden (Schreibschutz?). Sie wird beim nächsten Mal erneut abgefragt.	The card cannot be written to (write protection?). You will be asked again next time.
+Sync abgebrochen.	Sync cancelled.
+Synchronisiere {n} Datei ({size}) …	Syncing {n} file ({size}) …
+Synchronisiere {n} Dateien ({size}) …	Syncing {n} files ({size}) …
+Kopiere	Copying
+Sync {card}: {i} von {n} Dateien	Sync {card}: {i} of {n} files
+Prüfe und lösche	Verifying and deleting
+{n} Datei kopiert und verifiziert	{n} file copied and verified
+{n} Dateien kopiert und verifiziert	{n} files copied and verified
+{n} Datei war bereits vorhanden	{n} file was already present
+{n} Dateien waren bereits vorhanden	{n} files were already present
+{n} Datei von der Karte gelöscht	{n} file deleted from the card
+{n} Dateien von der Karte gelöscht	{n} files deleted from the card
+Ereignis: {event}	Event: {event}
+Sync wurde abgebrochen – nichts gelöscht	Sync was cancelled – nothing deleted
+{n} Fehler beim Kopieren (Dateien bleiben auf der Karte):	{n} errors while copying (files stay on the card):
+{n} Datei nicht gelöscht:	{n} file not deleted:
+{n} Dateien nicht gelöscht:	{n} files not deleted:
+{card}: Sync abgeschlossen	{card}: sync complete
+{card}: Sync mit Problemen	{card}: sync with problems
+, mit Fehlern	, with errors
+{stamp}, {card}, {n} Datei{problems}	{stamp}, {card}, {n} file{problems}
+{stamp}, {card}, {n} Dateien{problems}	{stamp}, {card}, {n} files{problems}
+USB 1.0 (1,5 Mbit/s)	USB 1.0 (1.5 Mbit/s)
+Platte und Anschluss können USB 3, aber die USB-3-Leitungen haben keinen Kontakt. Meist liegt es am Kabel (USB-2-Kabel, Adapter, Verlängerung oder Hub) oder der Stecker sitzt nicht ganz – Stecker abziehen, zügig ganz einstecken und das mitgelieferte Kabel verwenden.	Drive and port support USB 3, but the USB 3 lines have no contact. Usually it is the cable (USB 2 cable, adapter, extension or hub) or the plug is not fully inserted – unplug it, push it in fully in one go and use the supplied cable.
+Windows meldet für diesen Anschluss nur USB 2.0 – an einen USB-3-Anschluss stecken (meist blau, rot, „SS“ oder USB-C) und das mitgelieferte Kabel verwenden.	Windows reports only USB 2.0 for this port – plug into a USB 3 port (usually blue, red, “SS” or USB-C) and use the supplied cable.
+Kabel und Anschluss prüfen (USB-2-Kabel, Hub oder USB-2-Anschluss).	Check cable and port (USB 2 cable, hub or USB 2 port).
+Die Platte läuft nur mit {speed} (max. ca. {mb} MB/s), kann aber {capable}. {cause}	The drive only runs at {speed} (max. about {mb} MB/s), but supports {capable}. {cause}
+Die Platte kann {capable}, ist aber nur mit {speed} verbunden (max. ca. {mb} MB/s). Anschluss oder Kabel unterstützen nicht die volle Geschwindigkeit – für volles Tempo einen 10-Gbit/s-Anschluss und das mitgelieferte Kabel verwenden.	The drive supports {capable}, but is only connected at {speed} (max. about {mb} MB/s). Port or cable do not support full speed – for full speed use a 10 Gbit/s port and the supplied cable.
+Schreiben nur {write} MB/s – {speed} schafft ca. {mb} MB/s. Mögliche Ursachen: Wackelkontakt oder schlechtes Kabel, Platte überhitzt oder fast voll.	Writing only {write} MB/s – {speed} manages about {mb} MB/s. Possible causes: loose contact or poor cable, drive overheated or almost full.
+Schreiben nur {write} MB/s – das entspricht etwa USB 2.0. Kabel und Anschluss prüfen.	Writing only {write} MB/s – that is about USB 2.0. Check cable and port.
+virtuell	virtual
+Speicherplätze	Storage Spaces
+(aus der Library übernommen)	(taken from the library)
+Sidecar nicht verschoben, Ziel existiert: {path}	Sidecar not moved, destination exists: {path}
+fotoSync – Ordner prüfen und umbenennen	fotoSync – Check and rename folders
+Prüft alle Fotos und Videos im Ordner (inkl. Unterordnern) gegen das aktuelle Namensschema aus den Einstellungen. Es wird erst nach Bestätigung etwas verändert.	Checks all photos and videos in the folder (including subfolders) against the current naming scheme from the settings. Nothing is changed until you confirm.
+Ordner:	Folder:
+Ordner wählen	Choose folder
+Prüfen	Check
+Ereignisnamen aus bisherigem Ordner übernehmen	Take event name from current folder
+Leere Ordner danach entfernen	Remove empty folders afterwards
+Ordner wählen und „Prüfen“ klicken.	Choose a folder and click “Check”.
+Lese Metadaten … {done} / {total}	Reading metadata … {done} / {total}
+{n} Datei: {correct} korrekt, {moves} umzubenennen, {dups} Duplikate, {errors} Fehler	{n} file: {correct} correct, {moves} to rename, {dups} duplicates, {errors} errors
+{n} Dateien: {correct} korrekt, {moves} umzubenennen, {dups} Duplikate, {errors} Fehler	{n} files: {correct} correct, {moves} to rename, {dups} duplicates, {errors} errors
+{n} Datei umbenennen / verschieben	Rename / move {n} file
+{n} Dateien umbenennen / verschieben	Rename / move {n} files
+Sidecars (.xmp, .dop, .pp3) werden mitgenommen.	Sidecars (.xmp, .dop, .pp3) are moved along.
+Alles entspricht bereits dem Namensschema.	Everything already matches the naming scheme.
+Duplikat, bleibt: {file}  =  {other}	Duplicate, stays: {file}  =  {other}
+(Ereignis „{event}“)	(event “{event}”)
+Verschiebe {i} / {total}	Moving {i} / {total}
+{files} Dateien und {sidecars} Sidecars verschoben, {dirs} leere Ordner entfernt.	{files} files and {sidecars} sidecars moved, {dirs} empty folders removed.
+Protokoll: {path}	Log: {path}
+Schließen	Close
+Übersicht	Overview
+Verlauf	History
+Backup	Backup
+SD-Karten	SD cards
+Allgemein	General
+fotoSync – Einstellungen	fotoSync – Settings
+Vorlage ungültig: {e}	Invalid template: {e}
+Gespeichert.	Saved.
+Gespeichert, aber Autostart fehlgeschlagen: {e}	Saved, but autostart failed: {e}
+Noch kein Sync durchgeführt.	No sync yet.
+{n} Karte wird automatisch synchronisiert, sobald sie eingesteckt wird.	{n} card is synced automatically as soon as it is inserted.
+{n} Karten werden automatisch synchronisiert, sobald sie eingesteckt werden.	{n} cards are synced automatically as soon as they are inserted.
+Noch kein Backup eingerichtet.	No backup set up yet.
+Backup einrichten	Set up backup
+Platte angeschlossen ({drive})	Drive connected ({drive})
+, {n} in „_entfernt“	, {n} in “_entfernt”
+Zuletzt {time}: {n} Datei, {size}{removed}	Last {time}: {n} file, {size}{removed}
+Zuletzt {time}: {n} Dateien, {size}{removed}	Last {time}: {n} files, {size}{removed}
+Noch nicht gelaufen.	Not run yet.
+Backup-Status	Backup status
+Backup-Verlauf	Backup history
+Backup-Einstellungen	Backup settings
+Werkzeuge	Tools
+Ordner prüfen und umbenennen …	Check and rename folders …
+Fotos bewerten (fotoLib) …	Rate photos (fotoLib) …
+Konfigurationsordner	Configuration folder
+Log	Log
+📖 Hilfe	📖 Help
+Anleitung zu fotoSync, fotoLib und fotoViewer im Browser	Guide to fotoSync, fotoLib and fotoViewer in the browser
+Hilfe öffnen: {e}	Opening help: {e}
+Noch keine SD-Karten synchronisiert.	No SD cards synced yet.
+Zeitpunkt	Time
+Karte	Card
+Ereignis	Event
+Vorhanden	Present
+Gelöscht	Deleted
+{n} Datei von {drive} · Dauer {secs} s{cancelled}	{n} file from {drive} · duration {secs} s{cancelled}
+{n} Dateien von {drive} · Dauer {secs} s{cancelled}	{n} files from {drive} · duration {secs} s{cancelled}
+ · abgebrochen	 · cancelled
+Öffnen	Open
+{n} Datei	{n} file
+{n} Dateien	{n} files
+kopiert	copied
+vorhanden	present
+ (von Karte gelöscht)	 (deleted from card)
+Zielordner und Dateiname	Destination folder and file name
+Fotos:	Photos:
+Videos:	Videos:
+Dateiname:	File name:
+Aus Original-\nnamen entfernen:	Remove from\noriginal name:
+Reguläre Ausdrücke, einer pro Zeile.	Regular expressions, one per line.
+Vorschau	Preview
+Weihnachtsmarkt	ChristmasMarket
+Aufnahme am 06.12.2026 um 21:59:34, Ereignis „{event}“:	Taken on 2026-12-06 at 21:59:34, event “{event}”:
+Platzhalter	Placeholders
+Bekannte SD-Karten	Known SD cards
+Noch keine Karten gespeichert. Beim Einstecken einer neuen Karte wird nachgefragt.	No cards saved yet. You will be asked when a new card is inserted.
+Name	Name
+Modus	Mode
+Nach dem Sync	After sync
+Synchronisieren	Sync
+Ignorieren	Ignore
+Entfernen	Remove
+Gelöscht wird nur, wenn jede Datei auf dem Ziel Byte für Byte geprüft wurde. Im Zweifel bleibt die Datei auf der Karte.	Files are only deleted once every file has been verified byte by byte at the destination. When in doubt, the file stays on the card.
+Sprache	Language
+Foto-Endungen:	Photo extensions:
+Video-Endungen:	Video extensions:
+Ereignis-Abfrage:	Event prompt:
+ s bis Sync ohne Ereignis	 s until sync without event
+Autostart:	Autostart:
+Mit Windows starten	Start with Windows
+Ereignisse	Events
+{n} gespeicherter Ereignisname für die Autovervollständigung	{n} saved event name for autocomplete
+{n} gespeicherte Ereignisnamen für die Autovervollständigung	{n} saved event names for autocomplete
+Liste leeren	Clear list
+Programm-Updates	Program updates
+Installierte Version: {v}	Installed version: {v}
+Version {v} ist verfügbar.	Version {v} is available.
+Versionshinweise	Release notes
+Aktuell (zuletzt geprüft {time})	Up to date (last checked {time})
+Automatischer Austausch nicht möglich: {why}	Automatic replacement not possible: {why}
+Jetzt suchen	Check now
+Fragt GitHub nach einer neuen Version.	Asks GitHub for a new version.
+Jetzt installieren	Install now
+Lädt das Update, prüft die SHA-256-Prüfsumme und tauscht die Programmdateien. Läuft gerade ein Sync oder Backup, wird bis zu dessen Ende gewartet. fotoSync startet danach neu.	Downloads the update, verifies the SHA-256 checksum and replaces the program files. If a sync or backup is running, it waits until it ends. fotoSync then restarts.
+Täglich nach Updates suchen	Check for updates daily
+Updates automatisch installieren	Install updates automatically
+Ohne Rückfrage installieren, sobald kein Sync und kein Backup läuft. Sonst meldet fotoSync das Update und wartet auf „Jetzt installieren“.	Install without asking as soon as no sync and no backup is running. Otherwise fotoSync reports the update and waits for “Install now”.
+Anforderung fehlgeschlagen: {e}	Request failed: {e}
+Angefordert – fotoSync kümmert sich im Hintergrund darum.	Requested – fotoSync takes care of it in the background.
+SD-Karten-Import und Katalog-Backup	SD card import and catalog backup
+Nicht gespeicherte Änderungen	Unsaved changes
+Speichern	Save
+SD-Karten-Sync	SD card sync
+Backups	Backups
+Karten	Cards
+Ziel & Benennung	Destination & naming
+SD-Karte wird gelesen …	Reading SD card …
+Unbekannte SD-Karte	Unknown SD card
+Laufwerk {drive}: {n} Datei ({size})	Drive {drive}: {n} file ({size})
+Laufwerk {drive}: {n} Dateien ({size})	Drive {drive}: {n} files ({size})
+Nach dem Sync:	After sync:
+Ordner Fotos:	Photo folder:
+Ordner Videos:	Video folder:
+Platzhalter: {date:yyyymmdd} {date:hhnnss} {name} {event} {model} … · [_{event}] entfällt ohne Ereignis	Placeholders: {date:yyyymmdd} {date:hhnnss} {name} {event} {model} … · [_{event}] is dropped without an event
+Immer synchronisieren	Always sync
+Nur dieses Mal	Just this once
+Diesmal ignorieren	Ignore this time
+Immer ignorieren	Always ignore
+„Immer …“ legt eine kleine versteckte Datei .fotosync-id auf der Karte ab.	“Always …” places a small hidden file .fotosync-id on the card.
+{card}: {n} Datei ({size})	{card}: {n} file ({size})
+{card}: {n} Dateien ({size})	{card}: {n} files ({size})
+Ereignis (optional):	Event (optional):
+z. B. Weihnachtsmarkt	e.g. Christmas market
+Neues Ereignis wird angelegt.	A new event will be created.
+Sync starten	Start sync
+Ohne Ereignis	Without event
+Abbrechen	Cancel
+Sync startet in {s} s ohne Ereignis …	Sync starts in {s} s without event …
+bricht ab …	cancelling …
+Sync abbrechen – nichts wird gelöscht	Cancel sync – nothing is deleted
+Sync erfolgreich verifiziert	Sync successfully verified
+{n} Datei ({size}) ist sicher kopiert und Byte für Byte geprüft.	{n} file ({size}) is safely copied and verified byte by byte.
+{n} Dateien ({size}) sind sicher kopiert und Byte für Byte geprüft.	{n} files ({size}) are safely copied and verified byte by byte.
+{n} Datei konnte nicht kopiert werden und bleibt auf der Karte.	{n} file could not be copied and stays on the card.
+{n} Dateien konnten nicht kopiert werden und bleiben auf der Karte.	{n} files could not be copied and stay on the card.
+Sollen die gesicherten Dateien von der Karte gelöscht werden?	Delete the backed-up files from the card?
+Für diese Karte merken	Remember for this card
+Von Karte löschen	Delete from card
+Auf Karte behalten	Keep on card
+schließt in {s} s	closes in {s} s
+offen lassen	keep open
+Update verfügbar	Update available
+Version {v} wird installiert, sobald kein Sync oder Backup läuft.	Version {v} will be installed as soon as no sync or backup is running.
+Version {v} ist verfügbar. Installieren im Tray-Menü oder unter Einstellungen → Allgemein.	Version {v} is available. Install it from the tray menu or under Settings → General.
+Wartet, bis Sync und Backup fertig sind	Waiting until sync and backup are finished
+Update fehlgeschlagen: {e}	Update failed: {e}
+Update fehlgeschlagen	Update failed
+Kein Update-Repository eingetragen (Entwickler-Build).	No update repository set (developer build).
+Suche nach Updates …	Checking for updates …
+Prüfung fehlgeschlagen: {e}	Check failed: {e}
+Lade Version {ver} …{pct}	Downloading version {ver} …{pct}
+Installiere Version {ver} …	Installing version {ver} …
+Aktualisiert	Updated
+fotoSync {ver} ist installiert. Offene Fenster von fotoLib und fotoViewer bitte neu starten.	fotoSync {ver} is installed. Please restart open fotoLib and fotoViewer windows.
+Lade Installer {ver} …	Downloading installer {ver} …
+Update: {what}	Update: {what}
+Update auf Version {v} installieren	Install update to version {v}

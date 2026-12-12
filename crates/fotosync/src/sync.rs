@@ -114,7 +114,7 @@ pub fn execute(plan: &[PlanItem], cancel: &AtomicBool, mut progress: impl FnMut(
         let dest = item.dest.to_string_lossy().to_string();
         let src_modified = std::fs::metadata(&item.src).and_then(|m| m.modified()).ok();
         if cancel.load(Ordering::SeqCst) {
-            results.push(ItemResult { src: item.src.clone(), size: item.size, src_modified, outcome: Outcome::Failed("abgebrochen".into()) });
+            results.push(ItemResult { src: item.src.clone(), size: item.size, src_modified, outcome: Outcome::Failed(fotocore::tr!("abgebrochen").into()) });
             continue;
         }
         let base = bytes_done;

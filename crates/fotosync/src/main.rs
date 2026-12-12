@@ -170,7 +170,7 @@ fn main() {
             log::info!("fotoSync {} gestartet", env!("CARGO_PKG_VERSION"));
             if let Err(e) = daemon::run() {
                 log::error!("{e:#}");
-                system::notify("Fehler", &format!("{e:#}"));
+                system::notify(fotocore::tr!("Fehler"), &format!("{e:#}"));
             }
         }
     }

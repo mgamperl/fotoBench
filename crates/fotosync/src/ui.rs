@@ -11,6 +11,7 @@ use crate::ipc::{CardChoice, FromUi, ToUi};
 use fotocore::meta::Meta;
 use fotocore::naming::{self, Values};
 use crate::system::{self, format_bytes};
+use fotocore::{tr, trn};
 
 pub(crate) fn app_icon() -> egui::IconData {
     egui::IconData { rgba: crate::icon::rgba(None), width: crate::icon::SIZE, height: crate::icon::SIZE }
@@ -70,7 +71,7 @@ impl CardSetup {
         let (meta, orig, ext) = self.sample.as_ref().filter(|_| !video).unwrap_or(&fallback);
         let taken = meta.taken.or_else(|| chrono::NaiveDate::from_ymd_opt(2026, 12, 6).and_then(|d| d.and_hms_opt(21, 59, 34)));
         let name = naming::clean_name(orig, &pats);
-        let v = Values { taken, name: &name, orig, ext, meta, event, card: "Karte" };
+        let v = Values { taken, name: &name, orig, ext, meta, event, card: tr!("Karte") };
         let folder = naming::render(if video { &self.video_folder } else { &self.photo_folder }, &v)?;
         let file = naming::render(&self.file_name, &v)?;
         Ok(format!("{}\\{file}.{ext}", naming::tidy_path(&folder)))
@@ -79,7 +80,7 @@ impl CardSetup {
     /// Prüft und speichert die Vorlagen. `false` bei Fehler (wird angezeigt).
     fn save(&mut self) -> bool {
         if let Err(e) = self.preview("Test", false).and_then(|_| self.preview("", true)) {
-            self.error = Some(format!("Vorlage ungültig: {e}"));
+            self.error = Some(tr!("Vorlage ungültig: {e}", e));
             return false;
         }
         let (p, v, f) = (self.photo_folder.clone(), self.video_folder.clone(), self.file_name.clone());
@@ -90,7 +91,7 @@ impl CardSetup {
         }) {
             Ok(_) => true,
             Err(e) => {
-                self.error = Some(format!("Speichern fehlgeschlagen: {e:#}"));
+                self.error = Some(tr!("Speichern fehlgeschlagen: {e}", e = format!("{e:#}")));
                 false
             }
         }
@@ -277,35 +278,35 @@ impl eframe::App for SyncPopup {
                     ui.add_space(40.0);
                     ui.vertical_centered(|ui| {
                         ui.spinner();
-                        ui.label("SD-Karte wird gelesen …");
+                        ui.label(tr!("SD-Karte wird gelesen …"));
                     });
                 }
                 State::AskCard { drive, files, bytes, name, policy, setup } => {
-                    ui.heading("Unbekannte SD-Karte");
-                    ui.label(format!("Laufwerk {drive}: {files} Dateien ({})", format_bytes(*bytes)));
+                    ui.heading(tr!("Unbekannte SD-Karte"));
+                    ui.label(trn!(*files, "Laufwerk {drive}: {n} Datei ({size})", "Laufwerk {drive}: {n} Dateien ({size})", drive, size = format_bytes(*bytes)));
                     egui::Grid::new("card").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
-                        ui.label("Name:");
+                        ui.label(tr!("Name:"));
                         ui.add(egui::TextEdit::singleline(name).desired_width(f32::INFINITY));
                         ui.end_row();
-                        ui.label("Nach dem Sync:");
+                        ui.label(tr!("Nach dem Sync:"));
                         egui::ComboBox::from_id_salt("policy").selected_text(policy.label()).show_ui(ui, |ui| {
                             for p in DeletePolicy::ALL {
                                 ui.selectable_value(policy, p, p.label());
                             }
                         });
                         ui.end_row();
-                        ui.label("Ordner Fotos:");
+                        ui.label(tr!("Ordner Fotos:"));
                         ui.add(egui::TextEdit::singleline(&mut setup.photo_folder).desired_width(f32::INFINITY));
                         ui.end_row();
-                        ui.label("Ordner Videos:");
+                        ui.label(tr!("Ordner Videos:"));
                         ui.add(egui::TextEdit::singleline(&mut setup.video_folder).desired_width(f32::INFINITY));
                         ui.end_row();
-                        ui.label("Dateiname:");
+                        ui.label(tr!("Dateiname:"));
                         ui.add(egui::TextEdit::singleline(&mut setup.file_name).desired_width(f32::INFINITY));
                         ui.end_row();
                     });
-                    ui.small("Platzhalter: {date:yyyymmdd} {date:hhnnss} {name} {event} {model} … · [_{event}] entfällt ohne Ereignis");
-                    for (video, ev) in [(false, ""), (false, "Ereignis"), (true, "")] {
+                    ui.small(tr!("Platzhalter: {date:yyyymmdd} {date:hhnnss} {name} {event} {model} … · [_{event}] entfällt ohne Ereignis"));
+                    for (video, ev) in [(false, ""), (false, tr!("Ereignis")), (true, "")] {
                         match setup.preview(ev, video) {
                             Ok(p) => ui.add(egui::Label::new(RichText::new(format!("→ {p}")).monospace().small()).truncate()),
                             Err(e) => ui.colored_label(crate::style::ERR, e),
@@ -317,20 +318,20 @@ impl eframe::App for SyncPopup {
                     ui.add_space(4.0);
                     let mut choice = None;
                     ui.horizontal(|ui| {
-                        if ui.button(RichText::new("Immer synchronisieren").strong()).clicked() {
+                        if ui.button(RichText::new(tr!("Immer synchronisieren")).strong()).clicked() {
                             choice = Some(CardChoice::Always);
                         }
-                        if ui.button("Nur dieses Mal").clicked() {
+                        if ui.button(tr!("Nur dieses Mal")).clicked() {
                             choice = Some(CardChoice::Once);
                         }
-                        if ui.button("Diesmal ignorieren").clicked() {
+                        if ui.button(tr!("Diesmal ignorieren")).clicked() {
                             choice = Some(CardChoice::Skip);
                         }
-                        if ui.button("Immer ignorieren").clicked() {
+                        if ui.button(tr!("Immer ignorieren")).clicked() {
                             choice = Some(CardChoice::Never);
                         }
                     });
-                    ui.small("„Immer …“ legt eine kleine versteckte Datei .fotosync-id auf der Karte ab.");
+                    ui.small(tr!("„Immer …“ legt eine kleine versteckte Datei .fotosync-id auf der Karte ab."));
                     if let Some(c) = choice {
                         let syncs = matches!(c, CardChoice::Always | CardChoice::Once);
                         if !syncs || setup.save() {
@@ -344,9 +345,9 @@ impl eframe::App for SyncPopup {
                     }
                 }
                 State::AskEvent { card, files, bytes, suggestions, text, deadline, focus_set } => {
-                    ui.heading(format!("{card}: {files} Dateien ({})", format_bytes(*bytes)));
-                    ui.label("Ereignis (optional):");
-                    let resp = ui.add(egui::TextEdit::singleline(text).desired_width(f32::INFINITY).hint_text("z. B. Weihnachtsmarkt"));
+                    ui.heading(trn!(*files, "{card}: {n} Datei ({size})", "{card}: {n} Dateien ({size})", card, size = format_bytes(*bytes)));
+                    ui.label(tr!("Ereignis (optional):"));
+                    let resp = ui.add(egui::TextEdit::singleline(text).desired_width(f32::INFINITY).hint_text(tr!("z. B. Weihnachtsmarkt")));
                     if !*focus_set {
                         resp.request_focus();
                         *focus_set = true;
@@ -383,18 +384,18 @@ impl eframe::App for SyncPopup {
                             resp.request_focus();
                         }
                     } else if !q.is_empty() {
-                        ui.small("Neues Ereignis wird angelegt.");
+                        ui.small(tr!("Neues Ereignis wird angelegt."));
                     }
 
                     ui.horizontal(|ui| {
-                        if ui.button(RichText::new("Sync starten").strong()).clicked() {
+                        if ui.button(RichText::new(tr!("Sync starten")).strong()).clicked() {
                             submit = true;
                         }
-                        if ui.button("Ohne Ereignis").clicked() {
+                        if ui.button(tr!("Ohne Ereignis")).clicked() {
                             text.clear();
                             submit = true;
                         }
-                        if ui.button("Abbrechen").clicked() {
+                        if ui.button(tr!("Abbrechen")).clicked() {
                             reply(&FromUi::Cancel);
                             ctx.send_viewport_cmd(ViewportCommand::Close);
                         }
@@ -405,7 +406,7 @@ impl eframe::App for SyncPopup {
                             text.clear();
                             submit = true;
                         } else {
-                            ui.small(format!("Sync startet in {} s ohne Ereignis …", left.as_secs() + 1));
+                            ui.small(tr!("Sync startet in {s} s ohne Ereignis …", s = left.as_secs() + 1));
                             ctx.request_repaint_after(Duration::from_millis(250));
                         }
                     }
@@ -420,8 +421,10 @@ impl eframe::App for SyncPopup {
                     let frac = if *bytes_total > 0 { *bytes_done as f32 / *bytes_total as f32 } else { 0.0 };
                     let secs = started.elapsed().as_secs_f64();
                     let rate = if secs > 1.0 { *bytes_done as f64 / secs } else { 0.0 };
+                    // `phase` ist ein Schlüssel (siehe daemon) – erst hier übersetzen
+                    let shown = fotocore::i18n::t(phase.as_str());
                     let mut info = format!(
-                        "{phase} {} / {count} · {} / {}",
+                        "{shown} {} / {count} · {} / {}",
                         (*index + 1).min(*count),
                         format_bytes(*bytes_done),
                         format_bytes(*bytes_total)
@@ -435,8 +438,8 @@ impl eframe::App for SyncPopup {
                     ui.allocate_ui_with_layout(egui::vec2(w, 18.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if phase == "Kopiere" {
                             if *cancel_sent {
-                                ui.small("bricht ab …");
-                            } else if ui.small_button("Abbrechen").on_hover_text("Sync abbrechen – nichts wird gelöscht").clicked() {
+                                ui.small(tr!("bricht ab …"));
+                            } else if ui.small_button(tr!("Abbrechen")).on_hover_text(tr!("Sync abbrechen – nichts wird gelöscht")).clicked() {
                                 reply(&FromUi::Cancel);
                                 *cancel_sent = true;
                             }
@@ -454,24 +457,26 @@ impl eframe::App for SyncPopup {
                     let _ = current;
                 }
                 State::AskDelete { count, bytes, failed, can_remember, remember } => {
-                    ui.heading("Sync erfolgreich verifiziert");
-                    ui.label(format!(
-                        "{count} Dateien ({}) sind sicher kopiert und Byte für Byte geprüft.",
-                        format_bytes(*bytes)
+                    ui.heading(tr!("Sync erfolgreich verifiziert"));
+                    ui.label(trn!(
+                        *count,
+                        "{n} Datei ({size}) ist sicher kopiert und Byte für Byte geprüft.",
+                        "{n} Dateien ({size}) sind sicher kopiert und Byte für Byte geprüft.",
+                        size = format_bytes(*bytes)
                     ));
                     if *failed > 0 {
-                        ui.colored_label(crate::style::WARN, format!("{failed} Dateien konnten nicht kopiert werden und bleiben auf der Karte."));
+                        ui.colored_label(crate::style::WARN, trn!(*failed, "{n} Datei konnte nicht kopiert werden und bleibt auf der Karte.", "{n} Dateien konnten nicht kopiert werden und bleiben auf der Karte."));
                     }
-                    ui.label("Sollen die gesicherten Dateien von der Karte gelöscht werden?");
+                    ui.label(tr!("Sollen die gesicherten Dateien von der Karte gelöscht werden?"));
                     if *can_remember {
-                        ui.checkbox(remember, "Für diese Karte merken");
+                        ui.checkbox(remember, tr!("Für diese Karte merken"));
                     }
                     let remember = *remember;
                     let mut answer = None;
                     ui.horizontal(|ui| {
-                        if ui.button(RichText::new("Von Karte löschen").strong()).clicked() {
+                        if ui.button(RichText::new(tr!("Von Karte löschen")).strong()).clicked() {
                             answer = Some(true);
-                        } else if ui.button("Auf Karte behalten").clicked() {
+                        } else if ui.button(tr!("Auf Karte behalten")).clicked() {
                             answer = Some(false);
                         }
                     });
@@ -489,7 +494,7 @@ impl eframe::App for SyncPopup {
                         }
                     });
                     ui.horizontal(|ui| {
-                        if ui.button("Schließen").clicked() {
+                        if ui.button(tr!("Schließen")).clicked() {
                             ctx.send_viewport_cmd(ViewportCommand::Close);
                         }
                         if let Some(t) = *close_at {
@@ -497,8 +502,8 @@ impl eframe::App for SyncPopup {
                             if left.is_zero() {
                                 ctx.send_viewport_cmd(ViewportCommand::Close);
                             } else {
-                                ui.small(format!("schließt in {} s", left.as_secs() + 1));
-                                if ui.small_button("offen lassen").clicked() {
+                                ui.small(tr!("schließt in {s} s", s = left.as_secs() + 1));
+                                if ui.small_button(tr!("offen lassen")).clicked() {
                                     *close_at = None;
                                 }
                                 ctx.request_repaint_after(Duration::from_millis(250));

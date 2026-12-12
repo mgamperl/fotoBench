@@ -9,6 +9,7 @@ use eframe::egui::{self, RichText, ViewportCommand};
 use crate::config::Config;
 use crate::reorg::{self, Analysis, ExecReport};
 use crate::system;
+use fotocore::{tr, trn};
 
 enum Phase {
     Idle,
@@ -37,7 +38,7 @@ pub fn run() -> eframe::Result {
         .join("\\");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("fotoSync – Ordner prüfen und umbenennen")
+            .with_title(tr!("fotoSync – Ordner prüfen und umbenennen"))
             .with_inner_size([860.0, 620.0])
             .with_min_inner_size([560.0, 360.0])
             .with_icon(egui::IconData { rgba: crate::icon::rgba(None), width: crate::icon::SIZE, height: crate::icon::SIZE }),
@@ -103,14 +104,17 @@ impl eframe::App for ReorgWindow {
             ctx.request_repaint_after(Duration::from_millis(200));
         }
         egui::CentralPanel::default().frame(egui::Frame::new().fill(crate::style::BG).inner_margin(egui::Margin::same(16))).show(ui, |ui| {
-            ui.label("Prüft alle Fotos und Videos im Ordner (inkl. Unterordnern) gegen das aktuelle Namensschema aus den Einstellungen. Es wird erst nach Bestätigung etwas verändert.");
+            ui.label(tr!(
+                "Prüft alle Fotos und Videos im Ordner (inkl. Unterordnern) gegen das aktuelle Namensschema aus den Einstellungen. \
+                 Es wird erst nach Bestätigung etwas verändert."
+            ));
             ui.add_space(4.0);
             ui.add_enabled_ui(!busy, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label("Ordner:");
+                    ui.label(tr!("Ordner:"));
                     ui.add(egui::TextEdit::singleline(&mut self.folder).desired_width(ui.available_width() - 190.0));
-                    if ui.button("Durchsuchen …").clicked() {
-                        let mut dlg = rfd::FileDialog::new().set_title("Ordner wählen");
+                    if ui.button(tr!("Durchsuchen …")).clicked() {
+                        let mut dlg = rfd::FileDialog::new().set_title(tr!("Ordner wählen"));
                         if std::path::Path::new(self.folder.trim()).is_dir() {
                             dlg = dlg.set_directory(self.folder.trim());
                         }
@@ -119,13 +123,13 @@ impl eframe::App for ReorgWindow {
                             *self.phase.lock().unwrap() = Phase::Idle;
                         }
                     }
-                    if ui.add(crate::style::primary("Prüfen")).clicked() {
+                    if ui.add(crate::style::primary(tr!("Prüfen"))).clicked() {
                         self.start_analysis(&ctx);
                     }
                 });
                 ui.horizontal(|ui| {
-                    ui.checkbox(&mut self.keep_event, "Ereignisnamen aus bisherigem Ordner übernehmen");
-                    ui.checkbox(&mut self.remove_empty, "Leere Ordner danach entfernen");
+                    ui.checkbox(&mut self.keep_event, tr!("Ereignisnamen aus bisherigem Ordner übernehmen"));
+                    ui.checkbox(&mut self.remove_empty, tr!("Leere Ordner danach entfernen"));
                 });
             });
             ui.separator();
@@ -134,32 +138,35 @@ impl eframe::App for ReorgWindow {
             let mut phase = self.phase.lock().unwrap();
             match &mut *phase {
                 Phase::Idle => {
-                    ui.label("Ordner wählen und „Prüfen“ klicken.");
+                    ui.label(tr!("Ordner wählen und „Prüfen“ klicken."));
                 }
                 Phase::Analyzing { done, total } => {
-                    ui.label(format!("Lese Metadaten … {done} / {total}"));
+                    ui.label(tr!("Lese Metadaten … {done} / {total}", done, total));
                     let f = if *total > 0 { *done as f32 / *total as f32 } else { 0.0 };
                     ui.add(egui::ProgressBar::new(f).show_percentage());
                 }
                 Phase::Analyzed(a) => {
-                    ui.label(RichText::new(format!(
-                        "{} Dateien: {} korrekt, {} umzubenennen, {} Duplikate, {} Fehler",
-                        a.total,
-                        a.correct,
-                        a.moves.len(),
-                        a.duplicates.len(),
-                        a.errors.len()
-                    ))
-                    .strong());
+                    ui.label(
+                        RichText::new(trn!(
+                            a.total,
+                            "{n} Datei: {correct} korrekt, {moves} umzubenennen, {dups} Duplikate, {errors} Fehler",
+                            "{n} Dateien: {correct} korrekt, {moves} umzubenennen, {dups} Duplikate, {errors} Fehler",
+                            correct = a.correct,
+                            moves = a.moves.len(),
+                            dups = a.duplicates.len(),
+                            errors = a.errors.len()
+                        ))
+                        .strong(),
+                    );
                     if !a.moves.is_empty() {
                         ui.horizontal(|ui| {
-                            if ui.button(RichText::new(format!("{} Dateien umbenennen / verschieben", a.moves.len())).strong()).clicked() {
+                            if ui.button(RichText::new(trn!(a.moves.len(), "{n} Datei umbenennen / verschieben", "{n} Dateien umbenennen / verschieben")).strong()).clicked() {
                                 run = Some(std::mem::take(a));
                             }
-                            ui.small("Sidecars (.xmp, .dop, .pp3) werden mitgenommen.");
+                            ui.small(tr!("Sidecars (.xmp, .dop, .pp3) werden mitgenommen."));
                         });
                     } else if a.errors.is_empty() {
-                        ui.colored_label(crate::style::OK, "Alles entspricht bereits dem Namensschema.");
+                        ui.colored_label(crate::style::OK, tr!("Alles entspricht bereits dem Namensschema."));
                     }
                     if run.is_none() {
                         let root = a.root.clone();
@@ -171,7 +178,7 @@ impl eframe::App for ReorgWindow {
                             for (s, d) in &a.duplicates {
                                 ui.colored_label(
                                     crate::style::WARN,
-                                    format!("Duplikat, bleibt: {}  =  {}", rel(s), d.display()),
+                                    tr!("Duplikat, bleibt: {file}  =  {other}", file = rel(s), other = d.display()),
                                 );
                             }
                             for m in &a.moves {
@@ -180,7 +187,7 @@ impl eframe::App for ReorgWindow {
                                     ui.label("→");
                                     ui.label(RichText::new(m.dest.display().to_string()).monospace().small().strong());
                                     if !m.event.is_empty() {
-                                        ui.small(format!("(Ereignis „{}“)", m.event));
+                                        ui.small(tr!("(Ereignis „{event}“)", event = &m.event));
                                     }
                                 });
                             }
@@ -188,7 +195,7 @@ impl eframe::App for ReorgWindow {
                     }
                 }
                 Phase::Executing { done, total, current } => {
-                    ui.label(format!("Verschiebe {} / {total}", (*done + 1).min(*total)));
+                    ui.label(tr!("Verschiebe {i} / {total}", i = (*done + 1).min(*total), total));
                     let f = if *total > 0 { *done as f32 / *total as f32 } else { 0.0 };
                     ui.add(egui::ProgressBar::new(f).show_percentage());
                     ui.small(current.as_str());
@@ -196,16 +203,18 @@ impl eframe::App for ReorgWindow {
                 Phase::Finished(rep) => {
                     let ok = rep.errors.is_empty();
                     ui.label(
-                        RichText::new(format!(
-                            "{} Dateien und {} Sidecars verschoben, {} leere Ordner entfernt.",
-                            rep.moved, rep.sidecars, rep.removed_dirs
+                        RichText::new(tr!(
+                            "{files} Dateien und {sidecars} Sidecars verschoben, {dirs} leere Ordner entfernt.",
+                            files = rep.moved,
+                            sidecars = rep.sidecars,
+                            dirs = rep.removed_dirs
                         ))
                         .strong()
                         .color(if ok { crate::style::OK } else { crate::style::WARN }),
                     );
                     ui.horizontal(|ui| {
-                        ui.small(format!("Protokoll: {}", rep.log_file.display()));
-                        if ui.small_button("Log-Ordner öffnen").clicked() {
+                        ui.small(tr!("Protokoll: {path}", path = rep.log_file.display()));
+                        if ui.small_button(tr!("Log-Ordner öffnen")).clicked() {
                             system::open_path(&crate::config::log_dir());
                         }
                     });
@@ -221,7 +230,7 @@ impl eframe::App for ReorgWindow {
                 self.start_execute(&ctx, a);
             }
             ui.with_layout(egui::Layout::bottom_up(egui::Align::RIGHT), |ui| {
-                if ui.add_enabled(!busy, egui::Button::new("Schließen")).clicked() {
+                if ui.add_enabled(!busy, egui::Button::new(tr!("Schließen"))).clicked() {
                     ctx.send_viewport_cmd(ViewportCommand::Close);
                 }
             });
