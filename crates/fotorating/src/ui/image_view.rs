@@ -310,6 +310,7 @@ impl App {
         }
         // Raster so wählen, dass die Bilder möglichst groß werden (2 nebeneinander, 4 als 2 × 2 …)
         let (cols, rows) = super::nav::compare_grid(n, rect.width(), rect.height(), 30.0);
+        self.cmp_cols = cols;
         self.cmp_views.resize(n, View::default());
         let cw = rect.width() / cols as f32;
         let ch = rect.height() / rows as f32;

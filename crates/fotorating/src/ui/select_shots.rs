@@ -7,7 +7,9 @@
 //! Ablauf: erstes Bild, zweimal Umschalt+→ (drei markiert), dann → (nur eins) und
 //! Strg+↓ (zwei markiert: das Bild und das darunter), zuletzt Pos1 und Umschalt+↓ (alles bis
 //! zum Bild eine Zeile tiefer).
-//! Die Zahl der markierten Bilder steht im Log.
+//! Danach C (Vergleich der markierten Bilder), ↓ (aktives Bild eine Reihe tiefer) und
+//! Umschalt+↓ (aktives Bild gegen das nächste getauscht).
+//! Markierung bzw. Vergleichsbilder und aktives Bild stehen im Log.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -38,7 +40,14 @@ fn press(ctx: &egui::Context, key: Key, modifiers: Modifiers) {
 impl App {
     /// Läuft vor der Tastenauswertung, damit die eingespeisten Tasten im selben Frame wirken.
     pub(super) fn run_select_shots(&mut self, ctx: &egui::Context) {
-        const NAMES: [&str; 3] = ["auswahl-1-umschalt-rechts", "auswahl-2-strg-unten", "auswahl-3-umschalt-unten"];
+        const NAMES: [&str; 6] = [
+            "auswahl-1-umschalt-rechts",
+            "auswahl-2-strg-unten",
+            "auswahl-3-umschalt-unten",
+            "auswahl-4-vergleich",
+            "auswahl-5-vergleich-unten",
+            "auswahl-6-vergleich-tauschen",
+        ];
         let Some(s) = &self.select_shots else { return };
         ctx.request_repaint();
         if s.step == 0 {
@@ -71,6 +80,10 @@ impl App {
                 let mut pos: Vec<usize> = self.selected.iter().filter_map(|g| self.view.iter().position(|v| v == g)).collect();
                 pos.sort();
                 log::info!("Auswahl-Prüfung {name}: aktuell {}, markiert {} an {pos:?}, {} Spalten", self.cur, self.selected.len(), self.grid_cols);
+                if self.mode == Mode::Compare {
+                    let items: Vec<usize> = self.cmp_items.iter().filter_map(|g| self.view.iter().position(|v| v == g)).collect();
+                    log::info!("Auswahl-Prüfung {name}: Vergleich {items:?}, aktiv {}, {} Spalten", self.cmp_active, self.cmp_cols);
+                }
             }
             s.taken = true;
             s.at = Instant::now();
@@ -89,6 +102,9 @@ impl App {
                     press(ctx, Key::Home, Modifiers::NONE);
                     press(ctx, Key::ArrowDown, Modifiers::SHIFT);
                 }
+                4 => press(ctx, Key::C, Modifiers::NONE),
+                5 => press(ctx, Key::ArrowDown, Modifiers::NONE),
+                6 => press(ctx, Key::ArrowDown, Modifiers::SHIFT),
                 n if n > NAMES.len() => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
                 _ => {}
             }

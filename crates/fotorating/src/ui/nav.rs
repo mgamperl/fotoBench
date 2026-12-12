@@ -199,6 +199,31 @@ impl App {
         }
     }
 
+    /// Im Vergleich folgt das aktuelle Bild (Info-Spalte, Statusleiste) dem aktiven
+    /// Vergleichsbild – egal ob per Klick, Pfeiltaste oder Tausch gewechselt. Jeden Frame.
+    pub(super) fn sync_compare_cur(&mut self) {
+        if self.mode != Mode::Compare {
+            return;
+        }
+        if let Some(&gi) = self.cmp_items.get(self.cmp_active)
+            && self.current_idx() != Some(gi)
+            && let Some(p) = self.view.iter().position(|&i| i == gi)
+        {
+            self.cur = p;
+        }
+    }
+
+    /// Vergleich ↑/↓: Liegen die Bilder in mehreren Reihen, wird das Bild in der Reihe
+    /// darüber/darunter aktiv; in einer einzigen Reihe tauscht ↑/↓ wie bisher das aktive Bild
+    /// gegen das vorherige/nächste (wie Umschalt/Strg+↑/↓).
+    pub(super) fn compare_vertical(&mut self, drow: i64) {
+        match compare_row_target(self.cmp_active, self.cmp_items.len(), self.cmp_cols, drow) {
+            Some(k) => self.cmp_active = k,
+            None if self.cmp_items.len() <= self.cmp_cols.max(1) => self.compare_step(drow),
+            None => {}
+        }
+    }
+
     pub(super) fn leave_compare(&mut self) {
         if let Some(&gi) = self.cmp_items.get(self.cmp_active) {
             if let Some(p) = self.view.iter().position(|&i| i == gi) {
@@ -293,6 +318,20 @@ fn zoom_action(zoomed: bool, last: Option<CmpZoom>, want: CmpZoom) -> Option<Cmp
     if zoomed && (last == Some(want) || last.is_none()) { None } else { Some(want) }
 }
 
+/// Bild eine Reihe über/unter `active` im Vergleichs-Raster (`n` Bilder, `cols` Spalten).
+/// In einer unvollständigen letzten Reihe ohne Bild direkt darunter wird ihr letztes Bild
+/// gewählt; über die erste bzw. letzte Reihe hinaus `None` (ebenso bei nur einer Reihe).
+fn compare_row_target(active: usize, n: usize, cols: usize, drow: i64) -> Option<usize> {
+    let cols = cols.max(1);
+    let rows = n.div_ceil(cols);
+    let row = (active / cols) as i64 + drow;
+    if rows <= 1 || row < 0 || row >= rows as i64 {
+        return None;
+    }
+    let k = row as usize * cols + active % cols;
+    Some(k.min(n - 1))
+}
+
 /// Spalten und Zeilen für `n` Vergleichsbilder in einer Fläche `w` × `h` (Punkte), so dass
 /// die Bilder (Seitenverhältnis 3:2, `foot` Punkte Fußzeile je Feld) möglichst groß werden.
 pub(super) fn compare_grid(n: usize, w: f32, h: f32, foot: f32) -> (usize, usize) {
@@ -340,7 +379,7 @@ fn step_skipping(cur: usize, n: usize, delta: i64, skip: impl Fn(usize) -> bool)
 
 #[cfg(test)]
 mod step_tests {
-    use super::{compare_grid, next_to_add, return_mode, step_skipping, zoom_action, CmpZoom, Mode, MAX_COMPARE};
+    use super::{compare_grid, compare_row_target, next_to_add, return_mode, step_skipping, zoom_action, CmpZoom, Mode, MAX_COMPARE};
 
     #[test]
     fn compare_adds_next_in_order() {
@@ -381,6 +420,19 @@ mod step_tests {
         }
         // hochkant: untereinander
         assert_eq!(compare_grid(2, 600.0, 1400.0, 30.0), (1, 2));
+    }
+
+    #[test]
+    fn compare_rows() {
+        // 6 Bilder als 3 × 2
+        assert_eq!(compare_row_target(1, 6, 3, 1), Some(4));
+        assert_eq!(compare_row_target(4, 6, 3, -1), Some(1));
+        assert_eq!(compare_row_target(4, 6, 3, 1), None);
+        assert_eq!(compare_row_target(1, 6, 3, -1), None);
+        // 5 Bilder als 3 × 2: unter dem dritten steht keins, also das letzte
+        assert_eq!(compare_row_target(2, 5, 3, 1), Some(4));
+        // eine Reihe
+        assert_eq!(compare_row_target(0, 3, 3, 1), None);
     }
 
     #[test]

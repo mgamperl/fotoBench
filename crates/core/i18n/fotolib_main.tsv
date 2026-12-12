@@ -452,3 +452,5 @@ Library-Ordner, die in einem anderen Library-Ordner liegen, als eigenen Eintrag 
 Fehler: {s}	Error: {s}
 Galerie: alles bis dorthin markieren	Gallery: select everything up to there
 Galerie: das Bild dort zusätzlich markieren	Gallery: also select the image there
+aktives Bild eine Reihe höher / tiefer	active photo one row up / down
+aktives Bild gegen voriges / nächstes tauschen (auch Strg)	swap active photo for previous / next (Ctrl too)

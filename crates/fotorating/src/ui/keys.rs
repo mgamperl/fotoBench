@@ -166,7 +166,11 @@ impl App {
                     let n = self.cmp_items.len();
                     self.cmp_active = if k == Key::ArrowLeft { (self.cmp_active + n - 1) % n } else { (self.cmp_active + 1) % n };
                 }
-                Key::ArrowUp | Key::ArrowDown if self.mode == Mode::Compare => self.compare_step(if k == Key::ArrowUp { -1 } else { 1 }),
+                // Vergleich: ↑/↓ wechselt die Reihe, mit Umschalt/Strg wird das aktive Bild getauscht
+                Key::ArrowUp | Key::ArrowDown if self.mode == Mode::Compare => {
+                    let d = if k == Key::ArrowUp { -1 } else { 1 };
+                    if shift || ctrl { self.compare_step(d) } else { self.compare_vertical(d) }
+                }
                 Key::ArrowLeft => self.nav(-1, ctrl, shift),
                 Key::ArrowRight => self.nav(1, ctrl, shift),
                 Key::ArrowUp if self.mode == Mode::Grid => self.nav_rows(-1, ctrl, shift),

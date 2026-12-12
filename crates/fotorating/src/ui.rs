@@ -311,6 +311,8 @@ struct App {
     cmp_items: Vec<usize>,
     cmp_views: Vec<View>,
     cmp_active: usize,
+    /// Spalten des Vergleichs-Rasters im letzten Frame (für ↑/↓ zwischen den Reihen).
+    cmp_cols: usize,
     /// Ansicht, aus der der Vergleich geöffnet wurde (dorthin geht es beim Verlassen zurück)
     cmp_return: Mode,
     /// Zuletzt per Leertaste (Mitte) bzw. Strg+Leertaste (Fokuspunkte) gewählter Zoom
@@ -509,6 +511,7 @@ impl App {
             cmp_items: Vec::new(),
             cmp_views: Vec::new(),
             cmp_active: 0,
+            cmp_cols: 1,
             cmp_return: Mode::Grid,
             cmp_zoom: None,
             linked: true,
@@ -789,6 +792,7 @@ impl eframe::App for App {
         self.track_loupe_session();
         self.run_select_shots(&ctx);
         self.handle_keys(&ctx);
+        self.sync_compare_cur();
         self.ui_faces(&ctx);
         self.frame_log.mark("tasten");
 

@@ -11,6 +11,8 @@ written for users.
   `{shutter}`, `{ev}`, `{program}` from EXIF, plus `{num}` (image number), `{folder}`
   (current folder) and `{fdate:…}` (file modification date).
 - fotoLib gallery: Ctrl+arrow key moves on and adds that photo to the selection.
+- fotoLib compare: with images in several rows, Up/Down jumps between the rows;
+  Shift/Ctrl+Up/Down swaps the active image for the previous/next one.
 - "Remove from original name" in the introduction, and everywhere it appears each
   pattern is explained, with an example and a "Restore default" button.
 
@@ -23,6 +25,7 @@ written for users.
 - fotoLib gallery: Shift+arrow keys (and Shift+Home/End/Page) now select everything up to
   the target photo; the Shift key was ignored before. Shift+C works again too.
 - fotoLib gallery: Ctrl+A selects all photos instead of toggling auto-advance.
+- fotoLib compare: the info panel and status bar follow the active image.
 
 ## [0.1.5] - 2026-12-12
 
