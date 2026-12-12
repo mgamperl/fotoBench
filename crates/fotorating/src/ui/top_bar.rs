@@ -123,7 +123,7 @@ impl App {
                 }
                 if ui
                     .checkbox(&mut self.settings.show_unnamed, tr!("Unbekannte Gesichter markieren"))
-                    .on_hover_text(tr!("Galerie: Fotos mit Gesichtern ohne Namen bekommen links oben einen Punkt mit der Anzahl (ohne ignorierte und ausgeblendete kleine Gesichter)"))
+                    .on_hover_text(tr!("Galerie: Fotos mit Gesichtern ohne Namen bekommen in der Symbolzeile unter dem Bild ein Personen-Symbol mit der Anzahl (ohne ignorierte und ausgeblendete kleine Gesichter)"))
                     .changed()
                 {
                     self.settings.save();

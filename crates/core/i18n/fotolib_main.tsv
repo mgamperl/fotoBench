@@ -511,3 +511,6 @@ Strg oder ⇧	Ctrl or ⇧
 Esc oder Enter: zurück zu Personen	Esc or Enter: back to People
 Unbekannte Gesichter markieren	Mark unknown faces
 Galerie: Fotos mit Gesichtern ohne Namen bekommen links oben einen Punkt mit der Anzahl (ohne ignorierte und ausgeblendete kleine Gesichter)	Gallery: photos with faces without a name get a dot with the count at the top left (without ignored and hidden small faces)
+Galerie: Fotos mit Gesichtern ohne Namen bekommen in der Symbolzeile unter dem Bild ein Personen-Symbol mit der Anzahl (ohne ignorierte und ausgeblendete kleine Gesichter)	Gallery: photos with faces without a name get a person icon with the count in the icon row below the image (without ignored and hidden small faces)
+{n} Gesicht ohne Namen	{n} face without a name
+{n} Gesichter ohne Namen	{n} faces without a name

@@ -290,12 +290,7 @@ impl App {
                 if g.video() == Some(path) {
                     self.video_badge(&painter, path, r, prio);
                 }
-                if self.settings.show_unnamed {
-                    let key = (g.folder.to_string_lossy().to_lowercase(), g.stem.to_lowercase());
-                    if let Some(&n) = self.unnamed.get(&key) {
-                        unnamed_badge(&painter, r, n);
-                    }
-                }
+
             } else if let Some(err) = self.tex.failed.get(&(path.to_path_buf(), Level::Thumb)) {
                 painter.text(img_area.center(), Align2::CENTER_CENTER, short_err(err), FontId::proportional(font::SMALL), st::MUTED);
             } else {
@@ -363,6 +358,15 @@ impl App {
         if g.nsfw() {
             badge("NSFW", marks::NSFW_COLOR);
         }
+        // Gesichter ohne Namen (Ansicht → „Unbekannte Gesichter markieren“)
+        if self.settings.show_unnamed
+            && let Some(&n) = self.unnamed.get(&(g.folder.to_string_lossy().to_lowercase(), g.stem.to_lowercase()))
+        {
+            let chip = unnamed_badge(&painter, Pos2::new(rx, y), n);
+            ui.interact(chip, ui.scope_id().with(("unnamed", gi)), Sense::hover())
+                .on_hover_text(trn!(n as usize, "{n} Gesicht ohne Namen", "{n} Gesichter ohne Namen"));
+            rx = chip.left() - 7.0;
+        }
         // Qualität als dezenter Balken (Länge = Gesamtwert), Serienrang davor, Begründung im Tooltip
         self.quality_badge(ui, &painter, rx, y, gi, pos);
         // Name, bei Platzmangel ohne Dateitypen und abgeschnitten
@@ -429,14 +433,20 @@ mod tests {
     }
 }
 
-/// Punkt links oben auf dem Bild: so viele Gesichter ohne Namen.
-fn unnamed_badge(painter: &egui::Painter, img: Rect, n: u32) {
-    let text = n.to_string();
+/// Marke in der Symbolzeile (rechtsbündig an `right_top`): Kopf-Symbol und so viele Gesichter
+/// ohne Namen. Gibt den belegten Bereich zurück.
+fn unnamed_badge(painter: &egui::Painter, right_top: Pos2, n: u32) -> Rect {
     let font = FontId::proportional(font::SMALL);
-    let w = painter.layout_no_wrap(text.clone(), font.clone(), st::CANVAS).size().x;
-    let r: f32 = 9.0;
-    let c = img.min + Vec2::new(space::S + r.max(w / 2.0 + 4.0), space::S + r);
-    let chip = Rect::from_center_size(c, Vec2::new((w + 8.0).max(2.0 * r), 2.0 * r));
-    painter.rect_filled(chip, r, st::WARNING);
-    painter.text(c, Align2::CENTER_CENTER, text, font, st::CANVAS);
+    let text = painter.layout_no_wrap(n.to_string(), font, st::WARNING);
+    let h = 18.0;
+    let icon = 12.0;
+    let w = icon + 3.0 + text.size().x;
+    let rect = Rect::from_min_size(Pos2::new(right_top.x - w, right_top.y), Vec2::new(w, h));
+    // Kopf und Schultern gezeichnet (nicht jede Schrift hat ein Personen-Symbol)
+    let ic = Pos2::new(rect.left() + icon / 2.0, rect.center().y);
+    painter.circle_filled(ic + Vec2::new(0.0, -2.5), 2.8, st::WARNING);
+    let shoulders = Rect::from_center_size(ic + Vec2::new(0.0, 4.0), Vec2::new(icon * 0.85, 5.0));
+    painter.rect_filled(shoulders, egui::CornerRadius { nw: 4, ne: 4, sw: 1, se: 1 }, st::WARNING);
+    painter.galley(Pos2::new(rect.left() + icon + 3.0, rect.center().y - text.size().y / 2.0), text, st::WARNING);
+    rect
 }

@@ -159,13 +159,10 @@ pub struct FacesUi {
     selected: HashSet<i64>,
     grid_cols: usize,
     scroll_to_cursor: bool,
-    /// Vorschläge: Fenster „Andere Person“ (Alt) für diese Gesichter
+    /// Vorschläge: Fenster „Andere Person“ (Taste S) für diese Gesichter
     assign_popup: Option<Vec<i64>>,
     /// Lage der umrandeten Vorschlags-Kachel (für das Fenster „Andere Person“)
     cursor_rect: Option<Rect>,
-    /// Alt gedrückt, ohne dass eine andere Taste dazukam (Alt allein öffnet „Andere Person“)
-    alt_down: bool,
-    alt_used: bool,
 
     /// Unbekannte Gesichter, nach Ähnlichkeit sortiert
     unknown: Vec<Face>,
@@ -242,8 +239,6 @@ impl FacesUi {
             scroll_to_cursor: false,
             assign_popup: None,
             cursor_rect: None,
-            alt_down: false,
-            alt_used: false,
             unknown: Vec::new(),
             unknown_stale: true,
             unknown_loading: false,
@@ -1747,7 +1742,7 @@ impl FacesUi {
                 });
             });
             ui.label(
-                RichText::new(tr!("Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick Bereich · Strg+A alle · Esc keine · P/A/Enter übernehmen · X/Entf ablehnen · I ignorieren · O Foto zeigen · Alt oder Rechtsklick: andere Person"))
+                RichText::new(tr!("Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick Bereich · Strg+A alle · Esc keine · P/A/Enter übernehmen · X/Entf ablehnen · I ignorieren · O Foto zeigen · S oder Rechtsklick: andere Person"))
                     .color(st::FAINT)
                     .size(font::CAPTION),
             );
@@ -1796,24 +1791,11 @@ impl FacesUi {
     }
 
     fn suggestion_keys(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        // Alt allein (gedrückt und losgelassen, ohne andere Taste – also nicht Alt+Tab)
-        let (alt, other) = ui.input(|i| (i.modifiers.alt, i.events.iter().any(|e| matches!(e, egui::Event::Key { .. } | egui::Event::PointerButton { .. }))));
-        let alt_tap = if alt {
-            if !self.alt_down {
-                self.alt_down = true;
-                self.alt_used = false;
-            }
-            self.alt_used |= other;
-            false
-        } else {
-            let tap = self.alt_down && !self.alt_used;
-            self.alt_down = false;
-            tap
-        };
         if ui.memory(|m| m.focused().is_some()) || self.suggestions.is_empty() || self.assign_popup.is_some() {
             return;
         }
-        if alt_tap {
+        // S („Suggestion“ für jemand anderen): Fenster „Andere Person“
+        if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::S)) {
             let t = if self.selected.is_empty() {
                 self.suggestions.get(self.cursor).map(|f| vec![f.id]).unwrap_or_default()
             } else {
@@ -2479,7 +2461,7 @@ impl FacesUi {
                     }
                 }
                 5 => {
-                    // Vorschläge mit offenem Fenster „Andere Person“ (wie nach Alt), zweite Kachel
+                    // Vorschläge mit offenem Fenster „Andere Person“ (wie nach S), zweite Kachel
                     self.accept_preview = None;
                     self.selected.clear();
                     self.tab = Tab::Suggestions;
