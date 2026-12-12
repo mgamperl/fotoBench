@@ -504,3 +504,33 @@ pub fn test_mode_banner(ui: &mut egui::Ui) {
 pub fn open_test_mode_reset(ctx: &egui::Context) {
     ctx.data_mut(|d| d.insert_temp(Id::unique("fotocore-testmode-reset"), true));
 }
+
+/// Läuft ein Screenshot-Hook (Umgebungsvariable `FOTORATING_…SHOT…`, `FOTOSYNC_…SHOT…`,
+/// `FOTOVIEWER_…SHOT…`)? Dann soll das Fenster den Nutzer nicht stören.
+/// `FOTO_SHOT_VISIBLE=1` zeigt es zum Nachsehen trotzdem normal an.
+pub fn shot_hook_active() -> bool {
+    if std::env::var_os("FOTO_SHOT_VISIBLE").is_some() {
+        return false;
+    }
+    std::env::vars_os().any(|(k, _)| {
+        let k = k.to_string_lossy();
+        ["FOTORATING_", "FOTOSYNC_", "FOTOVIEWER_"].iter().any(|p| k.starts_with(p)) && k.contains("SHOT")
+    })
+}
+
+/// Fensteroptionen für Screenshot-Hooks: Das Programm zeichnet seine Bilder selbst
+/// (`ViewportCommand::Screenshot`), das Fenster muss also nicht sichtbar sein. Es startet
+/// ohne Fokus, ohne Taskleisten-Eintrag und außerhalb des Bildschirms (nicht minimiert –
+/// minimierte Fenster zeichnen nicht), damit Tests nicht beim Arbeiten oder Spielen stören.
+/// Ohne Hook bleibt `vb` unverändert.
+pub fn hook_viewport(vb: egui::ViewportBuilder) -> egui::ViewportBuilder {
+    if !shot_hook_active() {
+        return vb;
+    }
+    // Maximierte Fenster bekommen eine feste, große Größe (außerhalb gibt es keinen Bildschirm)
+    let vb = if vb.maximized == Some(true) { vb.with_maximized(false).with_inner_size([1600.0, 1000.0]) } else { vb };
+    vb.with_position([-12000.0, 200.0])
+        .with_window_level(egui::WindowLevel::Normal)
+        .with_active(false)
+        .with_taskbar(false)
+}

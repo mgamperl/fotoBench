@@ -113,11 +113,11 @@ pub fn run_settings(tab: &str) -> eframe::Result {
     let cfg = Config::load().unwrap_or_default();
     let target = parse_tab(tab);
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: fotocore::ui_kit::hook_viewport(egui::ViewportBuilder::default()
             .with_title(fotocore::testmode::title(fotocore::i18n::t(TITLE)))
             .with_inner_size([crate::ui::fit_width(1120.0), crate::ui::fit_height(980.0)])
             .with_min_inner_size([620.0, 460.0])
-            .with_icon(crate::ui::app_icon()),
+            .with_icon(crate::ui::app_icon())),
         ..Default::default()
     };
     eframe::run_native(

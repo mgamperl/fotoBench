@@ -17,11 +17,11 @@ pub fn run(tab: &str) -> eframe::Result {
     let mut help = HelpWindow::new(fotocore::help::Page::Sync);
     help.open_tab(if tab == "versions" { Tab::Versions } else { Tab::Manual });
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: fotocore::ui_kit::hook_viewport(egui::ViewportBuilder::default()
             .with_title(fotocore::testmode::title(fotocore::i18n::t(TITLE)))
             .with_inner_size([1000.0, 760.0])
             .with_min_inner_size([620.0, 420.0])
-            .with_icon(crate::ui::app_icon()),
+            .with_icon(crate::ui::app_icon())),
         ..Default::default()
     };
     eframe::run_native(

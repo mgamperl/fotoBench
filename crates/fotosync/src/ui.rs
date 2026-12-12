@@ -181,7 +181,7 @@ pub fn run_sync_popup() -> eframe::Result {
     let (w, h) = State::Waiting.size();
     let pos = corner_pos(w + 16.0, h + 40.0); // grobe Schätzung, wird nach dem Öffnen exakt korrigiert
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: fotocore::ui_kit::hook_viewport(egui::ViewportBuilder::default()
             .with_title(fotocore::testmode::title("fotoSync"))
             .with_inner_size([w, h])
             .with_position(pos)
@@ -189,7 +189,7 @@ pub fn run_sync_popup() -> eframe::Result {
             .with_maximize_button(false)
             .with_always_on_top()
             .with_active(true)
-            .with_icon(app_icon()),
+            .with_icon(app_icon())),
         ..Default::default()
     };
     eframe::run_native(
@@ -270,6 +270,10 @@ impl eframe::App for SyncPopup {
             self.size = size;
             self.place_frames = 10;
             ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(size.0, size.1)));
+        }
+        // Bei Screenshot-Hooks bleibt das Fenster außerhalb des Bildschirms
+        if self.place_frames > 0 && fotocore::ui_kit::shot_hook_active() {
+            self.place_frames = 0;
         }
         if self.place_frames > 0 {
             // Fenster exakt in die Ecke setzen: Außenmaße inkl. Titelleiste messen

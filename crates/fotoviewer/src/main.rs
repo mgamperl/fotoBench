@@ -75,12 +75,12 @@ fotoViewer → „Immer“."), false);
     }
 
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: fotocore::ui_kit::hook_viewport(egui::ViewportBuilder::default()
             .with_title(fotocore::testmode::title("fotoViewer"))
             .with_inner_size([1280.0, 860.0])
             .with_min_inner_size([480.0, 320.0])
             .with_maximized(true)
-            .with_icon(icon()),
+            .with_icon(icon())),
         ..Default::default()
     };
     if let Err(e) = eframe::run_native(

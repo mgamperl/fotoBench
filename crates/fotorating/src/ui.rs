@@ -92,12 +92,12 @@ const DELETE_PURPLE: Color32 = st::DELETE;
 
 pub fn run(start: Option<Source>, select: Option<PathBuf>) -> eframe::Result {
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: fotocore::ui_kit::hook_viewport(egui::ViewportBuilder::default()
             .with_title(fotocore::testmode::title(crate::APP_NAME))
             .with_inner_size([1600.0, 1000.0])
             .with_min_inner_size([800.0, 500.0])
             .with_maximized(true)
-            .with_icon(icon()),
+            .with_icon(icon())),
         ..Default::default()
     };
     eframe::run_native(
