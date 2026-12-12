@@ -130,5 +130,5 @@ jobs:
           case "${GITHUB_REF_NAME}" in *-*) pre="--prerelease" ;; esac
           gh release create "${GITHUB_REF_NAME}" dist/* \
             --repo "${GITHUB_REPOSITORY}" \
-            --title "fotoSync ${GITHUB_REF_NAME#v}" \
+            --title "fotoBench ${GITHUB_REF_NAME#v}" \
             --generate-notes --verify-tag $pre
