@@ -58,7 +58,7 @@ pub(super) fn first(roots: &[PathBuf]) -> Option<Intro> {
 impl App {
     /// Einführung erneut öffnen (Hilfe-Fenster).
     pub(super) fn show_intro(&mut self) {
-        self.show_help = false;
+        self.help.open = false;
         self.intro = Some(Intro::new(IntroApp::Lib));
     }
 

@@ -35,6 +35,8 @@ enum Status {
 
 /// Während eines SD-Syncs pausiert das Backup.
 static SYNC_ACTIVE: AtomicBool = AtomicBool::new(false);
+/// Steckt gerade eine Karte mit DCIM-Ordner? (für „Karte jetzt synchronisieren“ im Menü)
+static CARD_PRESENT: AtomicBool = AtomicBool::new(false);
 static BACKUP_CANCEL: AtomicBool = AtomicBool::new(false);
 static BACKUP_TX: std::sync::OnceLock<Sender<BackupCmd>> = std::sync::OnceLock::new();
 
@@ -316,6 +318,7 @@ pub fn run() -> Result<()> {
             let mut known: HashSet<String> = HashSet::new();
             loop {
                 let current: HashSet<String> = card::camera_drives().into_iter().collect();
+                CARD_PRESENT.store(!current.is_empty(), Ordering::SeqCst);
                 for root in current.difference(&known) {
                     log::info!("Karte erkannt: {root}");
                     // Testmodus: echte Karten nur, wenn das im Testmodus erlaubt wurde
@@ -349,6 +352,19 @@ pub fn run() -> Result<()> {
     // Aufnahmedaten (Blende, Zeit, ISO …) für Filter im Bestand nachtragen
     fotocore::exif_values::spawn_background(|| SYNC_ACTIVE.load(Ordering::SeqCst) || crate::backup::read_live().is_some_and(|l| l.running), true);
 
+    // Protokolle auf die eingestellte Zahl Tage kürzen: jetzt und danach einmal am Tag
+    std::thread::spawn(|| {
+        loop {
+            let days = Config::load().map(|c| c.log_keep_days).unwrap_or(30);
+            match fotocore::log_files::prune(&crate::config::log_dir(), days) {
+                Ok(n) if n > 0 => log::info!("Protokolle gekürzt: {n} Zeilen älter als {days} Tage entfernt"),
+                Ok(_) => {}
+                Err(e) => log::warn!("Protokolle kürzen: {e:#}"),
+            }
+            std::thread::sleep(Duration::from_secs(24 * 3600));
+        }
+    });
+
     // Frühere Importe in den Sync-Verlauf übernehmen
     std::thread::spawn(|| {
         if let (Ok(h), Ok(lib)) = (crate::history::History::open_default(), fotocore::library::Library::open_default()) {
@@ -356,6 +372,11 @@ pub fn run() -> Result<()> {
                 Ok(n) if n > 0 => log::info!("{n} frühere Importe in den Sync-Verlauf übernommen"),
                 Ok(_) => {}
                 Err(e) => log::warn!("Sync-Verlauf übernehmen: {e:#}"),
+            }
+            // eingestellte Länge des Verlaufs einhalten (auch nach einer Änderung der Einstellung)
+            let keep = Config::load().map(|c| c.history_keep_syncs).unwrap_or(500);
+            if let Err(e) = h.prune(keep) {
+                log::warn!("Sync-Verlauf kürzen: {e:#}");
             }
         }
     });
@@ -402,8 +423,7 @@ pub fn run() -> Result<()> {
     // Beschriftet werden die Einträge von `label_tray` (beim Start und nach einer Sprachumstellung)
     let status_item = MenuItem::new("", false, None);
     let settings_item = MenuItem::new("", true, None);
-    let sync_item = MenuItem::new("", true, None);
-    let reorg_item = MenuItem::new("", true, None);
+    let sync_item = MenuItem::new("", false, None);
     let rating_item = MenuItem::new("", true, None);
     let backup_status_item = MenuItem::new("Backup: …", false, None);
     let backup_now_item = MenuItem::new("", true, None);
@@ -417,10 +437,9 @@ pub fn run() -> Result<()> {
     let help_item = MenuItem::new("", true, None);
     let intro_item = MenuItem::new("", true, None);
     let quit_item = MenuItem::new("", true, None);
-    let fixed_items: [(&MenuItem, &str); 14] = [
+    let fixed_items: [(&MenuItem, &str); 13] = [
         (&settings_item, tk!("Einstellungen…")),
         (&sync_item, tk!("Eingesteckte Karte jetzt synchronisieren")),
-        (&reorg_item, tk!("Ordner prüfen und umbenennen…")),
         (&rating_item, tk!("Fotos bewerten (fotoLib)…")),
         (&backup_now_item, tk!("Backup jetzt ausführen")),
         (&backup_window_item, tk!("Backup-Status…")),
@@ -449,7 +468,6 @@ pub fn run() -> Result<()> {
         &settings_item,
         &sync_item,
         &history_item,
-        &reorg_item,
         &rating_item,
         &PredefinedMenuItem::separator(),
         &backup_window_item,
@@ -524,8 +542,6 @@ pub fn run() -> Result<()> {
                 open_settings_tab("backup-settings");
             } else if ev.id == backup_cancel_item.id() {
                 BACKUP_CANCEL.store(true, Ordering::SeqCst);
-            } else if ev.id == reorg_item.id() {
-                open_reorganize();
             } else if ev.id == rating_item.id() {
                 open_rating();
             } else if ev.id == pause_item.id() {
@@ -543,9 +559,7 @@ pub fn run() -> Result<()> {
                 }
                 update_refresh = Instant::now() - Duration::from_secs(60);
             } else if ev.id == help_item.id() {
-                if let Err(e) = fotocore::help::open(fotocore::help::Page::Sync) {
-                    log::warn!("Hilfe öffnen: {e:#}");
-                }
+                open_help("manual");
             } else if ev.id == intro_item.id() {
                 open_intro();
             } else if ev.id == quit_item.id() {
@@ -575,6 +589,11 @@ pub fn run() -> Result<()> {
                 update_item.set_text(&text);
             }
             update_item.set_enabled(st.activity.is_empty());
+            // ohne eingesteckte Karte gibt es nichts zu synchronisieren
+            let can_sync = CARD_PRESENT.load(Ordering::SeqCst) && !sync_busy;
+            if sync_item.is_enabled() != can_sync {
+                sync_item.set_enabled(can_sync);
+            }
         }
         while let Ok(ev) = TrayIconEvent::receiver().try_recv() {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = ev {
@@ -645,11 +664,13 @@ fn pump_messages(timeout: Duration) {
     }
 }
 
-pub fn open_reorganize() {
+/// Hilfefenster (Handbuch, Versionen) als eigenes Programmfenster öffnen; `tab`: manual, versions.
+pub fn open_help(tab: &str) {
     if let Ok(exe) = std::env::current_exe() {
-        let _ = std::process::Command::new(exe).args(["--ui", "reorganize"]).spawn();
+        let _ = std::process::Command::new(exe).args(["--ui", "help", "--tab", tab]).spawn();
     }
 }
+
 
 /// Startet fotoLib (liegt neben fotosync.exe) mit dem neuesten Import.
 pub fn open_rating() {
@@ -764,7 +785,8 @@ fn record_history(i: SyncHistoryInput) {
 "),
         ..Default::default()
     };
-    if let Err(e) = History::open_default().and_then(|h| h.add(&run, &files)) {
+    let keep = Config::load().map(|c| c.history_keep_syncs).unwrap_or(500);
+    if let Err(e) = History::open_default().and_then(|h| h.add(&run, &files).and_then(|_| h.prune(keep))) {
         log::warn!("Sync-Verlauf: {e:#}");
     }
 }

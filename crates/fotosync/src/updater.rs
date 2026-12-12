@@ -51,6 +51,8 @@ pub fn start(busy: impl Fn() -> bool + Send + 'static) {
         }
         let started = Instant::now();
         let mut pending_install = false;
+        // Bestimmte Version aus der Versionsliste (None = neueste)
+        let mut target: Option<String> = None;
         let mut notified: Option<String> = None;
         // Ist von früher schon eine neuere Version bekannt, gleich beim Start darauf hinweisen
         // (die nächste Prüfung folgt erst nach FIRST_CHECK_DELAY).
@@ -71,7 +73,10 @@ pub fn start(busy: impl Fn() -> bool + Send + 'static) {
             let due = cfg.update_check
                 && started.elapsed() >= FIRST_CHECK_DELAY
                 && (!checked_this_run || now() - Status::load().checked_at >= update::CHECK_INTERVAL_SECS);
-            if req.is_some() || due {
+            if let Some(Request::InstallVersion(tag)) = &req {
+                target = Some(tag.clone());
+                pending_install = true;
+            } else if req.is_some() || due {
                 checked_this_run = true;
                 let manual = req.is_some();
                 match check_now(&cfg, manual) {
@@ -82,6 +87,7 @@ pub fn start(busy: impl Fn() -> bool + Send + 'static) {
                             notify(tr!("Update verfügbar"), &update_text(&cfg, &v));
                         }
                         if cfg.update_auto || req == Some(Request::Install) {
+                            target = None;
                             pending_install = true;
                         }
                     }
@@ -95,7 +101,7 @@ pub fn start(busy: impl Fn() -> bool + Send + 'static) {
                     continue;
                 }
                 pending_install = false;
-                if let Err(e) = install(&cfg, &busy) {
+                if let Err(e) = install(&cfg, &busy, target.take().as_deref()) {
                     log::error!("Update: {e:#}");
                     let mut st = Status::load();
                     st.activity.clear();
@@ -131,10 +137,16 @@ fn check_now(cfg: &Config, manual: bool) -> Result<Option<Release>> {
 }
 
 /// Lädt, prüft und installiert das neueste Release, danach Neustart des Dienstes.
-fn install(cfg: &Config, busy: &dyn Fn() -> bool) -> Result<()> {
+fn install(cfg: &Config, busy: &dyn Fn() -> bool, tag: Option<&str>) -> Result<()> {
     let repo = update::repo(&cfg.update_repo).context("kein Update-Repository eingetragen")?;
     let http = update::UreqHttp::default();
-    let Some(rel) = update::check(&http, &repo, &Version::current())? else { return Ok(()) };
+    let rel = match tag {
+        Some(tag) => update::release_by_tag(&http, &repo, tag, &Version::current())?,
+        None => match update::check(&http, &repo, &Version::current())? {
+            Some(rel) => rel,
+            None => return Ok(()),
+        },
+    };
     let ver = rel.version().context("Versionsnummer")?;
     let platform = update::platform();
     let root = update::install_root()?;

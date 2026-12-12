@@ -724,15 +724,25 @@ impl App {
         ui.ctx().request_repaint_after(Duration::from_millis(250));
     }
 
-    /// Knopf „?“: ausführliche Hilfe im Browser (auch F1).
+    /// Knopf „?“: Hilfefenster (auch F1), daneben das Menü „Einstellungen“.
     pub(super) fn help_button(&mut self, ui: &mut egui::Ui) {
-        if ui.button("?").on_hover_text(tr!("Hilfe im Browser öffnen (F1)")).clicked() {
-            self.open_manual();
+        if ui.button("?").on_hover_text(tr!("Hilfe: Tastenkürzel, Handbuch, Versionen (F1)")).clicked() {
+            if self.help.open {
+                self.help.open = false;
+            } else {
+                self.help.open_tab(fotocore::help_window::Tab::Shortcuts);
+            }
         }
         // Einstellungen: bisher nur die Sprache (gemeinsam mit fotoLib und fotoSync). Als Text,
-        // weil die Schrift des Betrachters kein Zahnrad „⚙“ hat.
+        // weil die Schrift des Betrachters kein Zahnrad „⚙“ hat. Die Sprache als Liste zum
+        // Anklicken: eine Auswahlbox im Menü schloss das Menü, bevor die Wahl ankam.
         let menu = ui.menu_button(tr!("Einstellungen"), |ui| {
-            fotocore::ui_kit::language_choice(ui);
+            language_list(ui);
+            ui.separator();
+            if ui.button(tr!("Versionen und Updates")).clicked() {
+                self.help.open_tab(fotocore::help_window::Tab::Versions);
+                ui.close();
+            }
         });
         // Testhilfe `FOTOVIEWER_TEST_SETTINGS`: Menü einmal öffnen (erscheint im nächsten Frame)
         if self.test_settings && self.started.elapsed() > Duration::from_secs(1) {
@@ -744,11 +754,76 @@ impl App {
         fotocore::ui_kit::update_hint(ui);
     }
 
-    /// Ausführliche Hilfe (eingebettete HTML-Seiten) im Standardbrowser öffnen.
+    /// Handbuch im Hilfefenster öffnen.
     pub(super) fn open_manual(&mut self) {
-        if let Err(e) = fotocore::help::open(fotocore::help::Page::Viewer) {
-            self.status(tr!("Hilfe öffnen: {e}", e = format!("{e:#}")), true);
+        self.help.open_tab(fotocore::help_window::Tab::Manual);
+    }
+
+    /// Hilfefenster mit den Tastenkürzeln des Betrachters.
+    ///
+    /// Testhilfe `FOTOVIEWER_TEST_HELP=keys|manual|versions` (mit `FOTOVIEWER_SCREENSHOT`): öffnet
+    /// das Hilfefenster nach 1 s auf diesem Reiter.
+    pub(super) fn help_window(&mut self, ctx: &egui::Context) {
+        if !self.help_tested && self.started.elapsed() > Duration::from_secs(1) {
+            self.help_tested = true;
+            use fotocore::help_window::Tab;
+            match std::env::var("FOTOVIEWER_TEST_HELP").as_deref() {
+                Ok("keys") => self.help.open_tab(Tab::Shortcuts),
+                Ok("manual") => self.help.open_tab(Tab::Manual),
+                Ok("versions") => self.help.open_tab(Tab::Versions),
+                _ => {}
+            }
         }
+        let groups: [(&str, &[(&[&str], &str)]); 4] = [
+            (
+                tr!("Blättern"),
+                &[
+                    (&["→", "↓", tr!("Leertaste")], tr!("nächstes Bild")),
+                    (&["←", "↑", tr!("Rücktaste")], tr!("vorheriges Bild")),
+                    (&[tr!("Pos1"), tr!("Ende")], tr!("erstes / letztes Bild")),
+                    (&[tr!("Enter"), "G"], tr!("Galerie ↔ Einzelbild")),
+                    (&["Esc"], tr!("Vollbild verlassen, sonst Galerie")),
+                    (&["F11"], tr!("Vollbild")),
+                    (&["Tab", "R"], tr!("JPG ↔ RAF ↔ HIF derselben Aufnahme")),
+                    (&["I"], tr!("Infozeile ein/aus")),
+                ],
+            ),
+            (
+                tr!("Zoom"),
+                &[
+                    (&[tr!("Strg"), tr!("Rad")], tr!("zoomen (Galerie: Miniaturgröße)")),
+                    (&["+", "−"], tr!("zoomen (Galerie: Miniaturgröße)")),
+                    (&[tr!("Strg"), "0"], tr!("Einpassen")),
+                    (&[tr!("Strg"), "1"], "100 %"),
+                    (&[tr!("Doppelklick")], tr!("100 % ↔ Einpassen")),
+                ],
+            ),
+            (
+                tr!("Bewerten"),
+                &[
+                    (&["0", "–", "5"], tr!("Sterne setzen (0 = keine)")),
+                    (&["P"], tr!("Pick an/aus")),
+                    (&["X"], tr!("Ablehnen an/aus")),
+                    (&["U"], tr!("Markierung entfernen")),
+                    (&["D"], tr!("zum Löschen vormerken")),
+                    (&[tr!("Strg"), "B"], tr!("in fotoLib öffnen")),
+                ],
+            ),
+            (
+                tr!("Bearbeiten und Dateien"),
+                &[
+                    (&["C"], tr!("Zuschneiden")),
+                    (&[tr!("Strg"), "R"], tr!("Größe ändern")),
+                    (&[tr!("Strg"), "S"], tr!("Speichern")),
+                    (&[tr!("Strg"), "P"], tr!("Drucken")),
+                    (&[tr!("Strg"), "O"], tr!("Datei öffnen")),
+                    (&[tr!("Entf")], tr!("Aufnahme in den Papierkorb")),
+                    (&["⇧", tr!("Entf")], tr!("nur diese Datei in den Papierkorb")),
+                    (&["F1"], tr!("diese Hilfe")),
+                ],
+            ),
+        ];
+        self.help.show(ctx, &groups, &[]);
     }
 
     /// Beim ersten Start: Angebot, die Hilfe zu öffnen.
@@ -1006,5 +1081,23 @@ mod tests {
         assert_eq!(read_labels(&dir.join("b.JPG")).map(|l| l.pick), Some(fotocore::xmp::Pick::Rejected));
         assert!(read_labels(&dir.join("c.JPG")).is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// Sprachwahl als Liste zum Anklicken (für Menüs; gespeichert für alle drei Programme).
+fn language_list(ui: &mut egui::Ui) {
+    use fotocore::i18n::{self, Choice};
+    // Absichtlich zweisprachig, damit man die Auswahl in jeder Sprache findet
+    ui.label("Sprache / Language");
+    let cur = i18n::choice();
+    for ch in Choice::ALL {
+        if ui.radio(cur == ch, ch.label()).clicked() && ch != cur {
+            // Schlägt das Speichern fehl, gilt die Wahl trotzdem bis zum Beenden
+            let _ = i18n::set_choice(ch);
+            ui.ctx().request_repaint();
+        }
+    }
+    if i18n::forced().is_some() {
+        ui.label(tr!("Hinweis: Die Umgebungsvariable FOTO_LANG legt die Sprache gerade fest."));
     }
 }

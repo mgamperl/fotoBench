@@ -405,3 +405,25 @@ Ohne Wert entfällt der Teil ganz.	Without a value the part is dropped entirely.
 Einfügen	Insert
 Platzhalter einfügen (oder „{b}“ tippen)	Insert placeholder (or type “{b}”)
 Ordner kommen jederzeit über „+ Ordner“ oben rechts in die Library. Die Tastenkürzel zeigt „?“.	Add folders to the library at any time with “+ Folder” at the top right. “?” shows the keyboard shortcuts.
+Handbuch	Manual
+Versionen und Updates	Versions and updates
+Überblick	Overview
+Dieselbe Seite mit allen Bildern im Standardbrowser	The same page with all pictures in your default browser
+Im Browser öffnen	Open in browser
+Kapitel	Chapters
+Installiert: fotoBench {v}	Installed: fotoBench {v}
+Version {v} ist installiert. Dieses Fenster läuft noch mit {old} – zum Wechseln das Programm neu starten.	Version {v} is installed. This window is still running {old} – restart the program to switch.
+Selbst gebautes Programm: keine Updates. Die Versionshinweise stammen aus dem Changelog dieser Version.	Self-built program: no updates. The release notes come from the changelog of this version.
+fotoSync fragt GitHub nach einer neuen Version (startet fotoSync, falls es nicht läuft).	fotoSync asks GitHub for a new version (starts fotoSync if it is not running).
+Alle Releases auf GitHub	All releases on GitHub
+Version {tag} angefordert: fotoSync lädt sie, prüft die Prüfsumme und installiert sie, sobald kein Sync und kein Backup läuft.	Version {tag} requested: fotoSync downloads it, verifies its checksum and installs it as soon as no sync or backup is running.
+Versionsliste von GitHub nicht abrufbar ({e}) – gezeigt werden die Hinweise bis zur installierten Version.	Could not load the version list from GitHub ({e}) – showing the notes up to the installed version.
+Lade Versionsliste von GitHub …	Loading version list from GitHub …
+installiert	installed
+neu	new
+Auf {v} aktualisieren	Update to {v}
+fotoSync lädt diese Version, prüft die Prüfsumme und installiert sie, sobald kein Sync und kein Backup läuft.	fotoSync downloads this version, verifies its checksum and installs it as soon as no sync or backup is running.
+{n} Zeile	{n} line
+{n} Zeilen	{n} lines
+Installierte Version, Versionshinweise und Updates	Installed version, release notes and updates
+Hilfe: Handbuch, Tastenkürzel (? oder F1), Versionen	Help: manual, keyboard shortcuts (? or F1), versions

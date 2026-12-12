@@ -128,7 +128,8 @@ pub struct Row {
 
 /// Einheitliche Verlaufstabelle (Sync-, Backup-Läufe …): Spaltenköpfe, Zeilen mit Statuspunkt,
 /// ein Klick auf eine Zeile klappt darunter die Details auf (`details`). Breiten der Spalten
-/// richten sich nach dem längsten Eintrag.
+/// richten sich nach dem längsten Eintrag. Die Zeilen scrollen unter dem festen Kopf in der
+/// restlichen Höhe der Fläche (nicht das ganze Fenster).
 pub fn history_table(ui: &mut egui::Ui, id: &str, headers: &[&str], rows: &[Row], expanded: &mut Option<usize>, mut details: impl FnMut(&mut egui::Ui, usize)) {
     let id = Id::unique(("history", id));
     let body = FontId::proportional(font::BODY);
@@ -158,6 +159,8 @@ pub fn history_table(ui: &mut egui::Ui, id: &str, headers: &[&str], rows: &[Row]
         x += widths[i] + gap;
     }
     ui.painter().hline(hr.x_range(), hr.bottom(), Stroke::new(1.0, c(color::BORDER)));
+    let max_h = ui.available_height().max(row_h * 4.0);
+    egui::ScrollArea::vertical().id_salt(id.with("rows")).max_height(max_h).auto_shrink([false, true]).show(ui, |ui| {
     for (ri, r) in rows.iter().enumerate() {
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), row_h), Sense::click());
         let open = *expanded == Some(ri);
@@ -209,6 +212,7 @@ pub fn history_table(ui: &mut egui::Ui, id: &str, headers: &[&str], rows: &[Row]
                 });
         }
     }
+    });
 }
 
 /// Protokollzeilen (Fehler, Hinweise) einheitlich: Statuspunkt + Text, markierbar, in einer

@@ -417,7 +417,7 @@ struct App {
     indexer: Option<Indexer>,
     /// Anfragen des MCP-Servers an die Oberfläche
     mcp: Option<fotomcp::UiBridge<mcp::UiReq>>,
-    show_help: bool,
+    help: fotocore::help_window::HelpWindow,
     /// Einführung beim ersten Start (ohne Library-Ordner) bzw. Begrüßung (siehe `ui/intro.rs`)
     intro: Option<fotocore::intro::Intro>,
     logo: Option<TextureHandle>,
@@ -571,7 +571,7 @@ impl App {
             path_hints: PathHints::default(),
             indexer: None,
             mcp: None,
-            show_help: false,
+            help: fotocore::help_window::HelpWindow::new(fotocore::help::Page::Rating),
             intro: None,
             logo: None,
             shots: std::env::var_os("FOTORATING_SHOTS").map(|d| Shots { dir: PathBuf::from(d), step: 0, at: Instant::now(), taken: false }),
@@ -828,9 +828,7 @@ impl eframe::App for App {
             Mode::Duplicates => self.ui_dups(ui),
         });
         self.frame_log.mark("mitte");
-        if self.show_help {
-            self.ui_help(&ctx);
-        }
+        self.ui_help(&ctx);
         self.ui_intro(&ctx);
         self.ui_intro_shots(&ctx);
         self.ui_event_dialog(&ctx);

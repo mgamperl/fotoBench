@@ -19,7 +19,7 @@
   <a href="#tray">Im Infobereich</a>
   <a href="#karten">SD-Karten synchronisieren</a>
   <a href="#benennung">Ziel und Benennung</a>
-  <a href="#umbenennen">Ordner prüfen und umbenennen</a>
+  <a href="#umbenennen">Ordner umsortieren</a>
   <a href="#backup">Backup</a>
   <a href="#allgemein">Allgemein</a>
   <a href="#updates">Updates</a>
@@ -35,7 +35,7 @@ benennt sie nach deinem Schema und spiegelt den Katalog auf externe Backup-Platt
 <p>Das Fenster hat fünf Reiter, jeweils mit Unterreitern:</p>
 <ul class="tight">
   <li><b>Übersicht</b>: Stand von SD-Karten-Sync und Backups auf einen Blick, Werkzeuge</li>
-  <li><b>Verlauf</b>: „SD-Karten-Sync“ und „Backups“ – alle Läufe mit Details</li>
+  <li><b>Verlauf</b>: „SD-Karten-Sync“ und „Backups“ – alle Läufe mit Details; die Tabelle scrollt für sich, ihr Kopf bleibt stehen</li>
   <li><b>Backup</b>: „Status“ (laufendes Backup, Platten) und „Einstellungen“ (Backup-Jobs)</li>
   <li><b>SD-Karten</b>: „Karten“ (bekannte Karten) und „Ziel &amp; Benennung“</li>
   <li><b>Allgemein</b></li>
@@ -54,12 +54,12 @@ benennt sie nach deinem Schema und spiegelt den Katalog auf externe Backup-Platt
 <p>Ein Rechtsklick auf das Kamera-Symbol zeigt den Status („Bereit – warte auf SD-Karte“, „Backup: …“) und bietet:</p>
 <ul class="tight">
   <li>„Einstellungen…“, „Verlauf…“, „Backup-Status…“, „Backup-Einstellungen…“</li>
-  <li>„Eingesteckte Karte jetzt synchronisieren“</li>
-  <li>„Ordner prüfen und umbenennen…“ und „Fotos bewerten (fotoLib)…“</li>
+  <li>„Eingesteckte Karte jetzt synchronisieren“ – nur wählbar, solange eine Karte mit DCIM-Ordner steckt</li>
+  <li>„Fotos bewerten (fotoLib)…“</li>
   <li>„Backup jetzt ausführen“ und „Laufendes Backup abbrechen“</li>
   <li>„Automatischen Sync pausieren“</li>
   <li>„Nach Updates suchen“ – bzw. „Update auf Version … installieren“, sobald eine neue Version gefunden ist</li>
-  <li>„Log-Ordner öffnen“, „Hilfe …“, „Einführung …“, „Beenden“</li>
+  <li>„Log-Ordner öffnen“, „Hilfe …“ (Hilfefenster mit Handbuch und Versionen, siehe <a href="index.html#hilfefenster">Überblick</a>), „Einführung …“, „Beenden“</li>
 </ul>
 <p>Während fotoSync arbeitet, färbt sich das Symbol orange.</p>
 
@@ -94,10 +94,9 @@ Eingefügt wird an der Cursorstelle. Dieselbe Auswahl gibt es im Dialog „Unbek
 <p>Standard: Ordner <code>Catalog\{date:yyyy}\{date:mm}\{date:yyyymmdd}[_{event}]</code>, Dateiname <code>{date:yyyymmdd}_{date:hhnnss}_{name}</code>.
 Unter „Aus Originalnamen entfernen“ stehen reguläre Ausdrücke (einer pro Zeile), die aus <code>{name}</code> herausgeschnitten werden.</p>
 
-<h2 id="umbenennen">Ordner prüfen und umbenennen</h2>
-<p>Ältere Ordner, die nicht dem aktuellen Schema folgen, bringt dieses Werkzeug in Ordnung. Es prüft einen Ordner und zeigt die geplanten Änderungen.
-Erst „n Dateien umbenennen / verschieben“ führt sie aus. Sidecars wandern mit, und nichts wird überschrieben: Doppelte Dateien bleiben liegen, und ein Protokoll hält alles fest.
-Auf Wunsch übernimmt es Ereignisnamen aus dem bisherigen Ordner und entfernt leere Ordner.</p>
+<h2 id="umbenennen">Ordner umsortieren</h2>
+<p>Ältere Ordner, die nicht dem aktuellen Schema folgen, bringst du in fotoLib unter <a href="fotorating.html#umsortieren">Umsortieren</a> in Ordnung:
+mit Vorschau der geplanten Änderungen, Sidecars wandern mit, und nichts wird überschrieben. Das frühere Werkzeug „Ordner prüfen und umbenennen“ im Tray-Menü von fotoSync gibt es deshalb nicht mehr.</p>
 
 <h2 id="backup">Backup</h2>
 <p>Ein Backup spiegelt einen Quellordner, z. B. den Katalog, auf eine externe Platte. Es läuft regelmäßig (Standard alle 6 Stunden) und sofort, wenn du die Platte ansteckst.</p>
@@ -133,6 +132,8 @@ Auf Wunsch übernimmt es Ereignisnamen aus dem bisherigen Ordner und entfernt le
   <li><b>Foto- und Video-Endungen</b>: welche Dateien von der Karte kopiert werden</li>
   <li><b>Ereignis-Abfrage</b>: wie lange der Ereignis-Dialog wartet, bevor der Sync von selbst startet</li>
   <li><b>Autostart</b>: „Mit Windows starten“</li>
+  <li><b>Verlauf und Protokoll</b>: wie viele SD-Karten-Syncs und wie viele Läufe je Backup im Verlauf bleiben (Standard je 500; ältere Einträge werden gelöscht, Fotos und Sicherungen bleiben),
+      und nach wie vielen Tagen alte Zeilen aus den Protokollen von fotoSync und fotoLib verschwinden (Standard 30 Tage, abschaltbar). fotoSync kürzt die Protokolle beim Start und einmal am Tag.</li>
   <li><b>Ereignisse</b>: bisher verwendete Ereignisnamen (Vorschläge); „Liste leeren“ setzt sie zurück</li>
   <li><b>Programm-Updates</b>: installierte Version, gefundene neue Version mit Versionshinweisen, „Jetzt suchen“ und „Jetzt installieren“ (siehe <a href="#updates">Updates</a>)</li>
 </ul>
@@ -144,6 +145,7 @@ Auf Wunsch übernimmt es Ereignisnamen aus dem bisherigen Ordner und entfernt le
   <li><b>Updates automatisch installieren</b> (Standard: aus) – installiert ohne Rückfrage. Ohne diese Einstellung wartet fotoSync auf „Jetzt installieren“ hier oder im Tray-Menü.</li>
   <li>Läuft gerade ein Sync oder ein Backup, steht dort „Wartet, bis Sync und Backup fertig sind“. Das Update beginnt erst danach; währenddessen startet kein neuer Sync und kein Backup.</li>
   <li>Das Update wird geladen, seine SHA-256-Prüfsumme geprüft und erst dann werden die Programmdateien gemeinsam ausgetauscht. Danach startet fotoSync neu. Klappt etwas nicht, bleibt die alte Version unverändert, und der Fehler steht im Abschnitt.</li>
+  <li><b>Bestimmte Version installieren:</b> Im Hilfefenster unter <b>Versionen und Updates</b> stehen alle Versionen mit ihren Versionshinweisen; neuere haben den Knopf <b>Auf … aktualisieren</b>. fotoSync installiert dann genau diese Version, auf demselben sicheren Weg.</li>
   <li>Ist fotoSync schon länger aus, erinnert es beim nächsten Start sofort mit einer Benachrichtigung an eine bereits bekannte neue Version.</li>
   <li><b>fotoLib</b> sieht beim Öffnen ebenfalls nach (höchstens alle 10 Minuten) und zeigt eine neue Version in einem Fenster mit den Versionshinweisen. <b>Jetzt installieren</b> beauftragt fotoSync und startet es, falls es nicht läuft; <b>Später</b> schließt das Fenster, der Hinweis bleibt oben in der Werkzeugleiste.</li>
   <li>„Automatischer Austausch nicht möglich“ erscheint bei selbst gebauten Programmen und wenn der Programmordner nicht beschreibbar ist; unter Windows startet fotoSync dann den Installer.</li>

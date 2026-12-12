@@ -281,11 +281,14 @@ impl Index {
                 st.speed_warning.clone().unwrap_or_default()
             ],
         )?;
-        // Verlauf begrenzen
-        self.conn.execute(
-            "DELETE FROM history WHERE pair = ?1 AND id NOT IN (SELECT id FROM history WHERE pair = ?1 ORDER BY started DESC LIMIT 500)",
-            [pair],
-        )?;
+        // Verlauf auf die eingestellte Zahl Läufe je Backup begrenzen (0 = alle behalten)
+        let keep = crate::config::Config::load().map(|c| c.history_keep_backups).unwrap_or(500);
+        if keep > 0 {
+            self.conn.execute(
+                "DELETE FROM history WHERE pair = ?1 AND id NOT IN (SELECT id FROM history WHERE pair = ?1 ORDER BY started DESC LIMIT ?2)",
+                params![pair, keep as i64],
+            )?;
+        }
         Ok(())
     }
 

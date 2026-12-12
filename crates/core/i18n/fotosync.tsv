@@ -414,3 +414,16 @@ fotoSync läuft wie beim ersten Start mit eigenen Daten in {dir}.	fotoSync runs 
 SD-Karten im Testmodus verarbeiten	Process SD cards in test mode
 Aus: eingesteckte SD-Karten werden im Testmodus nicht angefasst. An: wie im echten Betrieb – Kopieren in den Katalogordner des Testmodus und Löschen auf der Karte nach Rückfrage.	Off: inserted SD cards are left alone in test mode. On: as in normal use – copying into the test mode's catalog folder and deleting from the card after confirmation.
 Backups gibt es im Testmodus nur, wenn sie hier eingerichtet werden.	In test mode there are only the backups set up here.
+fotoSync – Hilfe	fotoSync – Help
+Handbuch zu fotoSync, fotoLib und fotoViewer	Manual for fotoSync, fotoLib and fotoViewer
+Verlauf und Protokoll	History and log
+Sync-Verlauf:	Sync history:
+Ältere SD-Karten-Syncs werden aus dem Verlauf gelöscht (die Fotos bleiben).	Older SD card syncs are deleted from the history (the photos stay).
+Syncs behalten	syncs kept
+Backup-Verlauf:	Backup history:
+Gilt je Backup. Ältere Läufe werden aus dem Verlauf gelöscht (die Sicherung bleibt).	Per backup. Older runs are deleted from the history (the backup itself stays).
+Läufe je Backup behalten	runs kept per backup
+Protokoll:	Log:
+kürzen nach	trim after
+Tagen	days
+Ältere Zeilen in den Protokollen von fotoSync und fotoLib werden einmal am Tag gelöscht.	Older lines in the fotoSync and fotoLib logs are deleted once a day.

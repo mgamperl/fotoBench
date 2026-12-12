@@ -20,16 +20,23 @@
 
 A small photo toolset for Windows, written in Rust with [egui](https://github.com/emilk/egui):
 import photos from SD cards, back up the catalog, browse, compare and rate photos, and view
-them quickly. The user interface is available in **German and English** (follows the system
-language by default; switch under Settings → General → "Sprache / Language", shared by all
-three programs).
+them quickly.
+
+**Languages: English and German.** All three programs and their built-in help are fully
+available in English and German. By default they follow the Windows display language (German
+on a German Windows, English everywhere else). The choice "Sprache / Language" is shared by all
+three programs and applies immediately:
+
+* fotoLib: ⚙ Settings → General
+* fotoSync: tray icon → Settings… → General
+* fotoViewer: Settings menu in the top bar
 
 ## Programs
 
 | Program | What it does |
 |---|---|
-| **fotoSync** (`fotosync.exe`) | Background service with a tray icon. Detects SD cards, copies new photos into the catalog (verified with BLAKE3 before anything is deleted from the card), backs up the catalog to external drives, reorganizes folders and precomputes checksums for duplicate detection. |
-| **fotoLib** (`fotolib.exe`) | Library browser: gallery, single view and side-by-side compare, star ratings, pick/reject, color labels, keywords, albums (static and dynamic), face recognition and people, duplicates, image quality and series detection, filters on EXIF data, album export. |
+| **fotoSync** (`fotosync.exe`) | Background service with a tray icon. Detects SD cards, copies new photos into the catalog (verified with BLAKE3 before anything is deleted from the card), backs up the catalog to external drives and precomputes checksums for duplicate detection. |
+| **fotoLib** (`fotolib.exe`) | Library browser: gallery, single view and side-by-side compare, star ratings, pick/reject, color labels, keywords, albums (static and dynamic), face recognition and people, duplicates, reorganizing folders, image quality and series detection, filters on EXIF data, album export. |
 | **fotoViewer** (`fotoviewer.exe`) | Fast image viewer that can be registered as the Windows photo viewer; rating, crop, rotate, flip, print. |
 
 ![fotoLib gallery](crates/core/help/img/rating-galerie.jpg)
@@ -40,7 +47,7 @@ three programs).
 |---|---|
 | ![fotoSync overview](crates/core/help/img/sync-uebersicht.jpg) | ![fotoViewer](crates/core/help/img/viewer.jpg) |
 
-(The screenshots show generated test images.)
+(The screenshots show generated test images and the German interface; the English interface looks the same.)
 
 ## How it stores data
 
@@ -87,7 +94,8 @@ Optional runtime components:
 
 ## Help
 
-Each program has an embedded help in German and English (`?` button), see `crates/core/help/`
+Each program has an embedded help window in English and German (`?` button or F1) with the
+keyboard shortcuts, the manual and the release notes of every version, see `crates/core/help/`
 (English pages in `help/en/`). UI translations live in `crates/core/i18n/*.tsv` (see
 `fotocore::i18n`).
 

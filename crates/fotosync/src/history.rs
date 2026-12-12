@@ -143,6 +143,18 @@ impl History {
         Ok(id)
     }
 
+    /// Nur die `keep` neuesten Läufe behalten (Dateilisten gehen über `ON DELETE CASCADE` mit).
+    /// `keep = 0` heißt: nichts löschen. Gibt die Zahl der gelöschten Läufe zurück.
+    pub fn prune(&self, keep: u32) -> Result<usize> {
+        if keep == 0 {
+            return Ok(0);
+        }
+        Ok(self.conn.execute(
+            "DELETE FROM sync_runs WHERE id NOT IN (SELECT id FROM sync_runs ORDER BY started DESC, id DESC LIMIT ?1)",
+            [keep as i64],
+        )?)
+    }
+
     pub fn runs(&self, limit: usize) -> Vec<SyncRun> {
         let Ok(mut q) = self.conn.prepare(
             "SELECT id, started, ended, card_id, card_name, drive, event, files, copied, copied_bytes, present, failed,
@@ -252,6 +264,27 @@ impl History {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prune_keeps_newest() {
+        let dir = std::env::temp_dir().join(format!("fotosync-hist-prune-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let h = History::open(&dir.join("h.sqlite")).unwrap();
+        for i in 0..5 {
+            let run = SyncRun { started: 100 + i, ended: 200 + i, card_name: format!("Karte {i}"), ok: true, ..Default::default() };
+            let files = vec![SyncFile { src: format!("a{i}"), dest: format!("b{i}"), outcome: "copied".into(), size: 1, deleted: false }];
+            h.add(&run, &files).unwrap();
+        }
+        assert_eq!(h.prune(0).unwrap(), 0);
+        assert_eq!(h.prune(2).unwrap(), 3);
+        let runs = h.runs(10);
+        assert_eq!(runs.iter().map(|r| r.started).collect::<Vec<_>>(), vec![104, 103]);
+        // Dateilisten der gelöschten Läufe sind mit weg
+        let n: i64 = h.conn.query_row("SELECT COUNT(*) FROM sync_files", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 2);
+        drop(h);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn add_and_list() {

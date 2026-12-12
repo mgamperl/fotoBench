@@ -196,8 +196,8 @@ impl App {
             }
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(RichText::new("?").font(st::semibold(font::BODY))).min_size(Vec2::splat(size::CONTROL))).on_hover_text(tr!("Tastenkürzel (? oder F1)")).clicked() {
-                    self.show_help = !self.show_help;
+                if ui.add(egui::Button::new(RichText::new("?").font(st::semibold(font::BODY))).min_size(Vec2::splat(size::CONTROL))).on_hover_text(tr!("Hilfe: Handbuch, Tastenkürzel (? oder F1), Versionen")).clicked() {
+                    self.toggle_help(fotocore::help_window::Tab::Manual);
                 }
                 // Hinweis auf Programm-Updates (nur wenn es etwas gibt)
                 fotocore::ui_kit::update_hint(ui);

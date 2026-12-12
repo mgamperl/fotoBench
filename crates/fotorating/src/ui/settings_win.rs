@@ -307,11 +307,16 @@ impl App {
 
         section(ui, tr!("Hilfe"));
         ui.horizontal(|ui| {
-            if ui.button(tr!("Hilfe im Browser öffnen")).on_hover_text(tr!("Ausführliche Anleitung zu fotoLib, fotoViewer und fotoSync")).clicked() {
+            if ui.button(tr!("Handbuch")).on_hover_text(tr!("Ausführliche Anleitung zu fotoLib, fotoViewer und fotoSync")).clicked() {
                 self.open_manual();
+                self.settings_win.open = false;
             }
             if ui.button(tr!("Tastenkürzel")).on_hover_text(tr!("Übersicht der Tasten (auch mit ? oder F1)")).clicked() {
-                self.show_help = true;
+                self.help.open_tab(fotocore::help_window::Tab::Shortcuts);
+                self.settings_win.open = false;
+            }
+            if ui.button(tr!("Versionen und Updates")).on_hover_text(tr!("Installierte Version, Versionshinweise und Updates")).clicked() {
+                self.help.open_tab(fotocore::help_window::Tab::Versions);
                 self.settings_win.open = false;
             }
         });

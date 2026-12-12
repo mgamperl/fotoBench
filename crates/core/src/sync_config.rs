@@ -261,6 +261,12 @@ pub struct Config {
     pub update_auto: bool,
     /// GitHub-Repository für Updates (`besitzer/name`); leer = das beim Bauen eingetragene.
     pub update_repo: String,
+    /// So viele SD-Karten-Syncs bleiben im Verlauf (ältere werden gelöscht).
+    pub history_keep_syncs: u32,
+    /// So viele Läufe je Backup bleiben im Verlauf.
+    pub history_keep_backups: u32,
+    /// Protokollzeilen älter als so viele Tage löschen (0 = nie), `crate::log_files`.
+    pub log_keep_days: u32,
 }
 
 impl Default for Config {
@@ -285,6 +291,9 @@ impl Default for Config {
             update_check: true,
             update_auto: false,
             update_repo: String::new(),
+            history_keep_syncs: 500,
+            history_keep_backups: 500,
+            log_keep_days: 30,
         }
     }
 }

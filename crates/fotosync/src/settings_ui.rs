@@ -115,7 +115,7 @@ pub fn run_settings(tab: &str) -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(fotocore::testmode::title(fotocore::i18n::t(TITLE)))
-            .with_inner_size([820.0, 700.0])
+            .with_inner_size([860.0, crate::ui::fit_height(980.0)])
             .with_min_inner_size([620.0, 460.0])
             .with_icon(crate::ui::app_icon()),
         ..Default::default()
@@ -373,9 +373,6 @@ impl Settings {
         });
         style::section(ui, tr!("Werkzeuge"), |ui| {
             ui.horizontal_wrapped(|ui| {
-                if ui.button(tr!("Ordner prüfen und umbenennen …")).clicked() {
-                    crate::daemon::open_reorganize();
-                }
                 if ui.button(tr!("Fotos bewerten (fotoLib) …")).clicked() {
                     crate::daemon::open_rating();
                 }
@@ -385,10 +382,11 @@ impl Settings {
                 if ui.button(tr!("Log")).clicked() {
                     system::open_path(&crate::config::log_dir());
                 }
-                if ui.button(tr!("Hilfe")).on_hover_text(tr!("Anleitung zu fotoSync, fotoLib und fotoViewer im Browser")).clicked() {
-                    if let Err(e) = fotocore::help::open(fotocore::help::Page::Sync) {
-                        self.message = Some((tr!("Hilfe öffnen: {e}", e = format!("{e:#}")), true));
-                    }
+                if ui.button(tr!("Hilfe")).on_hover_text(tr!("Handbuch zu fotoSync, fotoLib und fotoViewer")).clicked() {
+                    crate::daemon::open_help("manual");
+                }
+                if ui.button(tr!("Versionen und Updates")).on_hover_text(tr!("Installierte Version, Versionshinweise und Updates")).clicked() {
+                    crate::daemon::open_help("versions");
                 }
             });
         });
@@ -597,6 +595,47 @@ impl Settings {
         });
         self.section_testmode(ui);
         self.section_update(ui);
+        style::section(ui, tr!("Verlauf und Protokoll"), |ui| {
+            egui::Grid::new("retention").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
+                ui.label(tr!("Sync-Verlauf:"));
+                ui.horizontal(|ui| {
+                    self.dirty |= ui
+                        .add(egui::DragValue::new(&mut self.cfg.history_keep_syncs).range(10..=100_000).speed(10))
+                        .on_hover_text(tr!("Ältere SD-Karten-Syncs werden aus dem Verlauf gelöscht (die Fotos bleiben)."))
+                        .changed();
+                    ui.label(tr!("Syncs behalten"));
+                });
+                ui.end_row();
+                ui.label(tr!("Backup-Verlauf:"));
+                ui.horizontal(|ui| {
+                    self.dirty |= ui
+                        .add(egui::DragValue::new(&mut self.cfg.history_keep_backups).range(10..=100_000).speed(10))
+                        .on_hover_text(tr!("Gilt je Backup. Ältere Läufe werden aus dem Verlauf gelöscht (die Sicherung bleibt)."))
+                        .changed();
+                    ui.label(tr!("Läufe je Backup behalten"));
+                });
+                ui.end_row();
+                ui.label(tr!("Protokoll:"));
+                ui.horizontal(|ui| {
+                    let mut on = self.cfg.log_keep_days > 0;
+                    if ui.checkbox(&mut on, tr!("kürzen nach")).changed() {
+                        self.cfg.log_keep_days = if on { 30 } else { 0 };
+                        self.dirty = true;
+                    }
+                    ui.add_enabled_ui(on, |ui| {
+                        let mut days = self.cfg.log_keep_days.max(1);
+                        if ui.add(egui::DragValue::new(&mut days).range(1..=3650)).changed() {
+                            self.cfg.log_keep_days = days;
+                            self.dirty = true;
+                        }
+                        ui.label(tr!("Tagen"));
+                    });
+                })
+                .response
+                .on_hover_text(tr!("Ältere Zeilen in den Protokollen von fotoSync und fotoLib werden einmal am Tag gelöscht."));
+                ui.end_row();
+            });
+        });
         style::section(ui, tr!("Ereignisse"), |ui| {
             ui.horizontal(|ui| {
                 ui.label(trn!(
@@ -763,7 +802,8 @@ impl eframe::App for Settings {
             self.backup.message = None;
             self.save();
         }
-        style::body(ui, |ui| match self.tab {
+        let scroll = self.tab != Tab::History;
+        style::body(ui, scroll, |ui| match self.tab {
             Tab::Overview => self.tab_overview(ui),
             Tab::History => {
                 ui.horizontal(|ui| style::subtabs(ui, &mut self.history_tab, &[(HistoryTab::Sync, tk!("SD-Karten-Sync")), (HistoryTab::Backup, tk!("Backups"))]));

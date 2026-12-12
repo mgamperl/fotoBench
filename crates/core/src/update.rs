@@ -218,6 +218,9 @@ pub struct Release {
     pub prerelease: bool,
     #[serde(default)]
     pub assets: Vec<Asset>,
+    /// Veröffentlicht am (ISO 8601, z. B. `2026-12-12T10:11:00Z`)
+    #[serde(default)]
+    pub published_at: Option<String>,
 }
 
 impl Release {
@@ -385,6 +388,29 @@ pub fn check(http: &dyn Http, repo: &str, current: &Version) -> Result<Option<Re
     }
     let v = rel.version().with_context(|| format!("Tag „{}“ ist keine Versionsnummer", rel.tag_name))?;
     Ok((v > *current).then_some(rel))
+}
+
+/// Alle veröffentlichten Releases (neueste zuerst, höchstens 50), ohne Entwürfe und
+/// Vorabversionen – für die Versionsliste im Hilfefenster.
+pub fn list_releases(http: &dyn Http, repo: &str) -> Result<Vec<Release>> {
+    ensure!(valid_repo(repo), "Repository „{repo}“ ist ungültig (erwartet besitzer/name)");
+    let json = http.get_text(&format!("https://api.github.com/repos/{repo}/releases?per_page=50"))?;
+    let all: Vec<Release> = serde_json::from_str(&json).context("Antwort von GitHub ist keine Release-Liste")?;
+    let mut out: Vec<Release> = all.into_iter().filter(|r| !r.draft && !r.prerelease && r.version().is_some()).collect();
+    out.sort_by(|a, b| b.version().cmp(&a.version()));
+    Ok(out)
+}
+
+/// Ein bestimmtes Release (`tag`, z. B. `v0.1.4`), das neuer als `current` sein muss –
+/// ältere Versionen werden nicht installiert (die Library könnte schon ein neueres Format haben).
+pub fn release_by_tag(http: &dyn Http, repo: &str, tag: &str, current: &Version) -> Result<Release> {
+    ensure!(valid_repo(repo), "Repository „{repo}“ ist ungültig (erwartet besitzer/name)");
+    ensure!(tag.chars().all(|c| c.is_ascii_alphanumeric() || ".-_".contains(c)) && !tag.is_empty(), "Version „{tag}“ ist ungültig");
+    let json = http.get_text(&format!("https://api.github.com/repos/{repo}/releases/tags/{tag}"))?;
+    let rel = Release::parse(&json)?;
+    let v = rel.version().with_context(|| format!("Tag „{}“ ist keine Versionsnummer", rel.tag_name))?;
+    ensure!(v > *current, "Version {v} ist nicht neuer als die installierte {current}");
+    Ok(rel)
 }
 
 /// Lädt Paket und Prüfsummen nach `work_dir`, prüft sie und entpackt das Paket in
@@ -766,13 +792,46 @@ pub fn check_in_background_if_stale(max_age_secs: i64) {
     });
 }
 
+/// Versionshinweise aus dem eingebetteten `CHANGELOG.md` (für die Versionsliste ohne Internet):
+/// `(Version, Datum, Text)` je Abschnitt `## [x.y.z] - Datum`, neueste zuerst; „Unreleased“ fehlt.
+pub fn changelog() -> Vec<(Version, String, String)> {
+    parse_changelog(include_str!("../../../CHANGELOG.md"))
+}
+
+fn parse_changelog(text: &str) -> Vec<(Version, String, String)> {
+    let mut out: Vec<(Version, String, String)> = Vec::new();
+    let mut cur: Option<(Version, String, String)> = None;
+    for line in text.lines() {
+        if let Some(head) = line.strip_prefix("## [") {
+            if let Some(c) = cur.take() {
+                out.push(c);
+            }
+            let (ver, rest) = head.split_once(']').unwrap_or((head, ""));
+            cur = Version::parse(ver).map(|v| (v, rest.trim_start_matches([' ', '-']).trim().to_string(), String::new()));
+        } else if let Some((_, _, body)) = &mut cur {
+            body.push_str(line);
+            body.push('\n');
+        }
+    }
+    if let Some(c) = cur {
+        out.push(c);
+    }
+    for (_, _, body) in &mut out {
+        *body = body.trim().to_string();
+    }
+    out
+}
+
 /// Anforderung an den Dienst.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
     /// Jetzt nach Updates suchen.
     Check,
     /// Verfügbares Update jetzt installieren (sobald kein Sync/Backup läuft).
     Install,
+    /// Eine bestimmte neuere Version installieren (Tag, z. B. `v0.1.4`), gewählt in der
+    /// Versionsliste des Hilfefensters.
+    InstallVersion(String),
 }
 
 fn request_path() -> PathBuf {
@@ -782,7 +841,12 @@ fn request_path() -> PathBuf {
 /// Bittet fotoSync um Prüfung oder Installation (wird innerhalb weniger Sekunden gelesen).
 pub fn request(r: Request) -> std::io::Result<()> {
     std::fs::create_dir_all(crate::paths::app_dir())?;
-    std::fs::write(request_path(), if r == Request::Install { "install" } else { "check" })
+    let text = match r {
+        Request::Check => "check".to_string(),
+        Request::Install => "install".to_string(),
+        Request::InstallVersion(tag) => format!("install {tag}"),
+    };
+    std::fs::write(request_path(), text)
 }
 
 /// Liest und entfernt eine Anforderung (nur der Dienst).
@@ -790,7 +854,15 @@ pub fn take_request() -> Option<Request> {
     let path = request_path();
     let text = std::fs::read_to_string(&path).ok()?;
     let _ = std::fs::remove_file(&path);
-    Some(if text.trim() == "install" { Request::Install } else { Request::Check })
+    Some(parse_request(&text))
+}
+
+fn parse_request(text: &str) -> Request {
+    match text.trim().split_once(' ') {
+        Some(("install", tag)) if !tag.trim().is_empty() => Request::InstallVersion(tag.trim().to_string()),
+        _ if text.trim() == "install" => Request::Install,
+        _ => Request::Check,
+    }
 }
 
 /// Versionshinweise für die Anzeige kürzen.
@@ -1159,6 +1231,41 @@ mod tests {
             note_lines(n),
             vec![(true, "New".to_string()), (false, "• Filter: vier Abschnitte, neu sortiert".to_string()), (false, "Text".to_string())]
         );
+    }
+
+
+    #[test]
+    fn request_roundtrip_text() {
+        assert_eq!(parse_request("check"), Request::Check);
+        assert_eq!(parse_request("install\n"), Request::Install);
+        assert_eq!(parse_request("install v0.1.4\r\n"), Request::InstallVersion("v0.1.4".into()));
+        assert_eq!(parse_request("quatsch"), Request::Check);
+    }
+
+    #[test]
+    fn changelog_sections() {
+        let t = "# Changelog\n\n## [Unreleased]\n- neu\n\n## [0.1.4] - 2026-12-12\n\n### New\n- A\n\n## [0.1.3] - 2026-12-11\n- B\n";
+        let c = parse_changelog(t);
+        assert_eq!(c.len(), 2);
+        assert_eq!(c[0].0, v("0.1.4"));
+        assert_eq!(c[0].1, "2026-12-12");
+        assert_eq!(c[0].2, "### New\n- A");
+        assert_eq!(c[1].2, "- B");
+        // das eingebettete CHANGELOG.md hat die aktuelle Version
+        assert!(changelog().iter().any(|(ver, _, _)| *ver == Version::current()));
+    }
+
+    #[test]
+    fn list_and_tag() {
+        let mut http = mock_github("v0.5.0", b"", b"");
+        let list = format!("[{},{}]", release_json("v0.4.0", &[]), release_json("v0.5.0", &[]));
+        http.files.insert("https://api.github.com/repos/me/foto/releases?per_page=50".into(), list.into_bytes());
+        let rels = list_releases(&http, "me/foto").unwrap();
+        assert_eq!(rels.iter().map(|r| r.tag_name.as_str()).collect::<Vec<_>>(), ["v0.5.0", "v0.4.0"]);
+        http.files.insert("https://api.github.com/repos/me/foto/releases/tags/v0.5.0".into(), release_json("v0.5.0", &[]).into_bytes());
+        assert!(release_by_tag(&http, "me/foto", "v0.5.0", &v("0.4.0")).is_ok());
+        assert!(release_by_tag(&http, "me/foto", "v0.5.0", &v("0.5.0")).is_err()); // nicht neuer
+        assert!(release_by_tag(&http, "me/foto", "v0.5.0/../x", &v("0.1.0")).is_err());
     }
 
 }

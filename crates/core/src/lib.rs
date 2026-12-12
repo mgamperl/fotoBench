@@ -34,6 +34,9 @@
 //! * [`video`] – Videos: Vorschaubild und Dauer über die Windows-Shell
 //! * [`update`] – Programm-Aktualisierung über GitHub-Releases (Prüfen, Laden, SHA-256, Austausch)
 //! * [`help`] – eingebettete Hilfe (HTML, deutsch und englisch), [`os`] – Dateien öffnen / im Dateimanager zeigen
+//! * [`fonts`] – Ersatzschrift für Pfeile und Symbole (Segoe UI Symbol)
+//! * [`log_files`] – Protokolle nach einer Zahl Tage kürzen
+//! * [`help_doc`] – Hilfeseiten als Blöcke zum Anzeigen im Programm, [`help_window`] – gemeinsames Hilfefenster (Tastenkürzel, Handbuch, Versionen)
 //! * [`i18n`] – Sprache der Oberfläche (Deutsch/Englisch): `tr!`, `trn!`, `tk!`, Tabellen in `i18n/*.tsv`
 
 pub mod album;
@@ -41,6 +44,8 @@ pub mod appicon;
 #[cfg(test)]
 mod appicon_tests;
 pub mod dups;
+#[cfg(feature = "ui")]
+pub mod fonts;
 pub mod export;
 pub mod event_keywords;
 pub mod exif_values;
@@ -51,8 +56,12 @@ pub mod focus;
 pub mod greycard;
 pub mod group;
 pub mod help;
+pub mod help_doc;
+#[cfg(feature = "ui")]
+pub mod help_window;
 pub mod hidden;
 pub mod i18n;
+pub mod log_files;
 pub mod integrity;
 pub mod keywords;
 pub mod library;
