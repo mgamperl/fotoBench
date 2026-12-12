@@ -18,6 +18,10 @@ impl App {
             _ => None,
         };
         self.faces.tick(ctx, folder.as_deref());
+        // Rückweg zu „Personen“ gilt nur, solange man im Einzelbild (oder Vergleich) bleibt
+        if !matches!(self.mode, Mode::Loupe | Mode::Compare) {
+            self.loupe_from_persons = false;
+        }
         if self.faces.sel_person().is_some() && self.faces.sel_person() != self.settings.last_person {
             self.settings.last_person = self.faces.sel_person();
             self.settings.save();
@@ -55,6 +59,8 @@ impl App {
                         self.open(Source::Folder(dir.to_path_buf()));
                     }
                     self.mode = Mode::Loupe;
+                    self.loupe_from_persons = true;
+                    self.set_status(tr!("Esc oder Enter: zurück zu Personen"), false);
                 }
                 crate::faces::Action::ShowPerson(id) => {
                     // ohne Suche/Bewertungsfilter: wirklich alle Fotos der Person
@@ -73,8 +79,9 @@ impl App {
     fn poll_face_scan(&mut self, ctx: &egui::Context) {
         if let Some(rx) = &self.face_scan_rx {
             match rx.try_recv() {
-                Ok(map) => {
+                Ok((map, unnamed)) => {
                     self.face_scan = map;
+                    self.unnamed = unnamed;
                     self.face_scan_rx = None;
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => return,
@@ -91,10 +98,11 @@ impl App {
         let ctx = ctx.clone();
         let _ = std::thread::Builder::new().name("face-scan-status".into()).spawn(move || {
             let t = Instant::now();
-            match Library::open_default().and_then(|lib| fotocore::faces::scan_status(&lib, fotofaces::MODEL_ID)) {
-                Ok(direct) => {
-                    log::debug!("Gesichtersuche je Ordner: {} Ordner in {:?}", direct.len(), t.elapsed());
-                    let _ = tx.send(fotocore::faces::scan_status_recursive(&direct));
+            let res = Library::open_default().and_then(|lib| Ok((fotocore::faces::scan_status(&lib, fotofaces::MODEL_ID)?, fotocore::faces::unnamed_per_group(&lib)?)));
+            match res {
+                Ok((direct, unnamed)) => {
+                    log::debug!("Gesichtersuche je Ordner: {} Ordner, {} Aufnahmen mit unbekannten Gesichtern in {:?}", direct.len(), unnamed.len(), t.elapsed());
+                    let _ = tx.send((fotocore::faces::scan_status_recursive(&direct), unnamed));
                     ctx.request_repaint();
                 }
                 Err(e) => log::warn!("Stand der Gesichtersuche: {e:#}"),

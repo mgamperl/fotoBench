@@ -290,6 +290,12 @@ impl App {
                 if g.video() == Some(path) {
                     self.video_badge(&painter, path, r, prio);
                 }
+                if self.settings.show_unnamed {
+                    let key = (g.folder.to_string_lossy().to_lowercase(), g.stem.to_lowercase());
+                    if let Some(&n) = self.unnamed.get(&key) {
+                        unnamed_badge(&painter, r, n);
+                    }
+                }
             } else if let Some(err) = self.tex.failed.get(&(path.to_path_buf(), Level::Thumb)) {
                 painter.text(img_area.center(), Align2::CENTER_CENTER, short_err(err), FontId::proportional(font::SMALL), st::MUTED);
             } else {
@@ -421,4 +427,16 @@ mod tests {
         assert_eq!(star_at(r, None), None);
         assert_eq!(star_at(Rect::NOTHING, Some(Pos2::new(11.0, 5.0))), None);
     }
+}
+
+/// Punkt links oben auf dem Bild: so viele Gesichter ohne Namen.
+fn unnamed_badge(painter: &egui::Painter, img: Rect, n: u32) {
+    let text = n.to_string();
+    let font = FontId::proportional(font::SMALL);
+    let w = painter.layout_no_wrap(text.clone(), font.clone(), st::CANVAS).size().x;
+    let r: f32 = 9.0;
+    let c = img.min + Vec2::new(space::S + r.max(w / 2.0 + 4.0), space::S + r);
+    let chip = Rect::from_center_size(c, Vec2::new((w + 8.0).max(2.0 * r), 2.0 * r));
+    painter.rect_filled(chip, r, st::WARNING);
+    painter.text(c, Align2::CENTER_CENTER, text, font, st::CANVAS);
 }

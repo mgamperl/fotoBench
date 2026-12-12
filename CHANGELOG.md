@@ -7,6 +7,10 @@ written for users.
 ## [Unreleased]
 
 ### New
+- fotoLib People: the “Assign” panel shows the whole photo with the selected face framed and how large the face is.
+- fotoLib People: “What counts as a face …” hides tiny background faces and uncertain detections from “Unknown” and the suggestions (minimum size, recommended 3 %, and minimum confidence; reversible, shared by all programs).
+- fotoLib: View → “Mark unknown faces” shows a dot with the number of faces without a name on gallery photos.
+- fotoLib: a photo opened from People in the single view returns to People with Esc or Enter.
 - fotoLib: "Open in" submenu in the context menu – Explorer, fotoViewer and other photo
   programs. Settings → Programs finds DxO PhotoLab, greycard, LightCraft, PhotoCraft,
   Lightroom Classic, Photoshop, Affinity Photo, Capture One, ON1 Photo RAW, darktable,

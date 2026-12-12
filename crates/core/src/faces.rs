@@ -18,6 +18,11 @@
 //!   schätzt [`estimate_yaw`] den Betrag der Drehung (`faces.yaw`, Grad, 0 = frontal). Für
 //!   ältere Scans trägt `fotofaces::landmarks` das einmal nach ([`store_landmarks`]).
 //!
+//! * Was als Gesicht zählt ([`Accept`], Tabelle `face_settings`, für alle Programme gleich):
+//!   Unbekannte Gesichter unter der Mindestgröße bzw. -sicherheit erscheinen weder bei den
+//!   unbekannten Gesichtern noch in Vorschlägen. Nichts wird dabei geändert – wer die Grenze
+//!   senkt, sieht sie wieder. Bestätigte Gesichter bleiben immer.
+//!
 //! Koordinaten in der Datenbank: normiert 0..1 auf dem **gedrehten** Bild (EXIF-Orientierung
 //! angewandt), linke obere Ecke + Breite/Höhe. Die XMP-Regionen (MWG) rechnet
 //! [`crate::xmp_faces`] um.
@@ -715,13 +720,84 @@ pub struct Cluster {
     pub faces: Vec<Face>,
 }
 
+/// Was als Gesicht zählt. `min_size`: Anteil der längeren Rahmenseite am Bild (0..1, z. B.
+/// 0,03 = 3 %); `min_score`: Sicherheit der Erkennung (0..1). 0 = keine Grenze.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Accept {
+    pub min_size: f32,
+    pub min_score: f32,
+}
+
+impl Accept {
+    /// Empfohlene Mindestgröße: In einer echten Library waren bei 3 % gut ein Drittel der
+    /// unbekannten Gesichter kleiner, aber nur etwa 2 % der bestätigten.
+    pub const SUGGESTED_SIZE: f32 = 0.03;
+
+    /// SQL-Bedingung für Gesichter, die zählen (Alias `f`).
+    fn sql(&self, f: &str) -> String {
+        format!("(MAX({f}.w, {f}.h) >= {} AND {f}.score >= {})", self.min_size.max(0.0), self.min_score.max(0.0))
+    }
+
+    /// Zählt dieses Gesicht (Rahmen, Erkennungssicherheit)?
+    pub fn accepts(&self, bx: &FaceBox, score: f32) -> bool {
+        bx.w.max(bx.h) >= self.min_size && score >= self.min_score
+    }
+}
+
+fn ensure_face_settings(lib: &Library) -> Result<()> {
+    lib.conn.execute("CREATE TABLE IF NOT EXISTS face_settings (key TEXT PRIMARY KEY, value REAL NOT NULL)", [])?;
+    Ok(())
+}
+
+/// Gespeicherte Grenzen (ohne Eintrag: keine).
+pub fn accept(lib: &Library) -> Accept {
+    let get = |k: &str| -> f32 {
+        lib.conn.query_row("SELECT value FROM face_settings WHERE key = ?1", [k], |r| r.get::<_, f64>(0)).map(|v| v as f32).unwrap_or(0.0)
+    };
+    if ensure_face_settings(lib).is_err() {
+        return Accept::default();
+    }
+    Accept { min_size: get("min_size").clamp(0.0, 1.0), min_score: get("min_score").clamp(0.0, 1.0) }
+}
+
+/// Grenzen speichern (gelten sofort für alle Programme).
+pub fn set_accept(lib: &Library, a: Accept) -> Result<()> {
+    ensure_face_settings(lib)?;
+    for (k, v) in [("min_size", a.min_size), ("min_score", a.min_score)] {
+        lib.conn.execute("INSERT INTO face_settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = ?2", params![k, v.clamp(0.0, 1.0) as f64])?;
+    }
+    Ok(())
+}
+
+/// Wie viele offene Gesichter (ohne Person, nicht ignoriert) `a` ausblenden würde.
+pub fn count_not_accepted(lib: &Library, a: &Accept) -> Result<i64> {
+    Ok(lib.conn.query_row(
+        &format!("SELECT COUNT(*) FROM faces f WHERE f.person_id IS NULL AND f.state IN ('new', 'suggested') AND NOT {}", a.sql("f")),
+        [],
+        |r| r.get(0),
+    )?)
+}
+
+/// Anzahl der Gesichter ohne Namen (nicht ignoriert, innerhalb der Grenzen von [`Accept`])
+/// je Aufnahme, Schlüssel (Ordner, Stamm) klein geschrieben – für die Markierung in der Galerie.
+pub fn unnamed_per_group(lib: &Library) -> Result<HashMap<(String, String), u32>> {
+    let mut st = lib.conn.prepare(&format!(
+        "SELECT lower(f.folder), lower(f.stem), COUNT(*) FROM faces f
+         WHERE f.person_id IS NULL AND f.state IN ('new', 'suggested') AND {} GROUP BY 1, 2",
+        accept(lib).sql("f")
+    ))?;
+    let rows = st.query_map([], |r| Ok(((r.get::<_, String>(0)?, r.get::<_, String>(1)?), r.get::<_, u32>(2)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
 /// Unbekannte Gesichter (ohne Person, nicht ignoriert, ohne Vorschlag) gruppiert, größte
 /// Gruppe zuerst. Gesichter ohne Merkmalsvektor bilden jeweils eine eigene Gruppe.
 pub fn unknown_clusters(lib: &Library) -> Result<Vec<Cluster>> {
     let mut st = lib.conn.prepare(&format!(
-        "SELECT {FACE_COLS}, f.embedding FROM faces f WHERE f.state = 'new' AND f.person_id IS NULL AND {} AND {} ORDER BY f.folder, f.stem, f.x",
+        "SELECT {FACE_COLS}, f.embedding FROM faces f WHERE f.state = 'new' AND f.person_id IS NULL AND {} AND {} AND {} ORDER BY f.folder, f.stem, f.x",
         crate::hidden::visible_sql("f"),
-        crate::nsfw::visible_sql("f")
+        crate::nsfw::visible_sql("f"),
+        accept(lib).sql("f")
     ))?;
     let rows = st.query_map([], |r| Ok((face_row(r)?, r.get::<_, Option<Vec<u8>>>(15)?)))?;
     let mut with: Vec<(Face, Vec<f32>)> = Vec::new();
@@ -808,9 +884,10 @@ pub fn similarity_order(embs: &[Vec<f32>]) -> Vec<usize> {
 /// sortiert; Gesichter ohne Merkmalsvektor am Ende.
 pub fn unknown_faces(lib: &Library) -> Result<Vec<Face>> {
     let mut st = lib.conn.prepare(&format!(
-        "SELECT {FACE_COLS}, f.embedding FROM faces f WHERE f.state = 'new' AND f.person_id IS NULL AND {} AND {} ORDER BY f.folder, f.stem, f.x",
+        "SELECT {FACE_COLS}, f.embedding FROM faces f WHERE f.state = 'new' AND f.person_id IS NULL AND {} AND {} AND {} ORDER BY f.folder, f.stem, f.x",
         crate::hidden::visible_sql("f"),
-        crate::nsfw::visible_sql("f")
+        crate::nsfw::visible_sql("f"),
+        accept(lib).sql("f")
     ))?;
     let rows = st.query_map([], |r| Ok((face_row(r)?, r.get::<_, Option<Vec<u8>>>(15)?)))?;
     let mut with: Vec<Face> = Vec::new();
@@ -1140,11 +1217,15 @@ pub fn refresh_suggestions(lib: &Library, p: &SuggestParams) -> Result<usize> {
     type Candidate = (i64, Vec<f32>, Option<i64>, Option<f64>, bool, (String, String), String);
     let candidates: Vec<Candidate> = {
         let mut st = lib.conn.prepare(
-            "SELECT id, embedding, suggested_id, suggested_score, sharpness, w, lower(folder), lower(stem), lower(path) FROM faces
-             WHERE person_id IS NULL AND state IN ('new', 'suggested') AND embedding IS NOT NULL",
+            &format!(
+                "SELECT id, embedding, suggested_id, suggested_score, sharpness, w, lower(folder), lower(stem), lower(path), {} FROM faces f
+                 WHERE person_id IS NULL AND state IN ('new', 'suggested') AND embedding IS NOT NULL",
+                accept(lib).sql("f")
+            ),
         )?;
         let rows = st.query_map([], |r| {
-            let blurry = is_blurry(r.get::<_, Option<f64>>(4)?.map(|v| v as f32), r.get::<_, f64>(5)? as f32);
+            // unscharf oder unter den Grenzen von „Was als Gesicht zählt“: kein Vorschlag
+            let blurry = is_blurry(r.get::<_, Option<f64>>(4)?.map(|v| v as f32), r.get::<_, f64>(5)? as f32) || !r.get::<_, bool>(9)?;
             Ok((
                 r.get::<_, i64>(0)?,
                 r.get::<_, Vec<u8>>(1)?,
@@ -1806,6 +1887,36 @@ mod tests {
         let b = FaceBox { x: 0.25, y: 0.0, w: 0.5, h: 0.5 };
         assert!((a.iou(&b) - 1.0 / 3.0).abs() < 1e-5);
         assert_eq!(a.iou(&FaceBox { x: 0.6, y: 0.6, w: 0.1, h: 0.1 }), 0.0);
+    }
+
+    #[test]
+    fn accept_hides_small_faces_reversibly() {
+        let lib = Library::open(Path::new(":memory:")).unwrap();
+        assert_eq!(accept(&lib), Accept::default());
+        let ins = |w: f64, score: f64| {
+            lib.conn
+                .execute(
+                    "INSERT INTO faces (path, folder, stem, x, y, w, h, score, state) VALUES ('C:\\a\\x.jpg', 'C:\\a', 'x', 0.1, 0.1, ?1, ?1, ?2, 'new')",
+                    params![w, score],
+                )
+                .unwrap()
+        };
+        ins(0.20, 0.95);
+        ins(0.02, 0.95);
+        ins(0.10, 0.72);
+        assert_eq!(unknown_faces(&lib).unwrap().len(), 3);
+        let a = Accept { min_size: 0.03, min_score: 0.8 };
+        assert_eq!(count_not_accepted(&lib, &a).unwrap(), 2);
+        assert_eq!(unnamed_per_group(&lib).unwrap().get(&("c:\\a".to_string(), "x".to_string())), Some(&3));
+        set_accept(&lib, a).unwrap();
+        assert_eq!(accept(&lib), Accept { min_size: 0.03, min_score: 0.8 });
+        assert_eq!(unknown_faces(&lib).unwrap().len(), 1);
+        assert_eq!(unnamed_per_group(&lib).unwrap().get(&("c:\\a".to_string(), "x".to_string())), Some(&1));
+        assert!(a.accepts(&FaceBox { x: 0.0, y: 0.0, w: 0.01, h: 0.05 }, 0.9));
+        assert!(!a.accepts(&FaceBox { x: 0.0, y: 0.0, w: 0.02, h: 0.02 }, 0.9));
+        // zurück auf keine Grenze: alle wieder da
+        set_accept(&lib, Accept::default()).unwrap();
+        assert_eq!(unknown_faces(&lib).unwrap().len(), 3);
     }
 
     #[test]

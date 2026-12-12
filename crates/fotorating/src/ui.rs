@@ -317,6 +317,8 @@ struct App {
     cmp_cols: usize,
     /// Bild auf/ab im Einzelbild: eine Zoomstufe ein (`true`) oder aus, beim Zeichnen angewendet
     key_zoom: Option<bool>,
+    /// Einzelbild wurde aus „Personen“ geöffnet: Esc/Enter führen dorthin zurück
+    loupe_from_persons: bool,
     open_shots: Option<open_shots::OpenShots>,
     /// Filmstreifen unter Einzelbild und Vergleich
     strip: filmstrip::Strip,
@@ -333,7 +335,9 @@ struct App {
     /// Gesichtersuche je Ordner samt Unterordnern: Schlüssel wie `folder_tree::key`
     /// → (Aufnahmen, davon untersucht); wird im Hintergrund berechnet
     face_scan: HashMap<String, (u32, u32)>,
-    face_scan_rx: Option<std::sync::mpsc::Receiver<HashMap<String, (u32, u32)>>>,
+    face_scan_rx: Option<std::sync::mpsc::Receiver<(HashMap<String, (u32, u32)>, HashMap<(String, String), u32>)>>,
+    /// Gesichter ohne Namen je Aufnahme (Ordner, Stamm klein) – Markierung in der Galerie
+    unnamed: HashMap<(String, String), u32>,
     /// Neu berechnen, sobald die laufende Berechnung fertig ist / frühestens dann
     face_scan_dirty: bool,
     face_scan_at: Option<Instant>,
@@ -520,6 +524,7 @@ impl App {
             cmp_active: 0,
             cmp_cols: 1,
             key_zoom: None,
+            loupe_from_persons: false,
             open_shots: open_shots::OpenShots::from_env(),
             strip: filmstrip::Strip::default(),
             cmp_return: Mode::Grid,
@@ -530,6 +535,7 @@ impl App {
             shooting: HashMap::new(),
             face_scan: HashMap::new(),
             face_scan_rx: None,
+            unnamed: HashMap::new(),
             face_scan_dirty: true,
             face_scan_at: None,
             wanted: HashMap::new(),

@@ -10,7 +10,8 @@
 //!
 //! [`FacesUi::face_menu`] ist das Menü eines Gesichts in der Einzelbildansicht.
 //!
-//! `FOTORATING_FACES_SHOTS=<ordner>`: öffnet den Tab, nimmt alle Reiter auf und beendet
+//! `FOTORATING_FACES_SHOTS=<ordner>`: öffnet den Tab, nimmt alle Reiter auf (bei „Unbekannte“
+//! mit Fotovorschau der Auswahl, danach das Menü „Was zählt als Gesicht“) und beendet
 //! das Programm (für Doku/Prüfung).
 
 mod thumbs;
@@ -181,6 +182,10 @@ pub struct FacesUi {
     scan_done: Option<(String, bool)>,
     /// „Foto zeigen“ aus einem Kontextmenü
     pending_open: Option<PathBuf>,
+    /// „Was als Gesicht zählt“: Entwurf im Menü, gespeicherter Stand, ausgeblendete Anzahl
+    accept_edit: Option<faces::Accept>,
+    accept_saved: Option<faces::Accept>,
+    accept_hidden: Option<(faces::Accept, i64)>,
     shots: Option<Shots>,
 }
 
@@ -236,6 +241,9 @@ impl FacesUi {
             refresh_at: None,
             status: None,
             pending_open: None,
+            accept_edit: None,
+            accept_saved: None,
+            accept_hidden: None,
             scan_done: None,
             shots,
         }
@@ -451,7 +459,11 @@ impl FacesUi {
                             msgs.push((e.clone(), true));
                         }
                     }
-                    Done::Unknown(v) => unknown = Some(v),
+                    Done::Unknown(v) => {
+                        unknown = Some(v);
+                        // neue Gesichter (Suchlauf): ausgeblendete Anzahl neu zählen
+                        self.accept_hidden = None;
+                    }
                 }
             }
             for (m, e) in msgs {
@@ -2007,6 +2019,117 @@ impl FacesUi {
     }
 
     /// Kleine Vorschaubilder der markierten Gesichter (höchstens zwei Zeilen).
+    /// Gespeicherte Grenzen (einmal aus der Library gelesen).
+    fn accept_saved(&mut self) -> faces::Accept {
+        if self.accept_saved.is_none() {
+            self.accept_saved = self.lib.as_ref().map(faces::accept);
+        }
+        self.accept_saved.unwrap_or_default()
+    }
+
+    /// Wie viele offene Gesichter die Grenzen `a` ausblenden (zwischengespeichert).
+    fn accept_count(&mut self, a: &faces::Accept) -> i64 {
+        if let Some((k, n)) = self.accept_hidden
+            && k == *a
+        {
+            return n;
+        }
+        let n = self.lib.as_ref().and_then(|l| faces::count_not_accepted(l, a).ok()).unwrap_or(0);
+        self.accept_hidden = Some((*a, n));
+        n
+    }
+
+    /// Menü „Was zählt als Gesicht“: Mindestgröße und -sicherheit, Vorschau der Anzahl.
+    fn accept_menu(&mut self, ui: &mut egui::Ui) {
+        ui.set_min_width(380.0);
+        let saved = self.accept_saved();
+        let mut a = self.accept_edit.unwrap_or(saved);
+        ui.label(RichText::new(tr!("Was zählt als Gesicht")).strong());
+        ui.label(RichText::new(tr!("Gilt für unbekannte Gesichter und Vorschläge in allen Programmen. Benannte Gesichter bleiben immer.")).color(st::MUTED).size(font::SMALL));
+        ui.add_space(space::S);
+        egui::Grid::new(ui.scope_id().with("accept")).num_columns(2).spacing([space::M, space::S]).show(ui, |ui| {
+            ui.label(tr!("Mindestgröße:")).on_hover_text(tr!("Längere Seite des Gesichtsrahmens im Verhältnis zum Bild. Gesichter im Hintergrund sind meist kleiner als 3 %."));
+            let mut pct = a.min_size * 100.0;
+            ui.horizontal(|ui| {
+                if ui.add(egui::Slider::new(&mut pct, 0.0..=10.0).step_by(0.5).suffix(" %")).changed() {
+                    a.min_size = pct / 100.0;
+                }
+                if ui.small_button(tr!("3 % (empfohlen)")).clicked() {
+                    a.min_size = faces::Accept::SUGGESTED_SIZE;
+                }
+            });
+            ui.end_row();
+            ui.label(tr!("Mindestsicherheit:")).on_hover_text(tr!("Wie sicher die Erkennung ist, dass es ein Gesicht ist. Unter 70 % wird nichts gespeichert."));
+            let mut pct = (a.min_score * 100.0).max(70.0);
+            if ui.add(egui::Slider::new(&mut pct, 70.0..=99.0).step_by(1.0).suffix(" %")).changed() {
+                a.min_score = if pct <= 70.0 { 0.0 } else { pct / 100.0 };
+            }
+            ui.end_row();
+        });
+        ui.add_space(space::S);
+        let n = self.accept_count(&a);
+        ui.label(RichText::new(trn!(n as usize, "{n} offenes Gesicht wird ausgeblendet", "{n} offene Gesichter werden ausgeblendet")).color(if n > 0 { st::WARNING } else { st::MUTED }));
+        self.accept_edit = Some(a);
+        ui.add_space(space::S);
+        ui.horizontal(|ui| {
+            if ui.add_enabled(a != saved, egui::Button::new(tr!("Übernehmen"))).clicked() {
+                if let Some(lib) = &self.lib {
+                    match faces::set_accept(lib, a) {
+                        Ok(()) => {
+                            self.accept_saved = Some(a);
+                            self.changed = true;
+                            self.selected.clear();
+                            // Liste und Vorschläge mit den neuen Grenzen neu berechnen
+                            self.request_unknown(true);
+                            self.set_status(trn!(n as usize, "{n} Gesicht ausgeblendet", "{n} Gesichter ausgeblendet"), false);
+                        }
+                        Err(e) => self.set_status(tr!("Speichern fehlgeschlagen: {e}", e = format!("{e:#}")), true),
+                    }
+                }
+                self.accept_edit = None;
+                ui.close();
+            }
+            if ui.button(tr!("Keine Grenze")).on_hover_text(tr!("Alle erkannten Gesichter zeigen")).clicked() {
+                self.accept_edit = Some(faces::Accept::default());
+            }
+        });
+    }
+
+    /// Das ganze Foto mit dem Gesicht eingerahmt (zuletzt markiertes Gesicht). Klick zeigt
+    /// das Foto in fotoLib.
+    fn photo_preview(&mut self, ui: &mut egui::Ui, f: &Face) {
+        let tex = self.thumbs.as_mut().and_then(|t| t.photo(&f.path));
+        let w = ui.available_width();
+        let aspect = tex.as_ref().map(|t| t.aspect_ratio()).unwrap_or(1.5);
+        let h = (w / aspect).min(240.0);
+        let size = Vec2::new(h * aspect, h);
+        let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+        let painter = ui.painter_at(rect);
+        match &tex {
+            Some(t) => {
+                painter.image(t.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+                let b = egui::Rect::from_min_size(
+                    rect.min + Vec2::new(f.bx.x * rect.width(), f.bx.y * rect.height()),
+                    Vec2::new(f.bx.w * rect.width(), f.bx.h * rect.height()),
+                );
+                // auch winzige Gesichter sichtbar einrahmen
+                let b = egui::Rect::from_center_size(b.center(), b.size().max(Vec2::splat(10.0)));
+                painter.rect_stroke(b, 2.0, egui::Stroke::new(2.0, st::ACCENT), egui::StrokeKind::Outside);
+            }
+            None => {
+                painter.rect_filled(rect, 4.0, st::SURFACE);
+                painter.text(rect.center(), egui::Align2::CENTER_CENTER, tr!("lädt …"), egui::FontId::proportional(font::SMALL), st::FAINT);
+            }
+        }
+        let name = f.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let pct = (f.bx.w.max(f.bx.h) * 100.0).round();
+        let resp = resp.on_hover_text(tr!("Klick: Foto in fotoLib zeigen")).on_hover_cursor(egui::CursorIcon::PointingHand);
+        if resp.clicked() {
+            self.pending_open = Some(f.path.clone());
+        }
+        ui.label(RichText::new(tr!("{name} · Gesicht {pct} % des Bildes", name, pct = pct as i64)).color(st::FAINT).size(font::CAPTION));
+    }
+
     fn selection_preview(&mut self, ui: &mut egui::Ui, sel: &[Face]) {
         let s = 44.0;
         let per_row = (((ui.available_width() + 4.0) / (s + 4.0)).floor() as usize).max(1);
@@ -2050,6 +2173,12 @@ impl FacesUi {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(tr!("Unbekannte Gesichter")).font(st::semibold(font::TITLE)).color(st::TEXT));
                 ui.label(RichText::new(tr!("{n} · nach Ähnlichkeit sortiert", n = self.unknown.len())).color(st::MUTED));
+                let saved = self.accept_saved();
+                let hidden = self.accept_count(&saved);
+                let label = if hidden > 0 { tr!("Was zählt als Gesicht · {n} ausgeblendet", n = hidden) } else { tr!("Was zählt als Gesicht …").to_string() };
+                ui.menu_button(label, |ui| self.accept_menu(ui)).response.on_hover_text(tr!(
+                    "Kleine Gesichter im Hintergrund und unsichere Erkennungen ausblenden – hier und in den Vorschlägen. Nichts wird gelöscht; mit einer kleineren Grenze sind sie wieder da."
+                ));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let n = self.named_since_refresh;
                     let label = if n > 0 { tr!("Vorschläge aktualisieren ({n} neu zugeordnet)", n) } else { tr!("Vorschläge aktualisieren").to_string() };
@@ -2107,6 +2236,10 @@ impl FacesUi {
         ui.add_space(space::XS);
         self.selection_preview(ui, &sel);
         ui.add_space(space::S);
+        if let Some(f) = sel.last() {
+            self.photo_preview(ui, f);
+            ui.add_space(space::S);
+        }
         ui.label(RichText::new(tr!("Person (ähnlichste zuerst)")).color(st::MUTED).size(font::CAPTION));
         egui::ScrollArea::vertical().id_salt("assign-picker").max_height((ui.available_height() - 48.0).max(80.0)).show(ui, |ui| {
             if let Some(p) = self.person_picker(ui, false, &ids, 14) {
@@ -2127,7 +2260,17 @@ impl FacesUi {
     // ----- Bildschirmfotos ---------------------------------------------------
 
     fn run_shots(&mut self, ctx: &egui::Context) {
-        const NAMES: [&str; 3] = ["faces-1-personen", "faces-2-vorschlaege", "faces-3-unbekannt"];
+        const NAMES: [&str; 4] = ["faces-1-personen", "faces-2-vorschlaege", "faces-3-unbekannt", "faces-4-was-zaehlt"];
+        // Schritt 4: Menü „Was zählt als Gesicht“ (Inhalt in einem festen Bereich, im Test gibt
+        // es keine Maus zum Aufklappen), Mindestgröße als Entwurf auf die Empfehlung gesetzt
+        if self.shots.as_ref().is_some_and(|s| s.step == 3) {
+            if self.accept_edit.is_none() {
+                self.accept_edit = Some(faces::Accept { min_size: faces::Accept::SUGGESTED_SIZE, ..self.accept_saved() });
+            }
+            egui::Area::new(egui::Id::unique("faces-shot-accept")).fixed_pos(egui::pos2(420.0, 140.0)).show(ctx, |ui| {
+                egui::Frame::menu(ui.style()).show(ui, |ui| self.accept_menu(ui));
+            });
+        }
         if self.shots.as_ref().is_some_and(|s| s.step == 2 && !s.taken) && self.selected.is_empty() {
             self.selected.extend(self.unknown.iter().take(3).map(|f| f.id));
         }

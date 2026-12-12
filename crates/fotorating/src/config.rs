@@ -27,6 +27,8 @@ pub struct Settings {
     pub show_info: bool,
     /// Filmstreifen (vorige/nächste Bilder) unter Einzelbild und Vergleich.
     pub show_filmstrip: bool,
+    /// Galerie: Fotos mit Gesichtern ohne Namen markieren.
+    pub show_unnamed: bool,
     /// Programme für Rechtsklick → „Öffnen in“ (Reihenfolge wie im Menü).
     pub open_tools: Vec<fotocore::open_with::Tool>,
     /// Zoomstufe für Leertaste/Klick (1.0 = 100 %).
@@ -121,6 +123,7 @@ impl Default for Settings {
             show_faces: true,
             show_info: false,
             show_filmstrip: true,
+            show_unnamed: false,
             open_tools: Vec::new(),
             zoom: 1.0,
             thumb_size: 190.0,

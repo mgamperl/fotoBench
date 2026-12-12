@@ -264,3 +264,24 @@ zeigt nicht mehr dasselbe Bild wie die behaltene Aufnahme	no longer shows the sa
 ✖ Ablehnen ({n})	✖ Reject ({n})
 ✖ Ist nicht {name}	✖ Is not {name}
 🔍 Person suchen …	🔍 Search person …
+Was zählt als Gesicht · {n} ausgeblendet	What counts as a face · {n} hidden
+Was zählt als Gesicht …	What counts as a face …
+Was zählt als Gesicht	What counts as a face
+Kleine Gesichter im Hintergrund und unsichere Erkennungen ausblenden – hier und in den Vorschlägen. Nichts wird gelöscht; mit einer kleineren Grenze sind sie wieder da.	Hide small background faces and uncertain detections – here and in the suggestions. Nothing is deleted; with a lower limit they are back.
+Gilt für unbekannte Gesichter und Vorschläge in allen Programmen. Benannte Gesichter bleiben immer.	Applies to unknown faces and suggestions in all programs. Named faces always stay.
+Mindestgröße:	Minimum size:
+Längere Seite des Gesichtsrahmens im Verhältnis zum Bild. Gesichter im Hintergrund sind meist kleiner als 3 %.	Longer side of the face frame relative to the image. Background faces are usually smaller than 3 %.
+3 % (empfohlen)	3 % (recommended)
+Mindestsicherheit:	Minimum confidence:
+Wie sicher die Erkennung ist, dass es ein Gesicht ist. Unter 70 % wird nichts gespeichert.	How sure the detection is that this is a face. Below 70 % nothing is stored.
+{n} offenes Gesicht wird ausgeblendet	{n} open face will be hidden
+{n} offene Gesichter werden ausgeblendet	{n} open faces will be hidden
+Übernehmen	Apply
+{n} Gesicht ausgeblendet	{n} face hidden
+{n} Gesichter ausgeblendet	{n} faces hidden
+Speichern fehlgeschlagen: {e}	Saving failed: {e}
+Keine Grenze	No limit
+Alle erkannten Gesichter zeigen	Show all detected faces
+lädt …	loading …
+Klick: Foto in fotoLib zeigen	Click: show the photo in fotoLib
+{name} · Gesicht {pct} % des Bildes	{name} · face {pct} % of the image

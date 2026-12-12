@@ -1,8 +1,9 @@
 //! Gesichtsausschnitte als Texturen: aus dem Cache laden bzw. im Hintergrund erzeugen
-//! (für aus XMP eingelesene Gesichter gibt es noch keinen Ausschnitt).
+//! (für aus XMP eingelesene Gesichter gibt es noch keinen Ausschnitt). Dazu die Miniatur
+//! des ganzen Fotos (Vorschau-Cache) für die Übersicht beim Zuordnen.
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Condvar, Mutex};
 
@@ -14,7 +15,8 @@ const MAX_TEX: usize = 1500;
 
 struct Queue {
     /// zuletzt angeforderte zuerst
-    jobs: Vec<(String, PathBuf, FaceBox)>,
+    /// (Schlüssel, Datei, Rahmen – ohne Rahmen: ganzes Foto)
+    jobs: Vec<(String, PathBuf, Option<FaceBox>)>,
     queued: HashSet<String>,
 }
 
@@ -49,7 +51,11 @@ impl Thumbs {
                             q.queued.remove(&j.0);
                             j
                         };
-                        let img = fotofaces::scan::crop_image(&path, &bx)
+                        let img = match bx {
+                            Some(bx) => fotofaces::scan::crop_image(&path, &bx),
+                            None => photo_thumb(&path),
+                        };
+                        let img = img
                             .map(|i| i.to_rgb8())
                             .map(|rgb| ColorImage::from_rgb([rgb.width() as usize, rgb.height() as usize], rgb.as_raw()))
                             .map_err(|e| log::warn!("Gesichtsausschnitt {}: {e:#}", path.display()))
@@ -103,7 +109,27 @@ impl Thumbs {
         let (m, cv) = &*self.shared;
         let mut q = m.lock().unwrap();
         if q.queued.insert(key.clone()) {
-            q.jobs.push((key, f.path.clone(), f.bx));
+            q.jobs.push((key, f.path.clone(), Some(f.bx)));
+            cv.notify_one();
+        }
+        None
+    }
+
+    /// Miniatur des ganzen Fotos (gedreht wie die Gesichtsrahmen) oder `None`, solange sie lädt.
+    pub fn photo(&mut self, path: &Path) -> Option<TextureHandle> {
+        let key = format!("photo:{}", path.to_string_lossy().to_lowercase());
+        if let Some((t, used)) = self.tex.get_mut(&key) {
+            *used = self.frame;
+            return Some(t.clone());
+        }
+        if self.failed.contains(&key) || self.requested.contains(&key) {
+            return None;
+        }
+        self.requested.insert(key.clone());
+        let (m, cv) = &*self.shared;
+        let mut q = m.lock().unwrap();
+        if q.queued.insert(key.clone()) {
+            q.jobs.push((key, path.to_path_buf(), None));
             cv.notify_one();
         }
         None
@@ -113,4 +139,13 @@ impl Thumbs {
     pub fn forget_failed(&mut self) {
         self.failed.clear();
     }
+}
+
+/// Miniatur aus dem Vorschau-Cache, bei Bedarf erzeugt.
+fn photo_thumb(path: &Path) -> anyhow::Result<image::DynamicImage> {
+    let (thumb, _) = fotocore::preview::preview_paths(path);
+    if !thumb.is_file() {
+        fotocore::preview::generate_thumb(path)?;
+    }
+    Ok(image::open(&thumb)?)
 }

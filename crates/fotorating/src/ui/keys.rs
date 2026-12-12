@@ -139,6 +139,11 @@ impl App {
                     self.set_status(if self.linked { tr!("Vergleich: Zoom/Schwenken synchron") } else { tr!("Vergleich: unabhängig") }, false);
                 }
                 Key::G => self.mode = Mode::Grid,
+                // Aus „Personen“ geöffnetes Einzelbild: Enter und Esc führen dorthin zurück
+                Key::Enter | Key::Escape if self.mode == Mode::Loupe && self.loupe_from_persons && (k == Key::Enter || self.loupe_view.scale.is_none()) => {
+                    self.loupe_from_persons = false;
+                    self.mode = Mode::Persons;
+                }
                 Key::Enter => {
                     self.mode = match self.mode {
                         Mode::Grid => Mode::Loupe,

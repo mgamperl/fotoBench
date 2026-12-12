@@ -121,6 +121,13 @@ impl App {
                 if ui.checkbox(&mut self.settings.show_filmstrip, tr!("Filmstreifen")).on_hover_text(tr!("Taste B – Leiste mit den vorigen und nächsten Bildern unter Einzelbild und Vergleich")).changed() {
                     self.settings.save();
                 }
+                if ui
+                    .checkbox(&mut self.settings.show_unnamed, tr!("Unbekannte Gesichter markieren"))
+                    .on_hover_text(tr!("Galerie: Fotos mit Gesichtern ohne Namen bekommen links oben einen Punkt mit der Anzahl (ohne ignorierte und ausgeblendete kleine Gesichter)"))
+                    .changed()
+                {
+                    self.settings.save();
+                }
                 ui.separator();
                 let div_name = |d: Dividers| match d {
                     Dividers::None => tr!("keine"),
