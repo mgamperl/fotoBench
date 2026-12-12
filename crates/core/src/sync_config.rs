@@ -26,11 +26,12 @@ pub enum DeletePolicy {
 
 impl DeletePolicy {
     pub const ALL: [DeletePolicy; 3] = [DeletePolicy::Ask, DeletePolicy::Always, DeletePolicy::Never];
+    /// Bezeichnung in der Oberflächensprache.
     pub fn label(self) -> &'static str {
         match self {
-            DeletePolicy::Ask => "Nachfragen",
-            DeletePolicy::Always => "Immer löschen",
-            DeletePolicy::Never => "Nie löschen",
+            DeletePolicy::Ask => crate::tr!("Nachfragen"),
+            DeletePolicy::Always => crate::tr!("Immer löschen"),
+            DeletePolicy::Never => crate::tr!("Nie löschen"),
         }
     }
 }
@@ -180,11 +181,11 @@ impl BackupPair {
     pub fn add_folder(&mut self, folder: &Path) -> Result<(), String> {
         let f = clean_folder(&folder.to_string_lossy());
         if f.is_empty() {
-            return Err("Kein Ordner angegeben".into());
+            return Err(crate::tr!("Kein Ordner angegeben").into());
         }
         match self.covers(Path::new(&f)) {
-            Some(Covered::Source) => return Err(format!("„{f}“ liegt schon in der Quelle von „{}“", self.name)),
-            Some(Covered::Folder(o)) => return Err(format!("„{f}“ wird von „{}“ schon gesichert (über {o})", self.name)),
+            Some(Covered::Source) => return Err(crate::tr!("„{f}“ liegt schon in der Quelle von „{job}“", f, job = self.name)),
+            Some(Covered::Folder(o)) => return Err(crate::tr!("„{f}“ wird von „{job}“ schon gesichert (über {o})", f, job = self.name, o)),
             None => {}
         }
         self.folders.retain(|o| !within(Path::new(&clean_folder(o)), Path::new(&f)));

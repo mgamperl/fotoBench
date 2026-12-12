@@ -7,3 +7,283 @@ Dieses Fenster läuft noch mit Version {old}. Zum Wechseln das Programm schließ
 Update: {what}	Update: {what}
 Version {v} ist verfügbar (installiert: {old}).\nKlick: fotoSync lädt das Update, prüft die Prüfsumme und installiert es, sobald kein Sync und kein Backup läuft.\nfotoSync muss dafür laufen.	Version {v} is available (installed: {old}).\nClick: fotoSync downloads the update, verifies the checksum and installs it as soon as no sync and no backup is running.\nfotoSync must be running for this.
 angefordert …	requested …
+Aufnahmedaten	Shooting data
+Bildqualität	Image quality
+Motiv	Subject
+{label} ab {value}	{label} from {value}
+{label} bis {value}	{label} up to {value}
+Manuell	Manual
+Programmautomatik	Program AE
+Zeitautomatik (A)	Aperture priority (A)
+Blendenautomatik (S)	Shutter priority (S)
+Kreativprogramm	Creative program
+Actionprogramm	Action program
+Porträt	Portrait
+Landschaft	Landscape
+Blende	Aperture
+Blendenzahl (f/1,4 = offen, f/16 = geschlossen)	F-number (f/1.4 = wide open, f/16 = stopped down)
+Belichtungszeit	Shutter speed
+Verschlusszeit in Sekunden, z. B. 1/250 oder 2	Shutter speed in seconds, e.g. 1/250 or 2
+Empfindlichkeit	Sensitivity
+Brennweite	Focal length
+Echte Brennweite des Objektivs	Actual focal length of the lens
+Brennweite (KB)	Focal length (35 mm)
+Brennweite umgerechnet auf Kleinbild (Bildwinkel vergleichbar über Kameras hinweg)	Focal length converted to 35 mm format (angle of view comparable across cameras)
+Belichtungskorrektur	Exposure compensation
+Belichtungskorrektur in Lichtwerten (EV)	Exposure compensation in stops (EV)
+Kamera	Camera
+Kameramodell laut EXIF	Camera model from EXIF
+Objektiv	Lens
+Objektiv laut EXIF	Lens from EXIF
+Belichtungsprogramm	Exposure program
+Manuell, Zeitautomatik, Blendenautomatik …	Manual, aperture priority, shutter priority …
+Blitz	Flash
+Wurde der Blitz ausgelöst?	Did the flash fire?
+ausgelöst	fired
+nicht ausgelöst	not fired
+{f} mm ({kb} mm KB)	{f} mm ({kb} mm equiv.)
+{kb} mm KB	{kb} mm equiv.
+Integral	Average
+Mittenbetont	Center-weighted
+Spot	Spot
+Mehrfeld-Spot	Multi-spot
+Mehrfeld	Multi-segment
+Teilmessung	Partial
+Automatisch	Auto
+Alle	All
+ab {n} ★	{n}+ ★
+ohne Flag	unflagged
+zu löschen	to delete
+unbewertet	unrated
+ohne Farbe	no color
+Farbe {color}	Color {color}
+ab {date}	from {date}
+bis {date}	until {date}
+in {folder}	in {folder}
+Ereignis „{event}“	Event “{event}”
+auf {drive}	on {drive}
+alle Fotos	all photos
+keine Farbe	no color
+Rot	Red
+Gelb	Yellow
+Grün	Green
+Blau	Blue
+Lila	Purple
+Personen	People
+Ohne Personen	No people
+Porträt (größtes Gesicht ab 15 % der Bildhöhe), Personen (Gesichter, alle kleiner) oder ohne Personen. Nur Fotos, die die Gesichtererkennung schon durchsucht hat; ignorierte Gesichter zählen nicht	Portrait (largest face at least 15% of the image height), people (faces, all smaller) or no people. Only photos already scanned by face detection; ignored faces don't count
+Größtes Gesicht	Largest face
+Höhe des größten Gesichts im Verhältnis zur Bildhöhe (nur Fotos mit erkannten Gesichtern)	Height of the largest face relative to the image height (only photos with detected faces)
+Anzahl Gesichter	Number of faces
+Erkannte Gesichter auf dem Foto, ohne ignorierte (0 = durchsucht, keine Personen)	Faces detected in the photo, excluding ignored ones (0 = scanned, no people)
+Kopfdrehung	Head turn
+Wie weit das größte Gesicht zur Seite gedreht ist: 0° = Blick zur Kamera, 90° = Profil. Grob geschätzt aus Augen, Nase und Mund (etwa ±15°); nur automatisch erkannte Gesichter. Bei älteren Scans trägt fotoLib den Wert einmalig im Hintergrund nach	How far the largest face is turned to the side: 0° = looking at the camera, 90° = profile. Roughly estimated from eyes, nose and mouth (about ±15°); only automatically detected faces. For older scans, fotoLib fills in the value once in the background
+am Gesicht	at the face
+am Fokuspunkt	at the focus point
+im schärfsten Bereich	in the sharpest area
+von dir gewählt als bestes von {n} in der Serie	chosen by you as best of {n} in the series
+gemessen bestes von {n} in der Serie	measured best of {n} in the series
+etwa gleich gut wie ein weiteres Foto der Serie ({n} Fotos) – selbst wählen	about as good as one other photo in the series ({n} photos) – choose yourself
+etwa gleich gut wie {k} weitere Fotos der Serie ({n} Fotos) – selbst wählen	about as good as {k} other photos in the series ({n} photos) – choose yourself
+deutlich schlechter als das beste der Serie ({rank}. von {n})	clearly worse than the best of the series (#{rank} of {n})
+{rank}. von {n} in der Serie	#{rank} of {n} in the series
+Gesicht scharf	Face sharp
+Gesicht leicht unscharf	Face slightly blurry
+Gesicht unscharf	Face blurry
+Fokuspunkt scharf	Focus point sharp
+Fokuspunkt leicht unscharf	Focus point slightly blurry
+Fokuspunkt unscharf	Focus point blurry
+Bild scharf	Image sharp
+Bild leicht unscharf	Image slightly blurry
+Bild unscharf	Image blurry
+Schärfe liegt woanders	Sharpness lies elsewhere
+verwackelt	shaken
+{p} ausgefressen	{p} blown out
+{p} abgesoffen	{p} crushed
+verrauscht	noisy
+Qualität (gesamt)	Quality (overall)
+Gesamtwert 0–100 aus Schärfe, Belichtung, Rauschen und Verwacklung (mit KI-Wert, falls berechnet)	Overall score 0–100 from sharpness, exposure, noise and camera shake (including AI score, if computed)
+Schärfe	Sharpness
+Schärfe 0–100 an der Hauptstelle: Gesicht, sonst Fokuspunkt, sonst schärfster Bereich	Sharpness 0–100 at the main spot: face, otherwise focus point, otherwise sharpest area
+Schärfe am Gesicht	Sharpness at face
+Schärfe 0–100 des schärfsten großen Gesichts (nur Fotos mit erkannten Gesichtern)	Sharpness 0–100 of the sharpest large face (only photos with detected faces)
+Schärfe am Fokuspunkt	Sharpness at focus point
+Schärfe 0–100 am Fokuspunkt der Kamera (nur Fuji-Fotos mit Fokuspunkt)	Sharpness 0–100 at the camera's focus point (only Fuji photos with a focus point)
+Ausgefressen	Blown out
+Anteil fast weißer Pixel (überbelichtet, ohne Zeichnung)	Share of nearly white pixels (overexposed, no detail)
+Abgesoffen	Crushed
+Anteil fast schwarzer Pixel (unterbelichtet, ohne Zeichnung)	Share of nearly black pixels (underexposed, no detail)
+Helligkeit	Brightness
+Mittlere Helligkeit des Bilds (0 % schwarz, 100 % weiß)	Average brightness of the image (0% black, 100% white)
+Rauschen	Noise
+Geschätztes Bildrauschen in Helligkeitsstufen (unter 1 sauber, ab etwa 3,5 sichtbar verrauscht)	Estimated image noise in brightness levels (below 1 clean, from about 3.5 visibly noisy)
+Verwackelt	Camera shake
+Kanten in einer Richtung deutlich breiter als quer dazu (Kamera bewegt)	Edges clearly wider in one direction than across (camera moved)
+nicht verwackelt	not shaken
+Bestes der Serie	Best of series
+Bestes Foto jeder Serie (gleiche Szene kurz hintereinander): deine Wahl (Pick ✓, mehr Sterne) zuerst, sonst die Messung; liegen die besten nach Messung gleichauf (≈), zählen alle. Fotos ohne Serie zählen als bestes, sie sind die einzige Aufnahme ihrer Szene. Nur Serien: zusätzlich „Teil einer Serie“ setzen	Best photo of each series (same scene in quick succession): your choice (Pick ✓, more stars) first, otherwise the measurement; if the best are tied by measurement (≈), all count. Photos without a series count as best, they are the only shot of their scene. Series only: also set “Part of a series”
+bestes der Serie oder einzeln	best of series or single
+nicht das beste	not the best
+Teil einer Serie	Part of a series
+Foto gehört zu einer Serie (gleiche Szene, gleiche Kamera, höchstens 2 s Abstand) bzw. steht allein	Photo belongs to a series (same scene, same camera, at most 2 s apart) or stands alone
+in einer Serie	in a series
+einzeln	single
+Schlechter als die Serie	Worse than the series
+Nur Fotos aus Serien: gemessen deutlich (20 Punkte) schlechter als das beste Foto derselben Serie – das von dir gewählte, sonst das gemessen beste. Hilft beim Aussortieren	Only photos in series: measured clearly (20 points) worse than the best photo of the same series – the one you chose, otherwise the measured best. Helps with culling
+deutlich schlechter	clearly worse
+nicht deutlich schlechter	not clearly worse
+Rang in der Serie	Rank in series
+Platz innerhalb der Serie (1 = bestes): zuerst deine Wahl (Pick ✓, Sterne; abgelehnt und „zu löschen“ ganz hinten), dann die Messung; gleichauf beste haben alle Platz 1. Nur Fotos aus Serien	Position within the series (1 = best): your choice first (Pick ✓, stars; rejected and “to delete” last), then the measurement; tied best all get position 1. Only photos in series
+Fotos in der Serie	Photos in series
+Zahl der Aufnahmen der Serie (Fotos ohne Serie haben keinen Wert)	Number of shots in the series (photos without a series have no value)
+Landschaft/Natur	Landscape/nature
+Stadt/Architektur	City/architecture
+Personenaufnahme	Portrait
+Gruppe/Menschenmenge	Group/crowd
+Essen	Food
+Tier	Animal
+Makro/Pflanze	Macro/plant
+Innenraum	Interior
+Dokument/Screenshot	Document/screenshot
+Sport/Action	Sports/action
+Nacht/Feuerwerk	Night/fireworks
+Szene (KI)	Scene (AI)
+Anteil dieser Szene laut KI-Modell (0–100 %, alle Szenen zusammen 100 %). Ab etwa 50 % ist die Einordnung recht sicher.	Share of this scene according to the AI model (0–100%, all scenes together 100%). From about 50% the classification is fairly reliable.
+KI-Qualität	AI quality
+Gesamteindruck laut KI-Modell (SigLIP): 0 % = schwach, 100 % = sehr gut. Berechnet fotoLib im Hintergrund, wenn „KI-Bewertung“ eingeschaltet ist.	Overall impression according to the AI model (SigLIP): 0% = weak, 100% = very good. fotoLib computes it in the background when “AI rating” is turned on.
+KI-Schärfe	AI sharpness
+Schärfe laut KI-Modell (schärfster Bildteil): 0 % = unscharf, 100 % = scharf. Ergänzt die klassisch gemessene Schärfe.	Sharpness according to the AI model (sharpest part of the image): 0% = blurry, 100% = sharp. Complements the classically measured sharpness.
+Szene	Scene
+Wahrscheinlichste Szene laut KI-Modell (SigLIP), z. B. Landschaft, Personenaufnahme, Essen. Berechnet fotoLib zusammen mit der KI-Bewertung.	Most likely scene according to the AI model (SigLIP), e.g. landscape, portrait, food. fotoLib computes it together with the AI rating.
+Datenbank (Library)	Database (library)
+Vorschau-Cache	Preview cache
+Modelle (Gesichter, KI-Bewertung)	Models (faces, AI rating)
+Protokolle	Logs
+vom Benutzer abgebrochen	canceled by the user
+Lauf wegen eines Fehlers abgebrochen	Run aborted due to an error
+Laufwerk	Drive
+{root} {label}  ({free} frei von {total})	{root} {label}  ({free} free of {total})
+%d.%m. %H:%M	%b %-d %H:%M
+Lauf vom {t} wurde nicht beendet (fotoSync wurde währenddessen beendet)	Run from {t} did not finish (fotoSync was closed in the meantime)
+{n} Datei ({size}) noch nicht gesichert	{n} file ({size}) not yet backed up
+{n} Dateien ({size}) noch nicht gesichert	{n} files ({size}) not yet backed up
+leer	empty
+{size} in {n} Datei	{size} in {n} file
+{size} in {n} Dateien	{size} in {n} files
+{used} · {free} frei auf dem Laufwerk	{used} · {free} free on the drive
+Bitte einen vollständigen Pfad mit Laufwerk angeben.	Please enter a full path including the drive.
+Das ist schon der aktuelle Ordner.	This is already the current folder.
+Der neue Ordner liegt im bisherigen Ordner.	The new folder is inside the current folder.
+Der bisherige Ordner liegt im neuen Ordner.	The current folder is inside the new folder.
+Bitte einen eigenen Unterordner wählen, nicht den Konfigurationsordner.	Please choose a separate subfolder, not the configuration folder.
+Ordner nicht beschreibbar: {e}	Folder not writable: {e}
+Zu wenig Platz: frei {free}, gebraucht etwa {need}.	Not enough space: {free} free, about {need} needed.
+Wenig Platz ({free} frei): Der Cache wird dort nur teilweise Platz finden.	Little space ({free} free): the cache will only partly fit there.
+Netzlaufwerk: langsamer, und ist es nicht verbunden, fehlt der Ordner. Für die Datenbank nicht empfohlen (SQLite über das Netz kann Daten beschädigen).	Network drive: slower, and if it is not connected, the folder is missing. Not recommended for the database (SQLite over a network can damage data).
+Wechseldatenträger: Ist er nicht eingesteckt, fehlt der Ordner und die Programme arbeiten nicht richtig.	Removable drive: if it is not plugged in, the folder is missing and the programs won't work properly.
+Dort liegt schon eine library.sqlite. Sie kann übernommen werden; überschrieben wird sie nie.	There is already a library.sqlite there. It can be taken over; it is never overwritten.
+Vorhandene Datenbank in {to} übernommen. Die bisherige bleibt in {from}.	Took over the existing database in {to}. The previous one stays in {from}.
+Noch keine Datenbank vorhanden – sie entsteht künftig in {to}.	No database yet – it will be created in {to} from now on.
+Datenbank ({size}) nach {to} umgezogen und geprüft.	Database ({size}) moved to {to} and verified.
+Die alte Datei in {from} ließ sich nicht entfernen ({e}) – sie kann gelöscht werden.	The old file in {from} could not be removed ({e}) – it can be deleted.
+nur JPG	JPG only
+nur RAW	RAW only
+alle Formate	all formats
+JPG und RAW-Datei (RAF) jeder Aufnahme, soweit vorhanden	JPG and RAW file (RAF) of each shot, where available
+Nur die JPG-Datei jeder Aufnahme	Only the JPG file of each shot
+Nur die RAW-Datei (RAF) jeder Aufnahme	Only the RAW file (RAF) of each shot
+Alle Dateien jeder Aufnahme, auch HIF/HEIF, PNG und TIFF	All files of each shot, including HIF/HEIF, PNG and TIFF
+Zielordner {dir} anlegen: {e}	Creating destination folder {dir}: {e}
+leere Datei (0 Byte)	empty file (0 bytes)
+enthält am Anfang nur Nullen – Kopie vermutlich abgebrochen	contains only zeros at the start – copy probably aborted
+kein gültiger {ext}-Dateikopf – lässt sich nicht öffnen	no valid {ext} file header – cannot be opened
+nicht lesbar: {e}	not readable: {e}
+eigentlich {kind} – nur die Endung .{ext} passt nicht, die Datei ist in Ordnung	actually {kind} – only the extension .{ext} is wrong, the file is fine
+Dateien lesen	Reading files
+Dateianfänge vergleichen	Comparing file beginnings
+Dateien vergleichen	Comparing files
+Bildinhalte vergleichen	Comparing image contents
+Bildpaare genau prüfen	Checking image pairs closely
+Gruppen bilden	Forming groups
+höhere Auflösung ({w}×{h} statt {ow}×{oh})	higher resolution ({w}×{h} instead of {ow}×{oh})
+Ordner mit Ereignis ({this} statt {other})	folder with event ({this} instead of {other})
+liegt im bevorzugten Ordner {folder}	is in the preferred folder {folder}
+übernimmt {formats} aus einer Kopie	takes over {formats} from a copy
+enthält alle Formate ({formats})	contains all formats ({formats})
+Original – die anderen liegen in einem Unterordner	original – the others are in a subfolder
+Dateiname nach dem Namensschema	file name follows the naming scheme
+Ordnerdatum passt zum Aufnahmedatum	folder date matches the capture date
+hat Bewertung, Personen, Stichwörter oder Alben	has rating, people, keywords or albums
+gleichwertig – erste Aufnahme	equivalent – first shot
+{n} Aufnahme mit weiteren Dateien bleibt erhalten	{n} shot with additional files is kept
+{n} Aufnahmen mit weiteren Dateien bleiben erhalten	{n} shots with additional files are kept
+Wie fotoSync	Like fotoSync
+Weihnachtsmarkt	ChristmasMarket
+Zielordner fehlt	Destination folder missing
+Zielordner muss ein vollständiger Pfad sein (z. B. D:\\Fotos)	Destination folder must be a full path (e.g. D:\\Photos)
+Ordner-Muster: {e}	Folder pattern: {e}
+Dateiname: {e}	File name: {e}
+Dateiname ist leer	File name is empty
+{path}: nicht in den Papierkorb verschoben{why}	{path}: not moved to the Recycle Bin{why}
+Sidecar nicht verschoben, Ziel existiert: {path}	Sidecar not moved, destination exists: {path}
+{shot}: im Zielordner gibt es schon eine Aufnahme mit diesem Namen – nicht verschoben	{shot}: the destination folder already has a shot with this name – not moved
+{shot}: vorhandene Aufnahme ließ sich nicht entfernen – übersprungen	{shot}: existing shot could not be removed – skipped
+Muster „{p}“: {e}	Pattern “{p}”: {e}
+Unbekannter Platzhalter {name}	Unknown placeholder {name}
+„{a}“ ohne „{b}“	“{a}” without “{b}”
+Verschachtelte [ ] sind nicht erlaubt	Nested [ ] are not allowed
+Nachfragen	Ask
+Immer löschen	Always delete
+Nie löschen	Never delete
+Kein Ordner angegeben	No folder specified
+„{f}“ liegt schon in der Quelle von „{job}“	“{f}” is already in the source of “{job}”
+„{f}“ wird von „{job}“ schon gesichert (über {o})	“{f}” is already backed up by “{job}” (via {o})
+ganze Library	whole library
+{folder} (mit Unterordnern)	{folder} (with subfolders)
+Entwickler-Build (Cargo-Zielordner) – wird nicht automatisch ersetzt	Developer build (Cargo target folder) – not replaced automatically
+über die Paketverwaltung installiert – bitte das .deb-Paket installieren	installed via the package manager – please install the .deb package
+{dir} ist nicht beschreibbar – bitte den Installer verwenden	{dir} is not writable – please use the installer
+Start …	Starting …
+Abgebrochen	Canceled
+Fertig	Done
+Fehler	Error
+Modell laden: {name} ({got} von {total} MB)	Loading model: {name} ({got} of {total} MB)
+Aufnahmen ermitteln …	Finding shots …
+Gesichtsregionen aus Sidecars lesen …	Reading face regions from sidecars …
+Nichts Neues	Nothing new
+Erkennung vorbereiten …	Preparing detection …
+Gesichter suchen ({device})	Finding faces ({device})
+Vorschläge berechnen …	Computing suggestions …
+fertig	done
+Modell laden	Loading model
+Modell laden {pct} %	Loading model {pct}%
+Bewerten	Rating
+Gesichter finden	Find faces
+Gesichter Personen zuordnen	Assign faces to people
+SigLIP base/16 (Bildteil)	SigLIP base/16 (vision part)
+KI-Bewertung: Qualität, Schärfe, Szene	AI rating: quality, sharpness, scene
+fehlt (wird beim ersten Gebrauch geladen)	missing (downloaded on first use)
+vorhanden	present
+vorhanden, Prüfsumme stimmt	present, checksum OK
+beschädigt – {why}	damaged – {why}
+veraltet (frühere Fassung)	outdated (earlier version)
+neue Fassung geladen, wird beim nächsten Start übernommen	new version downloaded, will be applied at next start
+Größe {size} statt {expected}	size {size} instead of {expected}
+Prüfsumme passt nicht	checksum does not match
+frühere Fassung, ersetzt durch {name}	earlier version, replaced by {name}
+abgebrochener Download	aborted download
+Video kann nicht abgespielt werden:\n{err}	Video cannot be played:\n{err}
+Im Standardplayer öffnen	Open in default player
+Pause (Leertaste)	Pause (Space)
+Abspielen (Leertaste)	Play (Space)
+Wiederholen an (L)	Repeat on (L)
+Wiederholen aus (L)	Repeat off (L)
+Ton an (M)	Sound on (M)
+Stumm (M)	Mute (M)
+Lautstärke {volume} %	Volume {volume}%
+VLC ist nicht installiert.	VLC is not installed.
+VLC starten: {e}	Starting VLC: {e}
+VLC ist nicht installiert ({lib} nicht gefunden).	VLC is not installed ({lib} not found).
+VLC kann die Datei nicht öffnen.	VLC cannot open the file.
+VLC: Player konnte nicht erzeugt werden.	VLC: could not create the player.
+VLC: Wiedergabe konnte nicht gestartet werden.	VLC: could not start playback.

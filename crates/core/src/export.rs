@@ -53,21 +53,23 @@ pub enum Formats {
 impl Formats {
     pub const CHOICES: [Formats; 4] = [Formats::JpgRaw, Formats::Jpg, Formats::Raw, Formats::All];
 
+    /// Bezeichnung in der Oberflächensprache.
     pub fn label(self) -> &'static str {
         match self {
             Formats::JpgRaw => "JPG + RAW",
-            Formats::Jpg => "nur JPG",
-            Formats::Raw => "nur RAW",
-            Formats::All => "alle Formate",
+            Formats::Jpg => crate::tr!("nur JPG"),
+            Formats::Raw => crate::tr!("nur RAW"),
+            Formats::All => crate::tr!("alle Formate"),
         }
     }
 
+    /// Erklärung (Tooltip) in der Oberflächensprache.
     pub fn hint(self) -> &'static str {
         match self {
-            Formats::JpgRaw => "JPG und RAW-Datei (RAF) jeder Aufnahme, soweit vorhanden",
-            Formats::Jpg => "Nur die JPG-Datei jeder Aufnahme",
-            Formats::Raw => "Nur die RAW-Datei (RAF) jeder Aufnahme",
-            Formats::All => "Alle Dateien jeder Aufnahme, auch HIF/HEIF, PNG und TIFF",
+            Formats::JpgRaw => crate::tr!("JPG und RAW-Datei (RAF) jeder Aufnahme, soweit vorhanden"),
+            Formats::Jpg => crate::tr!("Nur die JPG-Datei jeder Aufnahme"),
+            Formats::Raw => crate::tr!("Nur die RAW-Datei (RAF) jeder Aufnahme"),
+            Formats::All => crate::tr!("Alle Dateien jeder Aufnahme, auch HIF/HEIF, PNG und TIFF"),
         }
     }
 }
@@ -392,7 +394,7 @@ pub fn run(plan: &Plan, cancel: &AtomicBool, progress: &mut dyn FnMut(&Progress)
     let mut report = Report { skipped: plan.already, ..Report::default() };
     let mut p = Progress { files_total: plan.items.len(), bytes_total: plan.bytes, ..Progress::default() };
     if let Err(e) = std::fs::create_dir_all(&plan.target) {
-        report.errors.push(format!("Zielordner {} anlegen: {e}", plan.target.display()));
+        report.errors.push(crate::tr!("Zielordner {dir} anlegen: {e}", dir = plan.target.display(), e));
         return report;
     }
     for item in &plan.items {

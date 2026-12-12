@@ -14,6 +14,7 @@ use chrono::NaiveDateTime;
 use regex::Regex;
 
 use crate::meta::Meta;
+use crate::tr;
 
 pub const PLACEHOLDER_HELP: &str = "{date:yyyy} {date:mm} {date:dd} {date:hh} {date:nn} {date:ss} (frei kombinierbar, z. B. {date:yyyymmdd})\n\
 {name} Originalname (bereinigt)  {orig} Originalname  {ext} Endung\n\
@@ -34,7 +35,7 @@ pub fn compile_patterns(patterns: &[String]) -> Result<Vec<Regex>, String> {
     patterns
         .iter()
         .filter(|p| !p.trim().is_empty())
-        .map(|p| Regex::new(p).map_err(|e| format!("Muster „{p}“: {e}")))
+        .map(|p| Regex::new(p).map_err(|e| tr!("Muster „{p}“: {e}", p, e)))
         .collect()
 }
 
@@ -100,7 +101,7 @@ fn value_of(key: &str, arg: Option<&str>, v: &Values) -> Result<String, String> 
         "serial" => v.meta.serial.clone(),
         "event" => v.event.to_string(),
         "card" => v.card.to_string(),
-        other => return Err(format!("Unbekannter Platzhalter {{{other}}}")),
+        other => return Err(tr!("Unbekannter Platzhalter {name}", name = format!("{{{other}}}"))),
     };
     Ok(sanitize(&s))
 }
@@ -113,7 +114,8 @@ pub fn render(template: &str, v: &Values) -> Result<String, String> {
     while let Some((i, c)) = chars.next() {
         match c {
             '{' => {
-                let end = template[i..].find('}').ok_or("„{“ ohne „}“")? + i;
+                // Klammern als Platzhalter, damit sie nicht als `{…}` gelesen werden
+                let end = template[i..].find('}').ok_or_else(|| tr!("„{a}“ ohne „{b}“", a = '{', b = '}'))? + i;
                 let inner = &template[i + 1..end];
                 let (key, arg) = match inner.split_once(':') {
                     Some((k, a)) => (k.trim(), Some(a)),
@@ -133,15 +135,15 @@ pub fn render(template: &str, v: &Values) -> Result<String, String> {
                     if *j <= end { chars.next(); } else { break; }
                 }
             }
-            '}' => return Err("„}“ ohne „{“".into()),
+            '}' => return Err(tr!("„{a}“ ohne „{b}“", a = '}', b = '{')),
             '[' => {
                 if group.is_some() {
-                    return Err("Verschachtelte [ ] sind nicht erlaubt".into());
+                    return Err(tr!("Verschachtelte [ ] sind nicht erlaubt").into());
                 }
                 group = Some((String::new(), true));
             }
             ']' => {
-                let (buf, ok) = group.take().ok_or("„]“ ohne „[“")?;
+                let (buf, ok) = group.take().ok_or_else(|| tr!("„{a}“ ohne „{b}“", a = ']', b = '['))?;
                 if ok {
                     out.push_str(&buf);
                 }
@@ -153,7 +155,7 @@ pub fn render(template: &str, v: &Values) -> Result<String, String> {
         }
     }
     if group.is_some() {
-        return Err("„[“ ohne „]“".into());
+        return Err(tr!("„{a}“ ohne „{b}“", a = '[', b = ']'));
     }
     Ok(out)
 }

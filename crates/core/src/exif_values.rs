@@ -22,6 +22,7 @@ use rusqlite::{params, Connection};
 
 use crate::filter::{Field, Format, Kind, Source, GROUP_SHOOTING};
 use crate::library::Library;
+use crate::tk;
 
 /// Zahlenwerte einer Datei (fehlende Angaben `None`).
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -83,15 +84,16 @@ pub(crate) fn from_exif(exif: &exif::Exif) -> Values {
     if !lens_make.is_empty() && !lens.is_empty() && !lens.to_lowercase().contains(&lens_make.to_lowercase()) {
         lens = format!("{lens_make} {lens}");
     }
+    // Gespeichert (Filterwert) bleibt deutsch; angezeigt über `filter::choice_text`
     let program = match uint(exif::Tag::ExposureProgram) {
-        Some(1) => "Manuell",
-        Some(2) => "Programmautomatik",
-        Some(3) => "Zeitautomatik (A)",
-        Some(4) => "Blendenautomatik (S)",
-        Some(5) => "Kreativprogramm",
-        Some(6) => "Actionprogramm",
-        Some(7) => "Porträt",
-        Some(8) => "Landschaft",
+        Some(1) => tk!("Manuell"),
+        Some(2) => tk!("Programmautomatik"),
+        Some(3) => tk!("Zeitautomatik (A)"),
+        Some(4) => tk!("Blendenautomatik (S)"),
+        Some(5) => tk!("Kreativprogramm"),
+        Some(6) => tk!("Actionprogramm"),
+        Some(7) => tk!("Porträt"),
+        Some(8) => tk!("Landschaft"),
         _ => "",
     };
     Values {
@@ -253,28 +255,28 @@ const fn choice(key: &'static str, label: &'static str, help: &'static str, valu
 pub static FILTERS: Source = Source {
     ensure: ensure_table,
     fields: &[
-        range("aperture", "Blende", "Blendenzahl (f/1,4 = offen, f/16 = geschlossen)", Format::Aperture, true, "e.aperture"),
-        range("shutter", "Belichtungszeit", "Verschlusszeit in Sekunden, z. B. 1/250 oder 2", Format::Shutter, true, "e.shutter_s"),
-        range("iso", "ISO", "Empfindlichkeit", Format::Number { decimals: 0, unit: "" }, true, "e.iso"),
-        range("focal", "Brennweite", "Echte Brennweite des Objektivs", Format::Number { decimals: 0, unit: "mm" }, true, "e.focal_mm"),
+        range("aperture", tk!("Blende"), tk!("Blendenzahl (f/1,4 = offen, f/16 = geschlossen)"), Format::Aperture, true, "e.aperture"),
+        range("shutter", tk!("Belichtungszeit"), tk!("Verschlusszeit in Sekunden, z. B. 1/250 oder 2"), Format::Shutter, true, "e.shutter_s"),
+        range("iso", "ISO", tk!("Empfindlichkeit"), Format::Number { decimals: 0, unit: "" }, true, "e.iso"),
+        range("focal", tk!("Brennweite"), tk!("Echte Brennweite des Objektivs"), Format::Number { decimals: 0, unit: "mm" }, true, "e.focal_mm"),
         range(
             "focal35",
-            "Brennweite (KB)",
-            "Brennweite umgerechnet auf Kleinbild (Bildwinkel vergleichbar über Kameras hinweg)",
+            tk!("Brennweite (KB)"),
+            tk!("Brennweite umgerechnet auf Kleinbild (Bildwinkel vergleichbar über Kameras hinweg)"),
             Format::Number { decimals: 0, unit: "mm" },
             true,
             "e.focal35_mm",
         ),
-        range("exposure_comp", "Belichtungskorrektur", "Belichtungskorrektur in Lichtwerten (EV)", Format::Ev, false, "e.exposure_comp"),
-        choice("camera", "Kamera", "Kameramodell laut EXIF", "e.camera"),
-        choice("lens", "Objektiv", "Objektiv laut EXIF", "e.lens"),
-        choice("program", "Belichtungsprogramm", "Manuell, Zeitautomatik, Blendenautomatik …", "e.program"),
+        range("exposure_comp", tk!("Belichtungskorrektur"), tk!("Belichtungskorrektur in Lichtwerten (EV)"), Format::Ev, false, "e.exposure_comp"),
+        choice("camera", tk!("Kamera"), tk!("Kameramodell laut EXIF"), "e.camera"),
+        choice("lens", tk!("Objektiv"), tk!("Objektiv laut EXIF"), "e.lens"),
+        choice("program", tk!("Belichtungsprogramm"), tk!("Manuell, Zeitautomatik, Blendenautomatik …"), "e.program"),
         Field {
             key: "flash",
-            label: "Blitz",
+            label: tk!("Blitz"),
             group: GROUP_SHOOTING,
-            help: "Wurde der Blitz ausgelöst?",
-            kind: Kind::Bool { yes: "ausgelöst", no: "nicht ausgelöst" },
+            help: tk!("Wurde der Blitz ausgelöst?"),
+            kind: Kind::Bool { yes: tk!("ausgelöst"), no: tk!("nicht ausgelöst") },
             from: FROM,
             value: "e.flash",
         },

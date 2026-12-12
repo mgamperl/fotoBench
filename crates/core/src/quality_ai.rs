@@ -46,6 +46,7 @@ use anyhow::{Result, bail};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::filter;
+use crate::tk;
 
 /// Rohwert-Bereich der KI-Qualität, der auf 0–1 gestreckt wird.
 pub const QUALITY_RANGE: (f32, f32) = (0.05, 0.65);
@@ -74,17 +75,17 @@ pub fn score(quality: f32, sharp: f32) -> f32 {
 /// `fotofaces/src/scene_text.bin` (`tools/scene_text.py`). Schlüssel nie umbenennen: sie
 /// stehen in der DB (`scene`, Spalten `scene_<schlüssel>`) und in gespeicherten Filtern.
 pub const SCENES: [(&str, &str); 11] = [
-    ("landscape", "Landschaft/Natur"),
-    ("city", "Stadt/Architektur"),
-    ("portrait", "Personenaufnahme"),
-    ("group", "Gruppe/Menschenmenge"),
-    ("food", "Essen"),
-    ("animal", "Tier"),
-    ("macro", "Makro/Pflanze"),
-    ("indoor", "Innenraum"),
-    ("document", "Dokument/Screenshot"),
-    ("sport", "Sport/Action"),
-    ("night", "Nacht/Feuerwerk"),
+    ("landscape", tk!("Landschaft/Natur")),
+    ("city", tk!("Stadt/Architektur")),
+    ("portrait", tk!("Personenaufnahme")),
+    ("group", tk!("Gruppe/Menschenmenge")),
+    ("food", tk!("Essen")),
+    ("animal", tk!("Tier")),
+    ("macro", tk!("Makro/Pflanze")),
+    ("indoor", tk!("Innenraum")),
+    ("document", tk!("Dokument/Screenshot")),
+    ("sport", tk!("Sport/Action")),
+    ("night", tk!("Nacht/Feuerwerk")),
 ];
 
 /// Logit-Scale von SigLIP base/16 (`exp(4,765)`, aus `logit_scale` der Originalgewichte
@@ -94,9 +95,10 @@ pub const SCENE_SCALE: f32 = 117.33;
 /// Länge des Bildvektors (SigLIP base).
 pub const EMBED_DIM: usize = 768;
 
-/// Bezeichnung zu einem Szenen-Schlüssel.
+/// Bezeichnung zu einem Szenen-Schlüssel, in der Oberflächensprache. Die deutsche Bezeichnung
+/// in [`SCENES`] ist zugleich der gespeicherte Filterwert (Feld `scene`) und bleibt im MCP.
 pub fn scene_label(key: &str) -> Option<&'static str> {
-    SCENES.iter().find(|s| s.0 == key).map(|s| s.1)
+    SCENES.iter().find(|s| s.0 == key).map(|s| crate::i18n::t(s.1))
 }
 
 /// Softmax über Kosinus-Ähnlichkeiten (Bild zu Klassen-Textvektoren) mit [`SCENE_SCALE`].
@@ -231,9 +233,17 @@ pub fn ensure_table(conn: &Connection) -> rusqlite::Result<()> {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SceneGuess {
     pub key: &'static str,
+    /// Deutsche Bezeichnung (Schlüssel, so auch im MCP); Anzeige über [`SceneGuess::title`]
     pub label: &'static str,
     /// Anteil 0–1 der besten Klasse
     pub conf: f32,
+}
+
+impl SceneGuess {
+    /// Bezeichnung in der Oberflächensprache.
+    pub fn title(&self) -> &'static str {
+        crate::i18n::t(self.label)
+    }
 }
 
 /// Gespeicherter KI-Wert einer Aufnahme.
@@ -438,47 +448,47 @@ pub static FILTERS: filter::Source = filter::Source {
     fields: &[
         filter::Field {
             key: "ai_quality",
-            label: "KI-Qualität",
+            label: tk!("KI-Qualität"),
             group: filter::GROUP_QUALITY,
-            help: "Gesamteindruck laut KI-Modell (SigLIP): 0 % = schwach, 100 % = sehr gut. Berechnet fotoLib im Hintergrund, wenn „KI-Bewertung“ eingeschaltet ist.",
+            help: tk!("Gesamteindruck laut KI-Modell (SigLIP): 0 % = schwach, 100 % = sehr gut. Berechnet fotoLib im Hintergrund, wenn „KI-Bewertung“ eingeschaltet ist."),
             kind: filter::Kind::Range { format: filter::Format::Percent, log: false, bounds: Some((0.0, 1.0)) },
             from: FROM,
             value: "qa.quality",
         },
         filter::Field {
             key: "ai_sharp",
-            label: "KI-Schärfe",
+            label: tk!("KI-Schärfe"),
             group: filter::GROUP_QUALITY,
-            help: "Schärfe laut KI-Modell (schärfster Bildteil): 0 % = unscharf, 100 % = scharf. Ergänzt die klassisch gemessene Schärfe.",
+            help: tk!("Schärfe laut KI-Modell (schärfster Bildteil): 0 % = unscharf, 100 % = scharf. Ergänzt die klassisch gemessene Schärfe."),
             kind: filter::Kind::Range { format: filter::Format::Percent, log: false, bounds: Some((0.0, 1.0)) },
             from: FROM,
             value: "qa.sharp",
         },
         filter::Field {
             key: "scene",
-            label: "Szene",
+            label: tk!("Szene"),
             group: GROUP_SCENE,
-            help: "Wahrscheinlichste Szene laut KI-Modell (SigLIP), z. B. Landschaft, Personenaufnahme, Essen. Berechnet fotoLib zusammen mit der KI-Bewertung.",
+            help: tk!("Wahrscheinlichste Szene laut KI-Modell (SigLIP), z. B. Landschaft, Personenaufnahme, Essen. Berechnet fotoLib zusammen mit der KI-Bewertung."),
             kind: filter::Kind::Choice,
             from: FROM,
             value: SCENE_VALUE,
         },
-        scene_field("scene_landscape", "Landschaft/Natur", "qa.scene_landscape"),
-        scene_field("scene_city", "Stadt/Architektur", "qa.scene_city"),
-        scene_field("scene_portrait", "Personenaufnahme", "qa.scene_portrait"),
-        scene_field("scene_group", "Gruppe/Menschenmenge", "qa.scene_group"),
-        scene_field("scene_food", "Essen", "qa.scene_food"),
-        scene_field("scene_animal", "Tier", "qa.scene_animal"),
-        scene_field("scene_macro", "Makro/Pflanze", "qa.scene_macro"),
-        scene_field("scene_indoor", "Innenraum", "qa.scene_indoor"),
-        scene_field("scene_document", "Dokument/Screenshot", "qa.scene_document"),
-        scene_field("scene_sport", "Sport/Action", "qa.scene_sport"),
-        scene_field("scene_night", "Nacht/Feuerwerk", "qa.scene_night"),
+        scene_field("scene_landscape", tk!("Landschaft/Natur"), "qa.scene_landscape"),
+        scene_field("scene_city", tk!("Stadt/Architektur"), "qa.scene_city"),
+        scene_field("scene_portrait", tk!("Personenaufnahme"), "qa.scene_portrait"),
+        scene_field("scene_group", tk!("Gruppe/Menschenmenge"), "qa.scene_group"),
+        scene_field("scene_food", tk!("Essen"), "qa.scene_food"),
+        scene_field("scene_animal", tk!("Tier"), "qa.scene_animal"),
+        scene_field("scene_macro", tk!("Makro/Pflanze"), "qa.scene_macro"),
+        scene_field("scene_indoor", tk!("Innenraum"), "qa.scene_indoor"),
+        scene_field("scene_document", tk!("Dokument/Screenshot"), "qa.scene_document"),
+        scene_field("scene_sport", tk!("Sport/Action"), "qa.scene_sport"),
+        scene_field("scene_night", tk!("Nacht/Feuerwerk"), "qa.scene_night"),
     ],
 };
 
 /// Abschnitt der Szenen-Filter in Menü und Hilfe.
-pub const GROUP_SCENE: &str = "Szene (KI)";
+pub const GROUP_SCENE: &str = tk!("Szene (KI)");
 
 /// SQL: Schlüssel der besten Szene → Bezeichnung (muss zu [`SCENES`] passen, Test unten).
 const SCENE_VALUE: &str = "CASE qa.scene WHEN 'landscape' THEN 'Landschaft/Natur' WHEN 'city' THEN 'Stadt/Architektur' \
@@ -492,7 +502,7 @@ const fn scene_field(key: &'static str, label: &'static str, value: &'static str
         key,
         label,
         group: GROUP_SCENE,
-        help: "Anteil dieser Szene laut KI-Modell (0–100 %, alle Szenen zusammen 100 %). Ab etwa 50 % ist die Einordnung recht sicher.",
+        help: tk!("Anteil dieser Szene laut KI-Modell (0–100 %, alle Szenen zusammen 100 %). Ab etwa 50 % ist die Einordnung recht sicher."),
         kind: filter::Kind::Range { format: filter::Format::Percent, log: false, bounds: Some((0.0, 1.0)) },
         from: FROM,
         value,

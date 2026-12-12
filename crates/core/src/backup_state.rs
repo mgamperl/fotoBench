@@ -13,10 +13,11 @@ use rusqlite::{Connection, OpenFlags};
 /// Datei im Hauptverzeichnis einer Backup-Platte mit deren ID.
 pub const DRIVE_MARKER: &str = ".fotosync-backup-id";
 
-/// Grund im Verlauf, wenn der Benutzer abgebrochen hat.
-pub const REASON_CANCELLED: &str = "vom Benutzer abgebrochen";
+/// Grund im Verlauf, wenn der Benutzer abgebrochen hat. Wird deutsch gespeichert und
+/// verglichen; die Anzeige übersetzt [`RunInfo::incomplete`].
+pub const REASON_CANCELLED: &str = crate::tk!("vom Benutzer abgebrochen");
 /// Grund im Verlauf, wenn ein Fehler den Lauf beendet hat (Details in den Fehlern).
-pub const REASON_ERROR: &str = "Lauf wegen eines Fehlers abgebrochen";
+pub const REASON_ERROR: &str = crate::tk!("Lauf wegen eines Fehlers abgebrochen");
 
 // ---------------------------------------------------------------------------
 // Platten
@@ -34,8 +35,9 @@ pub struct DriveInfo {
 impl DriveInfo {
     /// „W:\ Backup1  (1,2 TB frei von 4,0 TB)“
     pub fn text(&self) -> String {
-        let label = if self.label.is_empty() { "Laufwerk".to_string() } else { self.label.clone() };
-        format!("{} {}  ({} frei von {})", self.root.trim_end_matches(['\\', '/']), label, format_bytes(self.free), format_bytes(self.total))
+        let label = if self.label.is_empty() { crate::tr!("Laufwerk").to_string() } else { self.label.clone() };
+        let root = self.root.trim_end_matches(['\\', '/']);
+        crate::tr!("{root} {label}  ({free} frei von {total})", root, label, free = format_bytes(self.free), total = format_bytes(self.total))
     }
 }
 
@@ -149,19 +151,20 @@ pub struct RunInfo {
 }
 
 impl RunInfo {
-    /// Warum das Backup nicht vollständig ist (None = letzter Lauf ist fertig geworden).
-    /// Nur sinnvoll, wenn gerade kein Lauf aktiv ist.
+    /// Warum das Backup nicht vollständig ist (None = letzter Lauf ist fertig geworden), in
+    /// der Oberflächensprache. Nur sinnvoll, wenn gerade kein Lauf aktiv ist.
     pub fn incomplete(&self) -> Option<String> {
         if self.open_start > self.last_start {
             let t = chrono::DateTime::from_timestamp(self.open_start, 0)
-                .map(|d| d.with_timezone(&chrono::Local).format("%d.%m. %H:%M").to_string())
+                .map(|d| d.with_timezone(&chrono::Local).format(crate::tr!("%d.%m. %H:%M")).to_string())
                 .unwrap_or_default();
-            return Some(format!("Lauf vom {t} wurde nicht beendet (fotoSync wurde währenddessen beendet)"));
+            return Some(crate::tr!("Lauf vom {t} wurde nicht beendet (fotoSync wurde währenddessen beendet)", t));
         }
         if self.interrupted.is_empty() {
             return None;
         }
-        Some(self.interrupted.clone())
+        // gespeichert deutsch (z. B. REASON_CANCELLED); bekannte Gründe übersetzt anzeigen
+        Some(crate::i18n::t(&self.interrupted).to_string())
     }
 
     /// Soll der Dienst den Lauf bald von selbst fortsetzen (nicht bei Benutzerabbruch)?
@@ -169,20 +172,34 @@ impl RunInfo {
         self.incomplete().is_some() && self.interrupted != REASON_CANCELLED && self.interrupted != REASON_ERROR
     }
 
-    /// „45 586 Dateien (990,9 GB) noch nicht gesichert“ – leer, wenn unbekannt.
+    /// „45 586 Dateien (990,9 GB) noch nicht gesichert“ – leer, wenn unbekannt. Für die
+    /// Anzeige, in der Oberflächensprache.
     pub fn pending_text(&self) -> String {
-        pending_text(self.pending_files, self.pending_bytes)
+        if self.pending_files == 0 {
+            String::new()
+        } else {
+            crate::trn!(
+                self.pending_files,
+                "{n} Datei ({size}) noch nicht gesichert",
+                "{n} Dateien ({size}) noch nicht gesichert",
+                n = crate::count_text(self.pending_files),
+                size = format_bytes(self.pending_bytes)
+            )
+        }
     }
 }
 
+/// Wie [`RunInfo::pending_text`], aber immer deutsch: fotoSync speichert den Text in der
+/// Zusammenfassung des Laufs (Backup-Index).
 pub fn pending_text(files: u64, bytes: u64) -> String {
     if files == 0 { String::new() } else { format!("{files} Dateien ({}) noch nicht gesichert", format_bytes(bytes)) }
 }
 
+/// Größe in Dezimal-Einheiten (KB/MB/GB) mit dem Dezimalzeichen der Oberflächensprache.
 pub fn format_bytes(b: u64) -> String {
     let b = b as f64;
     if b >= 1e9 {
-        format!("{:.1} GB", b / 1e9).replace('.', ",")
+        format!("{} GB", crate::i18n::decimal(b / 1e9, 1))
     } else if b >= 1e6 {
         format!("{:.0} MB", b / 1e6)
     } else {

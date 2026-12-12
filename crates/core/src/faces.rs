@@ -1214,10 +1214,11 @@ pub enum Scope {
 }
 
 impl Scope {
+    /// Bezeichnung in der Oberflächensprache.
     pub fn label(&self) -> String {
         match self {
-            Scope::All => "ganze Library".to_string(),
-            Scope::Folder { path, recursive: true } => format!("{} (mit Unterordnern)", path.display()),
+            Scope::All => crate::tr!("ganze Library").to_string(),
+            Scope::Folder { path, recursive: true } => crate::tr!("{folder} (mit Unterordnern)", folder = path.display()),
             Scope::Folder { path, recursive: false } => path.display().to_string(),
         }
     }

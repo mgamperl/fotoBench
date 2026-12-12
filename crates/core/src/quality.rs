@@ -69,6 +69,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::faces::FaceBox;
 use crate::library::Library;
+use crate::{tk, tr};
 
 /// Stand der Messverfahren; ältere Zeilen werden im Hintergrund neu berechnet.
 pub const VERSION: i64 = 1;
@@ -138,12 +139,12 @@ impl SharpSource {
             _ => SharpSource::Best,
         }
     }
-    /// Für Nutzer: „am Gesicht“, „am Fokuspunkt“, „im schärfsten Bereich“
+    /// Für Nutzer: „am Gesicht“, „am Fokuspunkt“, „im schärfsten Bereich“ (Oberflächensprache)
     pub fn label(self) -> &'static str {
         match self {
-            SharpSource::Face => "am Gesicht",
-            SharpSource::Focus => "am Fokuspunkt",
-            SharpSource::Best => "im schärfsten Bereich",
+            SharpSource::Face => tr!("am Gesicht"),
+            SharpSource::Focus => tr!("am Fokuspunkt"),
+            SharpSource::Best => tr!("im schärfsten Bereich"),
         }
     }
 }
@@ -224,18 +225,19 @@ impl Standing {
     pub fn short(&self) -> String {
         if self.best && self.lead == Lead::Tie { "≈".into() } else { format!("{}/{}", self.rank, self.size) }
     }
-    /// Satz für Begründung und Tooltip.
+    /// Satz für Begründung und Tooltip (Oberflächensprache).
     pub fn describe(&self) -> String {
         let n = self.size;
+        let rank = self.rank;
         match (self.best, self.lead) {
-            (true, Lead::Chosen) => format!("von dir gewählt als bestes von {n} in der Serie"),
-            (true, Lead::Measured) => format!("gemessen bestes von {n} in der Serie"),
+            (true, Lead::Chosen) => tr!("von dir gewählt als bestes von {n} in der Serie", n),
+            (true, Lead::Measured) => tr!("gemessen bestes von {n} in der Serie", n),
             (true, Lead::Tie) => match self.ties - 1 {
-                1 => format!("etwa gleich gut wie ein weiteres Foto der Serie ({n} Fotos) – selbst wählen"),
-                k => format!("etwa gleich gut wie {k} weitere Fotos der Serie ({n} Fotos) – selbst wählen"),
+                1 => tr!("etwa gleich gut wie ein weiteres Foto der Serie ({n} Fotos) – selbst wählen", n),
+                k => tr!("etwa gleich gut wie {k} weitere Fotos der Serie ({n} Fotos) – selbst wählen", k, n),
             },
-            (false, _) if self.worse => format!("deutlich schlechter als das beste der Serie ({}. von {n})", self.rank),
-            (false, _) => format!("{}. von {n} in der Serie", self.rank),
+            (false, _) if self.worse => tr!("deutlich schlechter als das beste der Serie ({rank}. von {n})", rank, n),
+            (false, _) => tr!("{rank}. von {n} in der Serie", rank, n),
         }
     }
 }
@@ -326,36 +328,47 @@ impl Row {
     pub fn worse_than_series(&self) -> bool {
         self.series_standing().is_some_and(|s| s.worse)
     }
-    /// Begründung in einer Zeile, z. B. „Gesicht unscharf · 4 % ausgefressen · schärfstes von 5 in der Serie“.
+    /// Begründung in einer Zeile, z. B. „Gesicht unscharf · 4 % ausgefressen · schärfstes von 5 in der Serie“
+    /// (Oberflächensprache; auch im MCP `get_quality`).
     pub fn reasons(&self) -> String {
         let mut v = Vec::new();
         if let Some(m) = self.m {
-            let what = match m.sharp_src {
-                SharpSource::Face => "Gesicht",
-                SharpSource::Focus => "Fokuspunkt",
-                SharpSource::Best => "Bild",
-            };
-            v.push(if m.sharp >= SCORE_GOOD {
-                format!("{what} scharf")
+            // 0 scharf, 1 leicht unscharf, 2 unscharf
+            let level = if m.sharp >= SCORE_GOOD {
+                0
             } else if m.sharp >= SCORE_POOR {
-                format!("{what} leicht unscharf")
+                1
             } else {
-                format!("{what} unscharf")
-            });
+                2
+            };
+            v.push(
+                match (m.sharp_src, level) {
+                    (SharpSource::Face, 0) => tr!("Gesicht scharf"),
+                    (SharpSource::Face, 1) => tr!("Gesicht leicht unscharf"),
+                    (SharpSource::Face, _) => tr!("Gesicht unscharf"),
+                    (SharpSource::Focus, 0) => tr!("Fokuspunkt scharf"),
+                    (SharpSource::Focus, 1) => tr!("Fokuspunkt leicht unscharf"),
+                    (SharpSource::Focus, _) => tr!("Fokuspunkt unscharf"),
+                    (SharpSource::Best, 0) => tr!("Bild scharf"),
+                    (SharpSource::Best, 1) => tr!("Bild leicht unscharf"),
+                    (SharpSource::Best, _) => tr!("Bild unscharf"),
+                }
+                .to_string(),
+            );
             if m.sharp_src != SharpSource::Best && m.sharp + 25.0 < m.sharp_max {
-                v.push("Schärfe liegt woanders".into());
+                v.push(tr!("Schärfe liegt woanders").into());
             }
             if m.shake >= SHAKE_FLAG {
-                v.push("verwackelt".into());
+                v.push(tr!("verwackelt").into());
             }
             if m.clip_hi >= 0.01 {
-                v.push(format!("{} ausgefressen", percent(m.clip_hi)));
+                v.push(tr!("{p} ausgefressen", p = percent(m.clip_hi)));
             }
             if m.clip_lo >= 0.03 {
-                v.push(format!("{} abgesoffen", percent(m.clip_lo)));
+                v.push(tr!("{p} abgesoffen", p = percent(m.clip_lo)));
             }
             if m.noise >= 3.5 {
-                v.push("verrauscht".into());
+                v.push(tr!("verrauscht").into());
             }
         }
         if let Some(s) = self.series_standing() {
@@ -365,10 +378,10 @@ impl Row {
     }
 }
 
-/// Anteil als „4 %“ bzw. „0,5 %“.
+/// Anteil als „4 %“ bzw. „0,5 %“ (Dezimalzeichen der Oberflächensprache).
 pub fn percent(x: f32) -> String {
     let p = x * 100.0;
-    if p < 1.0 { format!("{p:.1} %").replace('.', ",") } else { format!("{p:.0} %") }
+    if p < 1.0 { format!("{} %", crate::i18n::decimal(p as f64, 1)) } else { format!("{p:.0} %") }
 }
 
 /// Ab dieser Verwacklung gilt ein Bild als verwackelt.
@@ -864,9 +877,9 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
     fields: &[
         crate::filter::Field {
             key: "quality",
-            label: "Qualität (gesamt)",
+            label: tk!("Qualität (gesamt)"),
             group: crate::filter::GROUP_QUALITY,
-            help: "Gesamtwert 0–100 aus Schärfe, Belichtung, Rauschen und Verwacklung (mit KI-Wert, falls berechnet)",
+            help: tk!("Gesamtwert 0–100 aus Schärfe, Belichtung, Rauschen und Verwacklung (mit KI-Wert, falls berechnet)"),
             kind: SCORE_FMT,
             from: FROM_AI,
             // wie combined_score: 60 % klassisch, 40 % KI
@@ -874,84 +887,84 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         },
         crate::filter::Field {
             key: "sharpness",
-            label: "Schärfe",
+            label: tk!("Schärfe"),
             group: crate::filter::GROUP_QUALITY,
-            help: "Schärfe 0–100 an der Hauptstelle: Gesicht, sonst Fokuspunkt, sonst schärfster Bereich",
+            help: tk!("Schärfe 0–100 an der Hauptstelle: Gesicht, sonst Fokuspunkt, sonst schärfster Bereich"),
             kind: SCORE_FMT,
             from: FROM,
             value: "q.sharp",
         },
         crate::filter::Field {
             key: "sharp_face",
-            label: "Schärfe am Gesicht",
+            label: tk!("Schärfe am Gesicht"),
             group: crate::filter::GROUP_QUALITY,
-            help: "Schärfe 0–100 des schärfsten großen Gesichts (nur Fotos mit erkannten Gesichtern)",
+            help: tk!("Schärfe 0–100 des schärfsten großen Gesichts (nur Fotos mit erkannten Gesichtern)"),
             kind: SCORE_FMT,
             from: FROM,
             value: "q.sharp_face",
         },
         crate::filter::Field {
             key: "sharp_focus",
-            label: "Schärfe am Fokuspunkt",
+            label: tk!("Schärfe am Fokuspunkt"),
             group: crate::filter::GROUP_QUALITY,
-            help: "Schärfe 0–100 am Fokuspunkt der Kamera (nur Fuji-Fotos mit Fokuspunkt)",
+            help: tk!("Schärfe 0–100 am Fokuspunkt der Kamera (nur Fuji-Fotos mit Fokuspunkt)"),
             kind: SCORE_FMT,
             from: FROM,
             value: "q.sharp_focus",
         },
         crate::filter::Field {
             key: "clip_high",
-            label: "Ausgefressen",
+            label: tk!("Ausgefressen"),
             group: crate::filter::GROUP_QUALITY,
-            help: "Anteil fast weißer Pixel (überbelichtet, ohne Zeichnung)",
+            help: tk!("Anteil fast weißer Pixel (überbelichtet, ohne Zeichnung)"),
             kind: PERCENT_FMT,
             from: FROM,
             value: "q.clip_hi",
         },
         crate::filter::Field {
             key: "clip_low",
-            label: "Abgesoffen",
+            label: tk!("Abgesoffen"),
             group: crate::filter::GROUP_QUALITY,
-            help: "Anteil fast schwarzer Pixel (unterbelichtet, ohne Zeichnung)",
+            help: tk!("Anteil fast schwarzer Pixel (unterbelichtet, ohne Zeichnung)"),
             kind: PERCENT_FMT,
             from: FROM,
             value: "q.clip_lo",
         },
         crate::filter::Field {
             key: "brightness",
-            label: "Helligkeit",
+            label: tk!("Helligkeit"),
             group: crate::filter::GROUP_QUALITY,
-            help: "Mittlere Helligkeit des Bilds (0 % schwarz, 100 % weiß)",
+            help: tk!("Mittlere Helligkeit des Bilds (0 % schwarz, 100 % weiß)"),
             kind: PERCENT_FMT,
             from: FROM,
             value: "q.brightness",
         },
         crate::filter::Field {
             key: "noise",
-            label: "Rauschen",
+            label: tk!("Rauschen"),
             group: crate::filter::GROUP_QUALITY,
-            help: "Geschätztes Bildrauschen in Helligkeitsstufen (unter 1 sauber, ab etwa 3,5 sichtbar verrauscht)",
+            help: tk!("Geschätztes Bildrauschen in Helligkeitsstufen (unter 1 sauber, ab etwa 3,5 sichtbar verrauscht)"),
             kind: crate::filter::Kind::Range { format: crate::filter::Format::Number { decimals: 1, unit: "" }, log: false, bounds: Some((0.0, 10.0)) },
             from: FROM,
             value: "q.noise",
         },
         crate::filter::Field {
             key: "shaken",
-            label: "Verwackelt",
+            label: tk!("Verwackelt"),
             group: crate::filter::GROUP_QUALITY,
-            help: "Kanten in einer Richtung deutlich breiter als quer dazu (Kamera bewegt)",
-            kind: crate::filter::Kind::Bool { yes: "verwackelt", no: "nicht verwackelt" },
+            help: tk!("Kanten in einer Richtung deutlich breiter als quer dazu (Kamera bewegt)"),
+            kind: crate::filter::Kind::Bool { yes: tk!("verwackelt"), no: tk!("nicht verwackelt") },
             from: FROM,
             value: "(q.shake >= 0.6)",
         },
         crate::filter::Field {
             key: "series_best",
-            label: "Bestes der Serie",
+            label: tk!("Bestes der Serie"),
             group: crate::filter::GROUP_QUALITY,
-            help: "Bestes Foto jeder Serie (gleiche Szene kurz hintereinander): deine Wahl (Pick ✓, mehr Sterne) zuerst, \
+            help: tk!("Bestes Foto jeder Serie (gleiche Szene kurz hintereinander): deine Wahl (Pick ✓, mehr Sterne) zuerst, \
                    sonst die Messung; liegen die besten nach Messung gleichauf (≈), zählen alle. Fotos ohne Serie \
-                   zählen als bestes, sie sind die einzige Aufnahme ihrer Szene. Nur Serien: zusätzlich „Teil einer Serie“ setzen",
-            kind: crate::filter::Kind::Bool { yes: "bestes der Serie oder einzeln", no: "nicht das beste" },
+                   zählen als bestes, sie sind die einzige Aufnahme ihrer Szene. Nur Serien: zusätzlich „Teil einer Serie“ setzen"),
+            kind: crate::filter::Kind::Bool { yes: tk!("bestes der Serie oder einzeln"), no: tk!("nicht das beste") },
             from: FROM_SERIES,
             // Einzelbild = bestes seiner (Ein-Bild-)Serie, damit „nur die besten“ nichts verschluckt;
             // gleichauf beste zählen alle, damit keiner der Kandidaten zum Selbstwählen fehlt
@@ -959,20 +972,20 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         },
         crate::filter::Field {
             key: "in_series",
-            label: "Teil einer Serie",
+            label: tk!("Teil einer Serie"),
             group: crate::filter::GROUP_QUALITY,
-            help: "Foto gehört zu einer Serie (gleiche Szene, gleiche Kamera, höchstens 2 s Abstand) bzw. steht allein",
-            kind: crate::filter::Kind::Bool { yes: "in einer Serie", no: "einzeln" },
+            help: tk!("Foto gehört zu einer Serie (gleiche Szene, gleiche Kamera, höchstens 2 s Abstand) bzw. steht allein"),
+            kind: crate::filter::Kind::Bool { yes: tk!("in einer Serie"), no: tk!("einzeln") },
             from: FROM,
             value: "(q.series IS NOT NULL)",
         },
         crate::filter::Field {
             key: "series_worse",
-            label: "Schlechter als die Serie",
+            label: tk!("Schlechter als die Serie"),
             group: crate::filter::GROUP_QUALITY,
-            help: "Nur Fotos aus Serien: gemessen deutlich (20 Punkte) schlechter als das beste Foto derselben Serie – \
-                   das von dir gewählte, sonst das gemessen beste. Hilft beim Aussortieren",
-            kind: crate::filter::Kind::Bool { yes: "deutlich schlechter", no: "nicht deutlich schlechter" },
+            help: tk!("Nur Fotos aus Serien: gemessen deutlich (20 Punkte) schlechter als das beste Foto derselben Serie – \
+                   das von dir gewählte, sonst das gemessen beste. Hilft beim Aussortieren"),
+            kind: crate::filter::Kind::Bool { yes: tk!("deutlich schlechter"), no: tk!("nicht deutlich schlechter") },
             from: FROM_SERIES,
             value: concat!(
                 "CASE WHEN q.series IS NULL THEN NULL ELSE (NOT ",
@@ -992,10 +1005,10 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         },
         crate::filter::Field {
             key: "series_rank",
-            label: "Rang in der Serie",
+            label: tk!("Rang in der Serie"),
             group: crate::filter::GROUP_QUALITY,
-            help: "Platz innerhalb der Serie (1 = bestes): zuerst deine Wahl (Pick ✓, Sterne; abgelehnt und „zu löschen“ \
-                   ganz hinten), dann die Messung; gleichauf beste haben alle Platz 1. Nur Fotos aus Serien",
+            help: tk!("Platz innerhalb der Serie (1 = bestes): zuerst deine Wahl (Pick ✓, Sterne; abgelehnt und „zu löschen“ \
+                   ganz hinten), dann die Messung; gleichauf beste haben alle Platz 1. Nur Fotos aus Serien"),
             kind: crate::filter::Kind::Range { format: crate::filter::Format::Number { decimals: 0, unit: "" }, log: false, bounds: None },
             from: FROM_SERIES,
             value: concat!(
@@ -1024,9 +1037,9 @@ pub static FILTERS: crate::filter::Source = crate::filter::Source {
         },
         crate::filter::Field {
             key: "series_size",
-            label: "Fotos in der Serie",
+            label: tk!("Fotos in der Serie"),
             group: crate::filter::GROUP_QUALITY,
-            help: "Zahl der Aufnahmen der Serie (Fotos ohne Serie haben keinen Wert)",
+            help: tk!("Zahl der Aufnahmen der Serie (Fotos ohne Serie haben keinen Wert)"),
             kind: crate::filter::Kind::Range { format: crate::filter::Format::Number { decimals: 0, unit: "" }, log: false, bounds: None },
             from: FROM,
             value: "q.series_size",

@@ -27,6 +27,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use anyhow::{Context, Result, anyhow, bail};
+use fotocore::{tk, tr};
 use sha2::{Digest, Sha256};
 
 pub struct ModelFile {
@@ -34,10 +35,23 @@ pub struct ModelFile {
     pub url: &'static str,
     pub sha256: &'static str,
     pub size: u64,
-    /// Anzeigename in den Einstellungen.
+    /// Anzeigename in den Einstellungen (Schlüssel; Anzeige über [`ModelFile::title_text`]).
     pub title: &'static str,
-    /// Wofür das Modell gebraucht wird (Einstellungen, MCP).
+    /// Wofür das Modell gebraucht wird (Einstellungen, MCP; deutscher Schlüssel, Anzeige über
+    /// [`ModelFile::purpose_text`]).
     pub purpose: &'static str,
+}
+
+impl ModelFile {
+    /// Anzeigename in der Oberflächensprache.
+    pub fn title_text(&self) -> &'static str {
+        fotocore::i18n::t(self.title)
+    }
+
+    /// Zweck in der Oberflächensprache.
+    pub fn purpose_text(&self) -> &'static str {
+        fotocore::i18n::t(self.purpose)
+    }
 }
 
 pub const YUNET: ModelFile = ModelFile {
@@ -46,7 +60,7 @@ pub const YUNET: ModelFile = ModelFile {
     sha256: "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
     size: 232_589,
     title: "YuNet (2023mar)",
-    purpose: "Gesichter finden",
+    purpose: tk!("Gesichter finden"),
 };
 
 pub const SFACE: ModelFile = ModelFile {
@@ -55,7 +69,7 @@ pub const SFACE: ModelFile = ModelFile {
     sha256: "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
     size: 38_696_353,
     title: "SFace (2021dec)",
-    purpose: "Gesichter Personen zuordnen",
+    purpose: tk!("Gesichter Personen zuordnen"),
 };
 
 /// Bildteil von SigLIP base/16 (224 px), fp32. Gewichte Google (Apache-2.0), nach ONNX
@@ -65,8 +79,8 @@ pub const SIGLIP_VISION: ModelFile = ModelFile {
     url: "https://huggingface.co/Xenova/siglip-base-patch16-224/resolve/main/onnx/vision_model.onnx",
     sha256: "f89d41bac7f4d4b87e010a467d93f98689d708916ed22f5a07f96fdfa26f475f",
     size: 371_819_850,
-    title: "SigLIP base/16 (Bildteil)",
-    purpose: "KI-Bewertung: Qualität, Schärfe, Szene",
+    title: tk!("SigLIP base/16 (Bildteil)"),
+    purpose: tk!("KI-Bewertung: Qualität, Schärfe, Szene"),
 };
 
 /// Modelle der Gesichtserkennung.
@@ -155,15 +169,15 @@ pub enum Status {
 }
 
 impl Status {
-    /// Kurztext für Anzeige und MCP.
+    /// Kurztext für Anzeige und MCP (Oberflächensprache).
     pub fn text(&self) -> String {
         match self {
-            Status::Missing => "fehlt (wird beim ersten Gebrauch geladen)".into(),
-            Status::Present => "vorhanden".into(),
-            Status::Verified => "vorhanden, Prüfsumme stimmt".into(),
-            Status::Damaged(why) => format!("beschädigt – {why}"),
-            Status::Outdated => "veraltet (frühere Fassung)".into(),
-            Status::Pending => "neue Fassung geladen, wird beim nächsten Start übernommen".into(),
+            Status::Missing => tr!("fehlt (wird beim ersten Gebrauch geladen)").into(),
+            Status::Present => tr!("vorhanden").into(),
+            Status::Verified => tr!("vorhanden, Prüfsumme stimmt").into(),
+            Status::Damaged(why) => tr!("beschädigt – {why}", why),
+            Status::Outdated => tr!("veraltet (frühere Fassung)").into(),
+            Status::Pending => tr!("neue Fassung geladen, wird beim nächsten Start übernommen").into(),
         }
     }
 
@@ -187,7 +201,7 @@ fn status_in(dir: &Path, m: &ModelFile, verify: bool) -> Status {
     let Ok(md) = std::fs::metadata(&p) else { return Status::Missing };
     let retired = || RETIRED.iter().filter(|r| r.name == m.name);
     if md.len() != m.size && !verify {
-        return Status::Damaged(format!("Größe {} statt {}", fotocore::size_text(md.len()), fotocore::size_text(m.size)));
+        return Status::Damaged(tr!("Größe {size} statt {expected}", size = fotocore::size_text(md.len()), expected = fotocore::size_text(m.size)));
     }
     if !verify {
         return Status::Present;
@@ -195,9 +209,9 @@ fn status_in(dir: &Path, m: &ModelFile, verify: bool) -> Status {
     match sha256_file(&p) {
         Ok(sum) if sum == m.sha256 => Status::Verified,
         Ok(sum) if retired().any(|r| r.sha256 == sum) => Status::Outdated,
-        Ok(_) if md.len() != m.size => Status::Damaged(format!("Größe {} statt {}", fotocore::size_text(md.len()), fotocore::size_text(m.size))),
-        Ok(_) => Status::Damaged("Prüfsumme passt nicht".into()),
-        Err(e) => Status::Damaged(format!("nicht lesbar: {e}")),
+        Ok(_) if md.len() != m.size => Status::Damaged(tr!("Größe {size} statt {expected}", size = fotocore::size_text(md.len()), expected = fotocore::size_text(m.size))),
+        Ok(_) => Status::Damaged(tr!("Prüfsumme passt nicht").into()),
+        Err(e) => Status::Damaged(tr!("nicht lesbar: {e}", e)),
     }
 }
 
@@ -229,12 +243,12 @@ fn leftovers_in(dir: &Path, retired: &[Retired], downloading: bool) -> Vec<Lefto
     };
     for r in retired {
         if !KNOWN.iter().any(|m| m.name.eq_ignore_ascii_case(r.name)) {
-            add(dir.join(r.name), format!("frühere Fassung, ersetzt durch {}", r.replaced_by));
+            add(dir.join(r.name), tr!("frühere Fassung, ersetzt durch {name}", name = r.replaced_by));
         }
     }
     if !downloading {
         for m in KNOWN {
-            add(part_path(dir, m), "abgebrochener Download".into());
+            add(part_path(dir, m), tr!("abgebrochener Download").into());
         }
     }
     out

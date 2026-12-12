@@ -11,6 +11,7 @@ use std::time::Instant;
 use anyhow::{anyhow, Result};
 use fotocore::faces::{self, Detected, FaceBox, Scope, SuggestParams, Target};
 use fotocore::library::Library;
+use fotocore::tk;
 use fotocore::xmp_faces::{self, GroupFiles};
 use image::DynamicImage;
 
@@ -89,7 +90,7 @@ pub struct ScanJob {
 impl ScanJob {
     /// Startet einen Scan in eigenen Threads. `notify` wird bei Fortschritt aufgerufen.
     pub fn start(scope: Scope, lib_path: PathBuf, notify: impl Fn() + Send + Sync + 'static) -> ScanJob {
-        let progress = Arc::new(Mutex::new(Progress { stage: "Start …".into(), ..Default::default() }));
+        let progress = Arc::new(Mutex::new(Progress { stage: tk!("Start …").into(), ..Default::default() }));
         let cancel = Arc::new(AtomicBool::new(false));
         let (p, c, s) = (progress.clone(), cancel.clone(), scope.clone());
         let notify = Arc::new(notify);
@@ -102,10 +103,10 @@ impl ScanJob {
                 g.finished = true;
                 g.cancelled = c.load(Ordering::Relaxed);
                 match res {
-                    Ok(()) => g.stage = if g.cancelled { "Abgebrochen".into() } else { "Fertig".into() },
+                    Ok(()) => g.stage = if g.cancelled { tk!("Abgebrochen").into() } else { tk!("Fertig").into() },
                     Err(e) => {
                         log::error!("Gesichter-Scan: {e:#}");
-                        g.stage = "Fehler".into();
+                        g.stage = tk!("Fehler").into();
                         g.error = Some(format!("{e:#}"));
                     }
                 }
@@ -140,7 +141,13 @@ fn run(scope: &Scope, lib_path: &Path, p: &Mutex<Progress>, cancel: &AtomicBool,
                 if last.elapsed().as_millis() > 150 || got == total {
                     last = Instant::now();
                     set(p, notify, |g| {
-                        g.stage = format!("Modell laden: {name} ({:.1} von {:.1} MB)", got as f64 / 1e6, total as f64 / 1e6);
+                        // schon übersetzt (Zahlen darin); `i18n::t` lässt den Text unverändert
+                        g.stage = fotocore::tr!(
+                            "Modell laden: {name} ({got} von {total} MB)",
+                            name,
+                            got = fotocore::i18n::decimal(got as f64 / 1e6, 1),
+                            total = fotocore::i18n::decimal(total as f64 / 1e6, 1)
+                        );
                         g.done = (got / 1024) as usize;
                         g.total = (total / 1024) as usize;
                     });
@@ -155,14 +162,14 @@ fn run(scope: &Scope, lib_path: &Path, p: &Mutex<Progress>, cancel: &AtomicBool,
     // 2. Aufnahmen im Umfang
     let lib = Library::open(lib_path)?;
     set(p, notify, |g| {
-        g.stage = "Aufnahmen ermitteln …".into();
+        g.stage = tk!("Aufnahmen ermitteln …").into();
         g.done = 0;
         g.total = 0;
     });
     let targets = faces::scan_targets(&lib, scope)?;
     // 3. Namen aus Sidecars (Lightroom, digiKam …)
     set(p, notify, |g| {
-        g.stage = "Gesichtsregionen aus Sidecars lesen …".into();
+        g.stage = tk!("Gesichtsregionen aus Sidecars lesen …").into();
         g.total = targets.len();
     });
     for (i, t) in targets.iter().enumerate() {
@@ -186,14 +193,14 @@ fn run(scope: &Scope, lib_path: &Path, p: &Mutex<Progress>, cancel: &AtomicBool,
         g.skipped = skipped;
         g.done = 0;
         g.total = todo.len();
-        g.stage = if todo.is_empty() { "Nichts Neues".into() } else { "Erkennung vorbereiten …".into() };
+        g.stage = if todo.is_empty() { tk!("Nichts Neues").into() } else { tk!("Erkennung vorbereiten …").into() };
     });
     if !todo.is_empty() {
         let mut engine = Engine::load(true)?;
         let device = engine.device.clone();
         set(p, notify, |g| {
             g.device = device.clone();
-            g.stage = format!("Gesichter suchen ({device})");
+            g.stage = fotocore::tr!("Gesichter suchen ({device})", device);
         });
         scan_targets(&lib, todo, &mut engine, p, cancel, notify)?;
     }
@@ -201,7 +208,7 @@ fn run(scope: &Scope, lib_path: &Path, p: &Mutex<Progress>, cancel: &AtomicBool,
         return Ok(());
     }
     // 5. Vorschläge
-    set(p, notify, |g| g.stage = "Vorschläge berechnen …".into());
+    set(p, notify, |g| g.stage = tk!("Vorschläge berechnen …").into());
     faces::refresh_suggestions(&lib, &SuggestParams::default())?;
     Ok(())
 }

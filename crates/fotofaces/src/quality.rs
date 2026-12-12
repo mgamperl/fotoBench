@@ -44,6 +44,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use fotocore::library::Library;
 use fotocore::quality_ai;
+use fotocore::tk;
 use image::DynamicImage;
 use image::imageops::FilterType;
 use ort::session::Session;
@@ -362,19 +363,19 @@ impl Runner {
             }
             sh.set(|p| {
                 p.running = false;
-                p.stage = "fertig".into();
+                p.stage = tk!("fertig").into();
             });
             return Duration::from_secs(60);
         }
         if self.engine.is_none() {
             sh.set(|p| {
                 p.running = true;
-                p.stage = "Modell laden".into();
+                p.stage = tk!("Modell laden").into();
             });
             let r = (|| -> Result<QualityEngine> {
                 models::ensure_all(
                     &models::QUALITY,
-                    |_, got, all| sh.set(|p| p.stage = format!("Modell laden {} %", got * 100 / all.max(1))),
+                    |_, got, all| sh.set(|p| p.stage = fotocore::tr!("Modell laden {pct} %", pct = got * 100 / all.max(1))),
                     || !sh.enabled.load(Ordering::Relaxed),
                 )?;
                 QualityEngine::load(true)
@@ -402,7 +403,8 @@ impl Runner {
         let Some(engine) = &mut self.engine else { return Duration::from_secs(60) };
         sh.set(|p| {
             p.running = true;
-            p.stage = "Bewerten".into();
+            // bleibt deutsch: fotoLib vergleicht darauf und übersetzt erst die Anzeige
+            p.stage = tk!("Bewerten").into();
         });
         for (folder, stem, path, mtime) in todo {
             if !sh.enabled.load(Ordering::Relaxed) || pause() {

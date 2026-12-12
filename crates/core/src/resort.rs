@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use crate::library::Library;
 use crate::meta::{self, Meta};
 use crate::naming::{self, Values};
+use crate::tr;
 
 /// Vorlage für das Umsortieren.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -52,7 +53,8 @@ pub struct Preset {
 impl Default for Preset {
     fn default() -> Self {
         Preset {
-            name: "Wie fotoSync".into(),
+            // Name wird gespeichert (Vorlagen) und bleibt deutsch; Anzeige über `i18n::t`
+            name: crate::tk!("Wie fotoSync").into(),
             target: r"D:\Fotos\Fuji XT5\Catalog".into(),
             folder: r"{date:yyyy}\{date:mm}\{date:yyyymmdd}[_{event}]".into(),
             video_target: String::new(),
@@ -88,7 +90,7 @@ impl Preset {
         let (target, folder) = split_template(photo_folder);
         let (vt, vf) = split_template(video_folder);
         Preset {
-            name: "Wie fotoSync".into(),
+            name: crate::tk!("Wie fotoSync").into(),
             target,
             // Videos nur eigens, wenn ihr Muster gleich aufgebaut ist (sonst wie Fotos)
             video_target: if vf == folder && !vt.eq_ignore_ascii_case(&split_template(photo_folder).0) { vt } else { String::new() },
@@ -112,16 +114,16 @@ impl Preset {
 
     /// Prüft die Vorlage; gibt ein Beispiel für ein Foto zurück (Pfad + Dateiname).
     pub fn example(&self) -> Result<String, String> {
-        self.example_with_event("Weihnachtsmarkt")
+        self.example_with_event(tr!("Weihnachtsmarkt"))
     }
 
     /// Wie [`Preset::example`] mit diesem Ereignis (leer = ohne).
     pub fn example_with_event(&self, event: &str) -> Result<String, String> {
         if self.target.trim().is_empty() {
-            return Err("Zielordner fehlt".into());
+            return Err(tr!("Zielordner fehlt").into());
         }
         if !Path::new(self.target.trim()).is_absolute() {
-            return Err("Zielordner muss ein vollständiger Pfad sein (z. B. D:\\Fotos)".into());
+            return Err(tr!("Zielordner muss ein vollständiger Pfad sein (z. B. D:\\Fotos)").into());
         }
         let pats = naming::compile_patterns(&self.remove_patterns)?;
         let m = Meta {
@@ -134,10 +136,10 @@ impl Preset {
         let name = naming::clean_name(orig, &pats);
         let event = naming::sanitize(event.trim());
         let v = Values { taken: m.taken, name: &name, orig, ext: "RAF", meta: &m, event: &event, card: "" };
-        let folder = naming::tidy_path(&naming::render(&self.folder_template(false), &v).map_err(|e| format!("Ordner-Muster: {e}"))?);
-        let stem = naming::render(&self.file_name, &v).map_err(|e| format!("Dateiname: {e}"))?;
+        let folder = naming::tidy_path(&naming::render(&self.folder_template(false), &v).map_err(|e| tr!("Ordner-Muster: {e}", e))?);
+        let stem = naming::render(&self.file_name, &v).map_err(|e| tr!("Dateiname: {e}", e))?;
         if stem.trim().is_empty() {
-            return Err("Dateiname ist leer".into());
+            return Err(tr!("Dateiname ist leer").into());
         }
         Ok(format!("{folder}\\{stem}.RAF"))
     }
@@ -773,7 +775,8 @@ fn remove(files: &[PathBuf], rep: &mut Report) {
         let res = crate::os::trash(&trash, true);
         for p in trash {
             if p.exists() {
-                rep.errors.push(format!("{}: nicht in den Papierkorb verschoben{}", p.display(), res.as_ref().err().map(|e| format!(" ({e:#})")).unwrap_or_default()));
+                let why = res.as_ref().err().map(|e| format!(" ({e:#})")).unwrap_or_default();
+                rep.errors.push(tr!("{path}: nicht in den Papierkorb verschoben{why}", path = p.display(), why));
             } else {
                 rep.trashed += 1;
             }
@@ -861,7 +864,7 @@ fn move_group(g: &SrcGroup, only: Option<&[PathBuf]>, dest_folder: &Path, dest_s
         for sc in sidecars {
             let d = sidecar_dest(&sc, &g.folder, &g.stem, dest_folder, dest_stem);
             if d.exists() {
-                rep.errors.push(format!("Sidecar nicht verschoben, Ziel existiert: {}", d.display()));
+                rep.errors.push(tr!("Sidecar nicht verschoben, Ziel existiert: {path}", path = d.display()));
                 continue;
             }
             match move_file_safe(&sc, &d) {
@@ -891,7 +894,7 @@ pub fn move_shots(shots: &[SrcGroup], dest: &Path, lib: Option<&Library>, mut pr
             continue;
         }
         if dir_index(&mut dirs, dest).contains_key(&g.stem.to_lowercase()) {
-            rep.errors.push(format!("{}: im Zielordner gibt es schon eine Aufnahme mit diesem Namen – nicht verschoben", g.folder.join(&g.stem).display()));
+            rep.errors.push(tr!("{shot}: im Zielordner gibt es schon eine Aufnahme mit diesem Namen – nicht verschoben", shot = g.folder.join(&g.stem).display()));
             rep.skipped += 1;
             continue;
         }
@@ -972,7 +975,7 @@ pub fn execute(plan: &Plan, preset: &Preset, lib: Option<&Library>, log_dir: Opt
                     old.extend(sidecars_of(&it.dest_folder, &it.dest_stem, files));
                     remove(&old, &mut rep);
                     if old.iter().any(|p| p.exists()) {
-                        rep.errors.push(format!("{}: vorhandene Aufnahme ließ sich nicht entfernen – übersprungen", it.dest_folder.join(&it.dest_stem).display()));
+                        rep.errors.push(tr!("{shot}: vorhandene Aufnahme ließ sich nicht entfernen – übersprungen", shot = it.dest_folder.join(&it.dest_stem).display()));
                         continue;
                     }
                     forget(&mut rep, files, Some((&it.dest_folder, &it.dest_stem)));

@@ -47,13 +47,13 @@ pub enum Kind {
 impl Kind {
     pub const ALL: [Kind; 4] = [Kind::Library, Kind::Previews, Kind::Models, Kind::Logs];
 
-    /// Name für Oberfläche und MCP.
+    /// Name für Oberfläche und MCP (in der Oberflächensprache).
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Library => "Datenbank (Library)",
-            Kind::Previews => "Vorschau-Cache",
-            Kind::Models => "Modelle (Gesichter, KI-Bewertung)",
-            Kind::Logs => "Protokolle",
+            Kind::Library => crate::tr!("Datenbank (Library)"),
+            Kind::Previews => crate::tr!("Vorschau-Cache"),
+            Kind::Models => crate::tr!("Modelle (Gesichter, KI-Bewertung)"),
+            Kind::Logs => crate::tr!("Protokolle"),
         }
     }
 

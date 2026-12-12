@@ -161,9 +161,9 @@ pub fn shooting(path: &Path) -> Option<Shooting> {
         lens = format!("{lens_make} {lens}");
     }
     let focal = match (rational(exif::Tag::FocalLength), uint(exif::Tag::FocalLengthIn35mmFilm)) {
-        (Some(f), Some(kb)) if kb > 0 && (kb as f64 - f).abs() >= 1.0 => format!("{} mm ({kb} mm KB)", num(f, 1)),
+        (Some(f), Some(kb)) if kb > 0 && (kb as f64 - f).abs() >= 1.0 => crate::tr!("{f} mm ({kb} mm KB)", f = num(f, 1), kb),
         (Some(f), _) => format!("{} mm", num(f, 1)),
-        (None, Some(kb)) if kb > 0 => format!("{kb} mm KB"),
+        (None, Some(kb)) if kb > 0 => crate::tr!("{kb} mm KB", kb),
         _ => String::new(),
     };
     let aperture = rational(exif::Tag::FNumber).filter(|f| *f > 0.0).map(|f| format!("f/{}", num(f, 1).replace(',', "."))).unwrap_or_default();
@@ -173,37 +173,39 @@ pub fn shooting(path: &Path) -> Option<Shooting> {
         .filter(|e| e.abs() >= 0.05)
         .map(|e| format!("{}{} EV", if e > 0.0 { "+" } else { "−" }, num(e.abs(), 1)))
         .unwrap_or_default();
+    // Nur Anzeige: gleich in der Oberflächensprache
+    use crate::tr;
     let program = match uint(exif::Tag::ExposureProgram) {
-        Some(1) => "Manuell",
-        Some(2) => "Programmautomatik",
-        Some(3) => "Zeitautomatik (A)",
-        Some(4) => "Blendenautomatik (S)",
-        Some(5) => "Kreativprogramm",
-        Some(6) => "Actionprogramm",
-        Some(7) => "Porträt",
-        Some(8) => "Landschaft",
+        Some(1) => tr!("Manuell"),
+        Some(2) => tr!("Programmautomatik"),
+        Some(3) => tr!("Zeitautomatik (A)"),
+        Some(4) => tr!("Blendenautomatik (S)"),
+        Some(5) => tr!("Kreativprogramm"),
+        Some(6) => tr!("Actionprogramm"),
+        Some(7) => tr!("Porträt"),
+        Some(8) => tr!("Landschaft"),
         _ => "",
     }
     .to_string();
     let metering = match uint(exif::Tag::MeteringMode) {
-        Some(1) => "Integral",
-        Some(2) => "Mittenbetont",
-        Some(3) => "Spot",
-        Some(4) => "Mehrfeld-Spot",
-        Some(5) => "Mehrfeld",
-        Some(6) => "Teilmessung",
+        Some(1) => tr!("Integral"),
+        Some(2) => tr!("Mittenbetont"),
+        Some(3) => tr!("Spot"),
+        Some(4) => tr!("Mehrfeld-Spot"),
+        Some(5) => tr!("Mehrfeld"),
+        Some(6) => tr!("Teilmessung"),
         _ => "",
     }
     .to_string();
     let flash = match uint(exif::Tag::Flash) {
-        Some(v) if v & 1 == 1 => "ausgelöst",
-        Some(_) => "nicht ausgelöst",
+        Some(v) if v & 1 == 1 => tr!("ausgelöst"),
+        Some(_) => tr!("nicht ausgelöst"),
         None => "",
     }
     .to_string();
     let white_balance = match uint(exif::Tag::WhiteBalance) {
-        Some(0) => "Automatisch",
-        Some(1) => "Manuell",
+        Some(0) => tr!("Automatisch"),
+        Some(1) => tr!("Manuell"),
         _ => "",
     }
     .to_string();
@@ -211,7 +213,11 @@ pub fn shooting(path: &Path) -> Option<Shooting> {
         let f = exif.get_field(exif::Tag::DateTimeOriginal, exif::In::PRIMARY)?;
         let exif::Value::Ascii(v) = &f.value else { return None };
         let d = exif::DateTime::from_ascii(v.first()?).ok()?;
-        Some(format!("{:02}.{:02}.{:04} {:02}:{:02}:{:02}", d.day, d.month, d.year, d.hour, d.minute, d.second))
+        Some(if crate::i18n::lang() == crate::i18n::Lang::De {
+            format!("{:02}.{:02}.{:04} {:02}:{:02}:{:02}", d.day, d.month, d.year, d.hour, d.minute, d.second)
+        } else {
+            format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", d.year, d.month, d.day, d.hour, d.minute, d.second)
+        })
     })()
     .unwrap_or_default();
     let coord = |val: exif::Tag, refr: exif::Tag| -> Option<f64> {
@@ -242,11 +248,11 @@ pub(crate) fn camera_name(make: &str, model: &str) -> String {
     }
 }
 
-/// Zahl mit höchstens `dec` Nachkommastellen, deutsches Komma, ohne „,0“.
+/// Zahl mit höchstens `dec` Nachkommastellen, ohne „,0“, Dezimalzeichen der Oberflächensprache.
 fn num(v: f64, dec: usize) -> String {
     let s = format!("{v:.dec$}");
     let s = if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s };
-    s.replace('.', ",")
+    if crate::i18n::lang() == crate::i18n::Lang::De { s.replace('.', ",") } else { s }
 }
 
 /// Belichtungszeit: „1/250 s“ unter einer halben Sekunde, sonst „0,5 s“, „2 s“.

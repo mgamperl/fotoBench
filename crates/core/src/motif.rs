@@ -19,16 +19,18 @@
 use rusqlite::Connection;
 
 use crate::filter;
+use crate::tk;
 
 /// Ab diesem Anteil der Bildhöhe gilt das größte Gesicht als Porträt. Gewählt nach der
 /// Verteilung in einer echten Library (siehe Commit „Filter: Motiv“): Kopf-und-Schulter-
 /// Aufnahmen liegen deutlich darüber, Gruppen- und Ganzkörperfotos darunter.
 pub const PORTRAIT_MIN_HEIGHT: f64 = 0.15;
 
-/// Werte des Felds „Motiv“ (stehen in gespeicherten Alben – nie umbenennen).
-pub const PORTRAIT: &str = "Porträt";
-pub const PEOPLE: &str = "Personen";
-pub const NO_PEOPLE: &str = "Ohne Personen";
+/// Werte des Felds „Motiv“ (stehen in gespeicherten Alben – nie umbenennen, nie übersetzt
+/// speichern; angezeigt über `filter::choice_text`).
+pub const PORTRAIT: &str = tk!("Porträt");
+pub const PEOPLE: &str = tk!("Personen");
+pub const NO_PEOPLE: &str = tk!("Ohne Personen");
 
 /// Nur durchsuchte Dateien (Zeile in `face_scans`).
 const FROM: &str = "files x JOIN face_scans fs ON fs.path = x.path";
@@ -52,10 +54,10 @@ pub static FILTERS: filter::Source = filter::Source {
     fields: &[
         filter::Field {
             key: "subject",
-            label: "Motiv",
+            label: tk!("Motiv"),
             group: filter::GROUP_SUBJECT,
-            help: "Porträt (größtes Gesicht ab 15 % der Bildhöhe), Personen (Gesichter, alle kleiner) oder ohne Personen. \
-                   Nur Fotos, die die Gesichtererkennung schon durchsucht hat; ignorierte Gesichter zählen nicht",
+            help: tk!("Porträt (größtes Gesicht ab 15 % der Bildhöhe), Personen (Gesichter, alle kleiner) oder ohne Personen. \
+                   Nur Fotos, die die Gesichtererkennung schon durchsucht hat; ignorierte Gesichter zählen nicht"),
             kind: filter::Kind::Choice,
             from: FROM,
             // eine Aggregat-Abfrage ohne GROUP BY liefert immer genau eine Zeile (MAX = NULL ohne Gesichter)
@@ -63,29 +65,29 @@ pub static FILTERS: filter::Source = filter::Source {
         },
         filter::Field {
             key: "face_size",
-            label: "Größtes Gesicht",
+            label: tk!("Größtes Gesicht"),
             group: filter::GROUP_SUBJECT,
-            help: "Höhe des größten Gesichts im Verhältnis zur Bildhöhe (nur Fotos mit erkannten Gesichtern)",
+            help: tk!("Höhe des größten Gesichts im Verhältnis zur Bildhöhe (nur Fotos mit erkannten Gesichtern)"),
             kind: filter::Kind::Range { format: filter::Format::Percent, log: false, bounds: Some((0.0, 1.0)) },
             from: FROM,
             value: faces_of!("MAX(fc.h)"),
         },
         filter::Field {
             key: "face_count",
-            label: "Anzahl Gesichter",
+            label: tk!("Anzahl Gesichter"),
             group: filter::GROUP_SUBJECT,
-            help: "Erkannte Gesichter auf dem Foto, ohne ignorierte (0 = durchsucht, keine Personen)",
+            help: tk!("Erkannte Gesichter auf dem Foto, ohne ignorierte (0 = durchsucht, keine Personen)"),
             kind: filter::Kind::Range { format: filter::Format::Number { decimals: 0, unit: "" }, log: false, bounds: Some((0.0, 20.0)) },
             from: FROM,
             value: faces_of!("COUNT(*)"),
         },
         filter::Field {
             key: "head_yaw",
-            label: "Kopfdrehung",
+            label: tk!("Kopfdrehung"),
             group: filter::GROUP_SUBJECT,
-            help: "Wie weit das größte Gesicht zur Seite gedreht ist: 0° = Blick zur Kamera, 90° = Profil. \
+            help: tk!("Wie weit das größte Gesicht zur Seite gedreht ist: 0° = Blick zur Kamera, 90° = Profil. \
                    Grob geschätzt aus Augen, Nase und Mund (etwa ±15°); nur automatisch erkannte Gesichter. \
-                   Bei älteren Scans trägt fotoLib den Wert einmalig im Hintergrund nach",
+                   Bei älteren Scans trägt fotoLib den Wert einmalig im Hintergrund nach"),
             kind: filter::Kind::Range { format: filter::Format::Number { decimals: 0, unit: "°" }, log: false, bounds: Some((0.0, 90.0)) },
             from: FROM,
             // Kopfdrehung des größten Gesichts (Fläche, wie die Serien-Rangfolge in `quality`;

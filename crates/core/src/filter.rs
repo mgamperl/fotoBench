@@ -46,6 +46,15 @@
 //!
 //! Feldschlüssel nie umbenennen: gespeicherte Alben verweisen darauf. Bedingungen auf
 //! unbekannte Felder (z. B. Feld eines neueren Programmstands) werden übergangen.
+//!
+//! ## Sprache
+//!
+//! `label`, `group`, `help` und die Ja/Nein-Beschriftungen sind deutsche Übersetzungsschlüssel
+//! (mit `tk!` markiert) und bleiben im MCP deutsch. Die Oberfläche zeigt sie über
+//! [`Field::title`], [`Field::help_text`], [`group_title`] bzw. `i18n::t`. Auswahlwerte aus
+//! der Datenbank (Belichtungsprogramm, Motiv, Szene) bleiben deutsch gespeichert; angezeigt
+//! werden sie mit [`choice_text`]. [`Cond::describe`] und [`Field::format`] liefern schon die
+//! eingestellte Sprache.
 
 use std::sync::RwLock;
 
@@ -53,10 +62,23 @@ use anyhow::Result;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
+use crate::{tk, tr};
+
 /// Gruppen (Abschnitte in Menü und Hilfe).
-pub const GROUP_SHOOTING: &str = "Aufnahmedaten";
-pub const GROUP_QUALITY: &str = "Bildqualität";
-pub const GROUP_SUBJECT: &str = "Motiv";
+pub const GROUP_SHOOTING: &str = tk!("Aufnahmedaten");
+pub const GROUP_QUALITY: &str = tk!("Bildqualität");
+pub const GROUP_SUBJECT: &str = tk!("Motiv");
+
+/// Name einer Gruppe in der Oberflächensprache.
+pub fn group_title(group: &'static str) -> &'static str {
+    crate::i18n::t(group)
+}
+
+/// Auswahlwert (Kamera, Objektiv, Belichtungsprogramm, Motiv, Szene …) für die Anzeige:
+/// gespeichert bleibt er deutsch, bekannte Werte erscheinen übersetzt.
+pub fn choice_text(value: &str) -> &str {
+    crate::i18n::t(value)
+}
 
 /// Verknüpfung „Datei `x` (Zeile aus `files`) gehört zur Aufnahme `f`“.
 pub const SAME_FILE: &str = "x.folder = f.folder AND x.stem = f.stem";
@@ -255,20 +277,22 @@ impl Cond {
         Some(format!("EXISTS (SELECT 1 FROM {} WHERE {SAME_FILE} AND {test})", f.from))
     }
 
-    /// Kurzbeschreibung für Chips und Titel, z. B. „Blende f/1,4 – f/2,8“.
+    /// Kurzbeschreibung für Chips und Titel, z. B. „Blende f/1,4 – f/2,8“ (in der
+    /// Oberflächensprache).
     pub fn describe(&self) -> String {
         let Some(c) = self.normalized() else { return self.field.clone() };
         let Some(f) = c.field() else { return self.field.clone() };
+        let label = f.title();
         match f.kind {
             Kind::Range { .. } => match (c.min, c.max) {
-                (Some(a), Some(b)) if f.format(a) == f.format(b) => format!("{} {}", f.label, f.format(a)),
-                (Some(a), Some(b)) => format!("{} {} – {}", f.label, f.format(a), f.format(b)),
-                (Some(a), None) => format!("{} ab {}", f.label, f.format(a)),
-                (None, Some(b)) => format!("{} bis {}", f.label, f.format(b)),
-                (None, None) => f.label.to_string(),
+                (Some(a), Some(b)) if f.format(a) == f.format(b) => format!("{label} {}", f.format(a)),
+                (Some(a), Some(b)) => format!("{label} {} – {}", f.format(a), f.format(b)),
+                (Some(a), None) => tr!("{label} ab {value}", label, value = f.format(a)),
+                (None, Some(b)) => tr!("{label} bis {value}", label, value = f.format(b)),
+                (None, None) => label.to_string(),
             },
-            Kind::Choice => format!("{}: {}", f.label, c.values.join(", ")),
-            Kind::Bool { yes, no } => format!("{}: {}", f.label, if c.is == Some(true) { yes } else { no }),
+            Kind::Choice => format!("{label}: {}", c.values.iter().map(|v| choice_text(v)).collect::<Vec<_>>().join(", ")),
+            Kind::Bool { yes, no } => format!("{label}: {}", crate::i18n::t(if c.is == Some(true) { yes } else { no })),
         }
     }
 }
@@ -288,12 +312,17 @@ pub fn sql_all(conds: &[Cond], args: &mut Vec<String>) -> Vec<String> {
     conds.iter().filter_map(|c| c.sql(args)).collect()
 }
 
-/// Zahl mit höchstens `dec` Nachkommastellen, deutsches Komma, ohne „,0“.
+/// Zahl mit höchstens `dec` Nachkommastellen, ohne „,0“; Dezimalzeichen der
+/// Oberflächensprache („2,8“ bzw. „2.8“).
 pub fn num(v: f64, dec: usize) -> String {
+    num_sep(v, dec, crate::i18n::decimal_sep(crate::i18n::lang()))
+}
+
+fn num_sep(v: f64, dec: usize, sep: char) -> String {
     let s = format!("{v:.dec$}");
     let s = if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s };
     let s = if s == "-0" { "0".to_string() } else { s };
-    s.replace('.', ",")
+    if sep == '.' { s } else { s.replace('.', &sep.to_string()) }
 }
 
 /// Belichtungszeit: „1/250 s“ unter einer halben Sekunde, sonst „0,5 s“, „2 s“.
@@ -306,7 +335,17 @@ pub fn shutter_text(t: f64) -> String {
 }
 
 impl Field {
-    /// Wert für die Anzeige.
+    /// Name in der Oberflächensprache (`label` bleibt der deutsche Schlüssel, z. B. im MCP).
+    pub fn title(&self) -> &'static str {
+        crate::i18n::t(self.label)
+    }
+
+    /// Erklärung (Tooltip) in der Oberflächensprache.
+    pub fn help_text(&self) -> &'static str {
+        crate::i18n::t(self.help)
+    }
+
+    /// Wert für die Anzeige (in der Oberflächensprache).
     pub fn format(&self, v: f64) -> String {
         match self.kind {
             Kind::Range { format, .. } => match format {
@@ -326,7 +365,7 @@ impl Field {
                 }
                 Format::Percent => format!("{} %", num(v * 100.0, 0)),
             },
-            Kind::Bool { yes, no } => (if v != 0.0 { yes } else { no }).to_string(),
+            Kind::Bool { yes, no } => crate::i18n::t(if v != 0.0 { yes } else { no }).to_string(),
             Kind::Choice => num(v, 2),
         }
     }
@@ -385,7 +424,8 @@ impl Field {
             let s = match v {
                 rusqlite::types::Value::Text(s) => s,
                 rusqlite::types::Value::Integer(i) => i.to_string(),
-                rusqlite::types::Value::Real(f) => num(f, 2),
+                // Wert wird ggf. gespeichert (Bedingung): unabhängig von der Sprache
+                rusqlite::types::Value::Real(f) => num_sep(f, 2, ','),
                 _ => String::new(),
             };
             Ok((s, r.get(1)?))

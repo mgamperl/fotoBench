@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, ensure};
 
 use crate::paths::{self, Kind, LIBRARY_FILE, PathConfig};
+use crate::tr;
 
 /// Art des Laufwerks eines Ordners.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -139,15 +140,14 @@ pub struct Usage {
 }
 
 impl Usage {
-    /// „1,8 GB in 52.310 Dateien · 120,4 GB frei“.
+    /// „1,8 GB in 52.310 Dateien · 120,4 GB frei“ (Oberflächensprache).
     pub fn text(&self) -> String {
         let used = match self.files {
-            0 => "leer".to_string(),
-            1 => format!("{} in 1 Datei", crate::size_text(self.bytes)),
-            n => format!("{} in {} Dateien", crate::size_text(self.bytes), crate::count_text(n)),
+            0 => tr!("leer").to_string(),
+            n => crate::trn!(n, "{size} in {n} Datei", "{size} in {n} Dateien", size = crate::size_text(self.bytes), n = crate::count_text(n)),
         };
         match self.free {
-            Some(f) => format!("{used} · {} frei auf dem Laufwerk", crate::size_text(f)),
+            Some(f) => tr!("{used} · {free} frei auf dem Laufwerk", used, free = crate::size_text(f)),
             None => used,
         }
     }
@@ -190,50 +190,50 @@ impl TargetCheck {
 pub fn check_target(kind: Kind, current: &Path, target: &Path) -> TargetCheck {
     let mut c = TargetCheck::default();
     if !target.is_absolute() {
-        c.errors.push("Bitte einen vollständigen Pfad mit Laufwerk angeben.".into());
+        c.errors.push(tr!("Bitte einen vollständigen Pfad mit Laufwerk angeben.").into());
         return c;
     }
     if paths::same_path(current, target) {
-        c.errors.push("Das ist schon der aktuelle Ordner.".into());
+        c.errors.push(tr!("Das ist schon der aktuelle Ordner.").into());
         return c;
     }
     if crate::library::path_under(target, current) && kind != Kind::Library {
-        c.errors.push("Der neue Ordner liegt im bisherigen Ordner.".into());
+        c.errors.push(tr!("Der neue Ordner liegt im bisherigen Ordner.").into());
     }
     if crate::library::path_under(current, target) && kind != Kind::Library {
-        c.errors.push("Der bisherige Ordner liegt im neuen Ordner.".into());
+        c.errors.push(tr!("Der bisherige Ordner liegt im neuen Ordner.").into());
     }
     if kind != Kind::Library && paths::same_path(target, &paths::app_dir()) {
-        c.errors.push("Bitte einen eigenen Unterordner wählen, nicht den Konfigurationsordner.".into());
+        c.errors.push(tr!("Bitte einen eigenen Unterordner wählen, nicht den Konfigurationsordner.").into());
     }
     c.needed = own_files(kind, current).iter().map(|(_, n)| n).sum();
     if let Err(e) = probe_writable(target) {
-        c.errors.push(format!("Ordner nicht beschreibbar: {e:#}"));
+        c.errors.push(tr!("Ordner nicht beschreibbar: {e}", e = format!("{e:#}")));
     }
     c.free = free_space(target);
     if let Some(free) = c.free {
         let need = c.needed + c.needed / 10 + (64 << 20);
         if kind != Kind::Previews && free < need {
-            c.errors.push(format!(
-                "Zu wenig Platz: frei {}, gebraucht etwa {}.",
-                crate::backup_state::format_bytes(free),
-                crate::backup_state::format_bytes(need)
+            c.errors.push(tr!(
+                "Zu wenig Platz: frei {free}, gebraucht etwa {need}.",
+                free = crate::backup_state::format_bytes(free),
+                need = crate::backup_state::format_bytes(need)
             ));
         } else if free < need {
-            c.warnings.push(format!("Wenig Platz ({} frei): Der Cache wird dort nur teilweise Platz finden.", crate::backup_state::format_bytes(free)));
+            c.warnings.push(tr!("Wenig Platz ({free} frei): Der Cache wird dort nur teilweise Platz finden.", free = crate::backup_state::format_bytes(free)));
         }
     }
     match drive_kind(target) {
         DriveKind::Network => c.warnings.push(
-            "Netzlaufwerk: langsamer, und ist es nicht verbunden, fehlt der Ordner. Für die Datenbank nicht empfohlen (SQLite über das Netz kann Daten beschädigen).".into(),
+            tr!("Netzlaufwerk: langsamer, und ist es nicht verbunden, fehlt der Ordner. Für die Datenbank nicht empfohlen (SQLite über das Netz kann Daten beschädigen).").into(),
         ),
-        DriveKind::Removable => c.warnings.push("Wechseldatenträger: Ist er nicht eingesteckt, fehlt der Ordner und die Programme arbeiten nicht richtig.".into()),
+        DriveKind::Removable => c.warnings.push(tr!("Wechseldatenträger: Ist er nicht eingesteckt, fehlt der Ordner und die Programme arbeiten nicht richtig.").into()),
         _ => {}
     }
     if kind == Kind::Library {
         c.existing_library = target.join(LIBRARY_FILE).is_file();
         if c.existing_library {
-            c.warnings.push("Dort liegt schon eine library.sqlite. Sie kann übernommen werden; überschrieben wird sie nie.".into());
+            c.warnings.push(tr!("Dort liegt schon eine library.sqlite. Sie kann übernommen werden; überschrieben wird sie nie.").into());
         }
     }
     c
@@ -473,11 +473,11 @@ pub fn move_library(from: &Path, to: &Path, use_existing: bool) -> Result<String
     if use_existing {
         ensure!(dst.is_file(), "Am Ziel liegt keine library.sqlite");
         quick_check(&dst)?;
-        return Ok(format!("Vorhandene Datenbank in {} übernommen. Die bisherige bleibt in {}.", to.display(), from.display()));
+        return Ok(tr!("Vorhandene Datenbank in {to} übernommen. Die bisherige bleibt in {from}.", to = to.display(), from = from.display()));
     }
     if !src.is_file() {
         std::fs::create_dir_all(to).with_context(|| format!("{} anlegen", to.display()))?;
-        return Ok(format!("Noch keine Datenbank vorhanden – sie entsteht künftig in {}.", to.display()));
+        return Ok(tr!("Noch keine Datenbank vorhanden – sie entsteht künftig in {to}.", to = to.display()));
     }
     ensure!(!dst.exists(), "In {} liegt schon eine library.sqlite – sie wird nicht überschrieben.", to.display());
     ensure!(!library_in_use(from), "Die Datenbank ist noch geöffnet. Bitte fotoSync, fotoViewer und weitere fotoLib-Fenster beenden.");
@@ -497,7 +497,7 @@ pub fn move_library(from: &Path, to: &Path, use_existing: bool) -> Result<String
         return Err(e);
     }
     let size = std::fs::metadata(&dst).map(|m| m.len()).unwrap_or(0);
-    Ok(format!("Datenbank ({}) nach {} umgezogen und geprüft.", crate::backup_state::format_bytes(size), to.display()))
+    Ok(tr!("Datenbank ({size}) nach {to} umgezogen und geprüft.", size = crate::backup_state::format_bytes(size), to = to.display()))
 }
 
 fn quick_check(db: &Path) -> Result<()> {
@@ -560,7 +560,8 @@ fn apply_library_move(cfg: &mut PathConfig, from: &Path, pending: &paths::Pendin
     if !pending.use_existing
         && let Err(e) = remove_old_library(from)
     {
-        msg.push_str(&format!(" Die alte Datei in {} ließ sich nicht entfernen ({e:#}) – sie kann gelöscht werden.", from.display()));
+        msg.push(' ');
+        msg.push_str(&tr!("Die alte Datei in {from} ließ sich nicht entfernen ({e}) – sie kann gelöscht werden.", from = from.display(), e = format!("{e:#}")));
     }
     Ok(msg)
 }

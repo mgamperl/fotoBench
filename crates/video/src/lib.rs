@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use egui::{pos2, vec2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, TextureId, Vec2};
+use fotocore::tr;
 use fotocore::video::fmt_duration;
 
 pub use vlc::{vlc_exe, Player, State};
@@ -222,13 +223,13 @@ impl VideoPane {
         let paused = state == Some(State::Paused);
         let mut open_default = false;
         if let Some(err) = &error {
-            let text = format!("Video kann nicht abgespielt werden:\n{err}");
+            let text = tr!("Video kann nicht abgespielt werden:\n{err}", err);
             let galley = painter.layout(text, FontId::proportional(15.0), colors.error, area.width() - 80.0);
             let pos = pos2(area.center().x - galley.size().x / 2.0, area.center().y - galley.size().y - 10.0);
             painter.rect_filled(Rect::from_min_size(pos, galley.size()).expand(10.0), 6.0, Color32::from_black_alpha(200));
             painter.galley(pos, galley, colors.error);
             let r = Rect::from_center_size(area.center() + vec2(0.0, 30.0), vec2(220.0, 30.0));
-            if ui.put(r, egui::Button::new("Im Standardplayer öffnen")).clicked() {
+            if ui.put(r, egui::Button::new(tr!("Im Standardplayer öffnen"))).clicked() {
                 open_default = true;
             }
         } else if !playing && !paused {
@@ -269,7 +270,7 @@ impl VideoPane {
             } else {
                 paint_play(ui.painter(), r.center() + vec2(2.0, 0.0), 9.0, col);
             }
-            if resp.on_hover_text(if playing { "Pause (Leertaste)" } else { "Abspielen (Leertaste)" }).clicked() {
+            if resp.on_hover_text(if playing { tr!("Pause (Leertaste)") } else { tr!("Abspielen (Leertaste)") }).clicked() {
                 toggle = true;
             }
             let total = length.map(fmt_duration).unwrap_or_else(|| "–:––".into());
@@ -304,18 +305,18 @@ impl VideoPane {
             let (r, resp) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::click());
             let col = if repeat { accent } else if resp.hovered() { Color32::WHITE } else { Color32::from_gray(140) };
             paint_repeat(ui.painter(), r, col);
-            if resp.on_hover_text(if repeat { "Wiederholen an (L)" } else { "Wiederholen aus (L)" }).clicked() {
+            if resp.on_hover_text(if repeat { tr!("Wiederholen an (L)") } else { tr!("Wiederholen aus (L)") }).clicked() {
                 repeat_toggle = true;
             }
 
             // Ton
             let (r, resp) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::click());
             paint_speaker(ui.painter(), r, muted || volume == 0, if resp.hovered() { accent } else { Color32::WHITE });
-            if resp.on_hover_text(if muted { "Ton an (M)" } else { "Stumm (M)" }).clicked() {
+            if resp.on_hover_text(if muted { tr!("Ton an (M)") } else { tr!("Stumm (M)") }).clicked() {
                 muted = !muted;
             }
             ui.spacing_mut().slider_width = 90.0;
-            if ui.add(egui::Slider::new(&mut volume, 0..=100).show_value(false)).on_hover_text(format!("Lautstärke {volume} %")).changed() {
+            if ui.add(egui::Slider::new(&mut volume, 0..=100).show_value(false)).on_hover_text(tr!("Lautstärke {volume} %", volume)).changed() {
                 muted = false;
             }
         });
@@ -339,8 +340,9 @@ impl VideoPane {
 
 /// Öffnet ein Video im VLC-Programm.
 pub fn open_in_vlc(path: &Path) -> anyhow::Result<()> {
-    let exe = vlc_exe().ok_or_else(|| anyhow::anyhow!("VLC ist nicht installiert."))?;
-    std::process::Command::new(exe).arg(path).spawn().map(|_| ()).map_err(|e| anyhow::anyhow!("VLC starten: {e}"))
+    // Meldungen landen direkt in der Oberfläche
+    let exe = vlc_exe().ok_or_else(|| anyhow::anyhow!("{}", tr!("VLC ist nicht installiert.")))?;
+    std::process::Command::new(exe).arg(path).spawn().map(|_| ()).map_err(|e| anyhow::anyhow!("{}", tr!("VLC starten: {e}", e)))
 }
 
 /// Abspielsymbol (Dreieck) um `c`.

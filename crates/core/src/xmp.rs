@@ -162,15 +162,16 @@ impl ColorLabel {
             ColorLabel::Purple => "purple",
         }
     }
-    /// Deutscher Name für die Oberfläche.
+    /// Name für die Oberfläche in der eingestellten Sprache (der Name der Funktion stammt aus
+    /// der Zeit vor der englischen Oberfläche; zum Erkennen von Eingaben [`ColorLabel::parse`]).
     pub fn name_de(self) -> &'static str {
         match self {
-            ColorLabel::None => "keine Farbe",
-            ColorLabel::Red => "Rot",
-            ColorLabel::Yellow => "Gelb",
-            ColorLabel::Green => "Grün",
-            ColorLabel::Blue => "Blau",
-            ColorLabel::Purple => "Lila",
+            ColorLabel::None => crate::tr!("keine Farbe"),
+            ColorLabel::Red => crate::tr!("Rot"),
+            ColorLabel::Yellow => crate::tr!("Gelb"),
+            ColorLabel::Green => crate::tr!("Grün"),
+            ColorLabel::Blue => crate::tr!("Blau"),
+            ColorLabel::Purple => crate::tr!("Lila"),
         }
     }
     /// `digiKam:ColorLabel` (0 keine, 1 rot, 2 orange, 3 gelb, 4 grün, 5 blau, 6 magenta, 7 grau, 8 schwarz, 9 weiß).

@@ -471,14 +471,15 @@ pub fn install_root_of(exe: &Path) -> Result<PathBuf> {
 
 /// Darf der Updater hier Dateien tauschen? Nicht in Entwickler-Builds (`target\debug|release`),
 /// nicht in Systemordnern der Paketverwaltung und nur, wenn der Ordner beschreibbar ist.
+/// Der Grund ist für die Anzeige (Oberflächensprache) und landet in [`Status::blocked`].
 pub fn self_update_blocker(root: &Path) -> Option<String> {
     let comps: Vec<String> = root.components().map(|c| c.as_os_str().to_string_lossy().to_ascii_lowercase()).collect();
     if comps.windows(2).any(|w| w[0] == "target" && (w[1] == "debug" || w[1] == "release")) || comps.last().is_some_and(|c| c == "deps") {
-        return Some("Entwickler-Build (Cargo-Zielordner) – wird nicht automatisch ersetzt".into());
+        return Some(crate::tr!("Entwickler-Build (Cargo-Zielordner) – wird nicht automatisch ersetzt").into());
     }
     #[cfg(target_os = "linux")]
     if root.starts_with("/usr") || root.starts_with("/opt") {
-        return Some("über die Paketverwaltung installiert – bitte das .deb-Paket installieren".into());
+        return Some(crate::tr!("über die Paketverwaltung installiert – bitte das .deb-Paket installieren").into());
     }
     let probe = root.join(format!(".fotosync-write-test-{}", std::process::id()));
     match std::fs::write(&probe, b"") {
@@ -486,7 +487,7 @@ pub fn self_update_blocker(root: &Path) -> Option<String> {
             let _ = std::fs::remove_file(&probe);
             None
         }
-        Err(_) => Some(format!("{} ist nicht beschreibbar – bitte den Installer verwenden", root.display())),
+        Err(_) => Some(crate::tr!("{dir} ist nicht beschreibbar – bitte den Installer verwenden", dir = root.display())),
     }
 }
 

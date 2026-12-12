@@ -124,7 +124,8 @@ pub fn vlc_exe() -> Option<PathBuf> {
 }
 
 fn load() -> Result<Vlc> {
-    let dir = vlc_dir().ok_or_else(|| anyhow!("VLC ist nicht installiert ({LIB_NAME} nicht gefunden)."))?;
+    // häufigster Fall, steht so in der Oberfläche (die übrigen technischen Meldungen bleiben deutsch)
+    let dir = vlc_dir().ok_or_else(|| anyhow!("{}", fotocore::tr!("VLC ist nicht installiert ({lib} nicht gefunden).", lib = LIB_NAME)))?;
     let dll = dir.join(LIB_NAME);
     // libvlccore.dll und die Plugins liegen neben libvlc.dll
     #[cfg(windows)]
@@ -328,12 +329,12 @@ impl Player {
         unsafe {
             let media = (api.media_new_path)(vlc.instance, cpath.as_ptr());
             if media.is_null() {
-                return Err("VLC kann die Datei nicht öffnen.".into());
+                return Err(fotocore::tr!("VLC kann die Datei nicht öffnen.").into());
             }
             let mp = (api.mp_new_from_media)(media);
             (api.media_release)(media);
             if mp.is_null() {
-                return Err("VLC: Player konnte nicht erzeugt werden.".into());
+                return Err(fotocore::tr!("VLC: Player konnte nicht erzeugt werden.").into());
             }
             let shared = Arc::into_raw(Arc::new(Shared {
                 ctx: ctx.clone(),
@@ -348,7 +349,7 @@ impl Player {
             (api.video_set_format_callbacks)(mp, Some(cb_setup), Some(cb_cleanup));
             let mut p = Player { path: path.to_path_buf(), mp, shared, tex: None, pending_seek: None, volume: volume as c_int, muted, background_drop: true };
             if (api.mp_play)(mp) != 0 {
-                return Err("VLC: Wiedergabe konnte nicht gestartet werden.".into());
+                return Err(fotocore::tr!("VLC: Wiedergabe konnte nicht gestartet werden.").into());
             }
             p.apply_audio();
             Ok(p)

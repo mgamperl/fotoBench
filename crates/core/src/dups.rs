@@ -32,6 +32,7 @@ use anyhow::{Context, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::library::Library;
+use crate::{tk, tr};
 
 const HEAD: usize = 64 * 1024;
 
@@ -253,6 +254,7 @@ impl DupGroup {
 /// Fortschritt der Suche
 #[derive(Debug, Clone, Default)]
 pub struct Progress {
+    /// Deutscher Schlüssel (mit `tk!` markiert); Anzeige über `i18n::t`
     pub phase: &'static str,
     pub done: usize,
     pub total: usize,
@@ -567,7 +569,7 @@ pub fn find(lib: &Library, cancel: &AtomicBool, mut progress: impl FnMut(Progres
     let mut t = t0;
 
     // 1. alle Bild-/Videodateien, nach Größe
-    progress(Progress { phase: "Dateien lesen", done: 0, total: 0 });
+    progress(Progress { phase: tk!("Dateien lesen"), done: 0, total: 0 });
     let mut by_size: HashMap<u64, Vec<FileRow>> = HashMap::new();
     // RAW-Dateien je Aufnahme (Serienbilder erkennen: verschiedene RAWs = verschiedene Aufnahmen)
     let mut shot_raws: HashMap<String, Vec<String>> = HashMap::new();
@@ -644,7 +646,7 @@ pub fn find(lib: &Library, cancel: &AtomicBool, mut progress: impl FnMut(Progres
     if !todo_idx.is_empty() {
         let paths: Vec<PathBuf> = todo_idx.iter().map(|&i| cand[i].path.clone()).collect();
         let n = paths.len();
-        let res = hash_parallel(&paths, hash_head, cancel, |d| progress(Progress { phase: "Dateianfänge vergleichen", done: d, total: n }));
+        let res = hash_parallel(&paths, hash_head, cancel, |d| progress(Progress { phase: tk!("Dateianfänge vergleichen"), done: d, total: n }));
         for (k, &i) in todo_idx.iter().enumerate() {
             heads[i] = res[k];
         }
@@ -683,7 +685,7 @@ pub fn find(lib: &Library, cancel: &AtomicBool, mut progress: impl FnMut(Progres
         for (b, chunk) in need.chunks(500).enumerate() {
             let paths: Vec<PathBuf> = chunk.iter().map(|&i| cand[i].path.clone()).collect();
             let base = b * 500;
-            let res = hash_parallel(&paths, hash_sample, cancel, |d| progress(Progress { phase: "Dateien vergleichen", done: base + d, total: n }));
+            let res = hash_parallel(&paths, hash_sample, cancel, |d| progress(Progress { phase: tk!("Dateien vergleichen"), done: base + d, total: n }));
             for (k, &i) in chunk.iter().enumerate() {
                 samples[i] = res[k];
             }
@@ -720,7 +722,7 @@ pub fn find(lib: &Library, cancel: &AtomicBool, mut progress: impl FnMut(Progres
         for (b, chunk) in todo.chunks(200).enumerate() {
             let paths: Vec<PathBuf> = chunk.iter().map(|&i| prows[i].path.clone()).collect();
             let base = b * 200;
-            let res = hash_parallel(&paths, print_file, cancel, |d| progress(Progress { phase: "Bildinhalte vergleichen", done: base + d, total: n }));
+            let res = hash_parallel(&paths, print_file, cancel, |d| progress(Progress { phase: tk!("Bildinhalte vergleichen"), done: base + d, total: n }));
             for (k, &i) in chunk.iter().enumerate() {
                 if let Some((p, d)) = res[k] {
                     prows[i].print = Some(p);
@@ -785,7 +787,7 @@ pub fn find(lib: &Library, cancel: &AtomicBool, mut progress: impl FnMut(Progres
             let items: Vec<(PathBuf, PathBuf)> = chunk.iter().map(|&k| (prows[sim_pairs[k].0].path.clone(), prows[sim_pairs[k].1].path.clone())).collect();
             let base = bi * 200;
             let res = par_map(&items, &|(a, b): &(PathBuf, PathBuf)| Some(crate::similar::fine_distance(a, b).map(|d| d as f64)), cancel, |d| {
-                progress(Progress { phase: "Bildpaare genau prüfen", done: base + d, total: n })
+                progress(Progress { phase: tk!("Bildpaare genau prüfen"), done: base + d, total: n })
             });
             let tx = conn.unchecked_transaction()?;
             {
@@ -816,7 +818,7 @@ pub fn find(lib: &Library, cancel: &AtomicBool, mut progress: impl FnMut(Progres
         .collect();
     sim_pairs.sort_by(|x, y| x.2.total_cmp(&y.2));
     lap("bildinhalte", &mut t);
-    progress(Progress { phase: "Gruppen bilden", done: 0, total: 0 });
+    progress(Progress { phase: tk!("Gruppen bilden"), done: 0, total: 0 });
 
     // 5. Aufnahmen verbinden, die gleiche Dateien teilen (Union-Find)
     let mut gid: HashMap<String, usize> = HashMap::new();
@@ -1375,45 +1377,45 @@ pub fn suggest(g: &mut DupGroup, prefs: &[PathBuf]) {
     if let Some((w, h)) = kc.dims
         && let Some(o) = g.copies.iter().filter(|c| res_score(c) < res_score(kc)).filter_map(|c| c.dims).max_by_key(|(w, h)| *w as u64 * *h as u64)
     {
-        r.push(format!("höhere Auflösung ({w}×{h} statt {}×{})", o.0, o.1));
+        r.push(tr!("höhere Auflösung ({w}×{h} statt {ow}×{oh})", w, h, ow = o.0, oh = o.1));
     }
     if let Some(o) = g.copies.iter().find(|o| is_event_variant(&kc.folder, &o.folder)) {
         let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-        r.push(format!("Ordner mit Ereignis ({} statt {})", name(&kc.folder), name(&o.folder)));
+        r.push(tr!("Ordner mit Ereignis ({this} statt {other})", this = name(&kc.folder), other = name(&o.folder)));
     }
     let kp = pref_score(kc);
     if kp > 0 && g.copies.iter().any(|c| pref_score(c) < kp) {
         let p = &prefs[prefs.len() - kp as usize];
-        r.push(format!("liegt im bevorzugten Ordner {}", p.display()));
+        r.push(tr!("liegt im bevorzugten Ordner {folder}", folder = p.display()));
     }
     if !g.transfers.is_empty() {
         let mut e: Vec<String> = g.transfers.iter().map(|t| crate::group::ext_label(&t.0)).collect();
         e.sort();
         e.dedup();
-        r.push(format!("übernimmt {} aus einer Kopie", e.join(" + ")));
+        r.push(tr!("übernimmt {formats} aus einer Kopie", formats = e.join(" + ")));
     }
     let others_covered = g.copies.iter().enumerate().filter(|(i, _)| *i != k).all(|(_, c)| c.covered);
     if others_covered && g.transfers.is_empty() && kc.files.len() > g.copies.iter().enumerate().filter(|(i, _)| *i != k).map(|(_, c)| c.files.len()).min().unwrap_or(0) {
-        r.push(format!("enthält alle Formate ({})", kc.formats()));
+        r.push(tr!("enthält alle Formate ({formats})", formats = kc.formats()));
     }
     if g.copies.iter().enumerate().any(|(i, c)| i != k && is_ancestor(&kc.folder, &c.folder)) {
-        r.push("Original – die anderen liegen in einem Unterordner".into());
+        r.push(tr!("Original – die anderen liegen in einem Unterordner").into());
     }
     if scheme_stem(&kc.stem) && g.copies.iter().any(|c| !scheme_stem(&c.stem)) {
-        r.push("Dateiname nach dem Namensschema".into());
+        r.push(tr!("Dateiname nach dem Namensschema").into());
     }
     if folder_matches_date(&kc.folder, kc.taken.as_deref()) && g.copies.iter().any(|c| !folder_matches_date(&c.folder, c.taken.as_deref())) {
-        r.push("Ordnerdatum passt zum Aufnahmedatum".into());
+        r.push(tr!("Ordnerdatum passt zum Aufnahmedatum").into());
     }
     if kc.has_metadata() && g.copies.iter().enumerate().any(|(i, c)| i != k && !c.has_metadata()) {
-        r.push("hat Bewertung, Personen, Stichwörter oder Alben".into());
+        r.push(tr!("hat Bewertung, Personen, Stichwörter oder Alben").into());
     }
     if r.is_empty() {
-        r.push("gleichwertig – erste Aufnahme".into());
+        r.push(tr!("gleichwertig – erste Aufnahme").into());
     }
     let partial: Vec<&Copy> = g.copies.iter().enumerate().filter(|(i, c)| *i != k && !c.covered).map(|(_, c)| c).collect();
     if !partial.is_empty() {
-        r.push(format!("{} Aufnahme(n) mit weiteren Dateien bleiben erhalten", partial.len()));
+        r.push(crate::trn!(partial.len(), "{n} Aufnahme mit weiteren Dateien bleibt erhalten", "{n} Aufnahmen mit weiteren Dateien bleiben erhalten"));
     }
     g.reasons = r;
 }

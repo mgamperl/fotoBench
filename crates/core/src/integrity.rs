@@ -34,14 +34,15 @@ pub enum Problem {
 }
 
 impl Problem {
-    /// Kurze Beschreibung für Nutzer, `ext` z. B. „JPG“.
+    /// Kurze Beschreibung für Nutzer, `ext` z. B. „JPG“ (Oberflächensprache; auch im MCP).
     pub fn text(&self, ext: &str) -> String {
+        use crate::tr;
         match self {
-            Problem::Empty => "leere Datei (0 Byte)".into(),
-            Problem::Zeros => "enthält am Anfang nur Nullen – Kopie vermutlich abgebrochen".into(),
-            Problem::Header => format!("kein gültiger {ext}-Dateikopf – lässt sich nicht öffnen"),
-            Problem::Unreadable(e) => format!("nicht lesbar: {e}"),
-            Problem::WrongExt(k) => format!("eigentlich {k} – nur die Endung .{} passt nicht, die Datei ist in Ordnung", ext.to_lowercase()),
+            Problem::Empty => tr!("leere Datei (0 Byte)").into(),
+            Problem::Zeros => tr!("enthält am Anfang nur Nullen – Kopie vermutlich abgebrochen").into(),
+            Problem::Header => tr!("kein gültiger {ext}-Dateikopf – lässt sich nicht öffnen", ext),
+            Problem::Unreadable(e) => tr!("nicht lesbar: {e}", e),
+            Problem::WrongExt(k) => tr!("eigentlich {kind} – nur die Endung .{ext} passt nicht, die Datei ist in Ordnung", kind = k, ext = ext.to_lowercase()),
         }
     }
 

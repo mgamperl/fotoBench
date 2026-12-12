@@ -11,6 +11,7 @@ use anyhow::Result;
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 
+use crate::tr;
 use crate::xmp::{ColorLabel, Labels, Pick};
 
 /// Schnellfilter nach Bewertung.
@@ -41,15 +42,16 @@ impl LabelFilter {
         LabelFilter::Unrated,
     ];
 
+    /// Bezeichnung in der Oberflächensprache.
     pub fn label(self) -> String {
         match self {
-            LabelFilter::All => "Alle".into(),
-            LabelFilter::MinStars(n) => format!("ab {n} ★"),
+            LabelFilter::All => tr!("Alle").into(),
+            LabelFilter::MinStars(n) => tr!("ab {n} ★", n),
             LabelFilter::Picks => "Picks".into(),
             LabelFilter::Rejects => "Rejects".into(),
-            LabelFilter::Unflagged => "ohne Flag".into(),
-            LabelFilter::ToDelete => "zu löschen".into(),
-            LabelFilter::Unrated => "unbewertet".into(),
+            LabelFilter::Unflagged => tr!("ohne Flag").into(),
+            LabelFilter::ToDelete => tr!("zu löschen").into(),
+            LabelFilter::Unrated => tr!("unbewertet").into(),
         }
     }
 
@@ -127,15 +129,16 @@ impl Query {
         *self == Query::default()
     }
 
-    /// Kurzbeschreibung für Titel und Listen.
+    /// Kurzbeschreibung für Titel und Listen (in der Oberflächensprache; auch im MCP, dort
+    /// ist sie nur Erläuterung).
     pub fn describe(&self) -> String {
         let mut parts = Vec::new();
         if self.labels != LabelFilter::All {
             parts.push(self.labels.label());
         }
         match self.color {
-            Some(ColorLabel::None) => parts.push("ohne Farbe".into()),
-            Some(c) => parts.push(format!("Farbe {}", c.name_de())),
+            Some(ColorLabel::None) => parts.push(tr!("ohne Farbe").into()),
+            Some(c) => parts.push(tr!("Farbe {color}", color = c.name_de())),
             None => {}
         }
         for k in &self.keywords {
@@ -149,8 +152,8 @@ impl Query {
         }
         match (self.date_from.trim(), self.date_to.trim()) {
             ("", "") => {}
-            (a, "") => parts.push(format!("ab {a}")),
-            ("", b) => parts.push(format!("bis {b}")),
+            (a, "") => parts.push(tr!("ab {date}", date = a)),
+            ("", b) => parts.push(tr!("bis {date}", date = b)),
             (a, b) => parts.push(format!("{a} – {b}")),
         }
         if !self.camera.trim().is_empty() {
@@ -160,21 +163,21 @@ impl Query {
             parts.push(self.lens.trim().to_string());
         }
         if !self.folder.trim().is_empty() {
-            parts.push(format!("in {}", self.folder.trim()));
+            parts.push(tr!("in {folder}", folder = self.folder.trim()));
         }
         let part = path_part(&self.path_part);
         if !part.is_empty() {
             parts.push(format!("📁 {part}"));
         }
         if !self.event.trim().is_empty() {
-            parts.push(format!("Ereignis „{}“", self.event.trim()));
+            parts.push(tr!("Ereignis „{event}“", event = self.event.trim()));
         }
         let drive = normalize_drive(&self.drive);
         if !drive.is_empty() {
-            parts.push(format!("auf {drive}"));
+            parts.push(tr!("auf {drive}", drive));
         }
         parts.extend(crate::filter::describe_all(&self.conds));
-        if parts.is_empty() { "alle Fotos".into() } else { parts.join(" · ") }
+        if parts.is_empty() { tr!("alle Fotos").into() } else { parts.join(" · ") }
     }
 
     /// SQL-Bedingung (mit `?`-Platzhaltern in Reihenfolge der Parameter).
