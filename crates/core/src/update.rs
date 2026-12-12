@@ -1045,6 +1045,8 @@ mod tests {
         } else {
             assert_eq!(root, Path::new("/Applications/fotoSync.app/Contents/MacOS"));
         }
+        // Backslash ist nur unter Windows ein Pfadtrenner
+        #[cfg(windows)]
         assert_eq!(install_root_of(Path::new(r"C:\Prog\fotoSync\fotosync.exe")).unwrap(), Path::new(r"C:\Prog\fotoSync"));
     }
 
