@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
+use fotocore::tr;
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
@@ -120,8 +121,10 @@ fn register_at(root: &str, exe: &str) -> Result<()> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
 
     let (prog, _) = hkcu.create_subkey(format!(r"{root}\Classes\{PROGID}"))?;
-    prog.set_value("", &"Bild (fotoViewer)")?;
-    prog.set_value("FriendlyTypeName", &"Bild (fotoViewer)")?;
+    // Anzeigenamen in der Sprache zum Zeitpunkt der Registrierung (Schlüssel/ProgID bleiben fest)
+    let type_name = tr!("Bild (fotoViewer)");
+    prog.set_value("", &type_name)?;
+    prog.set_value("FriendlyTypeName", &type_name)?;
     prog.create_subkey("DefaultIcon")?.0.set_value("", &icon)?;
     // Vorschaubilder und Vorschaufenster im Explorer: Ohne diese Einträge an der ProgID
     // zeigt der Explorer für Dateien, deren Standard-App fotoViewer ist, nur das
@@ -139,7 +142,7 @@ fn register_at(root: &str, exe: &str) -> Result<()> {
     let caps_path = format!(r"{root}\fotoViewer\Capabilities");
     let (caps, _) = hkcu.create_subkey(&caps_path)?;
     caps.set_value("ApplicationName", &APP_NAME)?;
-    caps.set_value("ApplicationDescription", &"Schneller Bildbetrachter mit RAF+JPG-Gruppierung")?;
+    caps.set_value("ApplicationDescription", &tr!("Schneller Bildbetrachter mit RAF+JPG-Gruppierung"))?;
     caps.set_value("ApplicationIcon", &icon)?;
     let (assoc, _) = caps.create_subkey("FileAssociations")?;
 

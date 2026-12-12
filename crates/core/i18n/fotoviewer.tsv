@@ -1,0 +1,145 @@
+# fotoViewer (crates/fotoviewer): deutsch<TAB>englisch
+Bearbeiten fehlgeschlagen: {err}	Editing failed: {err}
+Gespeichert: {name}	Saved: {name}
+Kopie gespeichert: {name}	Copy saved: {name}
+Speichern fehlgeschlagen: {e}	Saving failed: {e}
+%d.%m.%Y %H:%M:%S	%Y-%m-%d %H:%M:%S
+In den Papierkorb verschoben: {names}{extra}	Moved to Recycle Bin: {names}{extra}
+Löschen fehlgeschlagen: {e}	Deleting failed: {e}
+Gedruckt wird die gespeicherte Datei, nicht die ungespeicherte Bearbeitung.	The saved file is printed, not the unsaved edit.
+Drucken nicht möglich: {e}	Cannot print: {e}
+Dieses Format kann nicht überschrieben werden – bitte als Kopie speichern.	This format cannot be overwritten – please save as copy.
+Bild oder Video öffnen	Open image or video
+Bilder und Videos	Images and videos
+Bilder	Images
+Videos	Videos
+90° rechts gedreht	Rotated 90° right
+90° links gedreht	Rotated 90° left
+Horizontal gespiegelt	Flipped horizontally
+Vertikal gespiegelt	Flipped vertically
+Ausgerichtet {angle}°{size}	Straightened {angle}°{size}
+Zuschnitt {w}×{h}	Crop {w}×{h}
+Zuschnitt	Crop
+Für HEIF/HIF wird die Erweiterung „HEIF-Bilderweiterungen“ aus dem Microsoft Store benötigt.	HEIF/HIF requires the “HEIF Image Extensions” from the Microsoft Store.
+Für dieses RAW-Format wird die „Raw-Bilderweiterung“ aus dem Microsoft Store benötigt.	This RAW format requires the “Raw Image Extension” from the Microsoft Store.
+fotoViewer ist jetzt als Bildbetrachter eingetragen.\n\nWindows 11 lässt Programme das Standardprogramm nicht selbst setzen. Die Einstellungen werden gleich bei „Standard-Apps → fotoViewer“ geöffnet:\n\n1. Oben auf „Standard festlegen“ klicken – dann ist fotoViewer für alle unterstützten Formate (JPG, PNG, HEIF, RAF …) Standard.\n2. Gibt es den Knopf nicht: in der Liste jede Endung (.jpg, .png, .heic, .raf …) anklicken und „fotoViewer“ wählen.\n\nAlternativ im Explorer: Rechtsklick auf ein Bild → Öffnen mit → Andere App auswählen → fotoViewer → „Immer“.	fotoViewer is now registered as an image viewer.\n\nWindows 11 does not let programs set the default app themselves. Settings will open at “Default apps → fotoViewer”:\n\n1. Click “Set default” at the top – fotoViewer then becomes the default for all supported formats (JPG, PNG, HEIF, RAF …).\n2. If there is no such button: click each extension in the list (.jpg, .png, .heic, .raf …) and choose “fotoViewer”.\n\nAlternatively in Explorer: right-click an image → Open with → Choose another app → fotoViewer → “Always”.
+Registrierung fehlgeschlagen:\n{e}	Registration failed:\n{e}
+fotoViewer wurde als Bildbetrachter ausgetragen.	fotoViewer has been unregistered as an image viewer.
+Fehler:\n{e}	Error:\n{e}
+Fenster konnte nicht geöffnet werden:\n{e}	Could not open the window:\n{e}
+Bild (fotoViewer)	Image (fotoViewer)
+Schneller Bildbetrachter mit RAF+JPG-Gruppierung	Fast image viewer with RAF+JPG grouping
+Die Registrierung als Bildbetrachter gibt es nur unter Windows. Unter macOS und Linux die Zuordnung im Dateimanager festlegen („Öffnen mit“).	Registering as an image viewer is only available on Windows. On macOS and Linux, set the association in the file manager (“Open with”).
+Pick	Pick
+Abgelehnt	Rejected
+zu löschen	to delete
+Keine Sterne	No stars
+{n} Stern	{n} star
+{n} Sterne	{n} stars
+Bewertung speichern fehlgeschlagen: {e}	Saving rating failed: {e}
+Sterne vergeben (Tasten 0–5) – nochmal auf denselben Stern: keine	Give stars (keys 0–5) – click the same star again: none
+Pick (P)	Pick (P)
+Ablehnen (X)	Reject (X)
+Zum Löschen vorgemerkt (D)	Marked for deletion (D)
+Bewertung	Rating
+Ablehnen	Reject
+Markierung entfernen	Remove flag
+Zum Löschen vormerken	Mark for deletion
+In fotoLib öffnen	Open in fotoLib
+Strg+B	Ctrl+B
+fotoLib nicht gefunden (fotolib.exe neben fotoviewer.exe erwartet).	fotoLib not found (fotolib.exe expected next to fotoviewer.exe).
+Öffne in fotoLib …	Opening in fotoLib …
+fotoLib starten: {e}	Starting fotoLib: {e}
+Vorheriges Bild	Previous image
+Nächstes Bild	Next image
+Video kann nicht abgespielt werden: {e}	Cannot play video: {e}
+Wiederholen an (L)	Repeat on (L)
+Wiederholen aus (L)	Repeat off (L)
+Öffnen nicht möglich: {e}	Cannot open: {e}
+Mit VLC öffnen	Open with VLC
+Im Standardplayer öffnen	Open in default player
+Pause	Pause
+Abspielen	Play
+Wiederholen (L)	Repeat (L)
+Öffnen …	Open …
+Galerie	Gallery
+Galerie (Esc / Enter / G)	Gallery (Esc / Enter / G)
+Vorheriges (←)	Previous (←)
+Nächstes (→, Leertaste)	Next (→, Space)
+Format umschalten (Tab)	Switch format (Tab)
+Löschen	Delete
+In den Papierkorb (Entf: ganze Gruppe, Umschalt+Entf: nur diese Datei)	To Recycle Bin (Del: whole group, Shift+Del: this file only)
+In fotoLib öffnen (Strg+B)	Open in fotoLib (Ctrl+B)
+Standardplayer	Default player
+Im Standardplayer von Windows öffnen	Open in the Windows default player
+Im Explorer	In Explorer
+Info	Info
+Drucken	Print
+Strg+P	Ctrl+P
+Größe	Resize
+Größe ändern (Strg+R)	Resize (Ctrl+R)
+Zuschneiden	Crop
+{p} %	{p}%
+Einpassen {p} %	Fit {p}%
+Einpassen (Strg+0) / 100 % (Strg+1), Zoom: Strg+Mausrad oder +/−	Fit (Ctrl+0) / 100% (Ctrl+1), zoom: Ctrl+mouse wheel or +/−
+Einzelbild	Single view
+{n} Video	{n} video
+{n} Videos	{n} videos
+{n} Bild	{n} image
+{n} Bilder	{n} images
+Ausgewählte Gruppe in den Papierkorb (Entf)	Move selected group to Recycle Bin (Del)
+Miniaturgröße (+/−)	Thumbnail size (+/−)
+Strg+O	Ctrl+O
+Frei	Free
+Original	Original
+Hoch/Quer	Portrait/Landscape
+90° links	90° left
+Links drehen ( [ )	Rotate left ( [ )
+90° rechts	90° right
+Rechts drehen ( ] )	Rotate right ( ] )
+Spiegeln H	Flip H
+Horizontal spiegeln – links und rechts tauschen (Umschalt+H)	Flip horizontally – swap left and right (Shift+H)
+Spiegeln V	Flip V
+Vertikal spiegeln – oben und unten tauschen (Umschalt+V)	Flip vertically – swap top and bottom (Shift+V)
+Horizont	Horizon
+Linie entlang des Horizonts ziehen – das Bild wird danach gerade gerichtet (H)	Draw a line along the horizon – the image is then straightened (H)
+Feinausrichten (Doppelklick: 0°)	Fine straighten (double-click: 0°)
+Abbrechen	Cancel
+Übernehmen	Apply
+Bearbeitet:	Edited:
+Verwerfen	Discard
+Als Kopie speichern	Save as copy
+Neue Datei …_bearbeitet, Original bleibt	New file …_bearbeitet, original is kept
+Original überschreiben	Overwrite original
+Dieses Format kann nicht überschrieben werden	This format cannot be overwritten
+Speichern	Save
+Keine Bilder in diesem Ordner.	No images in this folder.
+Kein Bild geöffnet.	No image open.
+Bild öffnen … (Strg+O)	Open image … (Ctrl+O)
+Oder eine Bilddatei ins Fenster ziehen.	Or drag an image file into the window.
+Horizontal spiegeln	Flip horizontally
+Links und rechts tauschen; danach speichern (als Kopie oder überschreiben)	Swap left and right; then save (as copy or overwrite)
+Vertikal spiegeln	Flip vertically
+Oben und unten tauschen; danach speichern (als Kopie oder überschreiben)	Swap top and bottom; then save (as copy or overwrite)
+Im Explorer zeigen	Show in Explorer
+In den Papierkorb	Move to Recycle Bin
+Bild kann nicht angezeigt werden:\n{err}	Cannot display image:\n{err}
+Linie entlang des Horizonts (oder einer senkrechten Kante) ziehen – Esc beendet	Draw a line along the horizon (or a vertical edge) – Esc to finish
+Öffnen	Open
+Hilfe im Browser öffnen (F1)	Open help in browser (F1)
+Einstellungen	Settings
+Hilfe öffnen: {e}	Opening help: {e}
+Willkommen bei fotoViewer	Welcome to fotoViewer
+Schneller Bildbetrachter: RAF, JPG und HIF gleichen Namens sind ein Eintrag, Videos laufen direkt im Fenster.	Fast image viewer: RAF, JPG and HIF with the same name are one entry, videos play right in the window.
+Die Hilfe zeigt alle Funktionen und Tasten. Später jederzeit mit F1 oder „?“.	The help shows all features and keys. Later anytime with F1 or “?”.
+Hilfe öffnen	Open help
+Später	Later
+Änderungen speichern?	Save changes?
+Dieses Format kann nicht überschrieben werden; die Kopie wird als JPG gespeichert.	This format cannot be overwritten; the copy is saved as JPG.
+Größe ändern	Resize
+Aktuell: {w} × {h} px	Current: {w} × {h} px
+Breite:	Width:
+Höhe:	Height:
+Seitenverhältnis beibehalten	Keep aspect ratio
+Lange Kante	Long edge
+Größe {w}×{h}	Resized {w}×{h}

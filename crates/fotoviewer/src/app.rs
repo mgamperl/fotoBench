@@ -11,6 +11,7 @@ use eframe::egui::{
     TextureHandle, TextureOptions, Vec2, ViewportCommand,
 };
 use fotocore::group::{ext_label, Group};
+use fotocore::tr;
 use image::DynamicImage;
 
 use crate::edit::{self, Op};
@@ -147,6 +148,8 @@ pub struct App {
     test_crop: Option<f32>,
     /// Testhilfe `FOTOVIEWER_TEST_FLIP=h|v`: nach dem Laden spiegeln (wie im Kontextmenü)
     test_flip: Option<bool>,
+    /// Testhilfe `FOTOVIEWER_TEST_SETTINGS=1`: Menü „⚙“ (Sprache) nach 1 s öffnen
+    test_settings: bool,
     /// Testhilfe `FOTOVIEWER_SCREENSHOT`: (Datei, Zeitpunkte in s)
     screenshots: Option<(PathBuf, Vec<f32>)>,
     /// Anfragen des MCP-Servers an die Oberfläche
@@ -204,6 +207,7 @@ impl App {
             was_focused: true,
             test_crop: std::env::var("FOTOVIEWER_TEST_CROP").ok().and_then(|v| v.parse().ok()),
             test_flip: std::env::var("FOTOVIEWER_TEST_FLIP").ok().map(|v| !v.eq_ignore_ascii_case("v")),
+            test_settings: std::env::var_os("FOTOVIEWER_TEST_SETTINGS").is_some(),
             screenshots: screenshot_plan(),
             mcp: None,
             welcome: std::env::var_os("FOTOVIEWER_SCREENSHOT").is_none() && fotocore::help::first_start("fotoviewer"),
@@ -400,7 +404,7 @@ impl App {
                                 self.edit = None;
                             }
                         }
-                        self.status(format!("Bearbeiten fehlgeschlagen: {err}"), true);
+                        self.status(tr!("Bearbeiten fehlgeschlagen: {err}", err), true);
                     }
                 },
                 Msg::Saved { result, overwritten } => match result {
@@ -409,16 +413,16 @@ impl App {
                         if overwritten {
                             self.textures.remove(&dest);
                             self.forget_thumbs(&dest);
-                            self.status(format!("Gespeichert: {name}"), false);
+                            self.status(tr!("Gespeichert: {name}", name), false);
                         } else {
-                            self.status(format!("Kopie gespeichert: {name}"), false);
+                            self.status(tr!("Kopie gespeichert: {name}", name), false);
                             if let Some(d) = &self.dir {
                                 self.loader.scan_folder(d.clone());
                             }
                         }
                         self.info.remove(&dest);
                     }
-                    Err(e) => self.status(format!("Speichern fehlgeschlagen: {e}"), true),
+                    Err(e) => self.status(tr!("Speichern fehlgeschlagen: {e}", e), true),
                 },
                 Msg::Status { text, error } => {
                     self.status(text, error);
@@ -475,7 +479,7 @@ impl App {
             let m = fotocore::meta::read(path, fotocore::group::is_video(path));
             let mut parts = Vec::new();
             if let Some(t) = m.taken {
-                parts.push(t.format("%d.%m.%Y %H:%M:%S").to_string());
+                parts.push(t.format(tr!("%d.%m.%Y %H:%M:%S")).to_string());
             }
             let cam = format!("{} {}", m.make, m.model).trim().to_string();
             if !cam.is_empty() {
@@ -542,9 +546,9 @@ impl App {
                     let _ = std::fs::remove_file(s);
                 }
                 let extra = if n > files.len() { format!(" + {} Sidecar(s)", n - files.len()) } else { String::new() };
-                loader.send(Msg::Status { text: format!("In den Papierkorb verschoben: {names}{extra}"), error: false });
+                loader.send(Msg::Status { text: tr!("In den Papierkorb verschoben: {names}{extra}", names, extra), error: false });
             }
-            Err(e) => loader.send(Msg::Status { text: format!("Löschen fehlgeschlagen: {e:#}"), error: true }),
+            Err(e) => loader.send(Msg::Status { text: tr!("Löschen fehlgeschlagen: {e}", e = format!("{e:#}")), error: true }),
         });
     }
 
@@ -561,7 +565,7 @@ impl App {
             match shell::print(&c) {
                 Ok(()) => {
                     if self.has_edit() {
-                        self.status("Gedruckt wird die gespeicherte Datei, nicht die ungespeicherte Bearbeitung.", false);
+                        self.status(tr!("Gedruckt wird die gespeicherte Datei, nicht die ungespeicherte Bearbeitung."), false);
                     }
                     return;
                 }
@@ -569,7 +573,7 @@ impl App {
             }
         }
         if let Some(e) = last_err {
-            self.status(format!("Drucken nicht möglich: {e:#}"), true);
+            self.status(tr!("Drucken nicht möglich: {e}", e = format!("{e:#}")), true);
         }
     }
 
@@ -607,7 +611,7 @@ impl App {
             return;
         }
         if overwrite && !edit::can_overwrite(&e.source) {
-            self.status("Dieses Format kann nicht überschrieben werden – bitte als Kopie speichern.", true);
+            self.status(tr!("Dieses Format kann nicht überschrieben werden – bitte als Kopie speichern."), true);
             return;
         }
         let src = e.source.clone();
@@ -623,11 +627,11 @@ impl App {
     }
 
     fn open_dialog(&mut self) {
-        let mut dlg = rfd::FileDialog::new().set_title("Bild oder Video öffnen");
+        let mut dlg = rfd::FileDialog::new().set_title(tr!("Bild oder Video öffnen"));
         let images: Vec<&str> = fotocore::group::all_extensions().collect();
         let videos: Vec<&str> = fotocore::group::video_extensions().collect();
         let all: Vec<&str> = images.iter().chain(&videos).copied().collect();
-        dlg = dlg.add_filter("Bilder und Videos", &all).add_filter("Bilder", &images).add_filter("Videos", &videos);
+        dlg = dlg.add_filter(tr!("Bilder und Videos"), &all).add_filter(tr!("Bilder"), &images).add_filter(tr!("Videos"), &videos);
         if let Some(d) = &self.dir {
             dlg = dlg.set_directory(d);
         }
@@ -937,7 +941,7 @@ impl App {
         if self.displayed().is_none() || self.edit.as_ref().is_some_and(|e| e.busy) {
             return;
         }
-        let label = if quarters == 1 { "90° rechts gedreht" } else { "90° links gedreht" };
+        let label = if quarters == 1 { tr!("90° rechts gedreht") } else { tr!("90° links gedreht") };
         self.start_edit(Op::Rotate90 { quarters }, label.into());
         if let Some(c) = &mut self.crop {
             c.r = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
@@ -952,7 +956,7 @@ impl App {
         if self.displayed().is_none() || self.edit.as_ref().is_some_and(|e| e.busy) {
             return;
         }
-        let label = if horizontal { "Horizontal gespiegelt" } else { "Vertikal gespiegelt" };
+        let label = if horizontal { tr!("Horizontal gespiegelt") } else { tr!("Vertikal gespiegelt") };
         self.start_edit(Op::Flip { horizontal }, label.into());
         if let Some(c) = &mut self.crop {
             c.r = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
@@ -966,12 +970,11 @@ impl App {
         let r = c.r;
         if c.angle.abs() > 0.001 {
             let px = self.displayed().map(|(_, s)| ((r.width() * s[0] as f32).round(), (r.height() * s[1] as f32).round()));
-            let label = format!(
-                "Ausgerichtet {:+.1}°{}",
-                c.angle,
-                px.map(|(w, h)| format!(" · {w}×{h}")).unwrap_or_default()
-            )
-            .replace('.', ",");
+            // Vorzeichen immer zeigen, Dezimaltrenner je Sprache
+            let sign = if c.angle >= 0.0 { "+" } else { "" };
+            let angle = format!("{sign}{}", fotocore::i18n::decimal(c.angle as f64, 1));
+            let size = px.map(|(w, h)| format!(" · {w}×{h}")).unwrap_or_default();
+            let label = tr!("Ausgerichtet {angle}°{size}", angle, size);
             self.start_edit(Op::Straighten { angle: c.angle, x: r.min.x, y: r.min.y, w: r.width(), h: r.height() }, label);
             return;
         }
@@ -979,7 +982,7 @@ impl App {
             return;
         }
         let px = self.displayed().map(|(_, s)| ((r.width() * s[0] as f32).round(), (r.height() * s[1] as f32).round()));
-        let label = px.map(|(w, h)| format!("Zuschnitt {w}×{h}")).unwrap_or_else(|| "Zuschnitt".into());
+        let label = px.map(|(w, h)| tr!("Zuschnitt {w}×{h}", w, h)).unwrap_or_else(|| tr!("Zuschnitt").into());
         self.start_edit(Op::Crop { x: r.min.x, y: r.min.y, w: r.width(), h: r.height() }, label);
     }
 
@@ -1038,7 +1041,10 @@ impl App {
     }
 }
 
-/// `FOTOVIEWER_SCREENSHOT=<datei.png>`, `FOTOVIEWER_SCREENSHOT_AT=2,6` (Sekunden nach Start)
+/// `FOTOVIEWER_SCREENSHOT=<datei.png>`, `FOTOVIEWER_SCREENSHOT_AT=2,6` (Sekunden nach Start).
+/// Dazu passend: `FOTOVIEWER_TEST_CROP=<grad>` (Zuschneiden), `FOTOVIEWER_TEST_FLIP=h|v` (Spiegeln),
+/// `FOTOVIEWER_TEST_SETTINGS=1` (Menü „⚙“ mit der Sprachauswahl nach 1 s offen),
+/// `FOTOVIEWER_GALLERY=1` (Galerie), `FOTO_LANG=de|en` (Sprache der Oberfläche).
 fn screenshot_plan() -> Option<(PathBuf, Vec<f32>)> {
     let base = PathBuf::from(std::env::var_os("FOTOVIEWER_SCREENSHOT")?);
     let at = std::env::var("FOTOVIEWER_SCREENSHOT_AT").unwrap_or_else(|_| "3".into());

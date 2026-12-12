@@ -21,16 +21,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use eframe::egui;
-
-const REGISTER_HELP: &str = "fotoViewer ist jetzt als Bildbetrachter eingetragen.\n\n\
-Windows 11 lässt Programme das Standardprogramm nicht selbst setzen. Die Einstellungen \
-werden gleich bei „Standard-Apps → fotoViewer“ geöffnet:\n\n\
-1. Oben auf „Standard festlegen“ klicken – dann ist fotoViewer für alle unterstützten \
-Formate (JPG, PNG, HEIF, RAF …) Standard.\n\
-2. Gibt es den Knopf nicht: in der Liste jede Endung (.jpg, .png, .heic, .raf …) anklicken \
-und „fotoViewer“ wählen.\n\n\
-Alternativ im Explorer: Rechtsklick auf ein Bild → Öffnen mit → Andere App auswählen → \
-fotoViewer → „Immer“.";
+use fotocore::tr;
 
 fn main() {
     let started = Instant::now();
@@ -45,9 +36,18 @@ fn main() {
                 Err(e) if quiet => eprintln!("Registrierung fehlgeschlagen: {e:#}"),
                 Ok(()) => {
                     shell::open_default_apps_settings();
-                    shell::message_box("fotoViewer", REGISTER_HELP, false);
+                    // Erklärung in der aktuellen Sprache
+                    shell::message_box("fotoViewer", tr!("fotoViewer ist jetzt als Bildbetrachter eingetragen.\n\n\
+Windows 11 lässt Programme das Standardprogramm nicht selbst setzen. Die Einstellungen \
+werden gleich bei „Standard-Apps → fotoViewer“ geöffnet:\n\n\
+1. Oben auf „Standard festlegen“ klicken – dann ist fotoViewer für alle unterstützten \
+Formate (JPG, PNG, HEIF, RAF …) Standard.\n\
+2. Gibt es den Knopf nicht: in der Liste jede Endung (.jpg, .png, .heic, .raf …) anklicken \
+und „fotoViewer“ wählen.\n\n\
+Alternativ im Explorer: Rechtsklick auf ein Bild → Öffnen mit → Andere App auswählen → \
+fotoViewer → „Immer“."), false);
                 }
-                Err(e) => shell::message_box("fotoViewer", &format!("Registrierung fehlgeschlagen:\n{e:#}"), true),
+                Err(e) => shell::message_box("fotoViewer", &tr!("Registrierung fehlgeschlagen:\n{e}", e = format!("{e:#}")), true),
             }
             return;
         }
@@ -55,8 +55,8 @@ fn main() {
             match shell::unregister() {
                 Ok(()) if quiet => {}
                 Err(e) if quiet => eprintln!("Austragen fehlgeschlagen: {e:#}"),
-                Ok(()) => shell::message_box("fotoViewer", "fotoViewer wurde als Bildbetrachter ausgetragen.", false),
-                Err(e) => shell::message_box("fotoViewer", &format!("Fehler:\n{e:#}"), true),
+                Ok(()) => shell::message_box("fotoViewer", tr!("fotoViewer wurde als Bildbetrachter ausgetragen."), false),
+                Err(e) => shell::message_box("fotoViewer", &tr!("Fehler:\n{e}", e = format!("{e:#}")), true),
             }
             return;
         }
@@ -85,7 +85,7 @@ fn main() {
         options,
         Box::new(move |cc| Ok(Box::new(app::App::new(cc, loader, rx, start, started)))),
     ) {
-        shell::message_box("fotoViewer", &format!("Fenster konnte nicht geöffnet werden:\n{e}"), true);
+        shell::message_box("fotoViewer", &tr!("Fenster konnte nicht geöffnet werden:\n{e}", e), true);
     }
 }
 

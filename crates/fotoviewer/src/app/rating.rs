@@ -1,6 +1,7 @@
 //! Bewerten im Viewer (Sterne, Pick/Reject, „zu löschen“) – schreibt dieselben
 //! XMP-Sidecars wie fotoLib – und Sprung nach fotoLib.
 
+use fotocore::trn;
 use fotocore::xmp::{Labels, Pick};
 
 use super::*;
@@ -11,20 +12,21 @@ const DELETE_COLOR: Color32 = Color32::from_rgb(200, 90, 230);
 /// „★★★☆☆ · Pick“ für Statusmeldungen.
 pub(super) fn labels_text(l: &Labels) -> String {
     let mut parts = Vec::new();
-    parts.push(match l.rating {
-        0 => "Keine Sterne".to_string(),
-        1 => "1 Stern".to_string(),
-        n => format!("{n} Sterne"),
-    });
+    parts.push(stars_text(l.rating));
     match l.pick {
-        Pick::Accepted => parts.push("Pick".into()),
-        Pick::Rejected => parts.push("Abgelehnt".into()),
+        Pick::Accepted => parts.push(tr!("Pick").into()),
+        Pick::Rejected => parts.push(tr!("Abgelehnt").into()),
         _ => {}
     }
     if l.to_delete {
-        parts.push("zu löschen".into());
+        parts.push(tr!("zu löschen").into());
     }
     parts.join("  ·  ")
+}
+
+/// „Keine Sterne“, „1 Stern“, „3 Sterne“ (Statusmeldung und Kontextmenü).
+fn stars_text(n: u8) -> String {
+    if n == 0 { tr!("Keine Sterne").to_string() } else { trn!(n, "{n} Stern", "{n} Sterne") }
 }
 
 impl App {
@@ -76,7 +78,7 @@ impl App {
                     }
                 });
             }
-            Err(e) => self.status(format!("Bewertung speichern fehlgeschlagen: {e:#}"), true),
+            Err(e) => self.status(tr!("Bewertung speichern fehlgeschlagen: {e}", e = format!("{e:#}")), true),
         }
     }
 
@@ -137,7 +139,7 @@ impl App {
             };
             paint_star(painter, c, r, filled || hot, color);
         }
-        let resp = resp.on_hover_text("Sterne vergeben (Tasten 0–5) – nochmal auf denselben Stern: keine");
+        let resp = resp.on_hover_text(tr!("Sterne vergeben (Tasten 0–5) – nochmal auf denselben Stern: keine"));
         if resp.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
@@ -147,54 +149,50 @@ impl App {
             self.set_stars(if l.rating == n { 0 } else { n });
         }
         ui.add_space(4.0);
-        if mark_button(ui, l.pick == Pick::Accepted, PICK_COLOR, true).on_hover_text("Pick (P)").clicked() {
+        if mark_button(ui, l.pick == Pick::Accepted, PICK_COLOR, true).on_hover_text(tr!("Pick (P)")).clicked() {
             self.toggle_pick(Pick::Accepted);
         }
-        if mark_button(ui, l.pick == Pick::Rejected, crate::theme::ERROR, false).on_hover_text("Ablehnen (X)").clicked() {
+        if mark_button(ui, l.pick == Pick::Rejected, crate::theme::ERROR, false).on_hover_text(tr!("Ablehnen (X)")).clicked() {
             self.toggle_pick(Pick::Rejected);
         }
         if l.to_delete {
-            ui.label(RichText::new("zu löschen").color(DELETE_COLOR)).on_hover_text("Zum Löschen vorgemerkt (D)");
+            ui.label(RichText::new(tr!("zu löschen")).color(DELETE_COLOR)).on_hover_text(tr!("Zum Löschen vorgemerkt (D)"));
         }
     }
 
     /// Bewertungs-Einträge fürs Kontextmenü.
     pub(super) fn rating_menu(&mut self, ui: &mut egui::Ui) {
         let l = self.labels_of(self.target_index()).unwrap_or_default();
-        ui.menu_button("Bewertung", |ui| {
+        ui.menu_button(tr!("Bewertung"), |ui| {
             for n in (0..=5u8).rev() {
-                let text = match n {
-                    0 => "Keine Sterne".to_string(),
-                    1 => "1 Stern".to_string(),
-                    n => format!("{n} Sterne"),
-                };
+                let text = stars_text(n);
                 if ui.add(egui::Button::new(text).shortcut_text(n.to_string()).selected(l.rating == n)).clicked() {
                     self.set_stars(n);
                     ui.close();
                 }
             }
             ui.separator();
-            if ui.add(egui::Button::new("Pick").shortcut_text("P").selected(l.pick == Pick::Accepted)).clicked() {
+            if ui.add(egui::Button::new(tr!("Pick")).shortcut_text("P").selected(l.pick == Pick::Accepted)).clicked() {
                 self.toggle_pick(Pick::Accepted);
                 ui.close();
             }
-            if ui.add(egui::Button::new("Ablehnen").shortcut_text("X").selected(l.pick == Pick::Rejected)).clicked() {
+            if ui.add(egui::Button::new(tr!("Ablehnen")).shortcut_text("X").selected(l.pick == Pick::Rejected)).clicked() {
                 self.toggle_pick(Pick::Rejected);
                 ui.close();
             }
-            if ui.add(egui::Button::new("Markierung entfernen").shortcut_text("U")).clicked() {
+            if ui.add(egui::Button::new(tr!("Markierung entfernen")).shortcut_text("U")).clicked() {
                 self.rate(|l| {
                     l.pick = Pick::None;
                     l.to_delete = false;
                 });
                 ui.close();
             }
-            if ui.add(egui::Button::new("Zum Löschen vormerken").shortcut_text("D").selected(l.to_delete)).clicked() {
+            if ui.add(egui::Button::new(tr!("Zum Löschen vormerken")).shortcut_text("D").selected(l.to_delete)).clicked() {
                 self.rate(|l| l.to_delete = !l.to_delete);
                 ui.close();
             }
         });
-        if ui.add(egui::Button::new("In fotoLib öffnen").shortcut_text("Strg+B")).clicked() {
+        if ui.add(egui::Button::new(tr!("In fotoLib öffnen")).shortcut_text(tr!("Strg+B"))).clicked() {
             self.open_in_rating();
             ui.close();
         }
@@ -236,12 +234,12 @@ impl App {
         let Some(path) = self.groups.get(i).map(|g| g.primary().to_path_buf()) else { return };
         let exe = fotocore::os::sibling_exe("fotolib");
         let Some(exe) = exe.filter(|e| e.is_file()) else {
-            self.status("fotoLib nicht gefunden (fotolib.exe neben fotoviewer.exe erwartet).", true);
+            self.status(tr!("fotoLib nicht gefunden (fotolib.exe neben fotoviewer.exe erwartet)."), true);
             return;
         };
         match std::process::Command::new(&exe).arg("--select").arg(&path).spawn() {
-            Ok(_) => self.status("Öffne in fotoLib …", false),
-            Err(e) => self.status(format!("fotoLib starten: {e}"), true),
+            Ok(_) => self.status(tr!("Öffne in fotoLib …"), false),
+            Err(e) => self.status(tr!("fotoLib starten: {e}", e), true),
         }
     }
 
@@ -277,7 +275,7 @@ impl App {
                 painter.add(egui::Shape::line(pts, Stroke::new(2.5, Color32::from_white_alpha((235.0 * alpha) as u8))));
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             }
-            let resp = resp.on_hover_text(if left { "Vorheriges Bild" } else { "Nächstes Bild" });
+            let resp = resp.on_hover_text(if left { tr!("Vorheriges Bild") } else { tr!("Nächstes Bild") });
             if resp.clicked() {
                 self.request(After::Go(if left { self.index - 1 } else { self.index + 1 }));
                 clicked = true;

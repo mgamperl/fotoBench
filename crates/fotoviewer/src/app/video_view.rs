@@ -27,7 +27,7 @@ impl App {
     /// Fehler beim Starten in die Statuszeile.
     fn video_status(&mut self) {
         if let Some(e) = self.video.take_error() {
-            self.status(format!("Video kann nicht abgespielt werden: {e}"), true);
+            self.status(tr!("Video kann nicht abgespielt werden: {e}", e), true);
         }
     }
 
@@ -41,7 +41,7 @@ impl App {
     pub(super) fn set_repeat(&mut self, on: bool) {
         self.video.repeat = on;
         save_repeat(on);
-        self.status(if on { "Wiederholen an (L)".to_string() } else { "Wiederholen aus (L)".to_string() }, false);
+        self.status(if on { tr!("Wiederholen an (L)") } else { tr!("Wiederholen aus (L)") }, false);
     }
 
     pub(super) fn set_audio(&mut self, volume: u32, muted: bool) {
@@ -58,17 +58,17 @@ impl App {
         self.video.pause();
         let result = if with_vlc { fotovideo::open_in_vlc(path) } else { shell::open_default(path) };
         if let Err(e) = result {
-            self.status(format!("Öffnen nicht möglich: {e:#}"), true);
+            self.status(tr!("Öffnen nicht möglich: {e}", e = format!("{e:#}")), true);
         }
     }
 
     /// Einträge für Videos im Kontextmenü / in der Leiste.
     pub(super) fn video_menu_items(&mut self, ui: &mut egui::Ui, path: &Path) {
-        if fotovideo::vlc_exe().is_some() && ui.button("Mit VLC öffnen").clicked() {
+        if fotovideo::vlc_exe().is_some() && ui.button(tr!("Mit VLC öffnen")).clicked() {
             self.open_external(path, true);
             ui.close();
         }
-        if ui.button("Im Standardplayer öffnen").clicked() {
+        if ui.button(tr!("Im Standardplayer öffnen")).clicked() {
             self.open_external(path, false);
             ui.close();
         }
@@ -102,13 +102,13 @@ impl App {
             ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.fullscreen));
         }
         resp.context_menu(|ui| {
-            let label = if out.playing { "Pause" } else { "Abspielen" };
+            let label = if out.playing { tr!("Pause") } else { tr!("Abspielen") };
             if ui.button(label).clicked() {
                 self.play_toggle(&ctx);
                 ui.close();
             }
             let mut rep = self.video.repeat;
-            if ui.checkbox(&mut rep, "Wiederholen (L)").clicked() {
+            if ui.checkbox(&mut rep, tr!("Wiederholen (L)")).clicked() {
                 self.set_repeat(rep);
                 ui.close();
             }

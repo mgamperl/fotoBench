@@ -1,12 +1,13 @@
 //! Zeichnen der Ansichten und Dialoge.
 
 use super::*;
+use fotocore::{i18n, tk, trn};
 
 impl App {
     pub(super) fn top_bar_single(&mut self, ui: &mut egui::Ui) {
         let Some(cur) = self.current().map(Path::to_path_buf) else {
             ui.horizontal(|ui| {
-                if ui.button("Öffnen …").clicked() {
+                if ui.button(tr!("Öffnen …")).clicked() {
                     self.open_dialog();
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| self.help_button(ui));
@@ -18,13 +19,13 @@ impl App {
         let mut after = None;
         let mut action: Option<&str> = None;
         ui.horizontal(|ui| {
-            if ui.button("Galerie").on_hover_text("Galerie (Esc / Enter / G)").clicked() {
+            if ui.button(tr!("Galerie")).on_hover_text(tr!("Galerie (Esc / Enter / G)")).clicked() {
                 after = Some(After::Gallery);
             }
-            if ui.add_enabled(self.index > 0, egui::Button::new("<")).on_hover_text("Vorheriges (←)").clicked() {
+            if ui.add_enabled(self.index > 0, egui::Button::new("<")).on_hover_text(tr!("Vorheriges (←)")).clicked() {
                 after = Some(After::Go(self.index - 1));
             }
-            if ui.add_enabled(self.index + 1 < n, egui::Button::new(">")).on_hover_text("Nächstes (→, Leertaste)").clicked() {
+            if ui.add_enabled(self.index + 1 < n, egui::Button::new(">")).on_hover_text(tr!("Nächstes (→, Leertaste)")).clicked() {
                 after = Some(After::Go(self.index + 1));
             }
             let count = if self.folder_loaded { format!("{} / {n}", self.index + 1) } else { "… / …".to_string() };
@@ -33,7 +34,7 @@ impl App {
             if files.len() > 1 {
                 ui.separator();
                 for (i, f) in files.iter().enumerate() {
-                    if ui.selectable_label(i == self.variant.min(files.len() - 1), ext_label(f)).on_hover_text("Format umschalten (Tab)").clicked() {
+                    if ui.selectable_label(i == self.variant.min(files.len() - 1), ext_label(f)).on_hover_text(tr!("Format umschalten (Tab)")).clicked() {
                         after = Some(After::Variant(i));
                     }
                 }
@@ -44,48 +45,50 @@ impl App {
             let video = fotocore::group::is_video(&cur);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 self.help_button(ui);
-                if ui.button("Löschen").on_hover_text("In den Papierkorb (Entf: ganze Gruppe, Umschalt+Entf: nur diese Datei)").clicked() {
+                if ui.button(tr!("Löschen")).on_hover_text(tr!("In den Papierkorb (Entf: ganze Gruppe, Umschalt+Entf: nur diese Datei)")).clicked() {
                     action = Some("delete");
                 }
-                if ui.button("fotoLib").on_hover_text("In fotoLib öffnen (Strg+B)").clicked() {
+                if ui.button("fotoLib").on_hover_text(tr!("In fotoLib öffnen (Strg+B)")).clicked() {
                     action = Some("rating");
                 }
                 if video {
-                    if ui.button("Standardplayer").on_hover_text("Im Standardplayer von Windows öffnen").clicked() {
+                    if ui.button(tr!("Standardplayer")).on_hover_text(tr!("Im Standardplayer von Windows öffnen")).clicked() {
                         action = Some("default_player");
                     }
-                    if fotovideo::vlc_exe().is_some() && ui.button("Mit VLC öffnen").clicked() {
+                    if fotovideo::vlc_exe().is_some() && ui.button(tr!("Mit VLC öffnen")).clicked() {
                         action = Some("vlc");
                     }
-                    if ui.button("Im Explorer").clicked() {
+                    if ui.button(tr!("Im Explorer")).clicked() {
                         shell::reveal(&cur);
                     }
-                    if ui.selectable_label(self.show_info, "Info").on_hover_text("I").clicked() {
+                    if ui.selectable_label(self.show_info, tr!("Info")).on_hover_text("I").clicked() {
                         self.show_info = !self.show_info;
                     }
                     return;
                 }
-                if ui.button("Drucken").on_hover_text("Strg+P").clicked() {
+                if ui.button(tr!("Drucken")).on_hover_text(tr!("Strg+P")).clicked() {
                     action = Some("print");
                 }
-                if ui.button("Größe").on_hover_text("Größe ändern (Strg+R)").clicked() {
+                if ui.button(tr!("Größe")).on_hover_text(tr!("Größe ändern (Strg+R)")).clicked() {
                     action = Some("resize");
                 }
-                if ui.button("Zuschneiden").on_hover_text("C").clicked() {
+                if ui.button(tr!("Zuschneiden")).on_hover_text("C").clicked() {
                     action = Some("crop");
                 }
-                if ui.button("Im Explorer").clicked() {
+                if ui.button(tr!("Im Explorer")).clicked() {
                     shell::reveal(&cur);
                 }
-                if ui.selectable_label(self.show_info, "Info").on_hover_text("I").clicked() {
+                if ui.selectable_label(self.show_info, tr!("Info")).on_hover_text("I").clicked() {
                     self.show_info = !self.show_info;
                 }
                 let zoom_text = match (self.zoom, self.displayed(), self.view_rect) {
-                    (Some(z), _, _) => format!("{:.0} %", z * ui.ctx().pixels_per_point() * 100.0),
-                    (None, Some((_, s)), Some(v)) => format!("Einpassen {:.0} %", fit_scale(v, s, ui.ctx().pixels_per_point()) * ui.ctx().pixels_per_point() * 100.0),
+                    (Some(z), _, _) => tr!("{p} %", p = format!("{:.0}", z * ui.ctx().pixels_per_point() * 100.0)),
+                    (None, Some((_, s)), Some(v)) => {
+                        tr!("Einpassen {p} %", p = format!("{:.0}", fit_scale(v, s, ui.ctx().pixels_per_point()) * ui.ctx().pixels_per_point() * 100.0))
+                    }
                     _ => String::new(),
                 };
-                if ui.button(zoom_text).on_hover_text("Einpassen (Strg+0) / 100 % (Strg+1), Zoom: Strg+Mausrad oder +/−").clicked() {
+                if ui.button(zoom_text).on_hover_text(tr!("Einpassen (Strg+0) / 100 % (Strg+1), Zoom: Strg+Mausrad oder +/−")).clicked() {
                     if self.zoom.is_some() {
                         self.zoom = None;
                         self.pan = Vec2::ZERO;
@@ -112,27 +115,28 @@ impl App {
 
     pub(super) fn top_bar_gallery(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            if ui.button("Einzelbild").on_hover_text("Enter").clicked() {
+            if ui.button(tr!("Einzelbild")).on_hover_text("Enter").clicked() {
                 self.open_single(self.gallery_sel);
             }
             let dir = self.dir.as_ref().map(|d| d.display().to_string()).unwrap_or_default();
             ui.label(RichText::new(dir).strong());
             let videos = self.groups.iter().filter(|g| g.is_video()).count();
             let images = self.groups.len() - videos;
-            let vids = if videos == 1 { "1 Video".to_string() } else { format!("{videos} Videos") };
+            let vids = trn!(videos, "{n} Video", "{n} Videos");
+            let imgs = trn!(images, "{n} Bild", "{n} Bilder");
             let count = match (images, videos) {
-                (_, 0) => format!("{images} Bilder"),
+                (_, 0) => imgs,
                 (0, _) => vids,
-                _ => format!("{images} Bilder, {vids}"),
+                _ => format!("{imgs}, {vids}"),
             };
             ui.label(RichText::new(count).weak());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 self.help_button(ui);
-                if ui.button("Löschen").on_hover_text("Ausgewählte Gruppe in den Papierkorb (Entf)").clicked() {
+                if ui.button(tr!("Löschen")).on_hover_text(tr!("Ausgewählte Gruppe in den Papierkorb (Entf)")).clicked() {
                     self.delete(true);
                 }
-                ui.add(egui::Slider::new(&mut self.thumb_size, 80.0..=400.0).show_value(false)).on_hover_text("Miniaturgröße (+/−)");
-                if ui.button("Öffnen …").on_hover_text("Strg+O").clicked() {
+                ui.add(egui::Slider::new(&mut self.thumb_size, 80.0..=400.0).show_value(false)).on_hover_text(tr!("Miniaturgröße (+/−)"));
+                if ui.button(tr!("Öffnen …")).on_hover_text(tr!("Strg+O")).clicked() {
                     self.open_dialog();
                 }
             });
@@ -143,12 +147,13 @@ impl App {
         if self.crop.is_some() {
             let size = self.displayed().map(|(_, s)| s);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Zuschneiden").strong());
+                ui.label(RichText::new(tr!("Zuschneiden")).strong());
                 let cur = self.crop.as_ref().and_then(|c| c.aspect);
                 let natural = size.map(|s| s[0] as f32 / s[1] as f32).unwrap_or(1.5);
+                // Schlüssel bleiben deutsch (Vergleich unten), übersetzt wird nur die Anzeige
                 let options: [(&str, Option<f32>); 6] = [
-                    ("Frei", None),
-                    ("Original", Some(natural)),
+                    (tk!("Frei"), None),
+                    (tk!("Original"), Some(natural)),
                     ("3:2", Some(if natural >= 1.0 { 1.5 } else { 2.0 / 3.0 })),
                     ("4:3", Some(if natural >= 1.0 { 4.0 / 3.0 } else { 0.75 })),
                     ("16:9", Some(if natural >= 1.0 { 16.0 / 9.0 } else { 9.0 / 16.0 })),
@@ -160,29 +165,29 @@ impl App {
                         (Some(x), Some(y)) => (x - y).abs() < 1e-3 || (x - 1.0 / y).abs() < 1e-3 && label != "Original",
                         _ => false,
                     };
-                    if ui.selectable_label(sel, label).clicked() {
+                    if ui.selectable_label(sel, i18n::t(label)).clicked() {
                         self.set_crop_aspect(a);
                     }
                 }
-                if cur.is_some() && ui.button("Hoch/Quer").on_hover_text("X").clicked() {
+                if cur.is_some() && ui.button(tr!("Hoch/Quer")).on_hover_text("X").clicked() {
                     let a = cur.unwrap();
                     self.set_crop_aspect(Some(1.0 / a));
                 }
                 ui.separator();
-                if ui.button("90° links").on_hover_text("Links drehen ( [ )").clicked() {
+                if ui.button(tr!("90° links")).on_hover_text(tr!("Links drehen ( [ )")).clicked() {
                     self.rotate90(3);
                 }
-                if ui.button("90° rechts").on_hover_text("Rechts drehen ( ] )").clicked() {
+                if ui.button(tr!("90° rechts")).on_hover_text(tr!("Rechts drehen ( ] )")).clicked() {
                     self.rotate90(1);
                 }
-                if ui.button("Spiegeln H").on_hover_text("Horizontal spiegeln – links und rechts tauschen (Umschalt+H)").clicked() {
+                if ui.button(tr!("Spiegeln H")).on_hover_text(tr!("Horizontal spiegeln – links und rechts tauschen (Umschalt+H)")).clicked() {
                     self.flip(true);
                 }
-                if ui.button("Spiegeln V").on_hover_text("Vertikal spiegeln – oben und unten tauschen (Umschalt+V)").clicked() {
+                if ui.button(tr!("Spiegeln V")).on_hover_text(tr!("Vertikal spiegeln – oben und unten tauschen (Umschalt+V)")).clicked() {
                     self.flip(false);
                 }
                 let leveling = self.crop.as_ref().is_some_and(|c| c.leveling);
-                if ui.selectable_label(leveling, "Horizont").on_hover_text("Linie entlang des Horizonts ziehen – das Bild wird danach gerade gerichtet (H)").clicked()
+                if ui.selectable_label(leveling, tr!("Horizont")).on_hover_text(tr!("Linie entlang des Horizonts ziehen – das Bild wird danach gerade gerichtet (H)")).clicked()
                     && let Some(c) = &mut self.crop
                 {
                     c.leveling = !c.leveling;
@@ -190,7 +195,7 @@ impl App {
                 }
                 let mut angle = self.crop.as_ref().map_or(0.0, |c| c.angle);
                 let r = ui.add(egui::Slider::new(&mut angle, -45.0..=45.0).step_by(0.1).fixed_decimals(1).suffix("°").show_value(true))
-                    .on_hover_text("Feinausrichten (Doppelklick: 0°)");
+                    .on_hover_text(tr!("Feinausrichten (Doppelklick: 0°)"));
                 if r.changed() {
                     self.set_crop_angle(angle);
                 }
@@ -201,10 +206,10 @@ impl App {
                     ui.label(RichText::new(format!("{:.0} × {:.0} px", c.r.width() * s[0] as f32, c.r.height() * s[1] as f32)).weak());
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Abbrechen").on_hover_text("Esc").clicked() {
+                    if ui.button(tr!("Abbrechen")).on_hover_text("Esc").clicked() {
                         self.crop = None;
                     }
-                    if ui.button(RichText::new("Übernehmen").strong()).on_hover_text("Enter").clicked() {
+                    if ui.button(RichText::new(tr!("Übernehmen")).strong()).on_hover_text("Enter").clicked() {
                         self.apply_crop();
                     }
                 });
@@ -219,7 +224,7 @@ impl App {
         let size = e.image.as_ref().map(|i| format!("{} × {} px", i.width(), i.height()));
         let mut act = None;
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Bearbeitet:").strong().color(ACCENT));
+            ui.label(RichText::new(tr!("Bearbeitet:")).strong().color(ACCENT));
             ui.label(steps);
             if let Some(s) = size {
                 ui.label(RichText::new(s).weak());
@@ -228,14 +233,14 @@ impl App {
                 ui.spinner();
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add_enabled(!busy, egui::Button::new("Verwerfen")).clicked() {
+                if ui.add_enabled(!busy, egui::Button::new(tr!("Verwerfen"))).clicked() {
                     act = Some(0);
                 }
-                if ui.add_enabled(ready, egui::Button::new("Als Kopie speichern")).on_hover_text("Neue Datei …_bearbeitet, Original bleibt").clicked() {
+                if ui.add_enabled(ready, egui::Button::new(tr!("Als Kopie speichern"))).on_hover_text(tr!("Neue Datei …_bearbeitet, Original bleibt")).clicked() {
                     act = Some(2);
                 }
-                let tip = if overwrite_ok { "Original überschreiben" } else { "Dieses Format kann nicht überschrieben werden" };
-                if ui.add_enabled(ready && overwrite_ok, egui::Button::new(RichText::new("Speichern").strong())).on_hover_text(tip).clicked() {
+                let tip = if overwrite_ok { tr!("Original überschreiben") } else { tr!("Dieses Format kann nicht überschrieben werden") };
+                if ui.add_enabled(ready && overwrite_ok, egui::Button::new(RichText::new(tr!("Speichern")).strong())).on_hover_text(tip).clicked() {
                     act = Some(1);
                 }
             });
@@ -251,13 +256,13 @@ impl App {
     pub(super) fn empty_view(&mut self, ui: &mut egui::Ui) {
         ui.vertical_centered(|ui| {
             ui.add_space(ui.available_height() / 2.0 - 40.0);
-            let text = if self.dir.is_some() && self.folder_loaded { "Keine Bilder in diesem Ordner." } else { "Kein Bild geöffnet." };
+            let text = if self.dir.is_some() && self.folder_loaded { tr!("Keine Bilder in diesem Ordner.") } else { tr!("Kein Bild geöffnet.") };
             ui.label(RichText::new(text).size(18.0).weak());
             ui.add_space(8.0);
-            if ui.button("Bild öffnen … (Strg+O)").clicked() {
+            if ui.button(tr!("Bild öffnen … (Strg+O)")).clicked() {
                 self.open_dialog();
             }
-            ui.small("Oder eine Bilddatei ins Fenster ziehen.");
+            ui.small(tr!("Oder eine Bilddatei ins Fenster ziehen."));
         });
     }
 
@@ -266,22 +271,22 @@ impl App {
         self.rating_menu(ui);
         ui.separator();
         if !self.current_is_video() {
-            if ui.button("Horizontal spiegeln").on_hover_text("Links und rechts tauschen; danach speichern (als Kopie oder überschreiben)").clicked() {
+            if ui.button(tr!("Horizontal spiegeln")).on_hover_text(tr!("Links und rechts tauschen; danach speichern (als Kopie oder überschreiben)")).clicked() {
                 self.flip(true);
                 ui.close();
             }
-            if ui.button("Vertikal spiegeln").on_hover_text("Oben und unten tauschen; danach speichern (als Kopie oder überschreiben)").clicked() {
+            if ui.button(tr!("Vertikal spiegeln")).on_hover_text(tr!("Oben und unten tauschen; danach speichern (als Kopie oder überschreiben)")).clicked() {
                 self.flip(false);
                 ui.close();
             }
             ui.separator();
         }
-        if ui.button("Im Explorer zeigen").clicked() {
+        if ui.button(tr!("Im Explorer zeigen")).clicked() {
             shell::reveal(path);
             ui.close();
         }
         ui.separator();
-        if ui.button("In den Papierkorb").clicked() {
+        if ui.button(tr!("In den Papierkorb")).clicked() {
             self.delete(true);
             ui.close();
         }
@@ -304,7 +309,7 @@ impl App {
         let Some((tex_id, size)) = self.displayed().map(|(t, s)| (t.id(), s)) else {
             let cur = self.current().map(Path::to_path_buf);
             if let Some(err) = cur.as_ref().and_then(|c| self.errors.get(c)) {
-                painter.text(view.center(), Align2::CENTER_CENTER, format!("Bild kann nicht angezeigt werden:\n{err}"), FontId::proportional(16.0), crate::theme::ERROR);
+                painter.text(view.center(), Align2::CENTER_CENTER, tr!("Bild kann nicht angezeigt werden:\n{err}", err), FontId::proportional(16.0), crate::theme::ERROR);
             } else {
                 egui::Spinner::new().size(32.0).paint_at(ui, Rect::from_center_size(view.center(), vec2(32.0, 32.0)));
                 ctx.request_repaint_after(Duration::from_millis(50));
@@ -439,7 +444,7 @@ impl App {
             {
                 crop.level_line = Some((a, p));
             }
-            let hint = "Linie entlang des Horizonts (oder einer senkrechten Kante) ziehen – Esc beendet";
+            let hint = tr!("Linie entlang des Horizonts (oder einer senkrechten Kante) ziehen – Esc beendet");
             let g = painter.layout_no_wrap(hint.into(), FontId::proportional(14.0), Color32::WHITE);
             let pos = pos2(view.center().x - g.size().x / 2.0, view.top() + 16.0);
             painter.rect_filled(Rect::from_min_size(pos, g.size()).expand(8.0), 6.0, Color32::from_black_alpha(190));
@@ -665,7 +670,7 @@ impl App {
                             self.gallery_sel = i;
                         }
                         resp.context_menu(|ui| {
-                            if ui.button("Öffnen").clicked() {
+                            if ui.button(tr!("Öffnen")).clicked() {
                                 open = Some(i);
                                 ui.close();
                             }
@@ -721,15 +726,19 @@ impl App {
 
     /// Knopf „?“: ausführliche Hilfe im Browser (auch F1).
     pub(super) fn help_button(&mut self, ui: &mut egui::Ui) {
-        if ui.button("?").on_hover_text("Hilfe im Browser öffnen (F1)").clicked() {
+        if ui.button("?").on_hover_text(tr!("Hilfe im Browser öffnen (F1)")).clicked() {
             self.open_manual();
         }
         // Einstellungen: bisher nur die Sprache (gemeinsam mit fotoLib und fotoSync)
-        ui.menu_button("⚙", |ui| {
+        let menu = ui.menu_button("⚙", |ui| {
             fotocore::ui_kit::language_choice(ui);
-        })
-        .response
-        .on_hover_text("Einstellungen");
+        });
+        // Testhilfe `FOTOVIEWER_TEST_SETTINGS`: Menü einmal öffnen (erscheint im nächsten Frame)
+        if self.test_settings && self.started.elapsed() > Duration::from_secs(1) {
+            self.test_settings = false;
+            egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&menu.response));
+        }
+        menu.response.on_hover_text(tr!("Einstellungen"));
         // Rechts neben der Hilfe: Hinweis auf Programm-Updates (nur wenn es etwas gibt)
         fotocore::ui_kit::update_hint(ui);
     }
@@ -737,7 +746,7 @@ impl App {
     /// Ausführliche Hilfe (eingebettete HTML-Seiten) im Standardbrowser öffnen.
     pub(super) fn open_manual(&mut self) {
         if let Err(e) = fotocore::help::open(fotocore::help::Page::Viewer) {
-            self.status(format!("Hilfe öffnen: {e:#}"), true);
+            self.status(tr!("Hilfe öffnen: {e}", e = format!("{e:#}")), true);
         }
     }
 
@@ -748,17 +757,17 @@ impl App {
         }
         let mut choice = None;
         fotocore::ui_kit::dialog(ctx, "welcome", 420.0, false, |ui| {
-            ui.heading("Willkommen bei fotoViewer");
+            ui.heading(tr!("Willkommen bei fotoViewer"));
             ui.add_space(4.0);
-            ui.label("Schneller Bildbetrachter: RAF, JPG und HIF gleichen Namens sind ein Eintrag, Videos laufen direkt im Fenster.");
+            ui.label(tr!("Schneller Bildbetrachter: RAF, JPG und HIF gleichen Namens sind ein Eintrag, Videos laufen direkt im Fenster."));
             ui.add_space(4.0);
-            ui.label(RichText::new("Die Hilfe zeigt alle Funktionen und Tasten. Später jederzeit mit F1 oder „?“.").weak());
+            ui.label(RichText::new(tr!("Die Hilfe zeigt alle Funktionen und Tasten. Später jederzeit mit F1 oder „?“.")).weak());
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Hilfe öffnen").clicked() {
+                if ui.button(tr!("Hilfe öffnen")).clicked() {
                     choice = Some(true);
                 }
-                if ui.button("Später").clicked() {
+                if ui.button(tr!("Später")).clicked() {
                     choice = Some(false);
                 }
             });
@@ -777,23 +786,23 @@ impl App {
             let ready = self.edit.as_ref().is_some_and(|e| e.image.is_some() && !e.busy);
             let mut choice = None;
             fotocore::ui_kit::dialog(ctx, "save", 380.0, false, |ui| {
-                ui.heading("Änderungen speichern?");
+                ui.heading(tr!("Änderungen speichern?"));
                 ui.add_space(4.0);
                 if !can_overwrite {
-                    ui.label("Dieses Format kann nicht überschrieben werden; die Kopie wird als JPG gespeichert.");
+                    ui.label(tr!("Dieses Format kann nicht überschrieben werden; die Kopie wird als JPG gespeichert."));
                 }
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(ready && can_overwrite, egui::Button::new(RichText::new("Speichern").strong())).on_hover_text("Original überschreiben").clicked() {
+                    if ui.add_enabled(ready && can_overwrite, egui::Button::new(RichText::new(tr!("Speichern")).strong())).on_hover_text(tr!("Original überschreiben")).clicked() {
                         choice = Some(1);
                     }
-                    if ui.add_enabled(ready, egui::Button::new("Als Kopie speichern")).clicked() {
+                    if ui.add_enabled(ready, egui::Button::new(tr!("Als Kopie speichern"))).clicked() {
                         choice = Some(2);
                     }
-                    if after != After::Nothing && ui.button("Verwerfen").clicked() {
+                    if after != After::Nothing && ui.button(tr!("Verwerfen")).clicked() {
                         choice = Some(3);
                     }
-                    if ui.button("Abbrechen").clicked() {
+                    if ui.button(tr!("Abbrechen")).clicked() {
                         choice = Some(0);
                     }
                 });
@@ -821,23 +830,23 @@ impl App {
         if let Some(dlg) = &mut self.resize {
             let mut result: Option<bool> = None;
             fotocore::ui_kit::dialog(ctx, "resize", 340.0, false, |ui| {
-                ui.heading("Größe ändern");
-                ui.label(RichText::new(format!("Aktuell: {} × {} px", dlg.orig[0], dlg.orig[1])).weak());
+                ui.heading(tr!("Größe ändern"));
+                ui.label(RichText::new(tr!("Aktuell: {w} × {h} px", w = dlg.orig[0], h = dlg.orig[1])).weak());
                 ui.add_space(6.0);
                 let ratio = dlg.orig[0] as f64 / dlg.orig[1] as f64;
                 egui::Grid::new("rs").num_columns(2).show(ui, |ui| {
-                    ui.label("Breite:");
+                    ui.label(tr!("Breite:"));
                     if ui.add(egui::DragValue::new(&mut dlg.w).range(1..=65000).suffix(" px")).changed() && dlg.keep {
                         dlg.h = ((dlg.w as f64 / ratio).round() as u32).max(1);
                     }
                     ui.end_row();
-                    ui.label("Höhe:");
+                    ui.label(tr!("Höhe:"));
                     if ui.add(egui::DragValue::new(&mut dlg.h).range(1..=65000).suffix(" px")).changed() && dlg.keep {
                         dlg.w = ((dlg.h as f64 * ratio).round() as u32).max(1);
                     }
                     ui.end_row();
                 });
-                if ui.checkbox(&mut dlg.keep, "Seitenverhältnis beibehalten").changed() && dlg.keep {
+                if ui.checkbox(&mut dlg.keep, tr!("Seitenverhältnis beibehalten")).changed() && dlg.keep {
                     dlg.h = ((dlg.w as f64 / ratio).round() as u32).max(1);
                 }
                 ui.horizontal_wrapped(|ui| {
@@ -849,7 +858,7 @@ impl App {
                         }
                     }
                     for edge in [1920u32, 2560, 3840] {
-                        if ui.button(format!("{edge} px")).on_hover_text("Lange Kante").clicked() {
+                        if ui.button(format!("{edge} px")).on_hover_text(tr!("Lange Kante")).clicked() {
                             let f = edge as f64 / dlg.orig[0].max(dlg.orig[1]) as f64;
                             dlg.w = ((dlg.orig[0] as f64 * f).round() as u32).max(1);
                             dlg.h = ((dlg.orig[1] as f64 * f).round() as u32).max(1);
@@ -859,10 +868,10 @@ impl App {
                 });
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.button(RichText::new("Übernehmen").strong()).clicked() {
+                    if ui.button(RichText::new(tr!("Übernehmen")).strong()).clicked() {
                         result = Some(true);
                     }
-                    if ui.button("Abbrechen").clicked() {
+                    if ui.button(tr!("Abbrechen")).clicked() {
                         result = Some(false);
                     }
                 });
@@ -879,7 +888,7 @@ impl App {
                     let changed = [w, h] != dlg.orig;
                     self.resize = None;
                     if changed {
-                        self.start_edit(Op::Resize { w, h }, format!("Größe {w}×{h}"));
+                        self.start_edit(Op::Resize { w, h }, tr!("Größe {w}×{h}", w, h));
                     }
                 }
                 Some(false) => self.resize = None,

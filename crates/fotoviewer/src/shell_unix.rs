@@ -34,7 +34,8 @@ pub fn reveal(path: &Path) {
 /// Als Bildbetrachter eintragen: nur unter Windows (Registry). Unter macOS/Linux legt man
 /// die Zuordnung im Finder („Informationen › Öffnen mit“) bzw. in der Desktop-Umgebung fest.
 pub fn register() -> Result<()> {
-    bail!("Die Registrierung als Bildbetrachter gibt es nur unter Windows. Unter macOS und Linux die Zuordnung im Dateimanager festlegen („Öffnen mit“).")
+    // Wird im Meldungsfenster angezeigt, daher übersetzt
+    bail!("{}", fotocore::tr!("Die Registrierung als Bildbetrachter gibt es nur unter Windows. Unter macOS und Linux die Zuordnung im Dateimanager festlegen („Öffnen mit“)."))
 }
 
 pub fn unregister() -> Result<()> {
