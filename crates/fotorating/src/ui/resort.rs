@@ -356,7 +356,9 @@ impl App {
             });
             ui.end_row();
             ui.label(tr!("Aus Namen entfernen")).on_hover_text(tr!("Reguläre Ausdrücke, je Zeile einer – wirken auf {{name}}"));
-            ui.add(fotocore::ui_kit::text_area(&mut d.patterns_text).font(egui::TextStyle::Monospace).desired_rows(2).desired_width(520.0));
+            ui.vertical(|ui| {
+                fotocore::ui_kit::remove_patterns_editor(ui, &mut d.patterns_text, 520.0);
+            });
             ui.end_row();
         });
         // Ereignis abfragen, wenn ein Muster {event} enthält
@@ -401,7 +403,7 @@ impl App {
             ui.checkbox(&mut d.preset.remove_empty_dirs, tr!("Leere Ordner danach entfernen"));
         });
         egui::CollapsingHeader::new(tr!("Platzhalter")).id_salt("resort-placeholders").show(ui, |ui| {
-            ui.label(RichText::new(fotocore::naming::placeholder_help()).color(st::MUTED).size(font::CAPTION));
+            fotocore::ui_kit::placeholder_table(ui, "resort-placeholders");
         });
         ui.add_space(space::S);
         let example = d.preset.example_with_event(&d.event);

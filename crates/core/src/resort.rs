@@ -59,7 +59,7 @@ impl Default for Preset {
             folder: r"{date:yyyy}\{date:mm}\{date:yyyymmdd}[_{event}]".into(),
             video_target: String::new(),
             file_name: "{date:yyyymmdd}_{date:hhnnss}_{name}".into(),
-            remove_patterns: vec![r"\s".into(), r"\d{8}_".into(), r"\d{6}_".into(), r"\(\d\)".into()],
+            remove_patterns: crate::naming::default_remove_patterns(),
             keep_event: true,
             subfolders: true,
             keep_subfolders: false,

@@ -31,7 +31,7 @@ pub fn run() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(title)
-            .with_inner_size([760.0, 600.0])
+            .with_inner_size([crate::ui::fit_width(820.0), crate::ui::fit_height(720.0)])
             .with_min_inner_size([560.0, 460.0])
             .with_icon(crate::ui::app_icon()),
         ..Default::default()

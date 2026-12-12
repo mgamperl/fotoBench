@@ -427,3 +427,32 @@ fotoSync lädt diese Version, prüft die Prüfsumme und installiert sie, sobald 
 {n} Zeilen	{n} lines
 Installierte Version, Versionshinweise und Updates	Installed version, release notes and updates
 Hilfe: Handbuch, Tastenkürzel (? oder F1), Versionen	Help: manual, keyboard shortcuts (? or F1), versions
+Aus Originalnamen\nentfernen:	Remove from\noriginal name:
+Was hier passt, fehlt im Platzhalter {name}.	Whatever matches here is left out of the placeholder {name}.
+Belichtungskorrektur in Lichtwerten, z. B. +0.7EV.	Exposure compensation in EV, e.g. +0.7EV.
+Belichtungsprogramm, z. B. Manuell oder Zeitautomatik (A).	Exposure program, e.g. Manual or Aperture priority (A).
+Leerzeichen entfernen: „DSCF 0064“ wird zu „DSCF0064“.	Remove spaces: “DSCF 0064” becomes “DSCF0064”.
+Ein vorangestelltes Datum mit Unterstrich entfernen, z. B. „20261206_“. So wird ein schon umbenanntes Foto nicht doppelt datiert.	Remove a leading date with underscore, e.g. “20261206_”. This way an already renamed photo doesn't get its date twice.
+Eine vorangestellte Uhrzeit mit Unterstrich entfernen, z. B. „215934_“.	Remove a leading time with underscore, e.g. “215934_”.
+Kopien-Zusatz entfernen, z. B. „(1)“ aus „DSCF0064 (1)“.	Remove a copy suffix, e.g. “(1)” from “DSCF0064 (1)”.
+Datei	File
+Kamera und Aufnahmedaten (EXIF)	Camera and shooting data (EXIF)
+Dateidatum	File date
+Änderungsdatum der Datei im gewählten Format. Hilft bei Dateien ohne Aufnahmedatum.	Modification date of the file in the chosen format. Helps with files without a capture date.
+Bildnummer	Image number
+Die Ziffern am Ende des Originalnamens, z. B. 0064 aus DSCF0064. Kann leer sein.	The digits at the end of the original name, e.g. 0064 from DSCF0064. Can be empty.
+Bisheriger Ordner	Current folder
+Name des Ordners, in dem die Datei bisher liegt, z. B. 100_FUJI auf der Karte.	Name of the folder the file is in so far, e.g. 100_FUJI on the card.
+Hersteller und Modell zusammen, ohne doppelten Herstellernamen, z. B. FUJIFILM X-T5.	Make and model together, without repeating the make, e.g. FUJIFILM X-T5.
+Brennweite in Millimetern, z. B. 33mm.	Focal length in millimetres, e.g. 33mm.
+Brennweite (Kleinbild)	Focal length (full frame)
+Brennweite umgerechnet auf Kleinbild, z. B. 50mm.	Focal length converted to full frame, e.g. 50mm.
+Blendenwert, z. B. f2.8.	Aperture, e.g. f2.8.
+Belichtungszeit, z. B. 1-250s für 1/250 s (ein „/“ ist in Dateinamen nicht erlaubt).	Shutter speed, e.g. 1-250s for 1/250 s (a “/” is not allowed in file names).
+Reguläre Ausdrücke, einer pro Zeile. Was sie treffen, fehlt in {name}; {orig} bleibt unverändert.	Regular expressions, one per line. What they match is left out of {name}; {orig} stays unchanged.
+Eigenes Muster: entfernt jeden Treffer aus dem Namen.	Custom pattern: removes every match from the name.
+Ungültig: {e}	Invalid: {e}
+Keine Muster: {name} ist der unveränderte Originalname.	No patterns: {name} is the unchanged original name.
+Standard wiederherstellen	Restore default
+Die vier Vorgabe-Muster wieder eintragen.	Put the four default patterns back.
+Bedeutung	Meaning

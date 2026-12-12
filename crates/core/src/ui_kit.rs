@@ -8,7 +8,7 @@ use crate::theme::{color, font, signal, space};
 use crate::{i18n, tr};
 
 mod placeholder;
-pub use placeholder::{open_placeholder_list, placeholder_field};
+pub use placeholder::{open_placeholder_list, placeholder_field, placeholder_table, remove_patterns_editor};
 
 pub(crate) const fn c(rgb: [u8; 3]) -> Color32 {
     Color32::from_rgb(rgb[0], rgb[1], rgb[2])

@@ -25,6 +25,13 @@ pub(crate) fn fit_height(want: f32) -> f32 {
     if avail > 300.0 { want.min(avail) } else { want }
 }
 
+/// Fensterbreite `want`, höchstens so breit wie der freie Bildschirmbereich (wie [`fit_height`]).
+pub(crate) fn fit_width(want: f32) -> f32 {
+    let (left, _, right, _) = system::work_area();
+    let avail = (right - left) as f32 / dpi_scale() - 40.0;
+    if avail > 400.0 { want.min(avail) } else { want }
+}
+
 #[cfg(not(windows))]
 fn dpi_scale() -> f32 {
     1.0

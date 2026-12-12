@@ -275,7 +275,7 @@ impl Default for Config {
             photo_folder: r"D:\Fotos\Fuji XT5\Catalog\{date:yyyy}\{date:mm}\{date:yyyymmdd}[_{event}]".into(),
             video_folder: r"D:\Fotos\Fuji XT5\Videos\{date:yyyy}\{date:mm}\{date:yyyymmdd}[_{event}]".into(),
             file_name: "{date:yyyymmdd}_{date:hhnnss}_{name}".into(),
-            remove_patterns: vec![r"\s".into(), r"\d{8}_".into(), r"\d{6}_".into(), r"\(\d\)".into()],
+            remove_patterns: crate::naming::default_remove_patterns(),
             photo_extensions: ["raf", "jpg", "jpeg", "hif", "heif", "heic", "dng", "tif", "tiff", "cr2", "cr3", "nef", "arw", "orf", "rw2", "png"]
                 .iter()
                 .map(|s| s.to_string())

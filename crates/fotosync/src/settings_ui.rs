@@ -115,7 +115,7 @@ pub fn run_settings(tab: &str) -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(fotocore::testmode::title(fotocore::i18n::t(TITLE)))
-            .with_inner_size([860.0, crate::ui::fit_height(980.0)])
+            .with_inner_size([crate::ui::fit_width(1120.0), crate::ui::fit_height(980.0)])
             .with_min_inner_size([620.0, 460.0])
             .with_icon(crate::ui::app_icon()),
         ..Default::default()
@@ -492,11 +492,16 @@ impl Settings {
                     ui.label(RichText::new(".{ext}").color(MUTED));
                 });
                 ui.end_row();
-                ui.label(tr!("Aus Original-\nnamen entfernen:"));
-                changed |= ui.add(egui::TextEdit::multiline(&mut self.patterns_text).desired_rows(4).desired_width(w).code_editor()).changed();
+                // oben ausrichten: das Feld darunter ist hoch
+                ui.vertical(|ui| {
+                    ui.add_space(fotocore::theme::space::XS);
+                    ui.label(tr!("Aus Original-\nnamen entfernen:"));
+                });
+                ui.vertical(|ui| {
+                    changed |= fotocore::ui_kit::remove_patterns_editor(ui, &mut self.patterns_text, w);
+                });
                 ui.end_row();
             });
-            style::hint(ui, tr!("Reguläre Ausdrücke, einer pro Zeile."));
         });
         self.dirty |= changed;
         style::section(ui, tr!("Vorschau"), |ui| {
@@ -525,7 +530,7 @@ impl Settings {
             }
         });
         style::section(ui, tr!("Platzhalter"), |ui| {
-            ui.label(RichText::new(naming::placeholder_help()).small().color(MUTED));
+            fotocore::ui_kit::placeholder_table(ui, "sync-placeholders");
         });
     }
 

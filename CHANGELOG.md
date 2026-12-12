@@ -6,6 +6,18 @@ written for users.
 
 ## [Unreleased]
 
+### New
+- More naming placeholders: `{camera}`, `{focal}`, `{focal35}`, `{aperture}`,
+  `{shutter}`, `{ev}`, `{program}` from EXIF, plus `{num}` (image number), `{folder}`
+  (current folder) and `{fdate:…}` (file modification date).
+- "Remove from original name" in the introduction, and everywhere it appears each
+  pattern is explained, with an example and a "Restore default" button.
+
+### Changed
+- The placeholder overview is now a table grouped by date, file, camera and sync,
+  with an example value for each placeholder (fotoSync and fotoLib re-sort).
+- The fotoSync settings window is wider, so long destination folders fit.
+
 ## [0.1.5] - 2026-12-12
 
 ### New

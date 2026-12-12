@@ -169,7 +169,12 @@ pub fn footer(ui: &mut egui::Ui, message: Option<(&str, Color32)>, buttons: impl
 pub fn body(ui: &mut egui::Ui, scroll: bool, add: impl FnOnce(&mut egui::Ui)) {
     egui::CentralPanel::default().frame(Frame::new().fill(BG).inner_margin(Margin::same(16))).show(ui, |ui| {
         if scroll {
-            egui::ScrollArea::vertical().auto_shrink(false).show(ui, add);
+            // Screenshot-Hook `FOTOSYNC_SHOT_SCROLL=<punkte>`: Inhalt so weit nach unten gescrollt
+            let mut area = egui::ScrollArea::vertical().auto_shrink(false);
+            if let Some(y) = std::env::var("FOTOSYNC_SHOT_SCROLL").ok().and_then(|s| s.parse::<f32>().ok()) {
+                area = area.vertical_scroll_offset(y);
+            }
+            area.show(ui, add);
         } else {
             add(ui);
         }
@@ -177,7 +182,8 @@ pub fn body(ui: &mut egui::Ui, scroll: bool, add: impl FnOnce(&mut egui::Ui)) {
 }
 
 /// Entwicklungshilfe: Ist `FOTOSYNC_SHOT=<datei.png>` gesetzt, speichert das Fenster
-/// nach einigen Bildern einen Screenshot seines Inhalts und beendet sich.
+/// nach einigen Bildern einen Screenshot seines Inhalts und beendet sich
+/// (`FOTOSYNC_SHOT_SCROLL=<punkte>` scrollt den Inhalt vorher, siehe [`body`]).
 pub fn debug_shot(ctx: &egui::Context) {
     use std::sync::atomic::{AtomicU32, Ordering};
     static FRAMES: AtomicU32 = AtomicU32::new(0);

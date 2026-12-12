@@ -65,7 +65,7 @@ impl App {
     pub(super) fn ui_intro(&mut self, ctx: &egui::Context) {
         let Some(it) = self.intro.as_mut() else { return };
         let screen = ctx.content_rect().size();
-        let size = egui::Vec2::new(760.0_f32.min(screen.x - 32.0), 560.0_f32.min(screen.y - 32.0));
+        let size = egui::Vec2::new(820.0_f32.min(screen.x - 32.0), 680.0_f32.min(screen.y - 32.0));
         let out = fotocore::ui_kit::dialog_sized(ctx, "intro", size, |ui| it.ui(ui));
         if let Outcome::Finished { library, open_help } = out {
             self.intro = None;

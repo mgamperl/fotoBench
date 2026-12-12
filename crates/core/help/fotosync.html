@@ -44,7 +44,7 @@ benennt sie nach deinem Schema und spiegelt den Katalog auf externe Backup-Platt
 <h2 id="einfuehrung">Einführung beim ersten Start</h2>
 <p>Beim allerersten Start (noch ohne Einstellungen) öffnet fotoSync die <b>Einführung</b>. Sie erklärt kurz fotoSync, fotoLib und fotoViewer und richtet in drei Schritten das Wichtigste ein:</p>
 <ol>
-  <li><b>Erster Sync:</b> Katalogordner, Ordnerschema (z. B. Jahr \ Monat \ Tag mit Ereignis) und Dateiname – mit Beispiel.</li>
+  <li><b>Erster Sync:</b> Katalogordner, Ordnerschema (z. B. Jahr \ Monat \ Tag mit Ereignis), Dateiname und was aus dem Originalnamen entfernt wird (<a href="#entfernen">Vorgabe mit Erklärung</a>) – mit Beispiel.</li>
   <li><b>Backup:</b> eine externe Platte und den Ordner darauf. fotoSync sichert den Katalog dann automatisch, sobald die Platte steckt.</li>
   <li><b>Library:</b> den Ordner, den fotoLib zeigt – meist der Katalogordner.</li>
 </ol>
@@ -82,17 +82,29 @@ benennt sie nach deinem Schema und spiegelt den Katalog auf externe Backup-Platt
 Beim <b>Aufnahmedatum</b> hilft ein kleiner Assistent: Format wählen (z. B. <code>yyyy-mm-dd</code>) oder selbst eintragen, die Vorschau zeigt das Ergebnis. Bei Werten, die leer sein können (Ereignis, Kartenname, EXIF-Werte), bietet er den optionalen Teil an, etwa <code>[_{event}]</code>.
 Eingefügt wird an der Cursorstelle. Dieselbe Auswahl gibt es im Dialog „Unbekannte SD-Karte“ und in fotoLib beim Umsortieren.</p>
 <figure><img src="img/sync-benennung.jpg" alt="Ziel und Benennung" style="max-width:820px"></figure>
+<p>Unten auf der Seite steht eine Tabelle aller Platzhalter mit Bedeutung und Beispielwert. Das Fenster ist breit genug, dass lange Zielordner ganz zu sehen sind.</p>
 <table>
   <tr><th>Platzhalter</th><th>Bedeutung</th></tr>
   <tr><td><code>{date:yyyymmdd}</code></td><td>Aufnahmedatum, frei kombinierbar aus <code>yyyy yy mm dd hh nn ss</code></td></tr>
+  <tr><td><code>{fdate:yyyymmdd}</code></td><td>Änderungsdatum der Datei (für Dateien ohne Aufnahmedatum)</td></tr>
   <tr><td><code>{name}</code> / <code>{orig}</code></td><td>Originalname bereinigt / unverändert</td></tr>
-  <tr><td><code>{ext}</code></td><td>Dateiendung</td></tr>
-  <tr><td><code>{make}</code> <code>{model}</code> <code>{lens}</code> <code>{iso}</code> <code>{serial}</code></td><td>Kamerahersteller, Modell, Objektiv, ISO, Seriennummer</td></tr>
+  <tr><td><code>{num}</code></td><td>Bildnummer: die Ziffern am Ende des Originalnamens (<code>0064</code> aus <code>DSCF0064</code>)</td></tr>
+  <tr><td><code>{ext}</code> / <code>{folder}</code></td><td>Dateiendung / bisheriger Ordner der Datei (z. B. <code>100_FUJI</code> auf der Karte)</td></tr>
+  <tr><td><code>{camera}</code> <code>{make}</code> <code>{model}</code> <code>{serial}</code> <code>{lens}</code></td><td>Kamera (Hersteller und Modell), Hersteller, Modell, Seriennummer, Objektiv</td></tr>
+  <tr><td><code>{focal}</code> <code>{focal35}</code> <code>{aperture}</code> <code>{shutter}</code> <code>{iso}</code> <code>{ev}</code> <code>{program}</code></td><td>Brennweite (<code>33mm</code>), Kleinbild-Brennweite, Blende (<code>f2.8</code>), Belichtungszeit (<code>1-250s</code>, weil „/“ in Dateinamen nicht erlaubt ist), ISO, Belichtungskorrektur (<code>+0.7EV</code>), Belichtungsprogramm</td></tr>
   <tr><td><code>{event}</code> / <code>{card}</code></td><td>Ereignis / Name der Karte</td></tr>
-  <tr><td><code>[ … ]</code></td><td>optionaler Teil, entfällt, wenn ein Platzhalter darin leer ist, z. B. <code>[_{event}]</code></td></tr>
+  <tr><td><code>[ … ]</code></td><td>optionaler Teil, entfällt, wenn ein Platzhalter darin leer ist, z. B. <code>[_{event}]</code> oder <code>[_{lens}]</code> bei Videos ohne EXIF</td></tr>
 </table>
-<p>Standard: Ordner <code>Catalog\{date:yyyy}\{date:mm}\{date:yyyymmdd}[_{event}]</code>, Dateiname <code>{date:yyyymmdd}_{date:hhnnss}_{name}</code>.
-Unter „Aus Originalnamen entfernen“ stehen reguläre Ausdrücke (einer pro Zeile), die aus <code>{name}</code> herausgeschnitten werden.</p>
+<p>Standard: Ordner <code>Catalog\{date:yyyy}\{date:mm}\{date:yyyymmdd}[_{event}]</code>, Dateiname <code>{date:yyyymmdd}_{date:hhnnss}_{name}</code>.</p>
+<p id="entfernen"><b>Aus Originalnamen entfernen:</b> reguläre Ausdrücke (einer pro Zeile), die aus <code>{name}</code> herausgeschnitten werden; <code>{orig}</code> bleibt unverändert. Unter dem Feld steht zu jeder Zeile, was sie tut, dazu ein Beispiel. Die Vorgabe:</p>
+<table>
+  <tr><th>Muster</th><th>Wirkung</th></tr>
+  <tr><td><code>\s</code></td><td>Leerzeichen entfernen: <code>DSCF 0064</code> wird zu <code>DSCF0064</code></td></tr>
+  <tr><td><code>\d{8}_</code></td><td>vorangestelltes Datum wie <code>20261206_</code> entfernen, damit ein schon umbenanntes Foto nicht doppelt datiert wird</td></tr>
+  <tr><td><code>\d{6}_</code></td><td>vorangestellte Uhrzeit wie <code>215934_</code> entfernen</td></tr>
+  <tr><td><code>\(\d\)</code></td><td>Kopien-Zusatz wie <code>(1)</code> entfernen</td></tr>
+</table>
+<p>Zusammen wird so aus <code>20261206_215934_DSCF 0064 (1)</code> wieder <code>DSCF0064</code>. <b>Standard wiederherstellen</b> trägt die Vorgabe wieder ein. Dasselbe Feld gibt es in der Einführung und in fotoLib beim Umsortieren.</p>
 
 <h2 id="umbenennen">Ordner umsortieren</h2>
 <p>Ältere Ordner, die nicht dem aktuellen Schema folgen, bringst du in fotoLib unter <a href="fotorating.html#umsortieren">Umsortieren</a> in Ordnung:

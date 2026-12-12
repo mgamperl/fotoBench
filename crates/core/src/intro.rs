@@ -112,6 +112,8 @@ pub struct Intro {
     scheme: usize,
     folder_tail: String,
     file_name: String,
+    /// „Aus Originalnamen entfernen“, ein Muster je Zeile.
+    patterns: String,
     videos: String,
     sync_saved: Option<String>,
     // Backup
@@ -147,6 +149,7 @@ impl Intro {
             scheme: if fresh { 0 } else { scheme },
             folder_tail: tail,
             file_name: if fresh || cfg.file_name.trim().is_empty() { DEFAULT_FILE_NAME.into() } else { cfg.file_name },
+            patterns: if fresh { crate::naming::default_remove_patterns() } else { cfg.remove_patterns }.join("\n"),
             sync_saved: None,
             drives: Vec::new(),
             drive: None,
@@ -362,6 +365,14 @@ impl Intro {
                 ui.label(RichText::new(".{ext}").color(c(color::TEXT_MUTED)));
             });
             ui.end_row();
+            ui.vertical(|ui| {
+                ui.add_space(space::XS);
+                ui.label(tr!("Aus Originalnamen\nentfernen:")).on_hover_text(tr!("Was hier passt, fehlt im Platzhalter {name}.", name = "{name}"));
+            });
+            ui.vertical(|ui| {
+                crate::ui_kit::remove_patterns_editor(ui, &mut self.patterns, (w - 230.0).max(240.0));
+            });
+            ui.end_row();
             ui.label(tr!("Videos:"));
             ui.add(text_field(&mut self.videos).hint_text(tr!("leer = im Katalogordner wie Fotos")).desired_width((w - 180.0).max(200.0)))
                 .on_hover_text(tr!("Eigener Ordner für Videos, darin dasselbe Schema wie bei den Fotos."));
@@ -500,10 +511,13 @@ impl Intro {
         let (photo, video, file) = (self.photo_template(), self.video_template(), self.file_name.trim().to_string());
         naming_example(&photo, &file, "RAF").map_err(|e| tr!("Vorlage ungültig: {e}", e))?;
         naming_example(&video, &file, "MOV").map_err(|e| tr!("Vorlage ungültig: {e}", e))?;
+        let patterns: Vec<String> = self.patterns.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect();
+        crate::naming::compile_patterns(&patterns)?;
         Config::update(|c| {
             c.photo_folder = photo;
             c.video_folder = video;
             c.file_name = file;
+            c.remove_patterns = patterns;
         })
         .map_err(|e| tr!("Speichern fehlgeschlagen: {e}", e = format!("{e:#}")))?;
         // Ordner gleich anlegen: das Backup braucht eine vorhandene Quelle

@@ -325,3 +325,110 @@ fn assistant(ui: &mut egui::Ui, i: usize, st: &mut State, insert: &mut Option<St
         }
     });
 }
+
+/// Tabelle aller Platzhalter, nach Gruppen: Platzhalter, Bedeutung, Beispiel (mit den
+/// Beispielwerten aus [`naming::sample_meta`]), darunter Datumsformat und Tipps.
+pub fn placeholder_table(ui: &mut egui::Ui, id_salt: &str) {
+    let muted = c(color::TEXT_MUTED);
+    let total = ui.available_width();
+    let (key_w, ex_w) = (165.0, 200.0);
+    let desc_w = (total - key_w - ex_w - 3.0 * space::M).max(220.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = space::M;
+        for (text, w) in [(tr!("Platzhalter"), key_w), (tr!("Bedeutung"), desc_w), (tr!("Beispiel"), ex_w)] {
+            ui.allocate_ui(Vec2::new(w, 0.0), |ui| {
+                ui.set_min_width(w);
+                ui.label(RichText::new(text).size(font::SMALL).color(muted));
+            });
+        }
+    });
+    ui.separator();
+    let mut group = None;
+    for (i, p) in PLACEHOLDERS.iter().enumerate() {
+        if group != Some(p.group) {
+            if group.is_some() {
+                ui.add_space(space::S);
+            }
+            group = Some(p.group);
+            ui.label(RichText::new(p.group.label()).strong());
+            ui.add_space(space::XS);
+        }
+        // Eine Zeile je Platzhalter, Spalten mit festen Breiten (Gruppen fluchten untereinander)
+        let text = naming::sample_text(p);
+        let example = naming::example(&text).unwrap_or_default();
+        ui.push_id((id_salt, i), |ui| {
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = space::M;
+                ui.allocate_ui(Vec2::new(key_w, 0.0), |ui| {
+                    ui.set_min_width(key_w);
+                    ui.label(RichText::new(&text).monospace());
+                });
+                ui.allocate_ui(Vec2::new(desc_w, 0.0), |ui| {
+                    ui.set_min_width(desc_w);
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        ui.add(egui::Label::new(RichText::new(i18n::t(p.label))).wrap());
+                        ui.add(egui::Label::new(RichText::new(i18n::t(p.desc)).size(font::SMALL).color(muted)).wrap());
+                    });
+                });
+                ui.allocate_ui(Vec2::new(ex_w, 0.0), |ui| {
+                    let ex = if example.is_empty() { "–".to_string() } else { example };
+                    ui.add(egui::Label::new(RichText::new(ex).monospace().color(muted)).truncate());
+                });
+            });
+        });
+        ui.add_space(space::XS);
+    }
+    ui.add_space(space::S);
+    ui.label(RichText::new(naming::placeholder_notes()).size(font::SMALL).color(muted));
+}
+
+/// Eingabe „Aus Originalnamen entfernen“: reguläre Ausdrücke, einer pro Zeile, darunter je
+/// Zeile, was das Muster tut (Vorgaben mit Erklärung, eigene Muster, Fehler), ein Beispiel
+/// und „Standard wiederherstellen“. Gibt `true` zurück, wenn sich der Text geändert hat.
+pub fn remove_patterns_editor(ui: &mut egui::Ui, text: &mut String, width: f32) -> bool {
+    let muted = c(color::TEXT_MUTED);
+    let mut changed = ui
+        .add(super::text_area(text).font(TextStyle::Monospace).desired_rows(4).desired_width(width))
+        .on_hover_text(tr!("Reguläre Ausdrücke, einer pro Zeile. Was sie treffen, fehlt in {name}; {orig} bleibt unverändert.", name = "{name}", orig = "{orig}"))
+        .changed();
+    let lines: Vec<String> = text.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect();
+    ui.add_space(space::XS);
+    for (i, line) in lines.iter().enumerate() {
+        ui.push_id(("pattern", i), |ui| {
+            ui.horizontal_top(|ui| {
+                ui.allocate_ui(Vec2::new(90.0, 0.0), |ui| {
+                    ui.set_min_width(90.0);
+                    ui.label(RichText::new(line).monospace());
+                });
+                let (msg, col) = match (naming::pattern_explanation(line), regex::Regex::new(line)) {
+                    (Some(d), _) => (d.to_string(), muted),
+                    (None, Ok(_)) => (tr!("Eigenes Muster: entfernt jeden Treffer aus dem Namen.").to_string(), muted),
+                    (None, Err(e)) => (tr!("Ungültig: {e}", e = e.to_string().lines().last().unwrap_or_default()), c(signal::REJECT)),
+                };
+                ui.add(egui::Label::new(RichText::new(msg).size(font::SMALL).color(col)).wrap());
+            });
+        });
+    }
+    if lines.is_empty() {
+        ui.label(RichText::new(tr!("Keine Muster: {name} ist der unveränderte Originalname.", name = "{name}")).size(font::SMALL).color(muted));
+    }
+    ui.add_space(space::XS);
+    ui.horizontal_wrapped(|ui| {
+        if let Ok(pats) = naming::compile_patterns(&lines) {
+            let sample = "20261206_215934_DSCF 0064 (1)";
+            ui.label(RichText::new(tr!("Beispiel:")).size(font::SMALL).color(muted));
+            ui.label(RichText::new(format!("{sample} » {}", naming::clean_name(sample, &pats))).monospace().size(font::SMALL));
+        }
+        let defaults = naming::default_remove_patterns();
+        if ui
+            .add_enabled(lines != defaults, egui::Button::new(tr!("Standard wiederherstellen")))
+            .on_hover_text(tr!("Die vier Vorgabe-Muster wieder eintragen."))
+            .clicked()
+        {
+            *text = defaults.join("\n");
+            changed = true;
+        }
+    });
+    changed
+}

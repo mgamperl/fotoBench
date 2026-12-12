@@ -20,6 +20,10 @@ pub struct Meta {
     pub serial: String,
     /// Aufnahmedaten als Zahlen für Filter (nur Bilder mit EXIF), siehe [`crate::exif_values`]
     pub shot: Option<crate::exif_values::Values>,
+    /// Änderungsdatum der Datei (Platzhalter `{fdate}`).
+    pub modified: Option<NaiveDateTime>,
+    /// Name des Ordners, in dem die Datei liegt, z. B. `100_FUJI` (Platzhalter `{folder}`).
+    pub folder: String,
 }
 
 /// Liest die Metadaten einer Datei. Fehlt das Aufnahmedatum, wird das
@@ -30,14 +34,13 @@ pub fn read(path: &Path, is_video: bool) -> Meta {
     } else {
         read_exif(path).unwrap_or_default()
     };
+    meta.folder = path.parent().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    meta.modified = std::fs::metadata(path).and_then(|md| md.modified()).ok().map(|t| chrono::DateTime::<Local>::from(t).naive_local());
     if meta.taken.is_some() {
         meta.source = if is_video { "Video" } else { "EXIF" };
-    } else if let Ok(md) = std::fs::metadata(path) {
-        if let Ok(mtime) = md.modified() {
-            let dt: chrono::DateTime<Local> = mtime.into();
-            meta.taken = Some(dt.naive_local());
-            meta.source = "Dateidatum";
-        }
+    } else if let Some(dt) = meta.modified {
+        meta.taken = Some(dt);
+        meta.source = "Dateidatum";
     }
     meta
 }
@@ -112,6 +115,7 @@ fn read_exif(path: &Path) -> Option<Meta> {
         iso: text(exif::Tag::PhotographicSensitivity),
         serial: text(exif::Tag::BodySerialNumber),
         shot: Some(crate::exif_values::from_exif(&exif)),
+        ..Default::default()
     })
 }
 

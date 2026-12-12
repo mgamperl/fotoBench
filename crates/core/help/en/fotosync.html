@@ -44,7 +44,7 @@ renames them according to your scheme and mirrors the catalog to external backup
 <h2 id="einfuehrung">Introduction on first start</h2>
 <p>On the very first start (with no settings yet) fotoSync opens the <b>introduction</b>. It briefly explains fotoSync, fotoLib and fotoViewer and sets up the essentials in three steps:</p>
 <ol>
-  <li><b>First sync:</b> catalog folder, folder scheme (e.g. year \ month \ day with event) and file name – with an example.</li>
+  <li><b>First sync:</b> catalog folder, folder scheme (e.g. year \ month \ day with event), file name and what is removed from the original name (<a href="#entfernen">default with explanation</a>) – with an example.</li>
   <li><b>Backup:</b> an external drive and the folder on it. fotoSync then backs up the catalog automatically whenever the drive is connected.</li>
   <li><b>Library:</b> the folder fotoLib shows – usually the catalog folder.</li>
 </ol>
@@ -82,17 +82,29 @@ renames them according to your scheme and mirrors the catalog to external backup
 For the <b>capture date</b> a small assistant helps: pick a format (e.g. <code>yyyy-mm-dd</code>) or type your own, the preview shows the result. For values that may be empty (event, card name, EXIF values) it offers the optional part, such as <code>[_{event}]</code>.
 The placeholder is inserted at the cursor. The same picker is available in the “Unknown SD card” dialog and when re-sorting in fotoLib.</p>
 <figure><img src="../img/sync-benennung.jpg" alt="Destination and naming" style="max-width:820px"></figure>
+<p>At the bottom of the page there is a table of all placeholders with their meaning and an example value. The window is wide enough to show long destination folders in full.</p>
 <table>
   <tr><th>Placeholder</th><th>Meaning</th></tr>
   <tr><td><code>{date:yyyymmdd}</code></td><td>capture date, freely combinable from <code>yyyy yy mm dd hh nn ss</code></td></tr>
+  <tr><td><code>{fdate:yyyymmdd}</code></td><td>modification date of the file (for files without a capture date)</td></tr>
   <tr><td><code>{name}</code> / <code>{orig}</code></td><td>original name cleaned up / unchanged</td></tr>
-  <tr><td><code>{ext}</code></td><td>file extension</td></tr>
-  <tr><td><code>{make}</code> <code>{model}</code> <code>{lens}</code> <code>{iso}</code> <code>{serial}</code></td><td>camera make, model, lens, ISO, serial number</td></tr>
+  <tr><td><code>{num}</code></td><td>image number: the digits at the end of the original name (<code>0064</code> from <code>DSCF0064</code>)</td></tr>
+  <tr><td><code>{ext}</code> / <code>{folder}</code></td><td>file extension / current folder of the file (e.g. <code>100_FUJI</code> on the card)</td></tr>
+  <tr><td><code>{camera}</code> <code>{make}</code> <code>{model}</code> <code>{serial}</code> <code>{lens}</code></td><td>camera (make and model), make, model, serial number, lens</td></tr>
+  <tr><td><code>{focal}</code> <code>{focal35}</code> <code>{aperture}</code> <code>{shutter}</code> <code>{iso}</code> <code>{ev}</code> <code>{program}</code></td><td>focal length (<code>33mm</code>), full-frame focal length, aperture (<code>f2.8</code>), shutter speed (<code>1-250s</code>, because “/” is not allowed in file names), ISO, exposure compensation (<code>+0.7EV</code>), exposure program</td></tr>
   <tr><td><code>{event}</code> / <code>{card}</code></td><td>event / name of the card</td></tr>
-  <tr><td><code>[ … ]</code></td><td>optional part, dropped if a placeholder inside it is empty, e.g. <code>[_{event}]</code></td></tr>
+  <tr><td><code>[ … ]</code></td><td>optional part, dropped if a placeholder inside it is empty, e.g. <code>[_{event}]</code> or <code>[_{lens}]</code> for videos without EXIF</td></tr>
 </table>
-<p>Default: folder <code>Catalog\{date:yyyy}\{date:mm}\{date:yyyymmdd}[_{event}]</code>, file name <code>{date:yyyymmdd}_{date:hhnnss}_{name}</code>.
-“Remove from original name” takes regular expressions (one per line) that are cut out of <code>{name}</code>.</p>
+<p>Default: folder <code>Catalog\{date:yyyy}\{date:mm}\{date:yyyymmdd}[_{event}]</code>, file name <code>{date:yyyymmdd}_{date:hhnnss}_{name}</code>.</p>
+<p id="entfernen"><b>Remove from original name:</b> regular expressions (one per line) that are cut out of <code>{name}</code>; <code>{orig}</code> stays unchanged. Below the field each line is explained, together with an example. The default:</p>
+<table>
+  <tr><th>Pattern</th><th>Effect</th></tr>
+  <tr><td><code>\s</code></td><td>remove spaces: <code>DSCF 0064</code> becomes <code>DSCF0064</code></td></tr>
+  <tr><td><code>\d{8}_</code></td><td>remove a leading date such as <code>20261206_</code>, so an already renamed photo doesn't get its date twice</td></tr>
+  <tr><td><code>\d{6}_</code></td><td>remove a leading time such as <code>215934_</code></td></tr>
+  <tr><td><code>\(\d\)</code></td><td>remove a copy suffix such as <code>(1)</code></td></tr>
+</table>
+<p>Together they turn <code>20261206_215934_DSCF 0064 (1)</code> back into <code>DSCF0064</code>. <b>Restore default</b> puts the default back. The same field is in the introduction and in fotoLib when re-sorting.</p>
 
 <h2 id="umbenennen">Reorganizing folders</h2>
 <p>To tidy up older folders that don’t follow the current scheme, use <a href="fotorating.html#umsortieren">Reorganize</a> in fotoLib:

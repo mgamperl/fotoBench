@@ -4,8 +4,11 @@
 //! * `{date:yyyymmdd}` – Aufnahmedatum; Tokens `yyyy yy mm dd hh nn ss`
 //! * `{name}` – Originalname ohne Endung, nach Anwendung der Entfernen-Muster
 //! * `{orig}` – Originalname ohne Endung, unverändert
+//! * `{num}` – Bildnummer (Ziffern am Ende des Originalnamens)
 //! * `{ext}` – Originalendung ohne Punkt
-//! * `{make}`, `{model}`, `{lens}`, `{iso}`, `{serial}` – EXIF-Werte
+//! * `{folder}` – bisheriger Ordner der Datei, `{fdate:…}` – Änderungsdatum der Datei
+//! * `{camera}`, `{make}`, `{model}`, `{serial}`, `{lens}` – Kamera aus EXIF
+//! * `{focal}`, `{focal35}`, `{aperture}`, `{shutter}`, `{iso}`, `{ev}`, `{program}` – Aufnahmedaten aus EXIF
 //! * `{event}` – Ereignisname
 //! * `{card}` – Name der SD-Karte
 //! * `[ ... ]` – optionaler Abschnitt; entfällt, wenn ein Platzhalter darin leer ist
@@ -40,6 +43,29 @@ pub struct Placeholder {
     pub arg: Arg,
     /// Kann leer sein (z. B. ohne Ereignis) – dann bietet der Assistent `[ ]` an.
     pub may_be_empty: bool,
+    /// Gruppe in der Platzhalter-Tabelle.
+    pub group: Group,
+}
+
+/// Gruppen der Platzhalter-Tabelle (Reihenfolge wie in [`PLACEHOLDERS`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Group {
+    Date,
+    File,
+    Camera,
+    Sync,
+}
+
+impl Group {
+    /// Überschrift (übersetzt).
+    pub fn label(self) -> &'static str {
+        match self {
+            Group::Date => tr!("Datum"),
+            Group::File => tr!("Datei"),
+            Group::Camera => tr!("Kamera und Aufnahmedaten (EXIF)"),
+            Group::Sync => tr!("Sync"),
+        }
+    }
 }
 
 impl Placeholder {
@@ -52,20 +78,55 @@ impl Placeholder {
     }
 }
 
-/// Alle Platzhalter (Reihenfolge wie in der Auswahlliste).
+/// Alle Platzhalter (Reihenfolge wie in der Auswahlliste und der Tabelle).
 pub const PLACEHOLDERS: &[Placeholder] = &[
-    Placeholder { key: "date", label: tk!("Aufnahmedatum"), desc: tk!("Datum und Uhrzeit der Aufnahme im gewählten Format, z. B. Jahr, Monat, Tag."), arg: Arg::Date, may_be_empty: false },
-    Placeholder { key: "name", label: tk!("Originalname (bereinigt)"), desc: tk!("Originaler Dateiname ohne Endung, ohne die Teile aus „Aus Originalnamen entfernen“."), arg: Arg::None, may_be_empty: false },
-    Placeholder { key: "orig", label: tk!("Originalname"), desc: tk!("Originaler Dateiname ohne Endung, unverändert."), arg: Arg::None, may_be_empty: false },
-    Placeholder { key: "ext", label: tk!("Endung"), desc: tk!("Originale Dateiendung ohne Punkt, z. B. RAF oder JPG."), arg: Arg::None, may_be_empty: false },
-    Placeholder { key: "event", label: tk!("Ereignis"), desc: tk!("Beim Sync eingegebener Ereignisname. Kann leer sein."), arg: Arg::None, may_be_empty: true },
-    Placeholder { key: "card", label: tk!("Kartenname"), desc: tk!("Name der SD-Karte, wie unter SD-Karten gespeichert."), arg: Arg::None, may_be_empty: true },
-    Placeholder { key: "make", label: tk!("Kamerahersteller"), desc: tk!("Hersteller aus den EXIF-Daten, z. B. FUJIFILM."), arg: Arg::None, may_be_empty: true },
-    Placeholder { key: "model", label: tk!("Kameramodell"), desc: tk!("Kameramodell aus den EXIF-Daten, z. B. X-T5."), arg: Arg::None, may_be_empty: true },
-    Placeholder { key: "lens", label: tk!("Objektiv"), desc: tk!("Objektiv aus den EXIF-Daten."), arg: Arg::None, may_be_empty: true },
-    Placeholder { key: "iso", label: tk!("ISO"), desc: tk!("ISO-Wert der Aufnahme."), arg: Arg::None, may_be_empty: true },
-    Placeholder { key: "serial", label: tk!("Seriennummer"), desc: tk!("Seriennummer der Kamera aus den EXIF-Daten."), arg: Arg::None, may_be_empty: true },
+    ph("date", tk!("Aufnahmedatum"), tk!("Datum und Uhrzeit der Aufnahme im gewählten Format, z. B. Jahr, Monat, Tag."), Arg::Date, false, Group::Date),
+    ph("fdate", tk!("Dateidatum"), tk!("Änderungsdatum der Datei im gewählten Format. Hilft bei Dateien ohne Aufnahmedatum."), Arg::Date, false, Group::Date),
+    ph("name", tk!("Originalname (bereinigt)"), tk!("Originaler Dateiname ohne Endung, ohne die Teile aus „Aus Originalnamen entfernen“."), Arg::None, false, Group::File),
+    ph("orig", tk!("Originalname"), tk!("Originaler Dateiname ohne Endung, unverändert."), Arg::None, false, Group::File),
+    ph("num", tk!("Bildnummer"), tk!("Die Ziffern am Ende des Originalnamens, z. B. 0064 aus DSCF0064. Kann leer sein."), Arg::None, true, Group::File),
+    ph("ext", tk!("Endung"), tk!("Originale Dateiendung ohne Punkt, z. B. RAF oder JPG."), Arg::None, false, Group::File),
+    ph("folder", tk!("Bisheriger Ordner"), tk!("Name des Ordners, in dem die Datei bisher liegt, z. B. 100_FUJI auf der Karte."), Arg::None, true, Group::File),
+    ph("camera", tk!("Kamera"), tk!("Hersteller und Modell zusammen, ohne doppelten Herstellernamen, z. B. FUJIFILM X-T5."), Arg::None, true, Group::Camera),
+    ph("make", tk!("Kamerahersteller"), tk!("Hersteller aus den EXIF-Daten, z. B. FUJIFILM."), Arg::None, true, Group::Camera),
+    ph("model", tk!("Kameramodell"), tk!("Kameramodell aus den EXIF-Daten, z. B. X-T5."), Arg::None, true, Group::Camera),
+    ph("serial", tk!("Seriennummer"), tk!("Seriennummer der Kamera aus den EXIF-Daten."), Arg::None, true, Group::Camera),
+    ph("lens", tk!("Objektiv"), tk!("Objektiv aus den EXIF-Daten."), Arg::None, true, Group::Camera),
+    ph("focal", tk!("Brennweite"), tk!("Brennweite in Millimetern, z. B. 33mm."), Arg::None, true, Group::Camera),
+    ph("focal35", tk!("Brennweite (Kleinbild)"), tk!("Brennweite umgerechnet auf Kleinbild, z. B. 50mm."), Arg::None, true, Group::Camera),
+    ph("aperture", tk!("Blende"), tk!("Blendenwert, z. B. f2.8."), Arg::None, true, Group::Camera),
+    ph("shutter", tk!("Belichtungszeit"), tk!("Belichtungszeit, z. B. 1-250s für 1/250 s (ein „/“ ist in Dateinamen nicht erlaubt)."), Arg::None, true, Group::Camera),
+    ph("iso", tk!("ISO"), tk!("ISO-Wert der Aufnahme."), Arg::None, true, Group::Camera),
+    ph("ev", tk!("Belichtungskorrektur"), tk!("Belichtungskorrektur in Lichtwerten, z. B. +0.7EV."), Arg::None, true, Group::Camera),
+    ph("program", tk!("Belichtungsprogramm"), tk!("Belichtungsprogramm, z. B. Manuell oder Zeitautomatik (A)."), Arg::None, true, Group::Camera),
+    ph("event", tk!("Ereignis"), tk!("Beim Sync eingegebener Ereignisname. Kann leer sein."), Arg::None, true, Group::Sync),
+    ph("card", tk!("Kartenname"), tk!("Name der SD-Karte, wie unter SD-Karten gespeichert."), Arg::None, true, Group::Sync),
 ];
+
+const fn ph(key: &'static str, label: &'static str, desc: &'static str, arg: Arg, may_be_empty: bool, group: Group) -> Placeholder {
+    Placeholder { key, label, desc, arg, may_be_empty, group }
+}
+
+/// Vorgabe für „Aus Originalnamen entfernen“: Muster mit Erklärung (Übersetzungsschlüssel).
+///
+/// Zusammen machen sie Kameranamen wieder eindeutig, auch wenn eine Datei schon einmal mit
+/// Datum/Uhrzeit umbenannt wurde oder eine Kopie „(1)“ heißt – so entsteht kein doppeltes Datum.
+pub const DEFAULT_REMOVE_PATTERNS: &[(&str, &str)] = &[
+    (r"\s", tk!("Leerzeichen entfernen: „DSCF 0064“ wird zu „DSCF0064“.")),
+    (r"\d{8}_", tk!("Ein vorangestelltes Datum mit Unterstrich entfernen, z. B. „20261206_“. So wird ein schon umbenanntes Foto nicht doppelt datiert.")),
+    (r"\d{6}_", tk!("Eine vorangestellte Uhrzeit mit Unterstrich entfernen, z. B. „215934_“.")),
+    (r"\(\d\)", tk!("Kopien-Zusatz entfernen, z. B. „(1)“ aus „DSCF0064 (1)“.")),
+];
+
+/// Die Vorgabe-Muster als Liste (für Konfigurationen).
+pub fn default_remove_patterns() -> Vec<String> {
+    DEFAULT_REMOVE_PATTERNS.iter().map(|(p, _)| p.to_string()).collect()
+}
+
+/// Erklärung zu einem Vorgabe-Muster (übersetzt), `None` bei eigenen Mustern.
+pub fn pattern_explanation(pattern: &str) -> Option<&'static str> {
+    DEFAULT_REMOVE_PATTERNS.iter().find(|(p, _)| *p == pattern.trim()).map(|(_, d)| crate::i18n::t(d))
+}
 
 /// Bausteine des Datumsformats (Groß-/Kleinschreibung egal) mit Beschreibung.
 pub const DATE_TOKENS: &[(&str, &str)] = &[
@@ -86,16 +147,17 @@ pub fn placeholder(key: &str) -> Option<&'static Placeholder> {
     PLACEHOLDERS.iter().find(|p| p.key.eq_ignore_ascii_case(key))
 }
 
-/// Kurzübersicht aller Platzhalter für die Oberfläche (übersetzt, aus [`PLACEHOLDERS`]).
-pub fn placeholder_help() -> String {
-    let mut out = String::new();
-    for p in PLACEHOLDERS {
-        let text = match p.arg {
-            Arg::Date => p.text("yyyymmdd"),
-            Arg::None => p.text(""),
-        };
-        out.push_str(&format!("{text}  {}\n", crate::i18n::t(p.label)));
+/// Platzhalter mit Standard-Argument, wie er in der Tabelle und im Beispiel steht.
+pub fn sample_text(p: &Placeholder) -> String {
+    match p.arg {
+        Arg::Date => p.text("yyyymmdd"),
+        Arg::None => p.text(""),
     }
+}
+
+/// Hinweise unter der Platzhalter-Tabelle: Datumsformat, optionale Teile, Tipp (übersetzt).
+pub fn placeholder_notes() -> String {
+    let mut out = String::new();
     let tokens: Vec<String> = DATE_TOKENS.iter().map(|(t, d)| format!("{t} = {}", crate::i18n::t(d))).collect();
     out.push_str(&tr!("Datumsformat: {tokens}", tokens = tokens.join(", ")));
     out.push('\n');
@@ -114,6 +176,20 @@ pub fn sample_meta() -> Meta {
         lens: "XF16-55mmF2.8 R LM WR".into(),
         iso: "200".into(),
         serial: "1234567".into(),
+        shot: Some(crate::exif_values::Values {
+            aperture: Some(2.8),
+            shutter_s: Some(1.0 / 250.0),
+            iso: Some(200),
+            focal_mm: Some(33.0),
+            focal35_mm: Some(50.0),
+            exposure_comp: Some(0.67),
+            flash: Some(false),
+            camera: "FUJIFILM X-T5".into(),
+            lens: "XF16-55mmF2.8 R LM WR".into(),
+            program: tk!("Zeitautomatik (A)").into(),
+        }),
+        modified: chrono::NaiveDate::from_ymd_opt(2026, 12, 7).and_then(|d| d.and_hms_opt(8, 15, 0)),
+        folder: "100_FUJI".into(),
         ..Default::default()
     }
 }
@@ -196,19 +272,61 @@ fn value_of(key: &str, arg: Option<&str>, v: &Values) -> Result<String, String> 
             Some(dt) => format_date(&dt, arg.unwrap_or("yyyymmdd")),
             None => String::new(),
         },
+        "fdate" => v.meta.modified.map(|dt| format_date(&dt, arg.unwrap_or("yyyymmdd"))).unwrap_or_default(),
         "name" => v.name.to_string(),
+        "num" => image_number(v.orig).to_string(),
+        "folder" => v.meta.folder.clone(),
+        "camera" => match v.meta.shot.as_ref().map(|s| s.camera.clone()).filter(|c| !c.is_empty()) {
+            Some(c) => c,
+            None => crate::meta::camera_name(&v.meta.make, &v.meta.model),
+        },
+        "focal" => shot(v, |s| s.focal_mm.map(|f| format!("{}mm", num(f, 1)))),
+        "focal35" => shot(v, |s| s.focal35_mm.map(|f| format!("{}mm", num(f, 0)))),
+        "aperture" => shot(v, |s| s.aperture.map(|a| format!("f{}", num(a, 1)))),
+        "shutter" => shot(v, |s| s.shutter_s.map(shutter_text)),
+        "ev" => shot(v, |s| s.exposure_comp.map(|e| if e == 0.0 { "0EV".to_string() } else { format!("{:+}EV", (e * 10.0).round() / 10.0) })),
+        "program" => shot(v, |s| Some(crate::i18n::t(&s.program).to_string()).filter(|p| !p.is_empty())),
         "orig" => v.orig.to_string(),
         "ext" => v.ext.to_string(),
         "make" => v.meta.make.clone(),
         "model" => v.meta.model.clone(),
         "lens" => v.meta.lens.clone(),
-        "iso" => v.meta.iso.clone(),
+        "iso" => match v.meta.iso.trim() {
+            "" => shot(v, |s| s.iso.map(|i| i.to_string())),
+            i => i.to_string(),
+        },
         "serial" => v.meta.serial.clone(),
         "event" => v.event.to_string(),
         "card" => v.card.to_string(),
         other => return Err(tr!("Unbekannter Platzhalter {name}", name = format!("{{{other}}}"))),
     };
     Ok(sanitize(&s))
+}
+
+/// Aufnahmewert aus den EXIF-Zahlen (leer, wenn nicht vorhanden).
+fn shot(v: &Values, f: impl Fn(&crate::exif_values::Values) -> Option<String>) -> String {
+    v.meta.shot.as_ref().and_then(f).unwrap_or_default()
+}
+
+/// Zahl mit höchstens `digits` Nachkommastellen, ohne Nullen am Ende (Punkt als Trenner).
+fn num(v: f64, digits: usize) -> String {
+    let s = format!("{v:.digits$}");
+    if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s }
+}
+
+/// Belichtungszeit für Dateinamen: „1-250s“ statt „1/250 s“, ab einer Sekunde „2s“ bzw. „0.5s“.
+fn shutter_text(s: f64) -> String {
+    if s < 0.4 {
+        format!("1-{}s", (1.0 / s).round())
+    } else {
+        format!("{}s", num(s, 1))
+    }
+}
+
+/// Ziffern am Ende eines Namens (`DSCF0064` → `0064`), leer ohne Ziffern.
+pub fn image_number(stem: &str) -> &str {
+    let start = stem.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+    &stem[start..]
 }
 
 /// Rendert eine Vorlage. Fehler bei unbekannten Platzhaltern oder fehlenden Klammern.
@@ -349,8 +467,31 @@ mod tests {
     }
 
     #[test]
+    fn exif_and_file_placeholders() {
+        assert_eq!(example("{camera}").unwrap(), "FUJIFILM X-T5");
+        assert_eq!(example("{focal}_{focal35}_{aperture}_{shutter}_{iso}_{ev}").unwrap(), "33mm_50mm_f2.8_1-250s_200_+0.7EV");
+        assert_eq!(example("{num}_{folder}_{fdate:yyyy-mm-dd}").unwrap(), "0064_100_FUJI_2026-12-07");
+        assert_eq!(image_number("IMG"), "");
+        assert_eq!(shutter_text(2.0), "2s");
+        assert_eq!(shutter_text(0.5), "0.5s");
+        // Ohne EXIF-Zahlen bleiben die Werte leer, optionale Teile entfallen
+        let m = Meta::default();
+        let v = vals(&m, "");
+        assert_eq!(render("a[_{aperture}][_{program}]", &v).unwrap(), "a");
+    }
+
+    #[test]
+    fn default_patterns_are_explained() {
+        assert_eq!(default_remove_patterns(), crate::sync_config::Config::default().remove_patterns);
+        for p in default_remove_patterns() {
+            assert!(pattern_explanation(&p).is_some(), "{p}");
+        }
+        assert!(pattern_explanation("x").is_none());
+    }
+
+    #[test]
     fn cleans_names() {
-        let pats = compile_patterns(&[r"\s".into(), r"\d{8}_".into(), r"\d{6}_".into(), r"\(\d\)".into()]).unwrap();
+        let pats = compile_patterns(&default_remove_patterns()).unwrap();
         assert_eq!(clean_name("20261206_215934_DSCF0064", &pats), "DSCF0064");
         assert_eq!(clean_name("DSCF 0064 (1)", &pats), "DSCF0064");
         assert_eq!(clean_name("DSCF0064", &pats), "DSCF0064");
