@@ -6,6 +6,8 @@ written for users.
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-12
+
 ### New
 - Introduction on first start of fotoLib and fotoSync: a short overview of the three
   programs, then step by step the first sync (catalog folder, naming scheme), the first
