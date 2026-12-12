@@ -234,7 +234,9 @@ impl App {
     }
 
     /// Galerie: `drows` Fotozeilen hoch/runter, Trennzeilen zählen nicht mit.
-    pub(super) fn nav_rows(&mut self, drows: i64, shift: bool) {
+    /// Galerie: eine oder mehrere Zeilen weiter. Umschalt markiert alles vom Anker bis zum
+    /// Ziel, Strg nimmt das Zielbild zur Markierung dazu (siehe [`Self::move_to`]).
+    pub(super) fn nav_rows(&mut self, drows: i64, ctrl: bool, shift: bool) {
         if self.view.is_empty() {
             return;
         }
@@ -244,15 +246,29 @@ impl App {
             // Layout noch nicht zur Ansicht passend (erster Frame nach einer Änderung)
             self.step_pos(drows * self.grid_cols as i64)
         };
-        self.set_cur(new, false, shift);
+        self.move_to(new, ctrl, shift);
     }
 
-    pub(super) fn nav(&mut self, delta: i64, _ctrl: bool, shift: bool) {
+    pub(super) fn nav(&mut self, delta: i64, ctrl: bool, shift: bool) {
         if self.view.is_empty() {
             return;
         }
         let new = self.step_pos(delta);
-        self.set_cur(new, false, shift && self.mode == Mode::Grid);
+        self.move_to(new, ctrl, shift);
+    }
+
+    /// Tastatur-Bewegung zu `pos`. Nur in der Galerie wird dabei markiert: Umschalt markiert
+    /// den Bereich vom Anker bis `pos`, Strg nimmt das Bild bei `pos` zur bisherigen
+    /// Markierung dazu (es wird zum neuen Anker); ohne Taste ist nur `pos` markiert.
+    fn move_to(&mut self, pos: usize, ctrl: bool, shift: bool) {
+        let grid = self.mode == Mode::Grid;
+        if grid && ctrl && !shift {
+            let keep = std::mem::take(&mut self.selected);
+            self.set_cur(pos, false, false);
+            self.selected.extend(keep);
+        } else {
+            self.set_cur(pos, false, shift && grid);
+        }
     }
 }
 

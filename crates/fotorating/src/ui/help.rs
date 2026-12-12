@@ -46,6 +46,8 @@ impl App {
                     (&["↑", "↓"], tr!("Galerie: Zeile hoch / runter")),
                     (&[tr!("Pos1"), tr!("Ende")], tr!("erstes / letztes Bild")),
                     (&[tr!("Bild↑"), tr!("Bild↓")], tr!("seitenweise")),
+                    (&["⇧", "←", "↑", "→", "↓"], tr!("Galerie: alles bis dorthin markieren")),
+                    (&[tr!("Strg"), "←", "↑", "→", "↓"], tr!("Galerie: das Bild dort zusätzlich markieren")),
                     (&[tr!("Strg"), "⇧"], tr!("+ Klick: Mehrfachauswahl")),
                     (&[tr!("Strg"), "A"], tr!("alles auswählen")),
                 ],

@@ -43,20 +43,28 @@ impl App {
             }
             return;
         }
+        const KEYS: [Key; 37] = [
+            Key::Num0, Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::X, Key::P, Key::Z, Key::U, Key::D, Key::Space,
+            Key::C, Key::R, Key::A, Key::F, Key::N, Key::G, Key::L, Key::Enter, Key::Escape, Key::ArrowLeft, Key::ArrowRight, Key::ArrowUp,
+            Key::ArrowDown, Key::Home, Key::End, Key::PageUp, Key::PageDown, Key::F1, Key::Plus, Key::Minus, Key::M,
+            Key::Num6, Key::Num7, Key::Num8, Key::Num9,
+        ];
+        // Tasten mit ihren tatsächlichen Modifikatoren übernehmen (in Reihenfolge, mit
+        // Wiederholung). `consume_key(Modifiers::NONE, …)` ignoriert eine zusätzlich
+        // gedrückte Umschalttaste – Umschalt+Pfeil kam so nie als Umschalt an.
+        // Strg+A: alles auswählen (vor den übrigen Tasten, sonst schaltete es „Auto-Weiter“ um)
+        if self.mode == Mode::Grid && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::A)) {
+            self.selected = self.view.iter().copied().collect();
+        }
         let mut pressed: Vec<(Key, Modifiers)> = Vec::new();
         ctx.input_mut(|i| {
-            for k in [
-                Key::Num0, Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::X, Key::P, Key::Z, Key::U, Key::D, Key::Space,
-                Key::C, Key::R, Key::A, Key::F, Key::N, Key::G, Key::L, Key::Enter, Key::Escape, Key::ArrowLeft, Key::ArrowRight, Key::ArrowUp,
-                Key::ArrowDown, Key::Home, Key::End, Key::PageUp, Key::PageDown, Key::F1, Key::Plus, Key::Minus, Key::M,
-                Key::Num6, Key::Num7, Key::Num8, Key::Num9,
-            ] {
-                for m in [Modifiers::NONE, Modifiers::SHIFT, Modifiers::COMMAND] {
-                    if i.consume_key(m, k) {
-                        pressed.push((k, m));
-                    }
+            i.events.retain(|e| match e {
+                egui::Event::Key { key, pressed: true, modifiers, .. } if KEYS.contains(key) && !modifiers.alt => {
+                    pressed.push((*key, *modifiers));
+                    false
                 }
-            }
+                _ => true,
+            });
         });
         for (k, m) in pressed {
             // Video in der Einzelansicht: Leertaste, M, L wie im fotoViewer
@@ -161,10 +169,10 @@ impl App {
                 Key::ArrowUp | Key::ArrowDown if self.mode == Mode::Compare => self.compare_step(if k == Key::ArrowUp { -1 } else { 1 }),
                 Key::ArrowLeft => self.nav(-1, ctrl, shift),
                 Key::ArrowRight => self.nav(1, ctrl, shift),
-                Key::ArrowUp if self.mode == Mode::Grid => self.nav_rows(-1, shift),
-                Key::ArrowDown if self.mode == Mode::Grid => self.nav_rows(1, shift),
-                Key::PageUp if self.mode == Mode::Grid => self.nav_rows(-4, shift),
-                Key::PageDown if self.mode == Mode::Grid => self.nav_rows(4, shift),
+                Key::ArrowUp if self.mode == Mode::Grid => self.nav_rows(-1, ctrl, shift),
+                Key::ArrowDown if self.mode == Mode::Grid => self.nav_rows(1, ctrl, shift),
+                Key::PageUp if self.mode == Mode::Grid => self.nav_rows(-4, ctrl, shift),
+                Key::PageDown if self.mode == Mode::Grid => self.nav_rows(4, ctrl, shift),
                 Key::ArrowUp => self.nav(-1, ctrl, shift),
                 Key::ArrowDown => self.nav(1, ctrl, shift),
                 Key::PageUp => self.nav(-(self.grid_cols as i64) * 4, ctrl, shift),
@@ -173,10 +181,6 @@ impl App {
                 Key::End => self.nav(self.view.len() as i64, ctrl, shift),
                 _ => {}
             }
-        }
-        // Strg+A: alles auswählen
-        if self.mode == Mode::Grid && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::A)) {
-            self.selected = self.view.iter().copied().collect();
         }
     }
 }

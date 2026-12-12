@@ -11,7 +11,8 @@
 //!   = `FOTORATING_QUALITY_SHOTS`)
 //! - Dialoge und Fenster: `event_dialog`, `help`, `persons`, `albums`, `dups`, `resort`,
 //!   `backup`, `broken`, `stats` …; `shots` ist der Screenshot-Hook `FOTORATING_SHOTS`,
-//!   `compare_shots` prüft die Vergleichs-Tasten (`FOTORATING_COMPARE_SHOTS`), `ai_shots` die
+//!   `compare_shots` prüft die Vergleichs-Tasten (`FOTORATING_COMPARE_SHOTS`), `select_shots` das
+//!   Markieren mit Umschalt/Strg+Pfeil (`FOTORATING_SELECT_SHOTS`), `ai_shots` die
 //!   KI-Bewertung (`FOTORATING_AI_SHOTS`), `scroll_shots` das Scrollen der Galerie beim
 //!   Quellenwechsel (`FOTORATING_SCROLL_SHOTS`); `frame_log` misst Frame-Zeiten
 //!   (`FOTORATING_FRAME_LOG`).
@@ -73,6 +74,7 @@ mod recompute;
 mod quality_shots;
 mod shots;
 mod compare_shots;
+mod select_shots;
 mod ai_shots;
 mod scroll_shots;
 mod frame_log;
@@ -436,6 +438,7 @@ struct App {
     video_shots: Option<video::VideoShots>,
     /// Tastenkürzel des Vergleichs prüfen (`FOTORATING_COMPARE_SHOTS=<ordner>`)
     compare_shots: Option<compare_shots::CompareShots>,
+    select_shots: Option<select_shots::SelectShots>,
     /// Qualitätsanzeige prüfen (`FOTORATING_QUALITY_SHOTS=<ordner>`)
     quality_shots: Option<quality_shots::QualityShots>,
     scroll_shots: Option<scroll_shots::ScrollShots>,
@@ -590,6 +593,7 @@ impl App {
             video: video::new_pane(&Settings::load()),
             video_shots: video::VideoShots::from_env(),
             compare_shots: compare_shots::CompareShots::from_env(),
+            select_shots: select_shots::SelectShots::from_env(),
             quality_shots: quality_shots::QualityShots::from_env(),
             scroll_shots: scroll_shots::ScrollShots::from_env(),
             frame_log: frame_log::FrameLog::from_env(),
@@ -783,6 +787,7 @@ impl eframe::App for App {
         self.frame_log.mark("poll");
         self.pump_mcp();
         self.track_loupe_session();
+        self.run_select_shots(&ctx);
         self.handle_keys(&ctx);
         self.ui_faces(&ctx);
         self.frame_log.mark("tasten");

@@ -10,6 +10,7 @@ written for users.
 - More naming placeholders: `{camera}`, `{focal}`, `{focal35}`, `{aperture}`,
   `{shutter}`, `{ev}`, `{program}` from EXIF, plus `{num}` (image number), `{folder}`
   (current folder) and `{fdate:…}` (file modification date).
+- fotoLib gallery: Ctrl+arrow key moves on and adds that photo to the selection.
 - "Remove from original name" in the introduction, and everywhere it appears each
   pattern is explained, with an example and a "Restore default" button.
 
@@ -17,6 +18,11 @@ written for users.
 - The placeholder overview is now a table grouped by date, file, camera and sync,
   with an example value for each placeholder (fotoSync and fotoLib re-sort).
 - The fotoSync settings window is wider, so long destination folders fit.
+
+### Fixed
+- fotoLib gallery: Shift+arrow keys (and Shift+Home/End/Page) now select everything up to
+  the target photo; the Shift key was ignored before. Shift+C works again too.
+- fotoLib gallery: Ctrl+A selects all photos instead of toggling auto-advance.
 
 ## [0.1.5] - 2026-12-12
 

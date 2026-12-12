@@ -450,3 +450,5 @@ Fotos dieses Ordners aus der Library nehmen – die Dateien auf der Platte bleib
 Library-Ordner, die in einem anderen Library-Ordner liegen, als eigenen Eintrag entfernen – die Fotos bleiben in der Library	Remove library folders that lie inside another library folder as separate entries – the photos stay in the library
 # Hauptfenster
 Fehler: {s}	Error: {s}
+Galerie: alles bis dorthin markieren	Gallery: select everything up to there
+Galerie: das Bild dort zusätzlich markieren	Gallery: also select the image there
