@@ -535,16 +535,16 @@ impl App {
                     for (e, n) in list {
                         let text = if *n >= 0 { format!("{e}   ({n})") } else { e.clone() };
                         let r = if id == PICKER_PERSON {
-                            // Personen mit kleinem Personenbild
+                            // Personen mit kleinem Personenbild (eckig wie die Gesichtskacheln)
                             ui.horizontal(|ui| {
                                 let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(PERSON_ICON), egui::Sense::hover());
                                 match self.faces.person_cover(e) {
                                     Some(tex) => {
                                         let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-                                        egui::Image::new((tex.id(), rect.size())).uv(uv).corner_radius(PERSON_ICON / 2.0).paint_at(ui, rect);
+                                        egui::Image::new((tex.id(), rect.size())).uv(uv).corner_radius(fotocore::theme::radius::SMALL).paint_at(ui, rect);
                                     }
                                     None => {
-                                        ui.painter().circle_filled(rect.center(), PERSON_ICON / 2.0, st::IMAGE_BG);
+                                        ui.painter().rect_filled(rect, fotocore::theme::radius::SMALL, st::IMAGE_BG);
                                     }
                                 }
                                 ui.selectable_label(i == self.picker_sel, text)
