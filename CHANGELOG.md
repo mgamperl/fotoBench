@@ -6,6 +6,9 @@ written for users.
 
 ## [Unreleased]
 
+### Changed
+- Face suggestions: if two faces in a photo match the same person best, only the more similar one is suggested; the other no longer gets its second-best person as a substitute (measured: that was right only about one time in five).
+
 ### Fixed
 - fotoLib: the mouse wheel now scrolls the **filmstrip** also when the pointer is over a thumbnail (before only in the gaps), and scrolls the zoomed **timeline** of the search sideways without holding Shift.
 

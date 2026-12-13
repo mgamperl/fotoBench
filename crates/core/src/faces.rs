@@ -9,7 +9,9 @@
 //!   Jedes Gesicht bekommt nur die Person mit der höchsten Ähnlichkeit; erst wenn sie abgelehnt
 //!   ist, kommt die nächste dran. Pro Bild kommt eine Person höchstens einmal vor: Ist sie dort
 //!   schon bestätigt, wird sie für kein weiteres Gesicht vorgeschlagen; passen mehrere Gesichter
-//!   zu ihr, bekommt sie das ähnlichste, die anderen ihre nächstbeste Person ([`assign_photo`]).
+//!   am besten zu ihr, bekommt sie das ähnlichste, die anderen bekommen keinen Vorschlag – keine
+//!   Ersatzperson ([`assign_photo`]). Je mehr Personen benannt sind, desto seltener landet ein
+//!   fremdes Gesicht so bei einer bekannten Person.
 //! * Gruppierung unbekannter Gesichter: Schwerpunkt-Verfahren mit anschließendem
 //!   Zusammenfassen ähnlicher Gruppen, damit eine ganze Gruppe auf einmal benannt werden kann.
 //! * Scan-Verwaltung: `face_scans` merkt sich (Pfad, mtime, Modell); unveränderte Dateien
@@ -298,26 +300,22 @@ pub fn pick_person(ranked: &[Ranked], used: impl Fn(i64) -> bool, p: &SuggestPar
 }
 
 /// Vorschläge für die Gesichter eines Bildes: jede Person höchstens einmal, Personen in
-/// `confirmed` (dort schon bestätigt) gar nicht. Reihum bekommt das Gesicht mit dem
-/// sichersten Vorschlag seine Person; die übrigen wählen danach unter den noch freien
-/// Personen. Ein Gesicht, das die Person an ein ähnlicheres verliert, bekommt so seine
-/// nächstbeste Person (falls die sicher genug ist) statt eines doppelten Vorschlags.
+/// `confirmed` (dort schon bestätigt) gar nicht. Ein Gesicht bekommt immer nur seine
+/// ähnlichste (nicht abgelehnte) Person. Passen mehrere Gesichter am besten zur selben Person,
+/// bekommt sie das ähnlichste; die anderen bekommen **keinen** Vorschlag statt einer
+/// Ersatzperson – gemessen an einer echten Library lag die zweitbeste Person dann nur in etwa
+/// einem von fünf Fällen richtig. Erst wenn die beste Person abgelehnt ist (dann fehlt sie in
+/// der Rangliste), kommt die nächste dran.
 pub fn assign_photo(faces: &[Vec<Ranked>], confirmed: &HashSet<i64>, p: &SuggestParams) -> Vec<Option<(i64, f32)>> {
-    let mut used: HashSet<i64> = confirmed.clone();
-    let mut out: Vec<Option<(i64, f32)>> = vec![None; faces.len()];
-    let mut open: Vec<usize> = (0..faces.len()).collect();
-    loop {
-        let best = open
-            .iter()
-            .enumerate()
-            .filter_map(|(k, &i)| pick_person(&faces[i], |pid| used.contains(&pid), p).map(|b| (k, i, b)))
-            .max_by(|a, b| a.2.1.total_cmp(&b.2.1));
-        let Some((k, i, (pid, s))) = best else { break };
-        out[i] = Some((pid, s));
-        used.insert(pid);
-        open.swap_remove(k);
-    }
-    out
+    let best: Vec<Option<(i64, f32)>> = faces.iter().map(|r| pick_person(r, |_| false, p).filter(|b| !confirmed.contains(&b.0))).collect();
+    (0..best.len())
+        .map(|i| {
+            let (pid, s) = best[i]?;
+            // ein ähnlicheres Gesicht (bei Gleichstand das frühere) hat dieselbe Person
+            let beaten = best.iter().enumerate().any(|(j, b)| j != i && b.is_some_and(|(q, t)| q == pid && (t > s || (t == s && j < i))));
+            (!beaten).then_some((pid, s))
+        })
+        .collect()
 }
 
 /// Dünnt eine Liste gleichmäßig auf höchstens `max` Einträge aus.
@@ -2137,13 +2135,17 @@ mod tests {
     #[test]
     fn photo_assignment_one_person_once() {
         let p = SuggestParams::default();
-        // Gesicht 0 passt besser zu Anna (1) als Gesicht 1; Gesicht 1 passt auch zu Ben (2)
+        // Gesicht 0 passt besser zu Anna (1) als Gesicht 1; Gesicht 1 passt danach zu Ben (2),
+        // bekommt ihn aber nicht als Ersatz
         let f0: Vec<Ranked> = vec![(1, 0.80, 0.80), (2, 0.30, 0.30)];
         let f1: Vec<Ranked> = vec![(1, 0.70, 0.70), (2, 0.60, 0.60), (3, 0.20, 0.20)];
         let none = HashSet::new();
-        assert_eq!(assign_photo(&[f0.clone(), f1.clone()], &none, &p), vec![Some((1, 0.80)), Some((2, 0.60))]);
+        assert_eq!(assign_photo(&[f0.clone(), f1.clone()], &none, &p), vec![Some((1, 0.80)), None]);
         // Reihenfolge der Gesichter spielt keine Rolle
-        assert_eq!(assign_photo(&[f1.clone(), f0.clone()], &none, &p), vec![Some((2, 0.60)), Some((1, 0.80))]);
+        assert_eq!(assign_photo(&[f1.clone(), f0.clone()], &none, &p), vec![None, Some((1, 0.80))]);
+        // verschiedene beste Personen: beide Vorschläge
+        let f3: Vec<Ranked> = vec![(2, 0.65, 0.65), (1, 0.40, 0.40)];
+        assert_eq!(assign_photo(&[f0.clone(), f3], &none, &p), vec![Some((1, 0.80)), Some((2, 0.65))]);
         // ohne zweite passende Person: nur der bessere Vorschlag
         let f2: Vec<Ranked> = vec![(1, 0.70, 0.70), (3, 0.20, 0.20)];
         assert_eq!(assign_photo(&[f0.clone(), f2.clone()], &none, &p), vec![Some((1, 0.80)), None]);
