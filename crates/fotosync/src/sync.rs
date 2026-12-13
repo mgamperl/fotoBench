@@ -373,4 +373,200 @@ mod tests {
         assert!(leftovers.is_empty());
         let _ = std::fs::remove_dir_all(&base);
     }
+
+    /// Eigener leerer Testordner je Test (im Temp-Verzeichnis, nie echte Daten).
+    fn test_dir(name: &str) -> PathBuf {
+        let base = std::env::temp_dir().join(format!("fotosync-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        base
+    }
+
+    fn item(src: &Path, dest: &Path) -> PlanItem {
+        PlanItem { src: src.to_path_buf(), size: std::fs::metadata(src).unwrap().len(), dest: dest.to_path_buf(), date_source: "" }
+    }
+
+    fn part_files(dir: &Path) -> usize {
+        std::fs::read_dir(dir).map(|d| d.flatten().filter(|e| e.file_name().to_string_lossy().ends_with("fotosync-part")).count()).unwrap_or(0)
+    }
+
+    /// Kopiert `src` nach `dest` und gibt das (verifizierte) Ergebnis zurück.
+    fn copied(src: &Path, dest: &Path) -> ItemResult {
+        let r = execute(&[item(src, dest)], &AtomicBool::new(false), |_| {}).remove(0);
+        assert!(matches!(r.outcome, Outcome::Copied { .. }), "{:?}", r.outcome);
+        r
+    }
+
+    fn set_mtime(path: &Path, t: SystemTime) {
+        std::fs::File::options().write(true).open(path).unwrap().set_modified(t).unwrap();
+    }
+
+    #[test]
+    fn delete_refused_when_source_changed_size() {
+        let base = test_dir("del-size");
+        let src = base.join("A.JPG");
+        std::fs::write(&src, b"original").unwrap();
+        let r = copied(&src, &base.join("out").join("A.JPG"));
+        std::fs::write(&src, b"original + mehr").unwrap();
+        let e = delete_verified(&r).unwrap_err();
+        assert!(format!("{e:#}").contains("verändert"), "{e:#}");
+        assert!(src.exists(), "Quelle muss auf der Karte bleiben");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn delete_refused_when_source_content_differs() {
+        // Gleiche Größe und Änderungszeit, aber anderer Inhalt: nur der Hash-Vergleich merkt es
+        let base = test_dir("del-content");
+        let src = base.join("A.JPG");
+        std::fs::write(&src, b"ABCDEFGH").unwrap();
+        let r = copied(&src, &base.join("out").join("A.JPG"));
+        let t = std::fs::metadata(&src).unwrap().modified().unwrap();
+        std::fs::write(&src, b"ABCDEFGX").unwrap();
+        set_mtime(&src, t);
+        let e = delete_verified(&r).unwrap_err();
+        assert!(format!("{e:#}").contains("Quelle stimmt nicht"), "{e:#}");
+        assert!(src.exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn delete_refused_when_dest_truncated_or_missing() {
+        let base = test_dir("del-dest");
+        let src = base.join("A.JPG");
+        std::fs::write(&src, vec![3u8; 10_000]).unwrap();
+        let dest = base.join("out").join("A.JPG");
+        let r = copied(&src, &dest);
+        // Ziel abgeschnitten
+        std::fs::write(&dest, vec![3u8; 9_999]).unwrap();
+        let e = delete_verified(&r).unwrap_err();
+        assert!(format!("{e:#}").contains("Zielgröße"), "{e:#}");
+        assert!(src.exists());
+        // Ziel fehlt
+        std::fs::remove_file(&dest).unwrap();
+        let e = delete_verified(&r).unwrap_err();
+        assert!(format!("{e:#}").contains("fehlt"), "{e:#}");
+        assert!(src.exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn delete_refused_without_verified_copy() {
+        let base = test_dir("del-failed");
+        let src = base.join("A.JPG");
+        std::fs::write(&src, b"x").unwrap();
+        let r = ItemResult { src: src.clone(), size: 1, src_modified: None, outcome: Outcome::Failed("Test".into()) };
+        assert!(delete_verified(&r).is_err());
+        assert!(src.exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn cancel_before_start_copies_nothing() {
+        let base = test_dir("cancel-before");
+        let src = base.join("A.RAF");
+        std::fs::write(&src, b"daten").unwrap();
+        let dest = base.join("out").join("A.RAF");
+        let r = execute(&[item(&src, &dest)], &AtomicBool::new(true), |_| {});
+        assert!(matches!(&r[0].outcome, Outcome::Failed(m) if m.contains("abgebrochen")), "{:?}", r[0].outcome);
+        assert!(r[0].verified().is_none(), "abgebrochen darf nie als verifiziert gelten");
+        assert!(!dest.exists());
+        assert!(src.exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn cancel_during_copy_leaves_no_partial_file() {
+        let base = test_dir("cancel-during");
+        let src = base.join("BIG.RAF");
+        // größer als ein Lese-Block, damit nach dem ersten Block abgebrochen wird
+        std::fs::write(&src, vec![5u8; CHUNK * 2 + 123]).unwrap();
+        let out = base.join("out");
+        let dest = out.join("BIG.RAF");
+        let cancel = AtomicBool::new(false);
+        let r = execute(&[item(&src, &dest)], &cancel, |p| {
+            if p.bytes_done > 0 {
+                cancel.store(true, Ordering::SeqCst);
+            }
+        });
+        assert!(matches!(&r[0].outcome, Outcome::Failed(m) if m.contains("abgebrochen")), "{:?}", r[0].outcome);
+        assert!(!dest.exists(), "kein halb kopiertes Ziel unter dem endgültigen Namen");
+        assert_eq!(part_files(&out), 0, "Teil-Datei wird aufgeräumt");
+        assert!(src.exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn missing_source_fails_cleanly() {
+        let base = test_dir("missing-src");
+        let src = base.join("A.RAF");
+        std::fs::write(&src, b"daten").unwrap();
+        let it = item(&src, &base.join("out").join("A.RAF"));
+        std::fs::remove_file(&src).unwrap();
+        let r = execute(&[it], &AtomicBool::new(false), |_| {});
+        assert!(matches!(&r[0].outcome, Outcome::Failed(m) if m.contains("Quelle")), "{:?}", r[0].outcome);
+        assert_eq!(part_files(&base.join("out")), 0);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn same_size_different_content_gets_suffix() {
+        // Zielname belegt, gleich groß, aber anderer Inhalt: nie überschreiben, sondern _1
+        let base = test_dir("same-size");
+        let out = base.join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        let existing = out.join("X.JPG");
+        std::fs::write(&existing, b"AAAAAAAA").unwrap();
+        let src = base.join("X.JPG");
+        std::fs::write(&src, b"BBBBBBBB").unwrap();
+        let r = copied(&src, &existing);
+        match &r.outcome {
+            Outcome::Copied { dest, .. } => assert!(dest.ends_with("X_1.JPG"), "{}", dest.display()),
+            o => panic!("{o:?}"),
+        }
+        assert_eq!(std::fs::read(&existing).unwrap(), b"AAAAAAAA", "vorhandene Datei bleibt unverändert");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn plan_builds_targets_and_avoids_duplicates() {
+        let base = test_dir("plan");
+        let card = base.join("DCIM");
+        std::fs::create_dir_all(card.join("100_FUJI")).unwrap();
+        std::fs::create_dir_all(card.join("101_FUJI")).unwrap();
+        let mk = |rel: &str, video: bool| {
+            let p = card.join(rel);
+            std::fs::write(&p, b"x").unwrap();
+            SourceFile { path: p, size: 1, is_video: video }
+        };
+        let files = vec![
+            mk(r"100_FUJI\DSCF0001.RAF", false),
+            mk(r"100_FUJI\DSCF0001.JPG", false),
+            // gleicher Name auf einem anderen Kartenordner (Zähler übergelaufen)
+            mk(r"101_FUJI\DSCF0001.JPG", false),
+            mk(r"100_FUJI\DSCF0002.MOV", true),
+        ];
+        let root = base.join("ziel");
+        let cfg = Config {
+            photo_folder: format!(r"{}\Fotos[_{{event}}]", root.display()),
+            video_folder: format!(r"{}\Videos", root.display()),
+            file_name: "{name}".into(),
+            remove_patterns: Vec::new(),
+            ..Config::default()
+        };
+        let plan = plan(&files, &cfg, "Urlaub", "Karte").unwrap();
+        let dests: Vec<PathBuf> = plan.iter().map(|p| p.dest.clone()).collect();
+        let fotos = root.join("Fotos_Urlaub");
+        assert_eq!(dests[0], fotos.join("DSCF0001.RAF"));
+        assert_eq!(dests[1], fotos.join("DSCF0001.JPG"), "RAF und JPG einer Aufnahme behalten den gleichen Namen");
+        assert_eq!(dests[2], fotos.join("DSCF0001_1.JPG"), "doppelter Zielname bekommt _1");
+        assert_eq!(dests[3], root.join("Videos").join("DSCF0002.MOV"));
+        assert!(plan.iter().all(|p| p.size == 1));
+
+        // ohne Ereignis entfällt der optionale Teil; leerer Dateiname fällt auf den Originalnamen zurück
+        let cfg2 = Config { file_name: "[{event}]".into(), ..cfg };
+        let plan2 = super::plan(&files[..1], &cfg2, "", "Karte").unwrap();
+        assert_eq!(plan2[0].dest, root.join("Fotos").join("DSCF0001.RAF"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }
