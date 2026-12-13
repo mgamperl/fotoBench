@@ -16,6 +16,9 @@ written for users.
 - fotoLib search: “+ Person” lists people **by number of photos** (most frequent first) with a small person picture and the count.
 - fotoLib search: the **color filter is a drop-down** and takes less space in the search bar.
 
+### Fixed
+- fotoLib: keyword suggestions when adding keywords no longer include keywords that only NSFW photos carry while “Hide NSFW” is on.
+
 ## [0.1.7] - 2026-12-13
 
 ### New

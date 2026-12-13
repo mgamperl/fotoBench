@@ -209,8 +209,10 @@ impl App {
                 }
             }
         }
-        self.all_keywords = fotocore::keywords::all(conn).unwrap_or_default();
+        // Vorschläge nur aus sichtbaren Aufnahmen: ohne ausgeblendete und – bei „NSFW
+        // ausblenden“ – ohne NSFW-Fotos (auch die Autovervollständigung beim Vergeben)
         self.filter_keywords = fotocore::keywords::all_for_suggestions(conn, reveal, fotocore::nsfw::hidden()).unwrap_or_default();
+        self.all_keywords = self.filter_keywords.clone();
         self.all_persons = album::person_names(conn).unwrap_or_default();
         let distinct = |col: &str| -> Vec<String> {
             let sql = format!("SELECT DISTINCT {col} FROM files WHERE {col} <> '' AND kind IN {} ORDER BY {col}", crate::db::PHOTO_KINDS);

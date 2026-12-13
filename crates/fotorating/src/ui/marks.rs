@@ -166,10 +166,10 @@ impl App {
             if !*add {
                 continue;
             }
-            if !self.all_keywords.iter().any(|(x, _)| x.eq_ignore_ascii_case(k)) {
+            let hidden_nsfw = nsfw::hidden() && k.trim().eq_ignore_ascii_case(nsfw::KEYWORD);
+            if !hidden_nsfw && !self.all_keywords.iter().any(|(x, _)| x.eq_ignore_ascii_case(k)) {
                 self.all_keywords.push((k.clone(), 1));
             }
-            let hidden_nsfw = nsfw::hidden() && k.trim().eq_ignore_ascii_case(nsfw::KEYWORD);
             if !hidden_nsfw && !self.filter_keywords.iter().any(|(x, _)| x.eq_ignore_ascii_case(k)) {
                 self.filter_keywords.push((k.clone(), 1));
             }

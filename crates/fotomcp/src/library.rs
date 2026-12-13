@@ -550,7 +550,7 @@ pub fn tools(lib_path: PathBuf, changed: OnChange) -> Vec<Tool> {
             let lib = open(&lp)?;
             let c = arg_str(a, "contains").map(str::to_lowercase);
             let limit = arg_i64(a, "limit").unwrap_or(200).max(1) as usize;
-            let kws: Vec<Value> = fotocore::keywords::all_with(&lib.conn, false)?
+            let kws: Vec<Value> = fotocore::keywords::all_for_suggestions(&lib.conn, false, fotocore::nsfw::hidden())?
                 .into_iter()
                 .filter(|(k, _)| c.as_ref().is_none_or(|c| k.to_lowercase().contains(c)))
                 .take(limit)
