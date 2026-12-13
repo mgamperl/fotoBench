@@ -6,6 +6,8 @@ written for users.
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-13
+
 ### New
 - fotoLib People: **★ Best of** shows a timeline with the best photo of the person for every month (picks and stars first, then image quality, face size and pose); also available to AI assistants as the MCP tool `person_best_of`.
 - fotoLib People: **sort a person's photos by capture date** (newest or oldest first) or by folder; the capture month is shown on each tile, the exact day in the tooltip.
