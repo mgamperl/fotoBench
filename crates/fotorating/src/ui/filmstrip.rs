@@ -37,12 +37,15 @@ impl App {
             self.strip.cur = self.cur;
             self.strip.shift = 0.0;
         }
-        let resp = ui.interact(rect, ui.scope_id().with("filmstrip"), Sense::hover());
-        if resp.hovered() {
+        // Mausrad überall über der Leiste, auch über den Miniaturen: die sind anklickbar und
+        // verdecken für egui das `hovered` der darunterliegenden Fläche
+        if ui.rect_contains_pointer(rect) && ui.ctx().dragged_id().is_none() {
             let d = ui.input(|i| i.smooth_scroll_delta);
             let delta = if d.x.abs() > d.y.abs() { d.x } else { d.y };
             if delta != 0.0 {
                 self.strip.shift -= delta / step;
+                // nicht zusätzlich das Bild darüber zoomen lassen
+                ui.input_mut(|i| i.smooth_scroll_delta = Vec2::ZERO);
             }
         }
         let cur = self.cur as f32;

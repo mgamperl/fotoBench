@@ -3,7 +3,7 @@
 //! übernimmt der Aufrufer als Datumsfilter (`JJJJ-MM` bei Monaten, `JJJJ-MM-TT` bei Wochen).
 //! Gemeinsam genutzt von der Library-Statistik ([`timeline`], nur Monate) und dem Datumsfilter
 //! der Suchleiste ([`timeline_zoom`]): dort zoomt Strg+Mausrad hinein, ab einer gewissen Breite
-//! zeigt der Zeitstrahl Wochen statt Monate, und ein Scrollbalken verschiebt den Ausschnitt.
+//! zeigt der Zeitstrahl Wochen statt Monate; Mausrad und Scrollbalken verschieben den Ausschnitt.
 
 use chrono::{Datelike, NaiveDate};
 use eframe::egui::{self, Sense, Vec2};
@@ -185,6 +185,8 @@ pub(super) fn timeline_zoom(ui: &mut egui::Ui, id_salt: &str, months: &[(String,
         .scope(|ui| {
             // fester Scrollbalken unter dem Zeitstrahl statt eines eingeblendeten über den Balken
             ui.spacing_mut().scroll = egui::style::ScrollStyle::solid();
+            // normales Mausrad (senkrecht) schiebt den Zeitstrahl zur Seite, nicht nur Umschalt+Rad
+            ui.style_mut().always_scroll_the_only_direction = true;
             let mut area = egui::ScrollArea::horizontal()
                 .id_salt(("zeitstrahl-scroll", id_salt))
                 .auto_shrink([false, true])

@@ -6,6 +6,9 @@ written for users.
 
 ## [Unreleased]
 
+### Fixed
+- fotoLib: the mouse wheel now scrolls the **filmstrip** also when the pointer is over a thumbnail (before only in the gaps), and scrolls the zoomed **timeline** of the search sideways without holding Shift.
+
 ## [0.1.9] - 2026-12-13
 
 ### New
