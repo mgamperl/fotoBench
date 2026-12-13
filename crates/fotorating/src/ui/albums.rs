@@ -297,7 +297,18 @@ impl App {
                 let tip = tr!("Jahr (2025), Monat (2025-12) oder Tag (2025-12-24), jeweils einschließlich");
                 if ui.add(fotocore::ui_kit::text_field(v).hint_text(hint).desired_width(118.0)).on_hover_text(tip).changed() {
                     edited = true;
+                    // Datumsfilter eingetippt: Zeitstrahl dazu zeigen
+                    if !v.trim().is_empty() {
+                        self.timeline_open = true;
+                    }
                 }
+            }
+            if ui
+                .selectable_label(self.timeline_open, tr!("Zeitstrahl"))
+                .on_hover_text(tr!("Zeitstrahl mit den Fotos je Monat ein- oder ausblenden; darin Zeitraum per Klick oder Ziehen wählen"))
+                .clicked()
+            {
+                self.timeline_open = !self.timeline_open;
             }
 
             for (label, id, list, value) in [
@@ -396,9 +407,64 @@ impl App {
                 self.album_dialog = Some(AlbumDialog::new(AlbumDialogKind::New { query: Some(q), items: Vec::new() }, String::new()));
             }
         });
+        if !self.timeline_open {
+            // beim nächsten Öffnen neu zählen (neue Fotos, geänderte Ausblendung)
+            self.timeline_months = None;
+        }
+        if self.timeline_open && self.ui_search_timeline(ui) {
+            edited = true;
+        }
         if edited {
             self.query_edited();
         }
+    }
+
+    /// Zeitstrahl unter der Suchleiste: Fotos je Monat der ganzen Library (im Hintergrund
+    /// gezählt, beim Öffnen neu), gewählter Datumsfilter hervorgehoben. Klick bzw. Ziehen setzt
+    /// den Datumsfilter. `true`, wenn sich die Suche geändert hat.
+    fn ui_search_timeline(&mut self, ui: &mut egui::Ui) -> bool {
+        let load = self.timeline_months.get_or_insert_with(|| {
+            let reveal = fotocore::hidden::revealed();
+            super::stats::Load::spawn(move |lib| fotocore::stats::months(&lib.conn, reveal))
+        });
+        if load.poll() {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+        }
+        let mut edited = false;
+        ui.add_space(space::XS);
+        match load {
+            super::stats::Load::Ready(months) => {
+                let series = fotocore::stats::month_series(months);
+                let sel = super::timeline::selection(&series, &self.query.date_from, &self.query.date_to);
+                if let Some((from, to)) = super::timeline::timeline(ui, "suche", &series, sel, 48.0) {
+                    self.query.date_from = from;
+                    self.query.date_to = to;
+                    edited = true;
+                }
+            }
+            super::stats::Load::Loading(_) => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(RichText::new(tr!("Zähle Fotos je Monat …")).color(st::MUTED));
+                });
+            }
+            super::stats::Load::Failed(e) => {
+                ui.label(RichText::new(tr!("Zeitstrahl nicht verfügbar: {e}", e = e.clone())).color(st::REJECT));
+            }
+        }
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(tr!("Klick wählt einen Monat, Ziehen einen Zeitraum")).color(st::MUTED).font(st::body(font::SMALL)));
+            let set = !self.query.date_from.is_empty() || !self.query.date_to.is_empty();
+            if set && ui.small_button(tr!("Zeitraum entfernen")).on_hover_text(tr!("Datumsfilter leeren")).clicked() {
+                self.query.date_from.clear();
+                self.query.date_to.clear();
+                edited = true;
+            }
+            if ui.small_button(tr!("Schließen")).on_hover_text(tr!("Zeitstrahl ausblenden (der Datumsfilter bleibt)")).clicked() {
+                self.timeline_open = false;
+            }
+        });
+        edited
     }
 
     /// Auswahlmenü mit Suchfeld. `entries` = (Text, Anzahl; -1 = ohne Anzahl). Mit `recent`

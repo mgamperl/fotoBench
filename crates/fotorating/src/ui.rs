@@ -56,6 +56,7 @@ mod resort_select;
 mod settings_win;
 mod roots;
 mod stats;
+mod timeline;
 mod broken;
 mod video;
 mod grid_layout;
@@ -407,6 +408,9 @@ struct App {
     query: fotocore::album::Query,
     /// Filterleiste sichtbar
     filter_bar: bool,
+    /// Zeitstrahl unter der Suchleiste (Datumsfilter) offen, mit Aufnahmen je Monat
+    timeline_open: bool,
+    timeline_months: Option<stats::Load<Vec<fotocore::stats::Count>>>,
     /// Dialog „Filter: Blende …“ (Bedingung auf Aufnahmedaten/Bildqualität)
     field_edit: Option<filters::FieldEdit>,
     /// Filter geändert, wird nach kurzer Pause angewendet
@@ -578,6 +582,8 @@ impl App {
             purge_report: None,
             query: Default::default(),
             filter_bar: false,
+            timeline_open: false,
+            timeline_months: None,
             field_edit: None,
             query_dirty: None,
             albums: Vec::new(),
@@ -788,6 +794,7 @@ impl eframe::App for App {
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
         self.backup_shot_input(raw);
         self.scroll_shot_input(raw);
+        self.stats_shot_input(raw);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {

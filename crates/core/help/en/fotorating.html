@@ -149,7 +149,7 @@ plus “Add to album”, “Copy path” and <b>Open in</b>: in Explorer (file s
   <tr><td>Text field</td><td>text in folder, file name or keyword</td></tr>
   <tr><td>+ Keyword</td><td>photos with all chosen keywords</td></tr>
   <tr><td>+ Person</td><td>photos with this person (confirmed face or name as keyword)</td></tr>
-  <tr><td>Date from … to …</td><td>year, month or day, e.g. <code>2025</code>, <code>2025-12</code>, <code>2025-12-24</code>, each inclusive: “to 2025” means up to New Year’s Eve</td></tr>
+  <tr><td>Date from … to …</td><td>year, month or day, e.g. <code>2025</code>, <code>2025-12</code>, <code>2025-12-24</code>, each inclusive: “to 2025” means up to New Year’s Eve. The <b>Timeline</b> button next to it (also opens when you type a date) shows the library’s photos per month as bars: clicking a bar filters that month, dragging with the mouse a time span; the chosen span is highlighted, “Remove time span” clears the date filter</td></tr>
   <tr><td>Camera, lens</td><td>choice of all cameras and lenses in the library</td></tr>
   <tr><td>+ Folder 📁</td><td>A folder with this name appears anywhere in the path. <code>*</code> stands for any characters, e.g. <code>2025*</code> or <code>2025\12</code>.</td></tr>
   <tr><td>+ Event 📅</td><td>event in the folder name (<code>20251224_Christmas</code> → “Christmas”)</td></tr>
@@ -354,11 +354,12 @@ When you are done, the top bar shows <b>🗑 Delete marked (n)</b>.</p>
 <p><b>View → Library statistics …</b> shows an overview of the whole library. The <b>Overview</b> tab contains:</p>
 <ul>
   <li><b>Size:</b> shots, files, folders and disk space used, broken down into RAW, JPG, HEIF, PNG and videos.</li>
-  <li><b>Period:</b> first and last shot and one bar per year. Hovering shows the number of shots and their disk space.</li>
+  <li><b>Period:</b> first and last shot and a timeline with one bar per month. Hovering shows the number of shots in that month.</li>
   <li><b>People:</b> how many people are confirmed on how many shots, and the most frequent ones.</li>
   <li><b>Places:</b> the event names of the folders (<code>20130828_Seaside</code> → “Seaside”), identical names counted together. GPS positions are not in the index and therefore don’t count.</li>
-  <li><b>Cameras</b> and <b>ratings</b> (stars, pick, reject).</li>
+  <li><b>Cameras</b>, <b>lenses</b>, <b>keywords</b> and <b>ratings</b> (stars, pick, reject).</li>
 </ul>
+<p><b>A click leads to a search:</b> click a person, camera, lens, place, keyword or rating and the statistics close while the gallery shows all matching photos of the library – with the search in the search bar, where you can refine it further. Clicking a month in the timeline searches that month, dragging the mouse across the timeline a time span; the date filter and its timeline then appear in the search bar. In the “AI &amp; faces” tab the scenes and the nudity value lead to a search the same way.</p>
 <p>The <b>AI &amp; faces</b> tab shows how far the background analyses have progressed:</p>
 <ul>
   <li><b>AI rating and classification:</b> how many photos have a current AI rating, out of how many in total (videos don’t count). Photos with an older value – file changed, new model or queued for recomputation – are listed below; they will be recomputed. Also how many photos have a <b>nudity value</b> for the “Nudity (AI)” filter and how many of them are at 50 % or more.</li>

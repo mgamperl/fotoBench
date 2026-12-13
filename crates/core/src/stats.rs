@@ -37,8 +37,14 @@ pub struct Stats {
     pub undated: i64,
     /// Aufnahmen und Größe je Jahr, aufsteigend
     pub years: Vec<Count>,
+    /// Aufnahmen je Monat (`JJJJ-MM`), aufsteigend, nur Monate mit Aufnahmen
+    pub months: Vec<Count>,
     /// häufigste Kameras (Aufnahmen)
     pub cameras: Vec<Count>,
+    /// häufigste Objektive (Aufnahmen)
+    pub lenses: Vec<Count>,
+    /// häufigste Stichwörter (Aufnahmen)
+    pub keywords: Vec<Count>,
     /// Personen mit bestätigten Gesichtern
     pub persons: i64,
     /// Aufnahmen mit mindestens einer bestätigten Person
@@ -74,15 +80,23 @@ pub fn compute(conn: &Connection, reveal: bool) -> Result<Stats> {
 
     // Aufnahmen: Datum, Kamera, Größe und Ordner je Aufnahme
     let mut years: BTreeMap<String, Count> = BTreeMap::new();
+    let mut months: BTreeMap<String, i64> = BTreeMap::new();
     let mut cameras: HashMap<String, i64> = HashMap::new();
+    let mut lenses: HashMap<String, i64> = HashMap::new();
     let mut folders: HashMap<String, i64> = HashMap::new();
     let mut st = conn.prepare(&format!(
-        "SELECT f.folder, MIN(f.taken), MAX(f.camera), SUM(f.size) FROM files f WHERE {} GROUP BY f.folder, f.stem",
+        "SELECT f.folder, MIN(f.taken), MAX(f.camera), SUM(f.size), MAX(f.lens) FROM files f WHERE {} GROUP BY f.folder, f.stem",
         vis("f")
     ))?;
     let mut rows = st.query([])?;
     while let Some(r) = rows.next()? {
         let (folder, taken, camera, size): (String, Option<String>, Option<String>, i64) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
+        if let Some(l) = r.get::<_, Option<String>>(4)?.map(|l| l.trim().to_string()).filter(|l| !l.is_empty()) {
+            *lenses.entry(l).or_default() += 1;
+        }
+        if let Some(m) = taken.as_deref().and_then(|t| month_of(t, false)) {
+            *months.entry(m).or_default() += 1;
+        }
         s.groups += 1;
         *folders.entry(folder).or_default() += 1;
         match taken.filter(|t| t.len() >= 4) {
@@ -104,7 +118,9 @@ pub fn compute(conn: &Connection, reveal: bool) -> Result<Stats> {
         }
     }
     s.years = years.into_values().collect();
+    s.months = months.into_iter().map(|(name, count)| Count { name, count, bytes: 0 }).collect();
     s.cameras = top(cameras);
+    s.lenses = top(lenses);
     s.folders = folders.len() as i64;
 
     // Orte: Ereignisnamen der Ordner, gleiche Namen zusammengezählt; angezeigt wird die
@@ -143,6 +159,17 @@ pub fn compute(conn: &Connection, reveal: bool) -> Result<Stats> {
             |r| r.get(0),
         )
         .context("Aufnahmen mit Personen zählen")?;
+
+    // Stichwörter (nur Aufnahmen, die es noch gibt; Namen ausgeblendeter Personen nicht)
+    let mut st = conn.prepare(&format!(
+        "SELECT MIN(k.keyword), COUNT(DISTINCT k.folder || char(0) || k.stem) FROM keywords k
+         WHERE EXISTS (SELECT 1 FROM files f WHERE f.folder = k.folder AND f.stem = k.stem) AND {} AND {}
+         GROUP BY k.keyword COLLATE NOCASE",
+        vis("k"),
+        crate::hidden::keyword_visible_sql("k", reveal)
+    ))?;
+    let keywords: Vec<(String, i64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+    s.keywords = top(keywords);
 
     // Bewertungen (nur Aufnahmen, die es noch gibt)
     let mut st = conn.prepare(&format!(
@@ -323,6 +350,45 @@ pub fn analysis(lib: &crate::library::Library, reveal: bool, ai_model: &str, fac
     Ok(a)
 }
 
+/// Aufnahmen je Monat (`JJJJ-MM`, aufsteigend) für den Zeitstrahl der Suche – wie
+/// [`Stats::months`], ohne den Rest der Statistik.
+pub fn months(conn: &Connection, reveal: bool) -> Result<Vec<Count>> {
+    let vis = format!("{} AND {}", crate::hidden::group_visible_sql("f", reveal), crate::nsfw::visible_sql("f"));
+    let mut st = conn.prepare(&format!(
+        "SELECT m, COUNT(*) FROM (SELECT substr(MIN(f.taken), 1, 7) AS m FROM files f WHERE f.taken IS NOT NULL AND {vis} GROUP BY f.folder, f.stem)
+         WHERE length(m) = 7 GROUP BY m ORDER BY m"
+    ))?;
+    let rows = st.query_map([], |r| Ok(Count { name: r.get(0)?, count: r.get(1)?, bytes: 0 }))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// Monat (`JJJJ-MM`) zu einem Datum (`2025`, `2025-12`, `2025-12-24`, ISO-Zeit): bei einem
+/// Jahr allein Januar bzw. mit `end` Dezember. `None`, wenn kein Datum erkennbar ist.
+pub fn month_of(date: &str, end: bool) -> Option<String> {
+    let d = date.trim();
+    let year = d.get(0..4).filter(|y| y.chars().all(|c| c.is_ascii_digit()))?;
+    match d.get(4..5) {
+        None => Some(format!("{year}-{}", if end { "12" } else { "01" })),
+        Some("-") => {
+            let m = d.get(5..7).filter(|m| m.chars().all(|c| c.is_ascii_digit()))?;
+            (1..=12).contains(&m.parse::<u32>().ok()?).then(|| format!("{year}-{m}"))
+        }
+        _ => None,
+    }
+}
+
+/// Lückenlose Monatsreihe vom ersten bis zum letzten Monat in `months` (aufsteigend sortiert);
+/// Monate ohne Aufnahmen mit 0. Für die Balken des Zeitstrahls.
+pub fn month_series(months: &[Count]) -> Vec<(String, i64)> {
+    let parse = |m: &str| -> Option<i32> { Some(m.get(0..4)?.parse::<i32>().ok()? * 12 + m.get(5..7)?.parse::<i32>().ok()? - 1) };
+    let (Some(first), Some(last)) = (months.first().and_then(|m| parse(&m.name)), months.last().and_then(|m| parse(&m.name))) else {
+        return Vec::new();
+    };
+    let counts: HashMap<i32, i64> = months.iter().filter_map(|m| Some((parse(&m.name)?, m.count))).collect();
+    // höchstens 200 Jahre, falls ein Datum unsinnig ist
+    (first..=last.min(first + 12 * 200)).map(|i| (format!("{:04}-{:02}", i.div_euclid(12), i.rem_euclid(12) + 1), counts.get(&i).copied().unwrap_or(0))).collect()
+}
+
 /// Die häufigsten Einträge, absteigend (bei Gleichstand alphabetisch).
 fn top(items: impl IntoIterator<Item = (String, i64)>) -> Vec<Count> {
     let mut v: Vec<Count> = items.into_iter().map(|(name, count)| Count { name, count, bytes: 0 }).collect();
@@ -382,6 +448,10 @@ mod tests {
             .unwrap();
         }
         crate::hidden::test_marks::hide_folder(c, Path::new(r"D:\F\aus"));
+        c.execute(&format!("UPDATE files SET lens = 'XF35' WHERE path = '{}'", r"D:\F\2024\C.JPG"), []).unwrap();
+        for (folder, stem, kw) in [(r"D:\F\2024", "C", "Urlaub"), (r"D:\F\20130829_hamburg", "B", "urlaub"), (r"D:\F\aus", "E", "Urlaub"), (r"D:\F\gone", "X", "Urlaub")] {
+            c.execute("INSERT INTO keywords (folder, stem, keyword) VALUES (?1, ?2, ?3)", rusqlite::params![folder, stem, kw]).unwrap();
+        }
         c.execute("INSERT INTO persons (id, name, created) VALUES (1, 'Erika', ''), (2, 'Ben', '')", []).unwrap();
         for (folder, stem, pid) in [(r"D:\F\20130828_Hamburg", "A", 1), (r"D:\F\20130828_Hamburg", "A", 2), (r"D:\F\2024", "C", 1)] {
             c.execute(
@@ -405,10 +475,29 @@ mod tests {
         assert_eq!(s.places[0].count, 2);
         assert_eq!(s.places[0].name, "Hamburg", "Schreibweise mit den meisten Aufnahmen");
         assert_eq!((s.stars, s.picks, s.rejects), ([0, 1, 0, 0, 1], 1, 1));
+        assert_eq!(s.months.iter().map(|m| (m.name.as_str(), m.count)).collect::<Vec<_>>(), [("2013-08", 2), ("2024-01", 1)]);
+        assert_eq!(months(c, false).unwrap(), s.months);
+        assert_eq!((s.lenses[0].name.as_str(), s.lenses[0].count), ("XF35", 1));
+        assert_eq!(s.keywords.iter().map(|k| (k.name.as_str(), k.count)).collect::<Vec<_>>(), [("Urlaub", 2)], "Groß/klein zusammen, ohne ausgeblendeten Ordner");
 
         // mit `reveal` zählt der ausgeblendete Ordner mit
         let all = compute(c, true).unwrap();
         assert_eq!((all.groups, all.last.as_deref()), (5, Some("2030-01-01T00:00:00")));
+    }
+
+    #[test]
+    fn months_and_series() {
+        assert_eq!(month_of("2025", false).as_deref(), Some("2025-01"));
+        assert_eq!(month_of("2025", true).as_deref(), Some("2025-12"));
+        assert_eq!(month_of("2025-03", true).as_deref(), Some("2025-03"));
+        assert_eq!(month_of("2025-03-24T10:00:00", false).as_deref(), Some("2025-03"));
+        assert_eq!(month_of("2025-13", false), None);
+        assert_eq!(month_of("abc", false), None);
+        assert_eq!(month_of("", false), None);
+        let c = |n: &str, k| Count { name: n.into(), count: k, bytes: 0 };
+        let s = month_series(&[c("2024-11", 3), c("2025-02", 5)]);
+        assert_eq!(s, [("2024-11".to_string(), 3), ("2024-12".into(), 0), ("2025-01".into(), 0), ("2025-02".into(), 5)]);
+        assert!(month_series(&[]).is_empty());
     }
 
     #[test]

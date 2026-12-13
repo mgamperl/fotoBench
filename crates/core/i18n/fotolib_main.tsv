@@ -542,3 +542,28 @@ Unter den Grenzen	Below the limits
 Zu kleine oder unsichere Gesichter, ausgeblendet durch Mindestgröße und Mindestsicherheit (Personen → „Was zählt als Gesicht“).	Faces that are too small or uncertain, hidden by minimum size and minimum confidence (People → “What counts as a face”).
 Ignoriert	Ignored
 {n} ({with} mit bestätigten Gesichtern)	{n} ({with} with confirmed faces)
+# Library-Statistik: Klick führt zur Suche, Zeitstrahl (auch im Datumsfilter der Suche)
+Aufnahmen je Monat – klicken sucht den Monat, Ziehen einen Zeitraum	Shots per month – click searches the month, drag a time span
+Datumsfilter leeren	Clear the date filter
+Fotos der Szene „{name}“ suchen	Search photos of the scene “{name}”
+Fotos des Ereignisses „{name}“ suchen	Search photos of the event “{name}”
+Fotos mit Nacktheits-Wert ab {pct} % suchen	Search photos with a nudity value of {pct} % or more
+Fotos mit Pick suchen	Search picked photos
+Fotos mit Reject suchen	Search rejected photos
+Fotos mit dem Objektiv {name} suchen	Search photos taken with the lens {name}
+Fotos mit dem Stichwort {name} suchen	Search photos with the keyword {name}
+Fotos mit der Kamera {name} suchen	Search photos taken with the camera {name}
+Fotos mit mindestens {n} Sternen suchen	Search photos with at least {n} stars
+Fotos mit {name} suchen	Search photos with {name}
+Keine Objektive in den Aufnahmedaten	No lenses in the shooting data
+Keine Stichwörter vergeben	No keywords assigned
+Klick wählt einen Monat, Ziehen einen Zeitraum	Click picks a month, drag picks a time span
+Objektive	Lenses
+Zeitraum entfernen	Remove time span
+Zeitstrahl ausblenden (der Datumsfilter bleibt)	Hide the timeline (the date filter stays)
+Zeitstrahl mit den Fotos je Monat ein- oder ausblenden; darin Zeitraum per Klick oder Ziehen wählen	Show or hide the timeline with photos per month; pick a time span in it by clicking or dragging
+Zeitstrahl nicht verfügbar: {e}	Timeline not available: {e}
+Zeitstrahl	Timeline
+Zähle Fotos je Monat …	Counting photos per month …
+{from} bis {to} – loslassen zum Filtern	{from} to {to} – release to filter
+{month}: {n} Aufnahmen – klicken filtert diesen Monat, Ziehen wählt einen Zeitraum	{month}: {n} shots – click filters this month, drag picks a time span

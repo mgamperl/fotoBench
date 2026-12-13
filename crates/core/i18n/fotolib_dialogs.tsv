@@ -626,8 +626,6 @@ Umgestellt. {n} Dateien ({size}) verschoben.	Switched. {n} files ({size}) moved.
 Umgestellt, aber die Dateien wurden nicht verschoben: {e}	Switched, but the files were not moved: {e}
 Videos	Videos
 Sonstige	Other
-{year}: {n} Aufnahmen · {size}	{year}: {n} shots · {size}
-{year}: keine Aufnahmen	{year}: no shots
 Berechnung abgebrochen	Calculation aborted
 Library-Statistik	Library statistics
 Zähle Fotos, Personen und Orte …	Counting photos, people and places …

@@ -10,10 +10,13 @@ written for users.
 - **Nikon NEF/NRW and other camera RAWs** in all programs: Canon CR2/CR3, Sony ARW, Olympus/OM ORF, Panasonic RW2, Leica RWL, Pentax PEF, Samsung SRW, Hasselblad 3FR, Phase One IIQ and DNG get previews from the embedded JPEG (usually full resolution), capture date, camera, lens and exposure from their EXIF data, correct rotation, grouping with the JPG of the same name, and open in fotoViewer without the Windows Raw Image Extension. fotoSync copies all of these from the card (missing RAW extensions are added to existing settings once).
 - fotoLib: **Nudity (AI) filter**: under “+ Scene (AI)” a new range shows how likely a photo contains nudity, to find photos for the NSFW marker faster. Computed from the stored AI feature vectors, so existing libraries get it within seconds; nothing is marked automatically.
 - fotoLib Library statistics: new **“AI & faces”** tab – how many photos have a current AI rating, scene and nudity value, how many are measured for image quality, how many are searched for faces, and how many faces are named, suggested, unknown, below the limits or ignored. Also available to AI assistants as the MCP tool `analysis_stats`.
+- fotoLib Library statistics: **click to search** – clicking a person, camera, lens, place, keyword, rating, scene or the nudity value opens the gallery with a matching search. The time span is now a **timeline with one bar per month**: click a month or drag across a span to filter by date. New lists of the most frequent lenses and keywords.
+- fotoLib search: **timeline for the date filter** – the “Timeline” button (also opens when typing a date) shows photos per month; click a bar or drag a span to set the date filter.
 - fotoLib Reorganize folder: **“Best resolution”** picks the version with the most pixels for every conflict (tie: RAW first, then the larger file; byte-identical duplicates keep the existing one), and **“Keep new”** now works for all conflicts at once. Rows can be **multi-selected** (Ctrl/Shift+click, Shift/Ctrl+↑/↓, Ctrl+A) and decided together with the buttons or the keys 1–4 and B.
 - fotoLib Reorganize folder: clearer conflict rows – a decision bar with four equally wide fields (Keep existing · Keep new · Keep both · Skip), resolution in megapixels and a badge on the better version.
 
 ### Changed
+- fotoLib Library statistics: more padding, bars adapt to the column width instead of touching the edge.
 - fotoLib Reorganize folder: “Keep new” carries the existing shot's rating over (higher stars, pick before reject), keeps its sidecar if the new shot has none and, for duplicates, keeps formats only the existing shot has. It is unavailable where something unique would be lost.
 
 ### Fixed

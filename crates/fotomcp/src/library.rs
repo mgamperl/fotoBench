@@ -724,7 +724,7 @@ pub fn tools(lib_path: PathBuf, changed: OnChange) -> Vec<Tool> {
     let lp = p.clone();
     v.push(Tool::new(
         "library_stats",
-        "Statistik wie in fotoLib (Ansicht → Library-Statistik): Speicherbedarf gesamt und je Dateiart und Jahr, Zeitraum, häufigste Kameras, Personen (mit Zahl ihrer Aufnahmen), Orte (Ereignisnamen der Ordner, z. B. „20130828_Hamburg“), Sterne und Pick/Reject. Größen in Bytes.",
+        "Statistik wie in fotoLib (Ansicht → Library-Statistik): Speicherbedarf gesamt und je Dateiart und Jahr, Zeitraum, Aufnahmen je Monat, häufigste Kameras, Objektive und Stichwörter, Personen (mit Zahl ihrer Aufnahmen), Orte (Ereignisnamen der Ordner, z. B. „20130828_Hamburg“), Sterne und Pick/Reject. Größen in Bytes.",
         json!({ "type": "object", "properties": {} }),
         true,
         move |_| {
@@ -739,7 +739,10 @@ pub fn tools(lib_path: PathBuf, changed: OnChange) -> Vec<Tool> {
                 "kinds": list(&s.kinds, true),
                 "first": s.first, "last": s.last, "undated": s.undated,
                 "years": s.years.iter().map(|y| json!({ "year": y.name, "photos": y.count, "bytes": y.bytes })).collect::<Vec<_>>(),
+                "months": s.months.iter().map(|m| json!({ "month": m.name, "photos": m.count })).collect::<Vec<_>>(),
                 "cameras": list(&s.cameras, false),
+                "lenses": list(&s.lenses, false),
+                "top_keywords": list(&s.keywords, false),
                 "persons": s.persons, "photos_with_persons": s.with_persons, "top_persons": list(&s.top_persons, false),
                 "places": list(&s.places, false),
                 "stars": s.stars, "picks": s.picks, "rejects": s.rejects,
