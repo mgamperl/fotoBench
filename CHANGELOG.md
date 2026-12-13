@@ -6,6 +6,8 @@ written for users.
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-13
+
 ### New
 - fotoLib People: the “Assign” panel shows the whole photo with the selected face framed and how large the face is.
 - fotoLib People: “What counts as a face …” hides tiny background faces and uncertain detections from “Unknown” and the suggestions (minimum size, recommended 3 %, and minimum confidence; reversible, shared by all programs). “View hidden” shows the faces a setting would drop with their size and confidence (values below the limit in red), and “Show anyway” keeps single faces despite the limits.
