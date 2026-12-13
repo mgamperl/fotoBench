@@ -425,6 +425,132 @@ pub fn set_labels(lib: &Library, a: &Value) -> Result<Value> {
     Ok(json!({ "updated": done.len(), "photos": done }))
 }
 
+/// Aufnahmen für `set_exif`: `paths` oder alle sichtbaren eines Ordners samt Unterordnern.
+fn exif_targets(lib: &Library, a: &Value) -> Result<Vec<(String, String)>> {
+    let paths = arg_strings(a, "paths");
+    let folder = arg_str(a, "folder");
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    match (paths.is_empty(), folder) {
+        (false, None) => {
+            for p in &paths {
+                let g = group_of(lib, p)?;
+                if seen.insert((g.0.to_lowercase(), g.1.to_lowercase())) {
+                    out.push(g);
+                }
+            }
+        }
+        (true, Some(f)) => {
+            let f = f.trim_end_matches(['\\', '/']).to_string();
+            // Ordner samt Unterordnern als Bereich `…\` bis `…]` (`]` folgt auf `\`)
+            let mut st = lib.conn.prepare(&format!(
+                "SELECT DISTINCT f.folder, f.stem FROM files f
+                 WHERE (f.folder = ?1 COLLATE NOCASE OR (f.folder >= ?1 || '\\' COLLATE NOCASE AND f.folder < ?1 || ']' COLLATE NOCASE)) AND {}
+                 ORDER BY f.folder, f.stem",
+                visible("f")
+            ))?;
+            out = st.query_map([&f], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+            if out.is_empty() {
+                bail!("Keine Fotos im Ordner „{f}“");
+            }
+        }
+        _ => bail!("entweder paths oder folder angeben"),
+    }
+    if out.len() > 5000 {
+        bail!("höchstens 5000 Aufnahmen auf einmal ({} gefunden)", out.len());
+    }
+    Ok(out)
+}
+
+/// Neue Aufnahmezeit nach `year`, `taken` oder `shift_minutes`; `None` = bleibt.
+fn exif_new_taken(a: &Value, old: &str) -> Result<Option<String>> {
+    if let Some(y) = arg_i64(a, "year") {
+        if !(1800..=2200).contains(&y) {
+            bail!("year muss zwischen 1800 und 2200 liegen");
+        }
+        return Ok(fotocore::xmp::with_year(old, y as i32));
+    }
+    if let Some(t) = arg_str(a, "taken") {
+        let t = fotocore::xmp::norm_taken(&t.replace(' ', "T")).ok_or_else(|| anyhow!("taken: „{t}“ – erwartet JJJJ-MM-TT HH:MM[:SS]"))?;
+        let y: i32 = t[..4].parse().unwrap_or(0);
+        if !(1800..=2200).contains(&y) {
+            bail!("taken: Jahr muss zwischen 1800 und 2200 liegen");
+        }
+        return Ok(Some(t));
+    }
+    if let Some(m) = arg_i64(a, "shift_minutes") {
+        if m.abs() > 200 * 366 * 1440 {
+            bail!("shift_minutes zu groß");
+        }
+        return Ok(fotocore::xmp::shifted(old, m));
+    }
+    Ok(None)
+}
+
+/// MCP `set_exif`: Aufnahmedatum, Kamera, Objektiv, Titel … in die XMP-Sidecars schreiben
+/// (wie „EXIF-Daten ändern“ in fotoLib). Bilddateien bleiben unverändert.
+pub fn set_exif(lib: &Library, a: &Value) -> Result<Value> {
+    use fotocore::xmp::MetaField;
+    let dates = ["year", "taken", "shift_minutes"].iter().filter(|k| a.get(**k).is_some_and(|v| !v.is_null())).count();
+    if dates > 1 {
+        bail!("nur eines von year, taken, shift_minutes angeben");
+    }
+    let mut fields: Vec<(MetaField, String)> = Vec::new();
+    for (key, f) in [
+        ("make", MetaField::Make),
+        ("model", MetaField::Model),
+        ("lens", MetaField::Lens),
+        ("title", MetaField::Title),
+        ("description", MetaField::Description),
+        ("creator", MetaField::Creator),
+        ("copyright", MetaField::Rights),
+    ] {
+        match a.get(key) {
+            None | Some(Value::Null) => {}
+            Some(Value::String(s)) => fields.push((f, s.trim().to_string())),
+            Some(_) => bail!("{key} muss Text sein (leer entfernt den Wert)"),
+        }
+    }
+    if dates == 0 && fields.is_empty() {
+        bail!("Nichts zu tun: year, taken, shift_minutes oder make, model, lens, title, description, creator, copyright angeben");
+    }
+    // Eingaben vorab prüfen, bevor etwas geschrieben wird
+    exif_new_taken(a, "2000-01-01T00:00:00")?;
+    let targets = exif_targets(lib, a)?;
+    let embed = fotocore::rating::embed_jpeg_setting();
+    let (mut changed, mut no_date) = (0, 0);
+    let mut photos = Vec::new();
+    for (folder, stem) in &targets {
+        let mut st = lib.conn.prepare_cached("SELECT path, kind, IFNULL(taken, '') FROM files WHERE folder = ?1 AND stem = ?2")?;
+        let files: Vec<(PathBuf, String, String)> =
+            st.query_map(params![folder, stem], |r| Ok((PathBuf::from(r.get::<_, String>(0)?), r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+        let old = files.iter().map(|f| f.2.as_str()).filter(|t| !t.is_empty()).min().unwrap_or("").to_string();
+        let taken = exif_new_taken(a, &old)?.filter(|t| *t != old);
+        if dates > 0 && taken.is_none() && fotocore::xmp::norm_taken(&old).is_none() && arg_str(a, "taken").is_none() {
+            no_date += 1;
+        }
+        let extra = Extra { taken, fields: fields.clone(), ..Default::default() };
+        if extra.is_empty() {
+            continue;
+        }
+        let exts = fotocore::rating::extensions(&files.iter().map(|f| f.0.clone()).collect::<Vec<_>>());
+        let jpegs: Vec<PathBuf> = files.iter().filter(|f| f.1 == "jpeg").map(|f| f.0.clone()).collect();
+        let dir = PathBuf::from(folder);
+        let l: Labels = fotocore::rating::read(&dir, stem, &exts).unwrap_or_default();
+        fotocore::rating::write_with(&dir, stem, &exts, &jpegs, &l, &extra, embed, Some(lib))?;
+        changed += 1;
+        if photos.len() < 50 {
+            let p = photo_json(lib, folder, stem)?;
+            let meta = fotocore::rating::sidecar_meta(&dir, stem, &exts).map(|(_, m)| m).unwrap_or_default();
+            photos.push(json!({
+                "path": p["path"], "taken": p["taken"], "camera": p["camera"], "lens": p["lens"],
+                "title": meta.title, "description": meta.description, "creator": meta.creator, "copyright": meta.rights,
+            }));
+        }
+    }
+    Ok(json!({ "updated": changed, "without_date_unchanged": no_date, "photos": photos }))
+}
+
 fn photo_schema_props() -> Value {
     json!({
         "text": { "type": "string", "description": "Text in Ordnername, Dateiname oder Stichwort" },
@@ -517,6 +643,33 @@ pub fn tools(lib_path: PathBuf, changed: OnChange) -> Vec<Tool> {
         false,
         move |a| {
             let r = set_labels(&open(&lp)?, a)?;
+            ch();
+            Ok(r)
+        },
+    ));
+
+    let lp = p.clone();
+    let ch = changed.clone();
+    v.push(Tool::new(
+        "set_exif",
+        "EXIF-Daten ändern wie in fotoLib: Aufnahmedatum (nur das Jahr, fest setzen oder um Minuten verschieben – z. B. falsch gestellte Kamerauhr), Kamerahersteller/-modell, Objektiv, Titel, Beschreibung, Urheber, Copyright. Für einzelne Fotos (paths) oder alle Fotos eines Ordners samt Unterordnern (folder). Schreibt in die XMP-Sidecars, die Bilddateien bleiben unverändert; Sortierung, Filter und Umsortieren richten sich danach.",
+        json!({ "type": "object", "properties": {
+            "paths": { "type": "array", "items": { "type": "string" }, "description": "Dateien der Aufnahmen (je eine reicht)" },
+            "folder": { "type": "string", "description": "Statt paths: alle Fotos dieses Ordners samt Unterordnern" },
+            "year": { "type": "integer", "description": "Nur das Jahr ändern (Monat, Tag, Uhrzeit bleiben)" },
+            "taken": { "type": "string", "description": "Aufnahmezeit fest setzen, JJJJ-MM-TT HH:MM[:SS] (auch für Fotos ohne Datum)" },
+            "shift_minutes": { "type": "integer", "description": "Aufnahmezeit verschieben (negativ = zurück; 1 Tag = 1440)" },
+            "make": { "type": "string", "description": "Kamerahersteller (leer entfernt)" },
+            "model": { "type": "string", "description": "Kameramodell (leer entfernt)" },
+            "lens": { "type": "string", "description": "Objektiv (leer entfernt)" },
+            "title": { "type": "string" },
+            "description": { "type": "string" },
+            "creator": { "type": "string", "description": "Urheber, mehrere mit „;“ getrennt" },
+            "copyright": { "type": "string" },
+        } }),
+        false,
+        move |a| {
+            let r = set_exif(&open(&lp)?, a)?;
             ch();
             Ok(r)
         },
@@ -1072,6 +1225,26 @@ mod tests {
         assert_eq!(r["photos"][0]["keywords"], json!(["Urlaub", "Strand"]));
         assert!(call("set_rating", json!({ "paths": [a_path], "add_keywords": ["toDelete"] })).is_err());
         call("set_rating", json!({ "paths": [a_path], "remove_keywords": ["Urlaub", "Strand"] })).unwrap();
+        // EXIF-Daten: Jahr, Felder, Ordner; die Bilddatei bleibt unverändert
+        let before = std::fs::read(&a_path).unwrap();
+        let r = call("set_exif", json!({ "paths": [a_path], "taken": "2001-12-24 18:30", "title": "Weihnachtsmarkt", "make": "Otto", "model": "Box" })).unwrap();
+        assert_eq!(r["updated"], 1);
+        assert_eq!(r["photos"][0]["taken"], "2001-12-24 18:30:00");
+        assert_eq!(r["photos"][0]["title"], "Weihnachtsmarkt");
+        assert_eq!(r["photos"][0]["camera"], "Otto Box");
+        let r = call("set_exif", json!({ "paths": [a_path], "year": 2003 })).unwrap();
+        assert_eq!(r["photos"][0]["taken"], "2003-12-24 18:30:00");
+        assert_eq!(r["photos"][0]["title"], "Weihnachtsmarkt", "Felder bleiben");
+        let r = call("set_exif", json!({ "paths": [a_path], "shift_minutes": -90, "title": "" })).unwrap();
+        assert_eq!(r["photos"][0]["taken"], "2003-12-24 17:00:00");
+        assert_eq!(r["photos"][0]["title"], "");
+        let r = call("set_exif", json!({ "folder": photos.to_string_lossy(), "copyright": "© Hanna" })).unwrap();
+        assert!(r["updated"].as_i64().unwrap() >= 2);
+        assert_eq!(std::fs::read(&a_path).unwrap(), before);
+        assert!(call("set_exif", json!({ "paths": [a_path] })).is_err());
+        assert!(call("set_exif", json!({ "paths": [a_path], "year": 2001, "shift_minutes": 5 })).is_err());
+        assert!(call("set_exif", json!({ "paths": [a_path], "taken": "gestern" })).is_err());
+        assert!(call("set_exif", json!({ "paths": [a_path], "folder": "C:\\x", "title": "x" })).is_err());
 
         call("create_album", json!({ "name": "Beste", "kind": "dynamic", "min_stars": 4 })).unwrap();
         call("create_album", json!({ "name": "Auswahl", "kind": "static", "paths": [photos.join("B.JPG").to_string_lossy()] })).unwrap();
@@ -1087,7 +1260,7 @@ mod tests {
         assert_eq!(ov["photos"], 2);
         assert_eq!(ov["videos"], 1);
         assert_eq!(ov["recordings"], 3);
-        assert_eq!(changes.load(std::sync::atomic::Ordering::SeqCst), 9);
+        assert_eq!(changes.load(std::sync::atomic::Ordering::SeqCst), 13);
         let _ = std::fs::remove_dir_all(&dir);
     }
     #[test]

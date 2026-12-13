@@ -144,7 +144,7 @@ pub(super) fn start(ctx: egui::Context) -> fotomcp::UiBridge<UiReq> {
         name: "fotorating",
         version: env!("CARGO_PKG_VERSION"),
         instructions: "fotoRating: Fotos sichten, bewerten (Sterne, Pick/Reject, zu löschen – in XMP-Sidecars), suchen, Alben und Personen. \
-            Werkzeuge für die Library (search_photos, set_rating, Alben …) und für das offene Fenster (get_view, show_photo, open_view, set_search, compare). \
+            Werkzeuge für die Library (search_photos, set_rating, set_exif, Alben …) und für das offene Fenster (get_view, show_photo, open_view, set_search, compare). \
             Fotos werden nie gelöscht oder verschoben."
             .into(),
         tools,

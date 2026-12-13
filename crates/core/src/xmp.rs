@@ -767,6 +767,15 @@ pub fn with_year(taken: &str, year: i32) -> Option<String> {
     Some(d.and_time(t.time()).format("%Y-%m-%dT%H:%M:%S").to_string())
 }
 
+/// Aufnahmezeit um `minutes` verschoben (falsch gestellte Kamerauhr); `None` ohne gültige
+/// Zeit oder außerhalb 1800–2200.
+pub fn shifted(taken: &str, minutes: i64) -> Option<String> {
+    let fmt = "%Y-%m-%dT%H:%M:%S";
+    let t = chrono::NaiveDateTime::parse_from_str(&norm_taken(taken)?, fmt).ok()?;
+    let t = t.checked_add_signed(chrono::Duration::try_minutes(minutes)?)?;
+    (1800..=2200).contains(&chrono::Datelike::year(&t)).then(|| t.format(fmt).to_string())
+}
+
 /// Stichwörter eines XMP-Pakets: `dc:subject`, `digiKam:TagsList` und
 /// `lr:hierarchicalSubject` (jeweils das letzte Glied, `Personen|Erika` → `Erika`),
 /// ohne die interne Markierung „zu löschen“. Reihenfolge wie gefunden, ohne Doppelte.
@@ -1733,6 +1742,9 @@ mod tests {
         assert_eq!(with_year("2009-05-04T10:11:12", 2019).as_deref(), Some("2019-05-04T10:11:12"));
         assert_eq!(with_year("2024-02-29T08:00:00", 2023).as_deref(), Some("2023-02-28T08:00:00"));
         assert_eq!(with_year("2024-02-29T08:00:00", 12), None);
+        assert_eq!(shifted("2009-05-04T10:11:12", -90).as_deref(), Some("2009-05-04T08:41:12"));
+        assert_eq!(shifted("2009-12-31T23:30:00", 60).as_deref(), Some("2010-01-01T00:30:00"));
+        assert_eq!(shifted("", 60), None);
 
         let l = Labels { rating: 3, pick: Pick::Accepted, to_delete: false };
         let base = merge_with(None, &l, &Extra::keyword("Urlaub", true), "N").unwrap();
