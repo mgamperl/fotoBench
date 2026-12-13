@@ -11,6 +11,7 @@ written for users.
 - fotoLib search: the **date filter is a date picker** – choose a whole year, a month or a day (typing still works).
 - fotoLib search: **Ctrl+mouse wheel zooms the timeline**; zoomed in it shows weeks instead of months, with month names and a scroll bar.
 - fotoLib: **remove keyword suggestions** with the × next to them (typos, old keywords); the photos keep the keyword, “Bring back removed suggestions” restores them.
+- fotoLib: **View → Sort order** for “All photos”, search and albums: newest first (new default) or oldest first; folders stay in shooting order.
 
 ### Changed
 - fotoLib search: “+ Person” lists people **by number of photos** (most frequent first) with a small person picture and the count.

@@ -153,6 +153,31 @@ impl App {
                 })
                 .response
                 .on_hover_text(tr!("Galerie nach Aufnahmedatum gliedern: Trennzeilen pro Tag oder Monat. Fotos ohne Datum bilden eine eigene Gruppe. Gibt es nur einen Tag bzw. Monat, erscheint keine Trennzeile."));
+                use crate::config::LibraryOrder;
+                let order_name = |o: LibraryOrder| match o {
+                    LibraryOrder::Newest => tr!("neueste zuerst"),
+                    LibraryOrder::Oldest => tr!("älteste zuerst"),
+                };
+                let mut reorder = false;
+                ui.menu_button(tr!("Sortierung: {o}", o = order_name(self.settings.library_order)), |ui| {
+                    for (o, tip) in [
+                        (LibraryOrder::Newest, tr!("Neueste Aufnahmen oben (Standard)")),
+                        (LibraryOrder::Oldest, tr!("Älteste Aufnahmen oben")),
+                    ] {
+                        if ui.radio(self.settings.library_order == o, order_name(o)).on_hover_text(tip).clicked() {
+                            reorder = self.settings.library_order != o;
+                            self.settings.library_order = o;
+                            self.settings.save();
+                            ui.close();
+                        }
+                    }
+                })
+                .response
+                .on_hover_text(tr!("Reihenfolge nach Aufnahmezeit in „Alle Fotos“, Suche und Alben. Ordner zeigen ihre Fotos immer der Reihe nach (älteste zuerst)."));
+                if reorder && matches!(self.source, Some(crate::db::Source::All | crate::db::Source::Album(_))) {
+                    self.reload_groups(None);
+                    self.scroll_to_cur = true;
+                }
                 ui.separator();
                 let mut hide = self.settings.hide_nsfw;
                 if ui

@@ -212,6 +212,15 @@ pub fn source_title(lib: &Library, src: &Source) -> String {
 /// Lädt alle Gruppen einer Quelle, gefiltert mit `query`, sortiert nach Aufnahmezeit.
 /// Bei Quellen über die ganze Bibliothek filtert auch die Bewertung per SQL,
 /// sonst filtert der Aufrufer die Bewertung im Speicher.
+/// Ordnet geladene Gruppen (aufsteigend nach Aufnahmezeit) für die Anzeige: „Alle Fotos“,
+/// Suche und Alben mit `newest` neueste zuerst; Ordner, Importe und Personen bleiben
+/// chronologisch, weil man dort der Reihe nach sichtet.
+pub fn apply_order(groups: &mut [Group], src: &Source, newest: bool) {
+    if newest && matches!(src, Source::All | Source::Album(_)) {
+        groups.reverse();
+    }
+}
+
 pub fn load_groups(lib: &Library, src: &Source, query: &Query) -> Result<Vec<Group>> {
     load_groups_with(lib, src, query, BULK)
 }
@@ -690,6 +699,23 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn library_order_newest_first() {
+        let mk = |stem: &str, taken: &str| Group { stem: stem.into(), taken: taken.into(), ..group_of(&[]) };
+        let base = vec![mk("ohne", ""), mk("A", "2020-01-01 10:00:00"), mk("B", "2024-05-01 10:00:00")];
+        let stems = |g: &[Group]| g.iter().map(|g| g.stem.clone()).collect::<Vec<_>>();
+        let mut g = base.clone();
+        apply_order(&mut g, &Source::All, true);
+        assert_eq!(stems(&g), ["B", "A", "ohne"]);
+        let mut g = base.clone();
+        apply_order(&mut g, &Source::Album(1), false);
+        assert_eq!(stems(&g), ["ohne", "A", "B"]);
+        // Ordner bleiben chronologisch
+        let mut g = base.clone();
+        apply_order(&mut g, &Source::Folder(PathBuf::from("X")), true);
+        assert_eq!(stems(&g), ["ohne", "A", "B"]);
     }
 
     fn group_of(files: &[(&str, Kind)]) -> Group {

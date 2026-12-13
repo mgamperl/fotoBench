@@ -78,6 +78,8 @@ pub struct Settings {
     pub nsfw_controls: bool,
     /// Trennzeilen mit Datum in der Galerie (Menü Ansicht)
     pub dividers: Dividers,
+    /// Reihenfolge von „Alle Fotos“, Suche und Alben (Menü Ansicht); Ordner bleiben chronologisch
+    pub library_order: LibraryOrder,
     /// Zuletzt gewählter Zielordner und Optionen für „Album exportieren“
     pub export_dir: String,
     pub export: fotocore::export::Options,
@@ -91,6 +93,15 @@ pub enum Dividers {
     None,
     Day,
     Month,
+}
+
+/// Reihenfolge der Library-Ansichten nach Aufnahmezeit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LibraryOrder {
+    #[default]
+    Newest,
+    Oldest,
 }
 
 /// Wählbarer Bildhintergrund (Farben aus `fotocore::theme::color`).
@@ -154,6 +165,7 @@ impl Default for Settings {
             image_bg: ImageBg::Dark,
             nsfw_controls: true,
             dividers: Dividers::None,
+            library_order: LibraryOrder::Newest,
             export_dir: String::new(),
             export: fotocore::export::Options::default(),
         }

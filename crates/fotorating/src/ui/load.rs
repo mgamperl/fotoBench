@@ -230,6 +230,7 @@ impl App {
                 {
                     self.set_status(tr!("Sidecars lesen: {e}", e = format!("{e:#}")), true);
                 }
+                db::apply_order(&mut gs, &src, self.settings.library_order == crate::config::LibraryOrder::Newest);
                 self.groups = gs;
                 self.group_index.invalidate();
                 self.series_index.get_mut().invalidate();

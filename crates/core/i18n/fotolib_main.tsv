@@ -608,3 +608,9 @@ Entfernte Vorschläge zurückholen ({n})	Bring back removed suggestions ({n})
 Alle mit × entfernten Stichwörter wieder vorschlagen	Suggest all keywords removed with × again
 „{k}“ wird nicht mehr vorgeschlagen	“{k}” is no longer suggested
 Entfernte Stichwort-Vorschläge werden wieder angezeigt	Removed keyword suggestions are shown again
+neueste zuerst	newest first
+älteste zuerst	oldest first
+Neueste Aufnahmen oben (Standard)	Newest shots at the top (default)
+Älteste Aufnahmen oben	Oldest shots at the top
+Sortierung: {o}	Sort order: {o}
+Reihenfolge nach Aufnahmezeit in „Alle Fotos“, Suche und Alben. Ordner zeigen ihre Fotos immer der Reihe nach (älteste zuerst).	Order by capture time in “All photos”, search and albums. Folders always show their photos in sequence (oldest first).
