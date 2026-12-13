@@ -143,7 +143,7 @@ impl App {
     }
 
     /// Gespeicherte Pfade (Favoriten, aufgeklappte Ordner, aktuelle Quelle) nachziehen und neu laden.
-    fn after_folder_rename(&mut self, old: &Path, new: &Path) {
+    pub(super) fn after_folder_rename(&mut self, old: &Path, new: &Path) {
         let fix = |v: &mut Vec<String>| {
             for p in v.iter_mut() {
                 if let Some(n) = event::replace_prefix(p, old, new) {
@@ -153,6 +153,7 @@ impl App {
         };
         fix(&mut self.settings.favorite_folders);
         fix(&mut self.settings.expanded_folders);
+        fix(&mut self.settings.created_folders);
         if let Some(l) = &self.settings.last_folder
             && let Some(n) = event::replace_prefix(l, old, new)
         {

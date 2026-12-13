@@ -164,6 +164,10 @@ impl App {
     }
 
     pub(super) fn open(&mut self, src: Source) {
+        if self.source.as_ref() != Some(&src) && !self.folded.is_empty() {
+            self.folded.clear();
+            self.folded_gen += 1;
+        }
         // Dynamisches Album verlassen: dessen Filter nicht mitnehmen
         let was_dynamic = self.source.as_ref().is_some_and(|s| matches!(s, Source::Album(_)) && s.library_wide(&self.lib));
         if was_dynamic && self.source.as_ref() != Some(&src) {
@@ -231,7 +235,7 @@ impl App {
                 {
                     self.set_status(tr!("Sidecars lesen: {e}", e = format!("{e:#}")), true);
                 }
-                db::apply_order(&mut gs, &src, self.settings.library_order == crate::config::LibraryOrder::Newest);
+                self.subfolder_view = db::apply_order(&mut gs, &src, self.settings.library_order == crate::config::LibraryOrder::Newest, self.settings.by_subfolder);
                 self.groups = gs;
                 self.group_index.invalidate();
                 self.series_index.get_mut().invalidate();

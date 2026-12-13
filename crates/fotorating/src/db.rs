@@ -213,15 +213,37 @@ pub fn source_title(lib: &Library, src: &Source) -> String {
 /// Suche, Alben und übergeordnete Ordner (Fotos aus mehreren Unterordnern) mit `newest`
 /// neueste zuerst. Ein Ordner der untersten Ebene, Importe und Personen bleiben
 /// chronologisch, weil man dort der Reihe nach sichtet.
-pub fn apply_order(groups: &mut [Group], src: &Source, newest: bool) {
+///
+/// `by_folder`: ein Ordner mit Unterordnern wird nach Unterordnern gegliedert (Unterordner
+/// nach Namen, mit `newest` absteigend; darin chronologisch). Gibt zurück, ob so gegliedert wurde.
+pub fn apply_order(groups: &mut [Group], src: &Source, newest: bool, by_folder: bool) -> bool {
     let wide = match src {
         Source::All | Source::Album(_) => true,
         Source::Folder(p) => groups.iter().any(|g| !g.folder.as_os_str().eq_ignore_ascii_case(p.as_os_str())),
         _ => false,
     };
+    if by_folder && wide && matches!(src, Source::Folder(_)) {
+        // stabil: innerhalb eines Unterordners bleibt die Ladereihenfolge (chronologisch)
+        groups.sort_by_cached_key(|g| g.folder.to_string_lossy().to_lowercase());
+        if newest {
+            // Ordnerblöcke umdrehen, Fotos darin nicht
+            let mut blocks: Vec<Vec<Group>> = Vec::new();
+            for g in groups.iter() {
+                match blocks.last_mut() {
+                    Some(b) if b[0].folder == g.folder => b.push(g.clone()),
+                    _ => blocks.push(vec![g.clone()]),
+                }
+            }
+            for (slot, g) in groups.iter_mut().zip(blocks.into_iter().rev().flatten()) {
+                *slot = g;
+            }
+        }
+        return true;
+    }
     if newest && wide {
         groups.reverse();
     }
+    false
 }
 
 /// Lädt alle Gruppen einer Quelle, gefiltert mit `query`, sortiert nach Aufnahmezeit.
@@ -713,20 +735,33 @@ mod tests {
         let base = vec![mk("ohne", ""), mk("A", "2020-01-01 10:00:00"), mk("B", "2024-05-01 10:00:00")];
         let stems = |g: &[Group]| g.iter().map(|g| g.stem.clone()).collect::<Vec<_>>();
         let mut g = base.clone();
-        apply_order(&mut g, &Source::All, true);
+        apply_order(&mut g, &Source::All, true, false);
         assert_eq!(stems(&g), ["B", "A", "ohne"]);
         let mut g = base.clone();
-        apply_order(&mut g, &Source::Album(1), false);
+        apply_order(&mut g, &Source::Album(1), false, false);
         assert_eq!(stems(&g), ["ohne", "A", "B"]);
         // Ordner der untersten Ebene bleiben chronologisch …
         let mut g = base.clone();
-        apply_order(&mut g, &Source::Folder(PathBuf::from("X")), true);
+        apply_order(&mut g, &Source::Folder(PathBuf::from("X")), true, false);
         assert_eq!(stems(&g), ["ohne", "A", "B"]);
         // … übergeordnete (Fotos aus Unterordnern) folgen der Library-Sortierung
         let mut g = base.clone();
         g[2].folder = PathBuf::from(r"X\2024");
-        apply_order(&mut g, &Source::Folder(PathBuf::from("x")), true);
+        apply_order(&mut g, &Source::Folder(PathBuf::from("x")), true, false);
         assert_eq!(stems(&g), ["B", "A", "ohne"]);
+        // nach Unterordnern gegliedert: Ordnerblöcke (neueste zuerst), darin chronologisch
+        let mut g = vec![mk("a1", "2023-01-01"), mk("b1", "2023-02-01"), mk("a2", "2023-03-01"), mk("b2", "2023-04-01"), mk("c1", "2023-05-01")];
+        for (i, f) in ["X\\01", "X\\02", "X\\01", "X\\02", "X"].iter().enumerate() {
+            g[i].folder = PathBuf::from(f);
+        }
+        let mut n = g.clone();
+        assert!(apply_order(&mut n, &Source::Folder(PathBuf::from("X")), true, true));
+        assert_eq!(stems(&n), ["b1", "b2", "a1", "a2", "c1"]);
+        let mut o = g.clone();
+        assert!(apply_order(&mut o, &Source::Folder(PathBuf::from("X")), false, true));
+        assert_eq!(stems(&o), ["c1", "a1", "a2", "b1", "b2"]);
+        // nur ein Ordner oder andere Quellen: nicht gegliedert
+        assert!(!apply_order(&mut g.clone(), &Source::All, true, true));
     }
 
     fn group_of(files: &[(&str, Kind)]) -> Group {

@@ -79,7 +79,20 @@ fn counterpart(folder: &Path, photo_root: &str, video_root: &str) -> Option<Path
 /// Benennt `old` in `<eltern>\<name>` um und führt die Library nach. Gibt den neuen Pfad zurück.
 pub fn rename_folder(lib: Option<&Library>, old: &Path, name: &str) -> Result<PathBuf> {
     let parent = old.parent().context("Ordner ohne übergeordneten Ordner")?;
-    let new = parent.join(name);
+    move_folder(lib, old, &parent.join(name))
+}
+
+/// Verschiebt bzw. benennt den Ordner `old` nach `new` (gleiches Laufwerk) und führt die
+/// Library nach (Dateien, Bewertungen, Vorschauen). Gibt den neuen Pfad zurück.
+pub fn move_folder(lib: Option<&Library>, old: &Path, new: &Path) -> Result<PathBuf> {
+    let new = new.to_path_buf();
+    if fotocore::library::path_under(&new, old) && !new.to_string_lossy().eq_ignore_ascii_case(&old.to_string_lossy()) {
+        bail!("Ein Ordner kann nicht in sich selbst verschoben werden");
+    }
+    let drive = |p: &Path| p.components().next().map(|c| c.as_os_str().to_string_lossy().to_lowercase());
+    if drive(old) != drive(&new) {
+        bail!("Ordner lassen sich nur innerhalb desselben Laufwerks verschieben");
+    }
     if new == old {
         return Ok(new);
     }
@@ -125,7 +138,7 @@ pub fn rename_folder(lib: Option<&Library>, old: &Path, name: &str) -> Result<Pa
             }
         });
     }
-    log::info!("Ordner umbenannt: {} → {}", old.display(), new.display());
+    log::info!("Ordner verschoben/umbenannt: {} → {}", old.display(), new.display());
     Ok(new)
 }
 
@@ -147,6 +160,32 @@ pub fn replace_prefix(p: &str, old: &Path, new: &Path) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn move_folder_into_other() {
+        let d = std::env::temp_dir().join(format!("fotorating-movefolder-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (src, dest) = (d.join("Urlaub"), d.join("2024"));
+        std::fs::create_dir_all(src.join("Tag1")).unwrap();
+        std::fs::create_dir_all(&dest).unwrap();
+        let jpg = src.join("Tag1").join("A.JPG");
+        std::fs::write(&jpg, b"kein echtes Bild").unwrap();
+        let lib = Library::open(Path::new(":memory:")).unwrap();
+        lib.upsert_file(&jpg, &Default::default(), "", None).unwrap();
+        // nicht in sich selbst, nicht über bestehende Ordner
+        assert!(move_folder(Some(&lib), &src, &src.join("Tag1").join("Urlaub")).is_err());
+        std::fs::create_dir_all(dest.join("Urlaub")).unwrap();
+        assert!(move_folder(Some(&lib), &src, &dest.join("Urlaub")).is_err());
+        std::fs::remove_dir(dest.join("Urlaub")).unwrap();
+        let new = move_folder(Some(&lib), &src, &dest.join("Urlaub")).unwrap();
+        let moved = new.join("Tag1").join("A.JPG");
+        assert_eq!(std::fs::read(&moved).unwrap(), b"kein echtes Bild");
+        assert!(!src.exists());
+        let folder: String = lib.conn.query_row("SELECT folder FROM files", [], |r| r.get(0)).unwrap();
+        assert_eq!(folder, new.join("Tag1").to_string_lossy());
+        drop(lib);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn names() {

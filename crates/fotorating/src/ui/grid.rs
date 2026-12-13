@@ -13,6 +13,7 @@ use fotocore::{tr, trn};
 use fotocore::xmp::{ColorLabel, Pick};
 
 use crate::loader::Level;
+use crate::config::Dividers;
 use crate::style as st;
 
 use super::marks::{self, color_picker};
@@ -106,9 +107,29 @@ impl App {
         self.grid_cols = cols;
         // Zeilen samt Trennzeilen (Aufnahmedatum in Sortierreihenfolge)
         let header_h = font::BODY + 2.0 * space::M;
-        let (groups, view) = (&self.groups, &self.view);
-        let key = grid_layout::LayoutKey { view_gen: self.view_gen, len: view.len(), cols, cell, gap, header_h, mode: self.settings.dividers };
-        self.grid_cache.ensure(&mut self.grid_layout, key, || grid_layout::GridLayout::build(view.len(), cols, cell, gap, header_h, key.mode, |p| groups[view[p]].taken.as_str()));
+        let (groups, view, folded) = (&self.groups, &self.view, &self.folded);
+        // nach Unterordnern gegliedert: Trennzeilen je Ordner statt nach Datum
+        let mode = if self.subfolder_view { Dividers::Folder } else { self.settings.dividers };
+        let key = grid_layout::LayoutKey { view_gen: self.view_gen, len: view.len(), cols, cell, gap, header_h, mode, collapse_gen: self.folded_gen };
+        self.grid_cache.ensure(&mut self.grid_layout, key, || {
+            grid_layout::GridLayout::build(view.len(), cols, cell, gap, header_h, mode, folded, |p| {
+                let g = &groups[view[p]];
+                if mode == Dividers::Folder { g.folder.to_str().unwrap_or("") } else { g.taken.as_str() }
+            })
+        });
+        // Tastatur/Sprung in einen eingeklappten Abschnitt: diesen wieder aufklappen
+        if self.scroll_to_cur
+            && let Some(k) = self.grid_layout.folded_header(self.cur).map(|r| r.key.clone())
+        {
+            self.folded.remove(&k);
+            self.folded_gen += 1;
+            ui.ctx().request_repaint();
+            return;
+        }
+        let base = match &self.source {
+            Some(crate::db::Source::Folder(p)) if mode == Dividers::Folder => Some(p.clone()),
+            _ => None,
+        };
         let mut area = egui::ScrollArea::vertical()
             .id_salt("grid")
             .auto_shrink([false, false])
@@ -138,6 +159,9 @@ impl App {
         let mut star_click: Option<(usize, u8)> = None;
         let mut menu_on: Option<usize> = None;
         let mut section_click: Option<std::ops::Range<usize>> = None;
+        // Klick auf den Pfeil einer Trennzeile: (Schlüssel, nur dieser / alle)
+        let mut fold_click: Option<(String, bool)> = None;
+        let mut fold_all: Option<bool> = None;
         let mut origin = egui::Pos2::ZERO;
         let layout = std::mem::take(&mut self.grid_layout);
         let cur_row = layout.row_of(self.cur).unwrap_or(0);
@@ -149,8 +173,17 @@ impl App {
                 let row = &layout.rows[ri];
                 if let Some((title, n)) = &row.header {
                     let rect = Rect::from_min_size(origin + Vec2::new(0.0, row.y), Vec2::new(ui.max_rect().width(), row.h));
+                    // links der Pfeil zum Ein-/Ausklappen, der Rest wählt den Abschnitt aus
+                    let arrow = Rect::from_min_size(rect.min, Vec2::new(rect.height(), rect.height()));
+                    let fold = ui
+                        .interact(arrow, ui.scope_id().with(("grid-fold", row.start)), Sense::click())
+                        .on_hover_text(if row.collapsed { tr!("Aufklappen (Strg+Klick: alle)") } else { tr!("Einklappen (Strg+Klick: alle)") });
+                    if fold.clicked() {
+                        fold_click = Some((row.key.clone(), ui.input(|i| i.modifiers.command)));
+                    }
+                    let rest = Rect::from_min_max(egui::pos2(arrow.right(), rect.top()), rect.max);
                     let resp = ui
-                        .interact(rect, ui.scope_id().with(("grid-header", row.start)), Sense::click())
+                        .interact(rest, ui.scope_id().with(("grid-header", row.start)), Sense::click())
                         .on_hover_text(trn!(
                             *n,
                             "{n} Foto – Klick wählt alle Fotos dieses Abschnitts aus.\nTrenner umstellen: Menü Ansicht → Trenner",
@@ -159,7 +192,26 @@ impl App {
                     if resp.clicked() {
                         section_click = Some(layout.section(ri));
                     }
-                    draw_divider(ui, rect, title, *n, resp.hovered());
+                    resp.context_menu(|ui| {
+                        if ui.button(tr!("Alle Abschnitte einklappen")).clicked() {
+                            fold_all = Some(true);
+                            ui.close();
+                        }
+                        if ui.button(tr!("Alle Abschnitte aufklappen")).clicked() {
+                            fold_all = Some(false);
+                            ui.close();
+                        }
+                    });
+                    // Ordner relativ zum geöffneten Ordner („06\\20260601_Urlaub“)
+                    let shown = match &base {
+                        Some(b) => std::path::Path::new(title)
+                            .strip_prefix(b)
+                            .ok()
+                            .filter(|r| !r.as_os_str().is_empty())
+                            .map_or_else(|| b.file_name().map_or_else(|| title.clone(), |n| n.to_string_lossy().to_string()), |r| r.display().to_string()),
+                        None => title.clone(),
+                    };
+                    draw_divider(ui, rect, &shown, *n, resp.hovered(), row.collapsed, fold.hovered());
                     continue;
                 }
                 for pos in row.start..row.end {
@@ -195,6 +247,26 @@ impl App {
                 }
             }
         });
+        if let Some((key, all)) = fold_click {
+            let close = !self.folded.contains(&key);
+            fold_all = if all { Some(close) } else { None };
+            if !all {
+                if close {
+                    self.folded.insert(key);
+                } else {
+                    self.folded.remove(&key);
+                }
+                self.folded_gen += 1;
+            }
+        }
+        if let Some(close) = fold_all {
+            if close {
+                self.folded.extend(layout.rows.iter().filter(|r| r.header.is_some()).map(|r| r.key.clone()));
+            } else {
+                self.folded.clear();
+            }
+            self.folded_gen += 1;
+        }
         self.grid_layout = layout;
         self.grid_scroll = (out.state.clamped_offset().y, out.inner_rect.height());
         self.prefetch_grid_rows();
@@ -392,9 +464,18 @@ fn star_tip(k: u8, rating: u8) -> String {
 }
 
 /// Trennzeile der Galerie: Datum, Zahl der Fotos und eine feine Linie bis zum Rand.
-fn draw_divider(ui: &egui::Ui, rect: Rect, title: &str, n: usize, hovered: bool) {
+fn draw_divider(ui: &egui::Ui, rect: Rect, title: &str, n: usize, hovered: bool, collapsed: bool, arrow_hovered: bool) {
     let painter = ui.painter_at(rect);
-    let x = rect.left() + space::S;
+    // Pfeil gezeichnet (nicht jede Schrift hat ▸/▾): rechts = eingeklappt, unten = offen
+    let c = Pos2::new(rect.left() + rect.height() / 2.0, rect.center().y + space::XS / 2.0);
+    let s = 4.5;
+    let pts = if collapsed {
+        vec![c + Vec2::new(-s * 0.6, -s), c + Vec2::new(s * 0.9, 0.0), c + Vec2::new(-s * 0.6, s)]
+    } else {
+        vec![c + Vec2::new(-s, -s * 0.6), c + Vec2::new(s, -s * 0.6), c + Vec2::new(0.0, s * 0.9)]
+    };
+    painter.add(egui::Shape::convex_polygon(pts, if arrow_hovered { st::ACCENT } else { st::MUTED }, Stroke::NONE));
+    let x = rect.left() + rect.height();
     let y = rect.center().y + space::XS / 2.0;
     let t = painter.text(Pos2::new(x, y), Align2::LEFT_CENTER, title, st::semibold(font::BODY), if hovered { st::ACCENT } else { st::TEXT });
     let c = painter.text(Pos2::new(t.right() + space::S, y), Align2::LEFT_CENTER, n.to_string(), FontId::proportional(font::SMALL), st::FAINT);

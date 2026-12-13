@@ -358,6 +358,12 @@ struct App {
     grid_scroll: (f32, f32),
     /// Für welche Ansicht/Spalten das Galerie-Layout gebaut ist (nur bei Änderung neu bauen)
     grid_cache: grid_layout::CachedLayout,
+    /// Ansicht ist nach Unterordnern gegliedert (Ordner mit Unterordnern, Einstellung `by_subfolder`)
+    subfolder_view: bool,
+    /// Eingeklappte Abschnitte der Galerie (Schlüssel aus `grid_layout::section_key`) und Zähler
+    /// für das Layout; beim Wechsel der Quelle wieder alle offen
+    folded: HashSet<String>,
+    folded_gen: u64,
     /// Zählt jede Änderung von `view` (Schlüssel des Layout-Caches)
     view_gen: u64,
     /// Nach einer Aktualisierung (z. B. im Hintergrund) dieses Foto an derselben Bildschirmstelle
@@ -381,6 +387,8 @@ struct App {
     exif_dialog: Option<exif_dialog::ExifDialog>,
     /// Dialoge „Neuer Unterordner“ / „Ordner löschen“
     folder_dialog: Option<folder_ops::FolderDialog>,
+    /// Ordner wird im Ordnerbaum gezogen (verschieben)
+    folder_drag: Option<folder_ops::FolderDrag>,
     remove_dialog: Option<remove_folder::RemoveDialog>,
     /// Library-Statistik (Menü „Ansicht“)
     stats: Option<stats::StatsDialog>,
@@ -560,6 +568,9 @@ impl App {
             grid_layout: Default::default(),
             grid_scroll: (0.0, 0.0),
             grid_cache: Default::default(),
+            subfolder_view: false,
+            folded: HashSet::new(),
+            folded_gen: 0,
             view_gen: 0,
             grid_anchor: None,
             marquee: None,
@@ -573,6 +584,7 @@ impl App {
             event_dialog: None,
             exif_dialog: None,
             folder_dialog: None,
+            folder_drag: None,
             remove_dialog: None,
             stats: None,
             broken: None,
@@ -898,6 +910,8 @@ impl eframe::App for App {
         self.ui_mark_folder(&ctx);
         self.poll_recompute(&ctx);
         self.ui_recompute_ask(&ctx);
+        // vor dem Fotos-Ziehen: beide teilen sich das Ablageziel `drop_folder`
+        self.update_folder_drag(&ctx);
         self.update_photo_drag(&ctx);
         self.ui_move_dialog(&ctx);
         self.ui_album_dialog(&ctx);

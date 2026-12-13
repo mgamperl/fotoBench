@@ -218,6 +218,7 @@ impl App {
                         let r = tree_row(ui, 0, None, sel, Some(fav), &name, f.groups as usize, fs);
                         let r = r.on_hover_text(hover_with_faces(&f.path, fs));
                         self.drop_target(ui, &r.row, &f.path);
+                        self.folder_drag_source(ui, &r.row, &f.path);
                         if r.row.clicked() {
                             if r.star_hit {
                                 self.toggle_favorite(&f.path);
@@ -271,6 +272,7 @@ impl App {
                         let r = tree_row(ui, row.depth, chevron, sel, Some(fav), &name, row.total as usize, fs);
                         let r = r.on_hover_text(hover_with_faces(&row.path, fs));
                         self.drop_target(ui, &r.row, &row.path);
+                        self.folder_drag_source(ui, &r.row, &row.path);
                         // Pfeil: nur auf-/zuklappen. Ordnername: aufklappen und den Ordner samt
                         // Unterordnern anzeigen.
                         if r.row.clicked() {

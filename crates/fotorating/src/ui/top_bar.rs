@@ -136,6 +136,7 @@ impl App {
                     Dividers::None => tr!("keine"),
                     Dividers::Day => tr!("pro Tag"),
                     Dividers::Month => tr!("pro Monat"),
+                    Dividers::Folder => tr!("pro Unterordner"),
                 };
                 ui.menu_button(tr!("Trenner: {d}", d = div_name(self.settings.dividers)), |ui| {
                     for (d, tip) in [
@@ -174,6 +175,14 @@ impl App {
                 })
                 .response
                 .on_hover_text(tr!("Reihenfolge nach Aufnahmezeit in „Alle Fotos“, Suche, Alben und übergeordneten Ordnern (z. B. ein Jahr mit Monatsordnern). Ein Ordner der untersten Ebene zeigt seine Fotos immer der Reihe nach (älteste zuerst)."));
+                if ui
+                    .checkbox(&mut self.settings.by_subfolder, tr!("Ordner nach Unterordnern gliedern"))
+                    .on_hover_text(tr!("Ordneransicht mit Unterordnern: die Fotos Unterordner für Unterordner (Reihenfolge der Unterordner wie unter Sortierung, darin chronologisch), je Unterordner eine Trennzeile – statt alle Fotos nach Datum gemischt"))
+                    .changed()
+                {
+                    self.settings.save();
+                    reorder = true;
+                }
                 if reorder && matches!(self.source, Some(crate::db::Source::All | crate::db::Source::Album(_) | crate::db::Source::Folder(_))) {
                     self.reload_groups(None);
                     self.scroll_to_cur = true;

@@ -84,6 +84,9 @@ pub struct Settings {
     /// Reihenfolge von „Alle Fotos“, Suche, Alben und übergeordneten Ordnern (Menü Ansicht);
     /// Ordner der untersten Ebene bleiben chronologisch
     pub library_order: LibraryOrder,
+    /// Ordneransicht mit Unterordnern: Fotos nach Unterordner gliedern (je Unterordner eine
+    /// Trennzeile) statt über alle Unterordner nach Datum
+    pub by_subfolder: bool,
     /// Zuletzt gewählter Zielordner und Optionen für „Album exportieren“
     pub export_dir: String,
     pub export: fotocore::export::Options,
@@ -97,6 +100,8 @@ pub enum Dividers {
     None,
     Day,
     Month,
+    /// Je Unterordner (nur intern: Ordneransicht mit „nach Unterordnern gliedern“)
+    Folder,
 }
 
 /// Reihenfolge der Library-Ansichten nach Aufnahmezeit.
@@ -171,6 +176,7 @@ impl Default for Settings {
             nsfw_controls: true,
             dividers: Dividers::None,
             library_order: LibraryOrder::Newest,
+            by_subfolder: false,
             export_dir: String::new(),
             export: fotocore::export::Options::default(),
         }

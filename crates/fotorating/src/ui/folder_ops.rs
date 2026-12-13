@@ -6,10 +6,14 @@
 //! * Löschen: der Ordner samt Inhalt wandert in den Papierkorb (immer mit Rückfrage und
 //!   Zusammenfassung; auf Laufwerken ohne Papierkorb gar nicht), danach verschwinden seine
 //!   Einträge aus der Library. Library-Ordner selbst lassen sich so nicht löschen.
+//! * Verschieben: einen Ordner im Baum auf einen anderen ziehen; nach Rückfrage wandert er
+//!   samt Inhalt dorthin ([`crate::event::move_folder`], nur auf demselben Laufwerk).
+//!   Bewertungen, Library-Einträge und Vorschauen ziehen mit, belegte Namen werden nie
+//!   überschrieben.
 
 use std::path::{Path, PathBuf};
 
-use eframe::egui::{self, Key, RichText};
+use eframe::egui::{self, CursorIcon, FontId, Key, Pos2, Rect, RichText, Stroke, StrokeKind, Vec2};
 use fotocore::library::path_under;
 use fotocore::theme::{font, space};
 use fotocore::{tr, trn};
@@ -19,8 +23,17 @@ use crate::db::{FolderInfo, Source};
 use crate::folder_tree;
 use crate::style as st;
 
+/// Ziehen eines Ordners im Ordnerbaum.
+pub(super) struct FolderDrag {
+    path: PathBuf,
+    start: Pos2,
+    /// erst nach ein paar Pixeln Bewegung aktiv (sonst ein normaler Klick)
+    active: bool,
+}
+
 pub(super) enum FolderDialog {
     New { parent: PathBuf, name: String, focus: bool, error: Option<String> },
+    Move { src: PathBuf, dest: PathBuf, shots: i64, error: Option<String> },
     Delete { folder: PathBuf, files: usize, dirs: usize, shots: i64, more: bool, trash: bool, error: Option<String> },
 }
 
@@ -101,6 +114,89 @@ impl App {
         }
     }
 
+    pub(super) fn folder_drag_active(&self) -> bool {
+        self.folder_drag.as_ref().is_some_and(|d| d.active)
+    }
+
+    /// Zeile im Ordnerbaum als Startpunkt zum Ziehen (Library-Ordner selbst nicht).
+    pub(super) fn folder_drag_source(&mut self, ui: &egui::Ui, row: &egui::Response, path: &Path) {
+        if self.folder_drag.is_some() || self.photo_drag.is_some() || !row.is_pointer_button_down_on() || self.is_root(path) || !self.in_library(path) {
+            return;
+        }
+        if let Some(p) = ui.input(|i| i.pointer.press_origin()) {
+            self.folder_drag = Some(FolderDrag { path: path.to_path_buf(), start: p, active: false });
+        }
+    }
+
+    /// Ziel ist erlaubt? (`Err` = Grund für den Mitläufer)
+    fn move_target_ok(&self, src: &Path, dest: &Path) -> Result<(), &'static str> {
+        if path_under(dest, src) {
+            return Err(tr!("nicht in sich selbst"));
+        }
+        if src.parent().is_some_and(|p| p.as_os_str().eq_ignore_ascii_case(dest.as_os_str())) {
+            return Err(tr!("liegt schon dort"));
+        }
+        if !self.in_library(dest) {
+            return Err(tr!("nur in Library-Ordner"));
+        }
+        Ok(())
+    }
+
+    /// Jeden Frame: Ordner-Ziehen weiterführen bzw. beim Loslassen ablegen (vor dem
+    /// Fotos-Ziehen, beide nutzen `drop_folder`).
+    pub(super) fn update_folder_drag(&mut self, ctx: &egui::Context) {
+        let Some(d) = &self.folder_drag else { return };
+        let target = self.drop_folder.take();
+        let (down, pos) = ctx.input(|i| (i.pointer.primary_down(), i.pointer.interact_pos()));
+        if !down {
+            let d = self.folder_drag.take().expect("Ziehen läuft");
+            if d.active
+                && let Some(dest) = target
+            {
+                match self.move_target_ok(&d.path, &dest) {
+                    Ok(()) => self.ask_move_folder(&d.path, &dest),
+                    Err(why) => self.set_status(tr!("Ordner nicht verschoben: {why}", why), true),
+                }
+            }
+            return;
+        }
+        let Some(p) = pos else { return };
+        if !d.active {
+            if (p - d.start).length() < 6.0 {
+                return;
+            }
+            if let Some(d) = &mut self.folder_drag {
+                d.active = true;
+            }
+        }
+        let Some(d) = &self.folder_drag else { return };
+        let name = d.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let (text, ok) = match &target {
+            Some(t) => {
+                let dir = t.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+                match self.move_target_ok(&d.path, t) {
+                    Ok(()) => (tr!("„{name}“ nach „{dir}“ verschieben", name, dir).to_string(), true),
+                    Err(why) => (tr!("„{name}“: {why}", name, why).to_string(), false),
+                }
+            }
+            None => (tr!("„{name}“ – auf einen Ordner ziehen", name).to_string(), false),
+        };
+        ctx.set_cursor_icon(if ok { CursorIcon::Move } else if target.is_some() { CursorIcon::NotAllowed } else { CursorIcon::Grabbing });
+        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("folder-drag")));
+        let galley = painter.layout_no_wrap(text, FontId::proportional(font::BODY), st::TEXT);
+        let r = Rect::from_min_size(p + Vec2::new(16.0, 12.0), galley.size() + Vec2::new(16.0, 10.0));
+        painter.rect_filled(r, 6.0, st::SURFACE_ACTIVE);
+        painter.rect_stroke(r, 6.0, Stroke::new(1.0, if ok { st::ACCENT } else { st::FAINT }), StrokeKind::Inside);
+        painter.galley(r.min + Vec2::new(8.0, 5.0), galley, st::TEXT);
+        ctx.request_repaint();
+    }
+
+    fn ask_move_folder(&mut self, src: &Path, dest: &Path) {
+        let shots = self.folders.iter().filter(|f| path_under(&f.path, src)).map(|f| f.groups).sum();
+        let error = src.file_name().map(|n| dest.join(n)).filter(|t| t.exists()).map(|t| tr!("Im Ziel gibt es schon einen Ordner „{n}“ – nichts wird überschrieben.", n = t.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()).to_string());
+        self.folder_dialog = Some(FolderDialog::Move { src: src.to_path_buf(), dest: dest.to_path_buf(), shots, error });
+    }
+
     pub(super) fn ask_new_folder(&mut self, parent: &Path) {
         self.folder_dialog = Some(FolderDialog::New { parent: parent.to_path_buf(), name: String::new(), focus: true, error: None });
     }
@@ -138,6 +234,40 @@ impl App {
                     ui.add_space(space::M);
                     ui.horizontal(|ui| {
                         if ui.add_enabled(check.is_none(), egui::Button::new(RichText::new(tr!("Anlegen")).strong())).clicked() {
+                            action = 1;
+                        }
+                        if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                            action = 2;
+                        }
+                    });
+                });
+            }
+            Some(FolderDialog::Move { src, dest, shots, error }) => {
+                // belegter Name im Ziel: nichts überschreiben
+                let blocked = src.file_name().is_some_and(|n| dest.join(n).exists());
+                fotocore::ui_kit::dialog(ctx, "move-folder-dialog", 480.0, false, |ui| {
+                    ui.label(RichText::new(tr!("Ordner verschieben?")).font(st::semibold(font::TITLE)));
+                    ui.add_space(space::M);
+                    egui::Grid::new("move-folder-grid").num_columns(2).spacing([space::S, space::XS]).show(ui, |ui| {
+                        ui.label(RichText::new(tr!("Ordner")).color(st::MUTED));
+                        ui.label(src.display().to_string());
+                        ui.end_row();
+                        ui.label(RichText::new(tr!("nach")).color(st::MUTED));
+                        ui.label(dest.display().to_string());
+                        ui.end_row();
+                    });
+                    ui.add_space(space::XS);
+                    ui.label(tr!(
+                        "Der Ordner wandert samt Unterordnern und {shots} Aufnahmen dorthin. Bewertungen, Stichwörter, Alben und Vorschauen ziehen mit.",
+                        shots = *shots
+                    ));
+                    if let Some(e) = error {
+                        ui.add_space(space::XS);
+                        ui.label(RichText::new(e.as_str()).color(st::REJECT));
+                    }
+                    ui.add_space(space::M);
+                    ui.horizontal(|ui| {
+                        if ui.add_enabled(!blocked, egui::Button::new(RichText::new(tr!("Verschieben")).strong())).clicked() {
                             action = 1;
                         }
                         if ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
@@ -210,6 +340,24 @@ impl App {
                         self.set_status(tr!("Ordner „{n}“ angelegt", n), false);
                     }
                     Err(e) => self.folder_dialog = Some(FolderDialog::New { parent, name, focus, error: Some(e) }),
+                }
+            }
+            Some(FolderDialog::Move { src, dest, shots, .. }) => {
+                let Some(name) = src.file_name() else { return };
+                let target = dest.join(name);
+                // Vorschau-/Analyse-Lader halten evtl. Dateien offen – kurz anhalten
+                let _pause = self.loader.pause(std::time::Duration::from_secs(5));
+                self.scans.retain(|s| s.started || !path_under(&s.root, &src));
+                match crate::event::move_folder(Some(&self.lib), &src, &target) {
+                    Ok(new) => {
+                        let key = folder_tree::key(&dest);
+                        if !self.settings.expanded_folders.contains(&key) {
+                            self.settings.expanded_folders.push(key);
+                        }
+                        self.after_folder_rename(&src, &new);
+                        self.set_status(tr!("Ordner „{n}“ verschoben", n = name.to_string_lossy().to_string()), false);
+                    }
+                    Err(e) => self.folder_dialog = Some(FolderDialog::Move { src, dest, shots, error: Some(format!("{e:#}")) }),
                 }
             }
             Some(FolderDialog::Delete { folder, files, dirs, shots, more, trash, .. }) => {

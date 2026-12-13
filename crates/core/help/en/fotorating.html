@@ -91,6 +91,8 @@ If the destination already has a shot with the same name, yours stays where it i
 <h3 id="trenner">Date dividers and color tint</h3>
 <p>Under <b>View → Dividers</b> you choose <b>none</b>, <b>per day</b> or <b>per month</b>. If, say, a year folder with many subfolders is open, the gallery then structures the photos with a divider such as “Saturday, 27 December 2025” or “December 2025”, with the number of photos next to it.
 It is based on the capture date in gallery order. Photos without a capture date are in a group of their own, “No capture date”. If all photos are from the same day or month, no divider appears. The choice is remembered.</p>
+<p><b>Group folders by subfolder</b> (<b>View</b> menu, below Sort order): when you open a folder with subfolders, the photos are then shown subfolder by subfolder – the subfolders in the <b>Sort order</b> (newest or oldest first), chronological within each – and every subfolder gets a divider with its name (instead of the date dividers).</p>
+<p><b>Collapsing:</b> the small arrow on the left of a divider collapses and expands the section; <kbd>Ctrl</kbd>+click on the arrow or right-clicking the divider collapses or expands all sections. If you move into a collapsed section with the keyboard, it opens by itself. When you switch to another folder, all sections are open again.</p>
 <p><b>Clicking a divider</b> selects all photos of that day or month. Arrow keys, Page Up/Down, selection rectangle and multi-select work as usual; <kbd>↑</kbd>/<kbd>↓</kbd> skip over dividers to the next row of photos.</p>
 <p>If a photo has a <b>color label</b> (<kbd>6</kbd>–<kbd>9</kbd>), the background of its thumbnail is lightly tinted in that color – so labeled groups stand out even at a glance.</p>
 <figure><img src="../img/rating-trenner.jpg" alt="Gallery with per-day dividers and tinted thumbnails">
@@ -271,6 +273,7 @@ If an <a href="#ki-bewertung">AI quality</a> is also available, the measured qua
   <li>“Delete folder …”: moves the folder and its contents to the <b>recycle bin</b>. A confirmation with the number of files, subfolders and shots comes first; afterwards its entries disappear from the library. fotoLib does not delete folders on drives without a recycle bin, and library folders themselves cannot be deleted this way.</li>
   <li>“Remove from library …”</li>
 </ul>
+<p id="ordner-verschieben"><b>Moving folders:</b> drag a folder in the folder tree onto another folder. After a confirmation it moves there with its subfolders; ratings, keywords, albums and previews move along. This works inside the library folders and on the same drive; if the destination already has a folder of that name, nothing is overwritten. Library folders themselves cannot be moved.</p>
 <p><b>Event</b> (“+ Event” or “Change event” at the top): appends a name to the date folder, e.g. <code>20261206</code> → <code>20261206_ChristmasMarket</code>.
 The folder is renamed in the process; ratings, library and previews move along. On request, fotoSync’s matching video folder is renamed as well.
 An empty event removes the suffix again.</p>

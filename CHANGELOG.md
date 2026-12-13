@@ -9,6 +9,8 @@ written for users.
 ### New
 - fotoLib: **Edit EXIF data …** (context menu of photos, a selection or a folder) replaces “Change capture year”: change only the year, set a date and time, or shift the time by days/hours/minutes; also camera make/model, lens, title, description, creator and copyright. Stored in the XMP sidecars, image files stay untouched; sorting, filters and reorganizing use the new values.
 - MCP tool `set_exif` (fotoSync, fotoLib): change capture date (year, fixed or shifted), camera, lens, title, description, creator and copyright for photos or a whole folder – sidecars only.
+- fotoLib: **move folders** by dragging them onto another folder in the folder tree (with confirmation; ratings, library and previews move along).
+- fotoLib: **View → Group folders by subfolder** shows a folder's photos subfolder by subfolder with a divider each; all dividers (subfolder, day, month) can be **collapsed** with the arrow on the left (Ctrl+click or right-click: all).
 - fotoLib folder menu: **New subfolder …** and **Delete folder …** (to the recycle bin, with confirmation).
 
 ### Changed

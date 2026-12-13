@@ -683,3 +683,22 @@ Darin liegen {what} – darunter {shots} Aufnahmen der Library.	It contains {wha
 Der Ordner wandert samt Inhalt in den Papierkorb und lässt sich dort wiederherstellen.	The folder and its contents go to the recycle bin and can be restored from there.
 Dieses Laufwerk hat keinen Papierkorb – fotoLib löscht hier keine Ordner. Bitte im Dateimanager löschen, wenn es wirklich weg soll.	This drive has no recycle bin – fotoLib does not delete folders here. Please delete it in the file manager if it really has to go.
 Ordner „{name}“ in den Papierkorb verschoben	Folder “{name}” moved to the recycle bin
+pro Unterordner	per subfolder
+Ordner nach Unterordnern gliedern	Group folders by subfolder
+Ordneransicht mit Unterordnern: die Fotos Unterordner für Unterordner (Reihenfolge der Unterordner wie unter Sortierung, darin chronologisch), je Unterordner eine Trennzeile – statt alle Fotos nach Datum gemischt	Folder view with subfolders: the photos subfolder by subfolder (subfolders in the order set under Sort order, chronological within each), with a divider per subfolder – instead of all photos mixed by date
+Aufklappen (Strg+Klick: alle)	Expand (Ctrl+click: all)
+Einklappen (Strg+Klick: alle)	Collapse (Ctrl+click: all)
+Alle Abschnitte einklappen	Collapse all sections
+Alle Abschnitte aufklappen	Expand all sections
+Ordner verschieben?	Move folder?
+nach	to
+Der Ordner wandert samt Unterordnern und {shots} Aufnahmen dorthin. Bewertungen, Stichwörter, Alben und Vorschauen ziehen mit.	The folder moves there with its subfolders and {shots} shots. Ratings, keywords, albums and previews move along.
+Im Ziel gibt es schon einen Ordner „{n}“ – nichts wird überschrieben.	The destination already has a folder “{n}” – nothing is overwritten.
+Ordner nicht verschoben: {why}	Folder not moved: {why}
+Ordner „{n}“ verschoben	Folder “{n}” moved
+liegt schon dort	already there
+nicht in sich selbst	not into itself
+nur in Library-Ordner	only into library folders
+„{name}“ nach „{dir}“ verschieben	Move “{name}” to “{dir}”
+„{name}“ – auf einen Ordner ziehen	“{name}” – drag onto a folder
+„{name}“: {why}	“{name}”: {why}

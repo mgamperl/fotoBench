@@ -1,5 +1,7 @@
 //! Aufteilung des Galerie-Rasters in Zeilen: Fotozeilen und – je nach Einstellung
-//! „Trenner“ (Menü Ansicht) – Trennzeilen mit Datum pro Tag oder Monat.
+//! „Trenner“ (Menü Ansicht) – Trennzeilen mit Datum pro Tag oder Monat bzw. je Unterordner
+//! (Ordneransicht „nach Unterordnern gliedern“). Abschnitte lassen sich einklappen: dann
+//! steht nur die Trennzeile da, ihre Fotos haben keine Zeile (keine Zelle, nicht anklickbar).
 //!
 //! Die Galerie zeichnet nur die sichtbaren Zeilen (virtuelles Rendern). Damit Auswahlrahmen,
 //! Tastatur-Navigation und „zum aktuellen Bild scrollen“ trotz unterschiedlich hoher Zeilen
@@ -11,6 +13,7 @@
 //! ändern ([`LayoutKey`]): Bei 60.000 Aufnahmen kostete der Aufbau je Frame (mit Datumsprüfung
 //! jedes Fotos) spürbar Zeit beim Scrollen.
 
+use std::collections::HashSet;
 use std::ops::Range;
 
 use chrono::{Datelike, NaiveDate, Weekday};
@@ -33,6 +36,9 @@ pub(super) struct Row {
     pub end: usize,
     /// Trennzeile: Titel und Zahl der Fotos des Abschnitts
     pub header: Option<(String, usize)>,
+    /// Trennzeile: Schlüssel des Abschnitts (zum Einklappen) und ob er eingeklappt ist
+    pub key: String,
+    pub collapsed: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -57,6 +63,8 @@ pub(super) struct LayoutKey {
     pub gap: Vec2,
     pub header_h: f32,
     pub mode: Dividers,
+    /// zählt jede Änderung der eingeklappten Abschnitte hoch
+    pub collapse_gen: u64,
 }
 
 /// Galerie-Layout samt dem Schlüssel, für den es gebaut wurde.
@@ -83,6 +91,7 @@ fn key(taken: &str, mode: Dividers) -> Option<&str> {
         Dividers::None => return Some(""),
         Dividers::Day => 10,
         Dividers::Month => 7,
+        Dividers::Folder => return Some(taken),
     };
     let k = taken.get(..n)?;
     NaiveDate::parse_from_str(taken.get(..10)?, "%Y-%m-%d").ok().map(|_| k)
@@ -103,6 +112,9 @@ fn weekday(w: Weekday) -> &'static str {
 /// Titel einer Trennzeile, z. B. „Samstag, 6. September 2013“ bzw. „September 2013“
 /// (englisch „Saturday, September 6, 2013“).
 pub(super) fn title(taken: &str, mode: Dividers) -> String {
+    if mode == Dividers::Folder {
+        return taken.to_string();
+    }
     let Some(d) = taken.get(..10).and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()) else {
         return tr!("Ohne Aufnahmedatum").into();
     };
@@ -116,15 +128,27 @@ pub(super) fn title(taken: &str, mode: Dividers) -> String {
 }
 
 impl GridLayout {
-    /// Baut das Layout. `taken(pos)` liefert das Aufnahmedatum des Fotos an Position `pos`.
-    /// Gibt es nur einen Abschnitt, entfallen die Trennzeilen.
-    pub fn build<'a>(len: usize, cols: usize, cell: Vec2, gap: Vec2, header_h: f32, mode: Dividers, taken: impl Fn(usize) -> &'a str) -> GridLayout {
+    /// Baut das Layout. `taken(pos)` liefert das Aufnahmedatum des Fotos an Position `pos`
+    /// (bei [`Dividers::Folder`] den Ordner). Gibt es nur einen Abschnitt, entfallen die
+    /// Trennzeilen. Abschnitte, deren Schlüssel ([`section_key`]) in `collapsed` steht, zeigen
+    /// nur ihre Trennzeile.
+    #[allow(clippy::too_many_arguments)]
+    pub fn build<'a>(
+        len: usize,
+        cols: usize,
+        cell: Vec2,
+        gap: Vec2,
+        header_h: f32,
+        mode: Dividers,
+        collapsed: &HashSet<String>,
+        taken: impl Fn(usize) -> &'a str,
+    ) -> GridLayout {
         let cols = cols.max(1);
         let pitch = cell + gap;
-        // Abschnitte: (Start, Ende, Titel)
-        let mut sections: Vec<(usize, usize, String)> = Vec::new();
+        // Abschnitte: (Start, Ende, Titel, Schlüssel)
+        let mut sections: Vec<(usize, usize, String, String)> = Vec::new();
         if mode == Dividers::None {
-            sections.push((0, len, String::new()));
+            sections.push((0, len, String::new(), String::new()));
         } else {
             let mut last: Option<Option<&str>> = None;
             for pos in 0..len {
@@ -134,7 +158,7 @@ impl GridLayout {
                     if let Some(s) = sections.last_mut() {
                         s.1 = pos;
                     }
-                    sections.push((pos, len, title(t, mode)));
+                    sections.push((pos, len, title(t, mode), section_key(t, mode)));
                     last = Some(k);
                 }
             }
@@ -142,15 +166,19 @@ impl GridLayout {
         let headers = sections.len() > 1;
         let mut rows = Vec::new();
         let mut y = 0.0;
-        for (start, end, t) in sections {
+        for (start, end, t, key) in sections {
             if headers {
-                rows.push(Row { y, h: header_h, start, end: start, header: Some((t, end - start)) });
+                let folded = collapsed.contains(&key);
+                rows.push(Row { y, h: header_h, start, end: start, header: Some((t, end - start)), key, collapsed: folded });
                 y += header_h;
+                if folded {
+                    continue;
+                }
             }
             let mut p = start;
             while p < end {
                 let e = (p + cols).min(end);
-                rows.push(Row { y, h: pitch.y, start: p, end: e, header: None });
+                rows.push(Row { y, h: pitch.y, start: p, end: e, header: None, key: String::new(), collapsed: false });
                 y += pitch.y;
                 p = e;
             }
@@ -168,10 +196,13 @@ impl GridLayout {
         }
     }
 
-    /// Zellenrechteck relativ zum Inhalt.
+    /// Zellenrechteck relativ zum Inhalt (`None` in einem eingeklappten Abschnitt).
     pub fn cell_rect(&self, pos: usize) -> Option<Rect> {
         let r = &self.rows[self.row_of(pos)?];
-        let col = pos.checked_sub(r.start)?;
+        if pos < r.start || pos >= r.end {
+            return None;
+        }
+        let col = pos - r.start;
         Some(Rect::from_min_size(Pos2::new(col as f32 * self.pitch.x, r.y), self.cell))
     }
 
@@ -270,6 +301,11 @@ impl GridLayout {
         Some((self.cell_rect(pos)?.top() - dy).max(0.0))
     }
 
+    /// Trennzeile des eingeklappten Abschnitts, in dem `pos` liegt.
+    pub fn folded_header(&self, pos: usize) -> Option<&Row> {
+        self.rows.iter().find(|r| r.collapsed && r.header.as_ref().is_some_and(|(_, n)| (r.start..r.start + n).contains(&pos)))
+    }
+
     /// Fotos des Abschnitts, zu dem die Trennzeile `row` gehört.
     pub fn section(&self, row: usize) -> Range<usize> {
         match self.rows.get(row) {
@@ -277,6 +313,11 @@ impl GridLayout {
             _ => 0..0,
         }
     }
+}
+
+/// Schlüssel eines Abschnitts zum Einklappen (Art und Tag/Monat/Ordner).
+pub(super) fn section_key(taken: &str, mode: Dividers) -> String {
+    format!("{mode:?}:{}", key(taken, mode).unwrap_or("-").to_lowercase())
 }
 
 /// Positionen zum Vorladen beim Scroll-Offset `off` (sichtbare Höhe `vh`): erst die sichtbaren
@@ -324,7 +365,7 @@ mod tests {
     use super::*;
 
     fn layout(dates: &[&str], cols: usize, mode: Dividers) -> GridLayout {
-        GridLayout::build(dates.len(), cols, Vec2::new(100.0, 100.0), Vec2::new(10.0, 10.0), 30.0, mode, |p| dates[p])
+        GridLayout::build(dates.len(), cols, Vec2::new(100.0, 100.0), Vec2::new(10.0, 10.0), 30.0, mode, &HashSet::new(), |p| dates[p])
     }
 
     const DATES: [&str; 7] = ["", "2013-09-06T10:00:00", "2013-09-06T11:00:00", "2013-09-06T12:00:00", "2013-09-07T09:00:00", "2013-10-01T08:00:00", "2013-10-01T09:00:00"];
@@ -368,13 +409,13 @@ mod tests {
 
     #[test]
     fn layout_nur_bei_aenderung_neu() {
-        let key = LayoutKey { view_gen: 1, len: DATES.len(), cols: 2, cell: Vec2::new(100.0, 100.0), gap: Vec2::new(10.0, 10.0), header_h: 30.0, mode: Dividers::Day };
+        let key = LayoutKey { view_gen: 1, len: DATES.len(), cols: 2, cell: Vec2::new(100.0, 100.0), gap: Vec2::new(10.0, 10.0), header_h: 30.0, mode: Dividers::Day, collapse_gen: 0 };
         let mut cache = CachedLayout::default();
         let mut l = GridLayout::default();
         let builds = std::cell::Cell::new(0);
         let build = |k: LayoutKey| {
             builds.set(builds.get() + 1);
-            GridLayout::build(k.len, k.cols, k.cell, k.gap, k.header_h, k.mode, |p| DATES[p])
+            GridLayout::build(k.len, k.cols, k.cell, k.gap, k.header_h, k.mode, &HashSet::new(), |p| DATES[p])
         };
         assert!(cache.ensure(&mut l, key, || build(key)));
         assert!(!cache.ensure(&mut l, key, || build(key)));
@@ -454,4 +495,27 @@ mod tests {
         // Position hinter dem Ende (Layout eines älteren Frames)
         assert_eq!(l.vertical(99, -1), 4);
     }
+
+    #[test]
+    fn folders_and_collapsed_sections() {
+        let folders = [r"C:\Fotos\01", r"C:\Fotos\01", r"C:\Fotos\01", r"C:\Fotos\02", r"C:\Fotos\02"];
+        let build = |c: &HashSet<String>| GridLayout::build(folders.len(), 2, Vec2::new(100.0, 100.0), Vec2::new(10.0, 10.0), 30.0, Dividers::Folder, c, |p| folders[p]);
+        let l = build(&HashSet::new());
+        let heads: Vec<(String, usize)> = l.rows.iter().filter_map(|r| r.header.clone()).collect();
+        assert_eq!(heads, [(r"C:\Fotos\01".to_string(), 3), (r"C:\Fotos\02".to_string(), 2)]);
+        // ersten Abschnitt einklappen: nur noch seine Trennzeile, Fotos ohne Zelle
+        let key = l.rows[0].key.clone();
+        assert_eq!(key, section_key(r"c:\fotos\01", Dividers::Folder));
+        let c: HashSet<String> = [key].into_iter().collect();
+        let f = build(&c);
+        assert!(f.rows[0].collapsed);
+        assert_eq!(f.rows.len(), 3, "Trennzeile, Trennzeile, eine Fotozeile");
+        assert!(f.cell_rect(1).is_none() && f.cell_rect(0).is_none());
+        assert_eq!(f.cell_rect(3).map(|r| r.top()), Some(60.0));
+        assert_eq!(f.folded_header(2).map(|r| r.start), Some(0));
+        assert!(f.folded_header(4).is_none());
+        assert_eq!(f.height, 30.0 + 30.0 + 110.0);
+        assert_eq!(f.pos_at(Pos2::new(5.0, 70.0)), Some(3));
+    }
+
 }

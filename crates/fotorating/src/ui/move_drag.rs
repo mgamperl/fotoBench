@@ -49,7 +49,7 @@ impl App {
 
     /// Zeile im Ordnerbaum als Ablageziel: hervorheben, solange Fotos darüber gezogen werden.
     pub(super) fn drop_target(&mut self, ui: &egui::Ui, row: &egui::Response, folder: &Path) {
-        if !self.photo_drag_active() {
+        if !self.photo_drag_active() && !self.folder_drag_active() {
             return;
         }
         let over = ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| row.rect.contains(p));
