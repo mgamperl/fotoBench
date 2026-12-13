@@ -505,6 +505,10 @@ fn list_media(root: &Path, recursive: bool) -> Vec<PathBuf> {
     out
 }
 
+/// Fasst Dateien gleichen Namens zu Aufnahmen zusammen. Als Video gilt eine Aufnahme nur, wenn
+/// sie ausschließlich aus Videos besteht: Bei Foto + Video gleichen Namens (z. B. Bewegungsfotos
+/// vom Handy) kommen Aufnahmezeit und Zielordner vom Foto – sonst würde das Foto als Video
+/// gelesen, und es bliebe nur das Dateidatum.
 fn group_media(files: Vec<PathBuf>) -> Vec<SrcGroup> {
     let mut map: HashMap<String, SrcGroup> = HashMap::new();
     let mut order = Vec::new();
@@ -515,9 +519,9 @@ fn group_media(files: Vec<PathBuf>) -> Vec<SrcGroup> {
         let video = is_media(&f) == Some(true);
         let g = map.entry(k.clone()).or_insert_with(|| {
             order.push(k);
-            SrcGroup { folder, stem, media: Vec::new(), video: false, taken: None }
+            SrcGroup { folder, stem, media: Vec::new(), video: true, taken: None }
         });
-        g.video |= video;
+        g.video &= video;
         g.media.push(f);
     }
     order.into_iter().filter_map(|k| map.remove(&k)).collect()
@@ -1672,5 +1676,17 @@ mod tests {
         carry_labels(&low, &base, "X", &[(PathBuf::from(r"C:\q\X.JPG"), jpg)], None, &mut rep);
         assert_eq!(crate::rating::read(&base, "X", &["JPG".to_string()]).unwrap().rating, 4);
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn photo_with_video_of_same_name_counts_as_photo() {
+        let g = group_media(vec![PathBuf::from(r"C:\q\A.jpg"), PathBuf::from(r"C:\q\A.mp4"), PathBuf::from(r"C:\q\B.mp4"), PathBuf::from(r"C:\q\C.JPG")]);
+        let video = |stem: &str| g.iter().find(|x| x.stem == stem).map(|x| x.video);
+        assert_eq!(video("A"), Some(false), "Foto + Video: Datum und Ziel vom Foto");
+        assert_eq!(video("B"), Some(true));
+        assert_eq!(video("C"), Some(false));
+        let a = g.iter().find(|x| x.stem == "A").unwrap();
+        assert_eq!(a.media.len(), 2);
+        assert!(primary(&a.media).to_string_lossy().ends_with("A.jpg"));
     }
 }
