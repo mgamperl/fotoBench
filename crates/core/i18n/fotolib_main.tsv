@@ -557,7 +557,6 @@ Fotos mit mindestens {n} Sternen suchen	Search photos with at least {n} stars
 Fotos mit {name} suchen	Search photos with {name}
 Keine Objektive in den Aufnahmedaten	No lenses in the shooting data
 Keine Stichwörter vergeben	No keywords assigned
-Klick wählt einen Monat, Ziehen einen Zeitraum	Click picks a month, drag picks a time span
 Objektive	Lenses
 Zeitraum entfernen	Remove time span
 Zeitstrahl ausblenden (der Datumsfilter bleibt)	Hide the timeline (the date filter stays)
@@ -566,7 +565,6 @@ Zeitstrahl nicht verfügbar: {e}	Timeline not available: {e}
 Zeitstrahl	Timeline
 Zähle Fotos je Monat …	Counting photos per month …
 {from} bis {to} – loslassen zum Filtern	{from} to {to} – release to filter
-{month}: {n} Aufnahmen – klicken filtert diesen Monat, Ziehen wählt einen Zeitraum	{month}: {n} shots – click filters this month, drag picks a time span
 bis …	to …
 von …	from …
 Jahr, Monat oder Tag wählen (jeweils einschließlich)	Choose a year, month or day (each inclusive)
@@ -599,3 +597,9 @@ ganzes Jahr	whole year
 Ganzen Monat wählen; danach optional einen Tag	Choose the whole month; then optionally a day
 alle Farben	all colors
 Nur Fotos mit dieser Farbmarkierung zeigen	Show only photos with this color label
+Klick wählt einen Monat bzw. eine Woche, Ziehen einen Zeitraum, Strg+Mausrad zoomt	Click picks a month or week, drag picks a time span, Ctrl+mouse wheel zooms
+KW {week}/{year} ({from}–{to})	Week {week}/{year} ({from}–{to})
+klicken filtert diesen Monat, Ziehen wählt einen Zeitraum	click filters this month, drag picks a time span
+klicken filtert diesen Monat, Ziehen wählt einen Zeitraum, Strg+Mausrad zoomt	click filters this month, drag picks a time span, Ctrl+mouse wheel zooms
+klicken filtert diese Woche, Ziehen wählt einen Zeitraum, Strg+Mausrad zoomt	click filters this week, drag picks a time span, Ctrl+mouse wheel zooms
+{month}: {n} Aufnahmen – {hint}	{month}: {n} shots – {hint}

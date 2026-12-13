@@ -362,6 +362,57 @@ pub fn months(conn: &Connection, reveal: bool) -> Result<Vec<Count>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// Aufnahmen je Tag (`JJJJ-MM-TT`, aufsteigend) – für den zoombaren Zeitstrahl der Suche,
+/// der daraus Monate und Wochen bildet ([`months_from_days`], [`week_series`]).
+pub fn days(conn: &Connection, reveal: bool) -> Result<Vec<Count>> {
+    let vis = format!("{} AND {}", crate::hidden::group_visible_sql("f", reveal), crate::nsfw::visible_sql("f"));
+    let mut st = conn.prepare(&format!(
+        "SELECT d, COUNT(*) FROM (SELECT substr(MIN(f.taken), 1, 10) AS d FROM files f WHERE f.taken IS NOT NULL AND {vis} GROUP BY f.folder, f.stem)
+         WHERE length(d) = 10 GROUP BY d ORDER BY d"
+    ))?;
+    let rows = st.query_map([], |r| Ok(Count { name: r.get(0)?, count: r.get(1)?, bytes: 0 }))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// Tageszählung zu Monaten (`JJJJ-MM`, aufsteigend) zusammengefasst.
+pub fn months_from_days(days: &[Count]) -> Vec<Count> {
+    let mut m: BTreeMap<&str, i64> = BTreeMap::new();
+    for d in days {
+        if let Some(k) = d.name.get(0..7) {
+            *m.entry(k).or_default() += d.count;
+        }
+    }
+    m.into_iter().map(|(k, count)| Count { name: k.to_string(), count, bytes: 0 }).collect()
+}
+
+/// Lückenlose Wochenreihe (Schlüssel: Montag der Woche, `JJJJ-MM-TT`) vom ersten bis zum
+/// letzten Tag in `days`; Wochen ohne Aufnahmen mit 0.
+pub fn week_series(days: &[Count]) -> Vec<(String, i64)> {
+    use chrono::{Datelike, NaiveDate};
+    let monday = |d: &str| -> Option<NaiveDate> {
+        let d = NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()?;
+        d.checked_sub_days(chrono::Days::new(d.weekday().num_days_from_monday() as u64))
+    };
+    let mut counts: HashMap<NaiveDate, i64> = HashMap::new();
+    for d in days {
+        if let Some(m) = monday(&d.name) {
+            *counts.entry(m).or_default() += d.count;
+        }
+    }
+    let (Some(first), Some(last)) = (counts.keys().min().copied(), counts.keys().max().copied()) else {
+        return Vec::new();
+    };
+    // höchstens 200 Jahre, falls ein Datum unsinnig ist
+    let mut out = Vec::new();
+    let mut w = first;
+    while w <= last && out.len() < 53 * 200 {
+        out.push((w.format("%Y-%m-%d").to_string(), counts.get(&w).copied().unwrap_or(0)));
+        let Some(next) = w.checked_add_days(chrono::Days::new(7)) else { break };
+        w = next;
+    }
+    out
+}
+
 /// Monat (`JJJJ-MM`) zu einem Datum (`2025`, `2025-12`, `2025-12-24`, ISO-Zeit): bei einem
 /// Jahr allein Januar bzw. mit `end` Dezember. `None`, wenn kein Datum erkennbar ist.
 pub fn month_of(date: &str, end: bool) -> Option<String> {
@@ -416,6 +467,20 @@ mod tests {
     use super::*;
     use crate::library::Library;
     use std::path::Path;
+
+    #[test]
+    fn weeks_and_months_from_days() {
+        let c = |d: &str, n: i64| Count { name: d.into(), count: n, bytes: 0 };
+        // Mi 31.12.2025 und Sa 3.1.2026 liegen in derselben Woche (Montag 29.12.2025)
+        let days = [c("2025-12-31", 2), c("2026-01-03", 1), c("2026-01-19", 4)];
+        assert_eq!(
+            week_series(&days),
+            [("2025-12-29".to_string(), 3), ("2026-01-05".to_string(), 0), ("2026-01-12".to_string(), 0), ("2026-01-19".to_string(), 4)]
+        );
+        let m = months_from_days(&days);
+        assert_eq!(m.iter().map(|m| (m.name.as_str(), m.count)).collect::<Vec<_>>(), [("2025-12", 2), ("2026-01", 5)]);
+        assert!(week_series(&[c("kaputt", 1)]).is_empty());
+    }
 
     #[test]
     fn events_from_folder_names() {

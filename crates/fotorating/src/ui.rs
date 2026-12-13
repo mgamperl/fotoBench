@@ -411,7 +411,8 @@ struct App {
     filter_bar: bool,
     /// Zeitstrahl unter der Suchleiste (Datumsfilter) offen, mit Aufnahmen je Monat
     timeline_open: bool,
-    timeline_months: Option<stats::Load<Vec<fotocore::stats::Count>>>,
+    /// Zeitstrahl der Suche: lückenlose Monats- und Wochenreihe (im Hintergrund gezählt)
+    timeline_months: Option<stats::Load<(Vec<(String, i64)>, Vec<(String, i64)>)>>,
     /// Dialog „Filter: Blende …“ (Bedingung auf Aufnahmedaten/Bildqualität)
     field_edit: Option<filters::FieldEdit>,
     /// Filter geändert, wird nach kurzer Pause angewendet

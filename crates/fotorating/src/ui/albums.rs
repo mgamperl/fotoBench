@@ -429,7 +429,11 @@ impl App {
     fn ui_search_timeline(&mut self, ui: &mut egui::Ui) -> bool {
         let load = self.timeline_months.get_or_insert_with(|| {
             let reveal = fotocore::hidden::revealed();
-            super::stats::Load::spawn(move |lib| fotocore::stats::months(&lib.conn, reveal))
+            super::stats::Load::spawn(move |lib| {
+                // je Tag zählen, daraus Monate und Wochen für den zoombaren Zeitstrahl
+                let days = fotocore::stats::days(&lib.conn, reveal)?;
+                Ok((fotocore::stats::month_series(&fotocore::stats::months_from_days(&days)), fotocore::stats::week_series(&days)))
+            })
         });
         if load.poll() {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
@@ -437,10 +441,9 @@ impl App {
         let mut edited = false;
         ui.add_space(space::XS);
         match load {
-            super::stats::Load::Ready(months) => {
-                let series = fotocore::stats::month_series(months);
-                let sel = super::timeline::selection(&series, &self.query.date_from, &self.query.date_to);
-                if let Some((from, to)) = super::timeline::timeline(ui, "suche", &series, sel, 48.0) {
+            super::stats::Load::Ready(series) => {
+                let (months, weeks) = &**series;
+                if let Some((from, to)) = super::timeline::timeline_zoom(ui, "suche", months, weeks, &self.query.date_from, &self.query.date_to, 48.0) {
                     self.query.date_from = from;
                     self.query.date_to = to;
                     edited = true;
@@ -457,7 +460,7 @@ impl App {
             }
         }
         ui.horizontal(|ui| {
-            ui.label(RichText::new(tr!("Klick wählt einen Monat, Ziehen einen Zeitraum")).color(st::MUTED).font(st::body(font::SMALL)));
+            ui.label(RichText::new(tr!("Klick wählt einen Monat bzw. eine Woche, Ziehen einen Zeitraum, Strg+Mausrad zoomt")).color(st::MUTED).font(st::body(font::SMALL)));
             let set = !self.query.date_from.is_empty() || !self.query.date_to.is_empty();
             if set && ui.small_button(tr!("Zeitraum entfernen")).on_hover_text(tr!("Datumsfilter leeren")).clicked() {
                 self.query.date_from.clear();
