@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use rusqlite::params;
 
 use crate::library::Library;
@@ -33,6 +33,15 @@ pub fn newest_sidecar(folder: &Path, stem: &str, exts: &[String]) -> Option<(Pat
         }
     }
     best
+}
+
+/// In einer XMP-Sidecar gesetzte Aufnahmezeit (`JJJJ-MM-TTTHH:MM:SS`, neueste Sidecar), z. B.
+/// nach „Aufnahmejahr ändern“ oder Lightrooms „Aufnahmezeit bearbeiten“. Gilt vor dem EXIF
+/// der Bilddatei, damit sich die Library aus den Dateien wieder aufbauen lässt.
+pub fn sidecar_taken(folder: &Path, stem: &str, exts: &[String]) -> Option<String> {
+    let (p, _) = newest_sidecar(folder, stem, exts)?;
+    let text = std::fs::read_to_string(&p).ok()?;
+    xmp::read_taken(&text).map_err(|e| log::debug!("{}: Aufnahmezeit lesen: {e:#}", p.display())).ok().flatten()
 }
 
 /// Neueste Quelle für Bewertung und Stichwörter: XMP-Sidecars wie [`newest_sidecar`] und
@@ -156,6 +165,11 @@ pub fn write_with(folder: &Path, stem: &str, exts: &[String], jpegs: &[PathBuf],
                 store_keyword(&lib.conn, &f, stem, k, *add)?;
             }
         }
+        if let Some(t) = &extra.taken {
+            lib.conn
+                .execute("UPDATE files SET taken = ?3 WHERE folder = ?1 AND stem = ?2 COLLATE NOCASE", rusqlite::params![f, stem, t])
+                .context("Aufnahmezeit in der Library speichern")?;
+        }
     }
     Ok(())
 }
@@ -197,20 +211,47 @@ mod tests {
         assert_eq!(r, 4);
         assert!(read(&dir, "B", &exts).is_none());
         // Farbe und Stichwort: Sidecar und Library
-        let extra = Extra { color: Some(ColorLabel::Green), keywords: vec![("nsfw".into(), true)] };
+        let extra = Extra { color: Some(ColorLabel::Green), keywords: vec![("nsfw".into(), true)], taken: None };
         write_with(&dir, "A", &exts, &[], &l, &extra, false, Some(&lib)).unwrap();
         assert_eq!(read_color(&dir, "A", &exts), ColorLabel::Green);
         let c: i64 = lib.conn.query_row("SELECT color FROM labels WHERE stem = 'A'", [], |r| r.get(0)).unwrap();
         assert_eq!(c, ColorLabel::Green.to_i64());
         assert_eq!(crate::keywords::of_group_with(&lib.conn, &dir.to_string_lossy(), "A", true).unwrap(), ["nsfw"]);
         // mehrere Stichwort-Änderungen (umbenennen), toDelete wird nie als Stichwort gespeichert
-        let ops = Extra { color: None, keywords: vec![("nsfw".into(), false), ("Urlaub".into(), true), ("toDelete".into(), true)] };
+        let ops = Extra { color: None, keywords: vec![("nsfw".into(), false), ("Urlaub".into(), true), ("toDelete".into(), true)], taken: None };
         write_with(&dir, "A", &exts, &[], &l, &ops, false, Some(&lib)).unwrap();
         assert_eq!(crate::keywords::of_group_with(&lib.conn, &dir.to_string_lossy(), "A", true).unwrap(), ["Urlaub"]);
         assert_eq!(crate::keywords::read_group(&dir, "A", &exts).unwrap().keywords, ["Urlaub"]);
         // Sterne allein lassen die Farbe stehen
         write(&dir, "A", &exts, &[], &Labels { rating: 1, ..l }, false, Some(&lib)).unwrap();
         assert_eq!(read_color(&dir, "A", &exts), ColorLabel::Green);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn capture_time_survives_rebuild() {
+        let dir = std::env::temp_dir().join(format!("fotocore-taken-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let jpg = dir.join("A.JPG");
+        std::fs::write(&jpg, b"kein echtes Bild").unwrap();
+        let lib = Library::open(Path::new(":memory:")).unwrap();
+        let meta = crate::meta::Meta { taken: chrono::NaiveDateTime::parse_from_str("2009-05-04T10:11:12", "%Y-%m-%dT%H:%M:%S").ok(), ..Default::default() };
+        lib.upsert_file(&jpg, &meta, "", None).unwrap();
+        let taken = || -> String { lib.conn.query_row("SELECT taken FROM files WHERE stem = 'A'", [], |r| r.get(0)).unwrap() };
+        assert_eq!(taken(), "2009-05-04T10:11:12");
+        let exts = vec!["JPG".to_string()];
+        let extra = Extra { taken: Some("2019-05-04T10:11:12".into()), ..Default::default() };
+        write_with(&dir, "A", &exts, &[], &Labels::default(), &extra, false, Some(&lib)).unwrap();
+        assert_eq!(taken(), "2019-05-04T10:11:12");
+        assert_eq!(sidecar_taken(&dir, "A", &exts).as_deref(), Some("2019-05-04T10:11:12"));
+        // Neuaufbau aus den Dateien: die Sidecar gilt vor dem EXIF
+        lib.conn.execute("DELETE FROM files", []).unwrap();
+        lib.upsert_file(&jpg, &meta, "", None).unwrap();
+        assert_eq!(taken(), "2019-05-04T10:11:12");
+        // die Bilddatei selbst ist unverändert
+        assert_eq!(std::fs::read(&jpg).unwrap(), b"kein echtes Bild");
+        drop(lib);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

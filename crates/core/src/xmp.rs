@@ -11,6 +11,7 @@
 //! | ohne Flag   | `digiKam:PickLabel=0`, `xmpDM:pick=0`, `xmpDM:good` entfernt, `lc:flag=none`, `greycard:Flag` entfernt |
 //! | Merker      | `fotoRating:flag` = zuletzt von uns geschriebenes Flag (`pick`/`reject`/`pending`/`none`) |
 //! | zu löschen  | Stichwort `toDelete` in `dc:subject`, `digiKam:TagsList`, `lr:hierarchicalSubject` |
+//! | Aufnahmezeit | `exif:DateTimeOriginal` und `photoshop:DateCreated` (wie Lightroom „Aufnahmezeit bearbeiten“) – nur geschrieben, wenn sie geändert wird ([`Extra::taken`]); gelesen von [`read_taken`] |
 //! | Farbe       | `xmp:Label` (Lightroom-Text `Red`/`Yellow`/`Green`/`Blue`/`Purple`) und `digiKam:ColorLabel` (1/3/4/5/6) – nur geschrieben, wenn sie geändert wird ([`Extra`]) |
 //!
 //! Sidecar-Name: `<stem>.xmp` – gemeinsam für RAF, JPG und HIF einer Aufnahme
@@ -48,6 +49,10 @@ pub const NS_LR: &str = "http://ns.adobe.com/lightroom/1.0/";
 pub const NS_LC: &str = "http://ns.lightcraft.app/lc/1.0/";
 /// Greycard (github.com/jessolmstead/greycard): `greycard:Flag` = pick | reject (fehlt = kein Flag).
 pub const NS_GREYCARD: &str = "https://greycard.org/ns/1.0/";
+/// EXIF in XMP (`exif:DateTimeOriginal`).
+pub const NS_EXIF: &str = "http://ns.adobe.com/exif/1.0/";
+/// Photoshop (`photoshop:DateCreated`).
+pub const NS_PHOTOSHOP: &str = "http://ns.adobe.com/photoshop/1.0/";
 /// Eigener Namensraum für den Merker `fotoRating:flag`.
 pub const NS_FOTORATING: &str = "http://ns.fotosync.app/fotorating/1.0/";
 
@@ -231,16 +236,19 @@ pub struct Extra {
     /// Stichwörter hinzufügen (`true`) oder entfernen (`false`), der Reihe nach (z. B. `nsfw`;
     /// Umbenennen = alt entfernen, neu hinzufügen)
     pub keywords: Vec<(String, bool)>,
+    /// Aufnahmezeit setzen (`JJJJ-MM-TTTHH:MM:SS`, lokale Kamerazeit), z. B. bei falsch
+    /// eingestelltem Kamerajahr; die Bilddateien selbst bleiben unverändert
+    pub taken: Option<String>,
 }
 
 impl Extra {
     pub fn is_empty(&self) -> bool {
-        self.color.is_none() && self.keywords.is_empty()
+        self.color.is_none() && self.keywords.is_empty() && self.taken.is_none()
     }
 
     /// Nur ein Stichwort ändern.
     pub fn keyword(k: &str, add: bool) -> Extra {
-        Extra { color: None, keywords: vec![(k.to_string(), add)] }
+        Extra { color: None, keywords: vec![(k.to_string(), add)], taken: None }
     }
 }
 
@@ -321,6 +329,8 @@ pub(crate) struct Found {
     own_flag: Option<String>,
     label: Option<String>,
     color_label: Option<i64>,
+    date_original: Option<String>,
+    date_created: Option<String>,
     pub(crate) subjects: Vec<String>,
     pub(crate) tags_list: Vec<String>,
     pub(crate) hier: Vec<String>,
@@ -343,6 +353,10 @@ pub(crate) enum Prop {
     Subject,
     TagsList,
     Hier,
+    /// `exif:DateTimeOriginal` – nur mit [`Extra::taken`] verwaltet
+    DateOriginal,
+    /// `photoshop:DateCreated` – nur mit [`Extra::taken`] verwaltet
+    DateCreated,
 }
 
 pub(crate) fn prop_of(ns: &str, local: &str) -> Option<Prop> {
@@ -360,6 +374,8 @@ pub(crate) fn prop_of(ns: &str, local: &str) -> Option<Prop> {
         (NS_DC, "subject") => Prop::Subject,
         (NS_DIGIKAM, "TagsList") => Prop::TagsList,
         (NS_LR, "hierarchicalSubject") => Prop::Hier,
+        (NS_EXIF, "DateTimeOriginal") => Prop::DateOriginal,
+        (NS_PHOTOSHOP, "DateCreated") => Prop::DateCreated,
         _ => return None,
     })
 }
@@ -480,6 +496,8 @@ fn store_simple(f: &mut Found, p: Prop, val: &str) {
         Prop::OwnFlag => f.own_flag = Some(val.trim().to_ascii_lowercase()),
         Prop::Label => f.label = Some(val.trim().to_string()),
         Prop::ColorLabel => f.color_label = num.or(f.color_label),
+        Prop::DateOriginal => f.date_original = Some(val.trim().to_string()),
+        Prop::DateCreated => f.date_created = Some(val.trim().to_string()),
         _ => {}
     }
 }
@@ -584,6 +602,41 @@ pub fn read_all(xml: &str) -> Result<(Labels, ColorLabel, Vec<String>)> {
     Ok((read_labels(xml)?, read_color(xml)?, read_keywords(xml)?))
 }
 
+/// Aufnahmezeit aus einem XMP-Paket (`exif:DateTimeOriginal`, sonst `photoshop:DateCreated`)
+/// als `JJJJ-MM-TTTHH:MM:SS` in lokaler Kamerazeit (Bruchteile und Zeitzone fallen weg).
+/// `None`, wenn keines da ist oder sich nicht lesen lässt; ein reines Datum gilt nicht.
+pub fn read_taken(xml: &str) -> Result<Option<String>> {
+    let f = scan(xml)?;
+    Ok(f.date_original.as_deref().and_then(norm_taken).or_else(|| f.date_created.as_deref().and_then(norm_taken)))
+}
+
+/// `2019-05-04T10:11:12.34+02:00`, `2019:05:04 10:11:12`, `2019-05-04T10:11` → `2019-05-04T10:11:12` bzw. `…T10:11:00`.
+pub fn norm_taken(s: &str) -> Option<String> {
+    let s = s.trim();
+    let b = s.as_bytes();
+    if b.len() < 16 {
+        return None;
+    }
+    let date = s.get(..10)?.replace(':', "-");
+    let time = s.get(11..)?;
+    let hm = time.get(..5)?;
+    let sec = if time.len() >= 8 && time.as_bytes()[5] == b':' { time.get(6..8)? } else { "00" };
+    let out = format!("{date}T{hm}:{sec}");
+    chrono::NaiveDateTime::parse_from_str(&out, "%Y-%m-%dT%H:%M:%S").ok().map(|_| out)
+}
+
+/// Aufnahmezeit mit anderem Jahr, Monat/Tag/Uhrzeit bleiben (29. Februar wird in einem
+/// Nicht-Schaltjahr zum 28.). `None` bei ungültiger Zeit oder Jahr außerhalb 1800–2200.
+pub fn with_year(taken: &str, year: i32) -> Option<String> {
+    use chrono::Datelike;
+    if !(1800..=2200).contains(&year) {
+        return None;
+    }
+    let t = chrono::NaiveDateTime::parse_from_str(&norm_taken(taken)?, "%Y-%m-%dT%H:%M:%S").ok()?;
+    let d = t.date().with_year(year).or_else(|| t.date().with_day(28).and_then(|d| d.with_year(year)))?;
+    Some(d.and_time(t.time()).format("%Y-%m-%dT%H:%M:%S").to_string())
+}
+
 /// Stichwörter eines XMP-Pakets: `dc:subject`, `digiKam:TagsList` und
 /// `lr:hierarchicalSubject` (jeweils das letzte Glied, `Personen|Erika` → `Erika`),
 /// ohne die interne Markierung „zu löschen“. Reihenfolge wie gefunden, ohne Doppelte.
@@ -631,6 +684,9 @@ const PREFIXES: &[(&str, &str)] = &[
     (NS_FOTORATING, "fotoRating"),
 ];
 
+/// Nur beim Ändern der Aufnahmezeit deklariert (sonst bleiben Sidecars wie bisher).
+const DATE_PREFIXES: &[(&str, &str)] = &[(NS_EXIF, "exif"), (NS_PHOTOSHOP, "photoshop")];
+
 /// Eine der Stichwort-Listen, die „zu löschen“ tragen.
 pub(crate) struct ListPlan {
     pub(crate) prop: Prop,
@@ -660,7 +716,16 @@ pub fn merge_with(existing: Option<&str>, labels: &Labels, extra: &Extra, now: &
     let xml = strip_bom(existing.unwrap_or(EMPTY_PACKET));
     let found = scan(xml)?;
     // Farbfelder nur anfassen, wenn die Farbe geändert wird
-    let managed = |p: Prop| extra.color.is_some() || !matches!(p, Prop::Label | Prop::ColorLabel);
+    let managed = |p: Prop| match p {
+        Prop::Label | Prop::ColorLabel => extra.color.is_some(),
+        Prop::DateOriginal | Prop::DateCreated => extra.taken.is_some(),
+        _ => true,
+    };
+    if let Some(t) = &extra.taken
+        && norm_taken(t).as_deref() != Some(t.as_str())
+    {
+        bail!("Aufnahmezeit ungültig: {t}");
+    }
     let prop_of = |ns: &str, local: &str| prop_of(ns, local).filter(|p| managed(*p));
     // `toDelete` bleibt der Bewertung vorbehalten
     let kws: Vec<(String, bool)> =
@@ -777,7 +842,8 @@ pub fn merge_with(existing: Option<&str>, labels: &Labels, extra: &Extra, now: &
                         }
                     }
                     if first {
-                        for (ns, pref) in PREFIXES {
+                        let dates: &[(&str, &str)] = if extra.taken.is_some() { DATE_PREFIXES } else { &[] };
+                        for (ns, pref) in PREFIXES.iter().chain(dates) {
                             let prefix = match own_decls.iter().find(|(_, u)| u == ns) {
                                 Some((p, _)) => p.clone(),
                                 None => {
@@ -810,6 +876,10 @@ pub fn merge_with(existing: Option<&str>, labels: &Labels, extra: &Extra, now: &
                         if let Some(c) = extra.color.and_then(|c| c.xmp_name().map(|n| (c, n))) {
                             push(&format!("{}:Label", pf(NS_XMP)), c.1);
                             push(&format!("{}:ColorLabel", pf(NS_DIGIKAM)), &c.0.digikam().to_string());
+                        }
+                        if let Some(t) = &extra.taken {
+                            push(&format!("{}:DateTimeOriginal", pf(NS_EXIF)), t);
+                            push(&format!("{}:DateCreated", pf(NS_PHOTOSHOP)), t);
                         }
                     }
                     let name_len = name.len();
@@ -915,6 +985,12 @@ pub fn merge_with(existing: Option<&str>, labels: &Labels, extra: &Extra, now: &
         let got = read_color(&out)?;
         if got != c {
             bail!("XMP-Zusammenführung fehlerhaft (Farbe {got:?}, erwartet {c:?})");
+        }
+    }
+    if let Some(t) = &extra.taken {
+        let got = read_taken(&out)?;
+        if got.as_deref() != Some(t.as_str()) {
+            bail!("XMP-Zusammenführung fehlerhaft (Aufnahmezeit {got:?}, erwartet {t})");
         }
     }
     if !kws.is_empty() {
@@ -1431,27 +1507,27 @@ mod tests {
         assert!(kept.contains("<xmp:Label>Red</xmp:Label>"));
         assert_eq!(read_color(&kept).unwrap(), ColorLabel::Red);
         // Farbe ändern: alte Felder weg, neue als Attribute
-        let blue = merge_with(Some(&kept), &l, &Extra { color: Some(ColorLabel::Blue), keywords: vec![] }, "N").unwrap();
+        let blue = merge_with(Some(&kept), &l, &Extra { color: Some(ColorLabel::Blue), keywords: vec![], taken: None }, "N").unwrap();
         assert!(!blue.contains("<xmp:Label>"), "{blue}");
         assert!(blue.contains(r#"xmp:Label="Blue""#) && blue.contains(r#"digiKam:ColorLabel="5""#), "{blue}");
         assert_eq!(read_color(&blue).unwrap(), ColorLabel::Blue);
         assert_eq!(read_labels(&blue).unwrap(), l);
         // entfernen
-        let none = merge_with(Some(&blue), &l, &Extra { color: Some(ColorLabel::None), keywords: vec![] }, "N").unwrap();
+        let none = merge_with(Some(&blue), &l, &Extra { color: Some(ColorLabel::None), keywords: vec![], taken: None }, "N").unwrap();
         assert!(!none.contains("xmp:Label") && !none.contains("ColorLabel="), "{none}");
         assert_eq!(read_color(&none).unwrap(), ColorLabel::None);
         // nur digiKam-Zahl
         assert_eq!(read_color(&none.replace("rdf:about=\"\"", "rdf:about=\"\" digiKam:ColorLabel=\"4\"")).unwrap(), ColorLabel::Green);
         // Stichwort hinzufügen und entfernen; andere bleiben
-        let nsfw = merge_with(Some(&none), &l, &Extra { color: None, keywords: vec![("nsfw".into(), true)] }, "N").unwrap();
+        let nsfw = merge_with(Some(&none), &l, &Extra { color: None, keywords: vec![("nsfw".into(), true)], taken: None }, "N").unwrap();
         assert_eq!(read_keywords(&nsfw).unwrap(), ["Urlaub", "nsfw"]);
         assert!(read_labels(&nsfw).unwrap().to_delete);
-        let again = merge_with(Some(&nsfw), &l, &Extra { color: None, keywords: vec![("NSFW".into(), true)] }, "N").unwrap();
+        let again = merge_with(Some(&nsfw), &l, &Extra { color: None, keywords: vec![("NSFW".into(), true)], taken: None }, "N").unwrap();
         assert_eq!(read_keywords(&again).unwrap(), ["Urlaub", "nsfw"]);
-        let off = merge_with(Some(&again), &l, &Extra { color: None, keywords: vec![("nsfw".into(), false)] }, "N").unwrap();
+        let off = merge_with(Some(&again), &l, &Extra { color: None, keywords: vec![("nsfw".into(), false)], taken: None }, "N").unwrap();
         assert_eq!(read_keywords(&off).unwrap(), ["Urlaub"]);
         // neue Datei
-        let fresh = merge_with(None, &Labels::default(), &Extra { color: Some(ColorLabel::Purple), keywords: vec![("nsfw".into(), true)] }, "N").unwrap();
+        let fresh = merge_with(None, &Labels::default(), &Extra { color: Some(ColorLabel::Purple), keywords: vec![("nsfw".into(), true)], taken: None }, "N").unwrap();
         assert_eq!(read_all(&fresh).unwrap(), (Labels::default(), ColorLabel::Purple, vec!["nsfw".to_string()]));
         // mehrere Änderungen: umbenennen (auch nur Groß-/Kleinschreibung), hierarchische Einträge
         let hier = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -1459,11 +1535,49 @@ mod tests {
 <dc:subject><rdf:Bag><rdf:li>urlaub</rdf:li><rdf:li>Erika</rdf:li></rdf:Bag></dc:subject>
 <lr:hierarchicalSubject><rdf:Bag><rdf:li>Personen|Erika</rdf:li></rdf:Bag></lr:hierarchicalSubject>
 </rdf:Description></rdf:RDF></x:xmpmeta>"#;
-        let ops = Extra { color: None, keywords: vec![("urlaub".into(), false), ("Urlaub".into(), true), ("Erika".into(), false), ("Meer".into(), true), ("toDelete".into(), true)] };
+        let ops = Extra { color: None, keywords: vec![("urlaub".into(), false), ("Urlaub".into(), true), ("Erika".into(), false), ("Meer".into(), true), ("toDelete".into(), true)], taken: None };
         let out = merge_with(Some(hier), &Labels::default(), &ops, "N").unwrap();
         assert_eq!(read_keywords(&out).unwrap(), ["Urlaub", "Meer"]);
         assert!(!read_labels(&out).unwrap().to_delete, "toDelete nur über die Bewertung");
         assert_eq!(ColorLabel::parse("Grün"), Some(ColorLabel::Green));
         assert_eq!(ColorLabel::parse("Approved"), None);
+    }
+
+    #[test]
+    fn capture_time_in_sidecar() {
+        assert_eq!(norm_taken("2019-05-04T10:11:12.34+02:00").as_deref(), Some("2019-05-04T10:11:12"));
+        assert_eq!(norm_taken("2019:05:04 10:11:12").as_deref(), Some("2019-05-04T10:11:12"));
+        assert_eq!(norm_taken("2019-05-04T10:11").as_deref(), Some("2019-05-04T10:11:00"));
+        assert_eq!(norm_taken("2019-05-04"), None);
+        assert_eq!(norm_taken("Unsinn ohne Datum"), None);
+        assert_eq!(with_year("2009-05-04T10:11:12", 2019).as_deref(), Some("2019-05-04T10:11:12"));
+        assert_eq!(with_year("2024-02-29T08:00:00", 2023).as_deref(), Some("2023-02-28T08:00:00"));
+        assert_eq!(with_year("2024-02-29T08:00:00", 12), None);
+
+        let l = Labels { rating: 3, pick: Pick::Accepted, to_delete: false };
+        let base = merge_with(None, &l, &Extra::keyword("Urlaub", true), "N").unwrap();
+        // ohne Änderung der Zeit: keine Datumsfelder, keine neuen Namensräume
+        assert!(!base.contains("DateTimeOriginal") && !base.contains(NS_EXIF));
+        assert_eq!(read_taken(&base).unwrap(), None);
+        let t = Extra { taken: Some("2019-05-04T10:11:12".into()), ..Default::default() };
+        let dated = merge_with(Some(&base), &l, &t, "N").unwrap();
+        assert_eq!(read_taken(&dated).unwrap().as_deref(), Some("2019-05-04T10:11:12"));
+        assert_eq!(read_keywords(&dated).unwrap(), ["Urlaub"]);
+        assert_eq!(read_labels(&dated).unwrap(), l);
+        // erneut ändern ersetzt, andere Änderungen lassen die Zeit stehen
+        let t2 = Extra { taken: Some("2018-05-04T10:11:12".into()), ..Default::default() };
+        let again = merge_with(Some(&dated), &l, &t2, "N").unwrap();
+        assert_eq!(again.matches("DateTimeOriginal").count(), 1);
+        assert_eq!(read_taken(&again).unwrap().as_deref(), Some("2018-05-04T10:11:12"));
+        let kept = merge_with(Some(&again), &l, &Extra::keyword("Berg", true), "N").unwrap();
+        assert_eq!(read_taken(&kept).unwrap().as_deref(), Some("2018-05-04T10:11:12"));
+        // Lightroom-Form als Element mit Zeitzone wird gelesen und beim Ändern ersetzt
+        let lr = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:exif="http://ns.adobe.com/exif/1.0/"><exif:DateTimeOriginal>2009-07-01T12:00:00.50+02:00</exif:DateTimeOriginal></rdf:Description></rdf:RDF></x:xmpmeta>"#;
+        assert_eq!(read_taken(lr).unwrap().as_deref(), Some("2009-07-01T12:00:00"));
+        let fixed = merge_with(Some(lr), &l, &Extra { taken: Some("2019-07-01T12:00:00".into()), ..Default::default() }, "N").unwrap();
+        assert_eq!(fixed.matches("DateTimeOriginal").count(), 1, "{fixed}");
+        assert_eq!(read_taken(&fixed).unwrap().as_deref(), Some("2019-07-01T12:00:00"));
+        // ungültige Zeit wird nicht geschrieben
+        assert!(merge_with(None, &l, &Extra { taken: Some("2019-13-01T00:00:00".into()), ..Default::default() }, "N").is_err());
     }
 }

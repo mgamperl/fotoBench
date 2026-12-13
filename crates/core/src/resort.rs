@@ -651,7 +651,12 @@ pub fn plan_with_event(root: &Path, preset: &Preset, event: &str, mut progress: 
     let n = groups.len();
     for (i, mut g) in groups.into_iter().enumerate() {
         progress(i, n);
-        let m = meta::read(primary(&g.media), g.video);
+        let mut m = meta::read(primary(&g.media), g.video);
+        // In der Sidecar korrigierte Aufnahmezeit (falsches Kamerajahr) gilt vor dem EXIF
+        let exts: Vec<String> = g.media.iter().filter_map(|p| p.extension().map(|e| e.to_string_lossy().to_string())).collect();
+        if let Some(t) = crate::rating::sidecar_taken(&g.folder, &g.stem, &exts).and_then(|t| NaiveDateTime::parse_from_str(&t, "%Y-%m-%dT%H:%M:%S").ok()) {
+            m.taken = Some(t);
+        }
         g.taken = m.taken;
         let ext = primary(&g.media).extension().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         let name = naming::clean_name(&g.stem, &patterns);

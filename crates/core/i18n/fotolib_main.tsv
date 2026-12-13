@@ -614,3 +614,16 @@ Neueste Aufnahmen oben (Standard)	Newest shots at the top (default)
 Älteste Aufnahmen oben	Oldest shots at the top
 Sortierung: {o}	Sort order: {o}
 Reihenfolge nach Aufnahmezeit in „Alle Fotos“, Suche und Alben. Ordner zeigen ihre Fotos immer der Reihe nach (älteste zuerst).	Order by capture time in “All photos”, search and albums. Folders always show their photos in sequence (oldest first).
+{t} (geändert, Kamera: {exif})	{t} (changed, camera: {exif})
+Aufnahmejahr ändern …	Change capture year …
+Für Fotos mit falsch eingestelltem Kamerajahr: nur das Jahr ändern, Monat, Tag und Uhrzeit bleiben (XMP-Sidecar, die Bilddatei bleibt unverändert)	For photos taken with the wrong year set in the camera: change only the year, month, day and time stay (XMP sidecar, the image file stays unchanged)
+Aufnahmejahr ändern	Change capture year
+Für Fotos mit falsch eingestelltem Kamerajahr: nur das Jahr ändert sich, Monat, Tag und Uhrzeit bleiben. Die neue Zeit steht in den XMP-Sidecars, die Bilddateien bleiben unverändert.	For photos taken with the wrong year set in the camera: only the year changes, month, day and time stay. The new time is stored in the XMP sidecars, the image files stay unchanged.
+Neues Jahr	New year
+Bitte ein Jahr zwischen 1800 und 2200 eingeben.	Please enter a year between 1800 and 2200.
+Nichts zu ändern – die Fotos haben schon dieses Jahr.	Nothing to change – the photos already have this year.
+{n} Fotos bekommen ein neues Aufnahmedatum:	{n} photos get a new capture date:
+… und {n} weitere	… and {n} more
+{n} Fotos ohne Aufnahmedatum bleiben unverändert.	{n} photos without a capture date stay unchanged.
+Jahr ändern	Change year
+Aufnahmejahr bei {n} Fotos geändert	Capture year changed for {n} photos

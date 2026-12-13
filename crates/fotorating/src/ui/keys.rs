@@ -25,6 +25,7 @@ impl App {
         }
         if ctx.egui_wants_keyboard_input()
             || self.event_dialog.is_some()
+            || self.year_dialog.is_some()
             || self.album_dialog.is_some()
             || self.purge_dialog.is_some()
             || self.resort.is_some()

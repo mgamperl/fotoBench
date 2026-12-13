@@ -52,6 +52,9 @@ impl Writer {
                             if r.extra.color.is_none() {
                                 r.extra.color = old.extra.color;
                             }
+                            if r.extra.taken.is_none() {
+                                r.extra.taken = old.extra.taken;
+                            }
                             // Stichwort-Änderungen der Reihe nach: erst die älteren
                             let mut kws = old.extra.keywords;
                             kws.append(&mut r.extra.keywords);

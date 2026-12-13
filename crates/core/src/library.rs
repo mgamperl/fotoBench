@@ -322,7 +322,9 @@ impl Library {
         let folder = path.parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
         let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         let ext = path.extension().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        let taken = meta.taken.map(|t| t.format("%Y-%m-%dT%H:%M:%S").to_string());
+        // Eine in der Sidecar geänderte Aufnahmezeit (falsches Kamerajahr) gilt vor dem EXIF
+        let sidecar = if ext.is_empty() { None } else { crate::rating::sidecar_taken(Path::new(&folder), &stem, std::slice::from_ref(&ext)) };
+        let taken = sidecar.or_else(|| meta.taken.map(|t| t.format("%Y-%m-%dT%H:%M:%S").to_string()));
         // wie in den Filtern: „NIKON CORPORATION“ + „NIKON Z 6“ → „NIKON Z 6“
         let camera = crate::meta::camera_name(meta.make.trim(), meta.model.trim());
         self.conn.execute(

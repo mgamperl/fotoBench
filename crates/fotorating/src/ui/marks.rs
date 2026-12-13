@@ -88,7 +88,7 @@ impl App {
                 continue;
             }
             self.groups[i].color = new;
-            self.send_extra(i, Extra { color: Some(new), keywords: Vec::new() });
+            self.send_extra(i, Extra { color: Some(new), keywords: Vec::new(), taken: None });
         }
         if self.query.color.is_some() {
             self.refresh_view(None);
@@ -157,7 +157,7 @@ impl App {
                     }
                 }
             }
-            self.send_extra(i, Extra { color: None, keywords: ops.clone() });
+            self.send_extra(i, Extra { color: None, keywords: ops.clone(), taken: None });
         }
         // Vorschläge der Autovervollständigung und des Filters „+ Stichwort“ aktuell halten –
         // beide werden sonst nur beim Neuladen der Seitenleiste aus der Library gelesen, ein
@@ -187,7 +187,7 @@ impl App {
     }
 
     /// Schreibt Farbe/Stichwort einer Aufnahme (mit ihrer aktuellen Bewertung).
-    fn send_extra(&mut self, i: usize, extra: Extra) {
+    pub(super) fn send_extra(&mut self, i: usize, extra: Extra) {
         let g = &self.groups[i];
         self.writer.send(writer::Request {
             folder: g.folder.clone(),
@@ -260,6 +260,14 @@ impl App {
                 ui.close();
             }
         });
+        if ui
+            .button(tr!("Aufnahmejahr ändern …"))
+            .on_hover_text(tr!("Für Fotos mit falsch eingestelltem Kamerajahr: nur das Jahr ändern, Monat, Tag und Uhrzeit bleiben (XMP-Sidecar, die Bilddatei bleibt unverändert)"))
+            .clicked()
+        {
+            self.open_year_dialog(targets);
+            ui.close();
+        }
         // Ansicht → „NSFW-Markierung setzen“ aus: kein Knopf dafür
         if !self.settings.nsfw_controls {
             return;
