@@ -170,7 +170,7 @@ Vorschläge	Suggestions
 Vorschläge ({n})	Suggestions ({n})
 Vorschläge aktualisieren	Update suggestions
 Vorschläge aktualisieren ({n} neu zugeordnet)	Update suggestions ({n} newly assigned)
-Vorschläge markieren (Klick, Strg+Klick, Umschalt+Klick, Strg+A), dann hier gemeinsam übernehmen, ablehnen oder einer anderen Person zuordnen.	Select suggestions (click, Ctrl+click, Shift+click, Ctrl+A), then accept, reject or assign them to another person here together.
+Vorschläge markieren (Klick, Strg+Klick, Umschalt+Klick, Umschalt+Pfeil, Strg+A), dann hier oder mit P/A, X und S gemeinsam übernehmen, ablehnen oder einer anderen Person zuordnen.	Select suggestions (click, Ctrl+click, Shift+click, Shift+arrow, Ctrl+A), then accept, reject or assign them to another person together here or with P/A, X and S.
 Vorschläge neu berechnen	Recompute suggestions
 Vorschläge prüfen ({n})	Review suggestions ({n})
 Werden zusätzlich zum Namen in alle Fotos der Person geschrieben	Written to all photos of the person in addition to the name
@@ -298,7 +298,7 @@ Andere Person zuordnen	Assign to another person
 {n} Gesichter einer anderen Person zuordnen	Assign {n} faces to another person
 Tippen filtert · ↑/↓ wählt · Enter ordnet zu · Esc schließt	Type to filter · ↑/↓ selects · Enter assigns · Esc closes
 Aktueller Vorschlag: {who}	Current suggestion: {who}
-Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick Bereich · Strg+A alle · Esc keine · P/A/Enter übernehmen · X/Entf ablehnen · I ignorieren · O Foto zeigen · S oder Rechtsklick: andere Person	Click selects · Ctrl+click adds · Shift+click range · Ctrl+A all · Esc none · P/A/Enter accept · X/Del reject · I ignore · O show photo · S or right-click: other person
+Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick oder Umschalt+Pfeil Bereich · Strg+Pfeil nur Cursor · Strg+A alle · Esc keine · P/A/Enter übernehmen · X/Entf ablehnen · I ignorieren · O Foto zeigen · S oder Rechtsklick: andere Person	Click selects · Ctrl+click adds · Shift+click or Shift+arrow range · Ctrl+arrow moves cursor only · Ctrl+A all · Esc none · P/A/Enter accept · X/Del reject · I ignore · O show photo · S or right-click: other person
 Person suchen …	Search person …
 {file}\nGröße {size} % (Grenze {min_size} %){s1}\nSicherheit {score} % (Grenze {min_score} %){s2}	{file}\nSize {size} % (limit {min_size} %){s1}\nConfidence {score} % (limit {min_score} %){s2}
  – zu klein	 – too small

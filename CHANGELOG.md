@@ -7,6 +7,7 @@ written for users.
 ## [Unreleased]
 
 ### New
+- fotoLib People: in the suggestions, Shift+arrow keys select several suggestions (Ctrl+arrow moves only the outline); P/A, X and S then act on all of them.
 - **Nikon NEF/NRW and other camera RAWs** in all programs: Canon CR2/CR3, Sony ARW, Olympus/OM ORF, Panasonic RW2, Leica RWL, Pentax PEF, Samsung SRW, Hasselblad 3FR, Phase One IIQ and DNG get previews from the embedded JPEG (usually full resolution), capture date, camera, lens and exposure from their EXIF data, correct rotation, grouping with the JPG of the same name, and open in fotoViewer without the Windows Raw Image Extension. fotoSync copies all of these from the card (missing RAW extensions are added to existing settings once).
 - fotoLib: **Nudity (AI) filter**: under “+ Scene (AI)” a new range shows how likely a photo contains nudity, to find photos for the NSFW marker faster. Computed from the stored AI feature vectors, so existing libraries get it within seconds; nothing is marked automatically.
 - fotoLib Library statistics: new **“AI & faces”** tab – how many photos have a current AI rating, scene and nudity value, how many are measured for image quality, how many are searched for faces, and how many faces are named, suggested, unknown, below the limits or ignored. Also available to AI assistants as the MCP tool `analysis_stats`.

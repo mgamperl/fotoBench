@@ -1063,8 +1063,9 @@ impl FacesUi {
         if self.dirty {
             self.reload();
         }
-        self.ui(ui, &mut actions);
+        // Hook vor der Oberfläche: eingespeiste Tasten wirken im selben Frame
         self.run_shots(ui.ctx());
+        self.ui(ui, &mut actions);
         actions
     }
 
@@ -1902,7 +1903,7 @@ impl FacesUi {
                 });
             });
             ui.label(
-                RichText::new(tr!("Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick Bereich · Strg+A alle · Esc keine · P/A/Enter übernehmen · X/Entf ablehnen · I ignorieren · O Foto zeigen · S oder Rechtsklick: andere Person"))
+                RichText::new(tr!("Klick wählt · Strg+Klick fügt hinzu · Umschalt+Klick oder Umschalt+Pfeil Bereich · Strg+Pfeil nur Cursor · Strg+A alle · Esc keine · P/A/Enter übernehmen · X/Entf ablehnen · I ignorieren · O Foto zeigen · S oder Rechtsklick: andere Person"))
                     .color(st::FAINT)
                     .size(font::CAPTION),
             );
@@ -1968,6 +1969,35 @@ impl FacesUi {
         }
         let n = self.suggestions.len();
         let cols = self.grid_cols.max(1);
+        // Umschalt+Pfeil markiert von der Ankerkachel bis zur neuen Position (wie in der Galerie),
+        // Strg+Pfeil bewegt nur den Cursor und lässt die Markierung stehen. Vor den Pfeilen ohne
+        // Modifier abfragen: `consume_key(NONE, …)` passt in egui auch bei gedrückter Umschalttaste.
+        // je Taste zählen (egui entfernt alle gleichen Ereignisse eines Frames auf einmal), damit
+        // schnelles Tippen keinen Schritt verliert
+        let arrows = |i: &mut egui::InputState, m: Modifiers| -> Vec<Step> {
+            [(Key::ArrowLeft, Step::Left), (Key::ArrowRight, Step::Right), (Key::ArrowUp, Step::Up), (Key::ArrowDown, Step::Down)]
+                .into_iter()
+                .flat_map(|(k, d)| std::iter::repeat_n(d, i.count_and_consume_key(m, k)))
+                .collect()
+        };
+        let (shift_steps, ctrl_steps) = ui.input_mut(|i| (arrows(i, Modifiers::SHIFT), arrows(i, Modifiers::COMMAND)));
+        if !shift_steps.is_empty() {
+            let from = self.anchor.filter(|a| *a < n).unwrap_or(self.cursor);
+            for d in shift_steps {
+                self.cursor = step(self.cursor, n, cols, d);
+            }
+            self.anchor = Some(from);
+            self.selected = self.suggestions[from.min(self.cursor)..=from.max(self.cursor)].iter().map(|f| f.id).collect();
+            self.scroll_to_cursor = true;
+            return;
+        }
+        if !ctrl_steps.is_empty() {
+            for d in ctrl_steps {
+                self.cursor = step(self.cursor, n, cols, d);
+            }
+            self.scroll_to_cursor = true;
+            return;
+        }
         let mut moved = None;
         let (left, right, up, down, space_k, accept, reject, ignore, open, all, esc) = ui.input_mut(|i| {
             (
@@ -1984,17 +2014,10 @@ impl FacesUi {
                 i.consume_key(Modifiers::NONE, Key::Escape),
             )
         });
-        if left {
-            moved = Some(self.cursor.saturating_sub(1));
-        }
-        if right {
-            moved = Some((self.cursor + 1).min(n - 1));
-        }
-        if up {
-            moved = Some(self.cursor.saturating_sub(cols));
-        }
-        if down {
-            moved = Some((self.cursor + cols).min(n - 1));
+        for (pressed, d) in [(left, Step::Left), (right, Step::Right), (up, Step::Up), (down, Step::Down)] {
+            if pressed {
+                moved = Some(step(self.cursor, n, cols, d));
+            }
         }
         if let Some(m) = moved {
             self.cursor = m;
@@ -2203,7 +2226,7 @@ impl FacesUi {
                 ui.add_space(space::S);
             }
             ui.label(
-                RichText::new(tr!("Vorschläge markieren (Klick, Strg+Klick, Umschalt+Klick, Strg+A), dann hier gemeinsam übernehmen, ablehnen oder einer anderen Person zuordnen."))
+                RichText::new(tr!("Vorschläge markieren (Klick, Strg+Klick, Umschalt+Klick, Umschalt+Pfeil, Strg+A), dann hier oder mit P/A, X und S gemeinsam übernehmen, ablehnen oder einer anderen Person zuordnen."))
                     .color(st::FAINT),
             );
             return;
@@ -2594,7 +2617,15 @@ impl FacesUi {
     // ----- Bildschirmfotos ---------------------------------------------------
 
     fn run_shots(&mut self, ctx: &egui::Context) {
-        const NAMES: [&str; 6] = ["faces-1-personen", "faces-2-vorschlaege", "faces-3-unbekannt", "faces-4-was-zaehlt", "faces-5-ausgeblendet", "faces-6-andere-person"];
+        const NAMES: [&str; 7] = [
+            "faces-1-personen",
+            "faces-2-vorschlaege",
+            "faces-3-unbekannt",
+            "faces-4-was-zaehlt",
+            "faces-5-ausgeblendet",
+            "faces-6-andere-person",
+            "faces-7-umschalt-pfeil",
+        ];
         // Schritt 4: Menü „Was zählt als Gesicht“ (Inhalt in einem festen Bereich, im Test gibt
         // es keine Maus zum Aufklappen), Mindestgröße als Entwurf auf die Empfehlung gesetzt
         if self.shots.as_ref().is_some_and(|s| s.step == 3) {
@@ -2616,6 +2647,11 @@ impl FacesUi {
         let Some(s) = &mut self.shots else { return };
         ctx.request_repaint();
         if !s.taken && s.at.elapsed() > Duration::from_millis(3000) {
+            if s.step == 6 {
+                let marked = self.suggestions.iter().enumerate().filter(|(_, f)| self.selected.contains(&f.id)).map(|(i, _)| i).collect::<Vec<_>>();
+                log::info!("Vorschläge-Prüfung: Cursor {}, markiert {marked:?}", self.cursor);
+            }
+            let _ = std::fs::create_dir_all(&s.dir);
             if let Some(name) = NAMES.get(s.step) {
                 let path = s.dir.join(format!("{name}.png"));
                 ctx.request_screenshot(move |img| {
@@ -2656,6 +2692,24 @@ impl FacesUi {
                     if let Some(f) = self.suggestions.get(self.cursor) {
                         let ids = vec![f.id];
                         self.open_assign_popup(ids);
+                    }
+                }
+                6 => {
+                    // Mehrfachauswahl per Tastatur: erste Kachel, zweimal Umschalt+→ (echte
+                    // Tastenereignisse, laufen gleich danach durch suggestion_keys)
+                    self.assign_popup = None;
+                    ctx.memory_mut(|m| {
+                        if let Some(id) = m.focused() {
+                            m.surrender_focus(id);
+                        }
+                    });
+                    self.selected.clear();
+                    self.cursor = 0;
+                    self.anchor = None;
+                    for _ in 0..2 {
+                        ctx.input_mut(|i| {
+                            i.events.push(egui::Event::Key { key: Key::ArrowRight, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::SHIFT })
+                        });
                     }
                 }
                 n if n >= NAMES.len() => ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close),
@@ -2719,4 +2773,44 @@ fn source_row(ui: &mut egui::Ui, sel: bool, title: &str, count: i64) -> egui::Re
     p.text(rect.left_center() + Vec2::new(space::M, 0.0), Align2::LEFT_CENTER, title, FontId::proportional(font::BODY), if sel { st::TEXT } else { st::MUTED });
     p.text(rect.right_center() - Vec2::new(space::S, 0.0), Align2::RIGHT_CENTER, count.to_string(), FontId::proportional(font::CAPTION), st::FAINT);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// Pfeilrichtung im Kachelraster der Vorschläge.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Step {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+/// Neue Cursor-Position nach einem Pfeil in einem Raster aus `n` Kacheln mit `cols` Spalten
+/// (bleibt am Rand stehen).
+fn step(cursor: usize, n: usize, cols: usize, d: Step) -> usize {
+    let last = n.saturating_sub(1);
+    let cols = cols.max(1);
+    match d {
+        Step::Left => cursor.saturating_sub(1),
+        Step::Right => (cursor + 1).min(last),
+        Step::Up => cursor.saturating_sub(cols),
+        Step::Down => (cursor + cols).min(last),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn step_stays_inside_grid() {
+        // 7 Kacheln in 3 Spalten: 0 1 2 / 3 4 5 / 6
+        assert_eq!(step(0, 7, 3, Step::Left), 0);
+        assert_eq!(step(0, 7, 3, Step::Right), 1);
+        assert_eq!(step(6, 7, 3, Step::Right), 6);
+        assert_eq!(step(4, 7, 3, Step::Up), 1);
+        assert_eq!(step(1, 7, 3, Step::Up), 0);
+        assert_eq!(step(4, 7, 3, Step::Down), 6, "letzte Zeile ist kürzer");
+        assert_eq!(step(0, 1, 0, Step::Down), 0);
+        assert_eq!(step(0, 0, 3, Step::Right), 0);
+    }
 }
