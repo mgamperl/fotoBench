@@ -157,6 +157,9 @@ pub struct FacesUi {
     person_dates: HashMap<i64, String>,
     /// Reihenfolge der Fotos einer Person (in den Einstellungen gemerkt)
     pub person_order: faces::PersonOrder,
+    /// „Best of“: je Monat das beste Foto der Person als Zeitleiste statt aller Fotos
+    best_of: bool,
+    best: Vec<faces::BestOf>,
     rename: String,
     keywords: String,
     merge_into: Option<i64>,
@@ -247,6 +250,8 @@ impl FacesUi {
             person_faces: Vec::new(),
             person_dates: HashMap::new(),
             person_order: faces::PersonOrder::default(),
+            best_of: false,
+            best: Vec::new(),
             rename: String::new(),
             keywords: String::new(),
             merge_into: None,
@@ -505,14 +510,22 @@ impl FacesUi {
     }
 
     fn reload_person_faces(&mut self) {
-        let (sel, order) = (self.sel_person, self.person_order);
+        let (sel, order, best_of) = (self.sel_person, self.person_order, self.best_of);
         let Some(lib) = self.lib() else { return };
         let v = match sel {
             Some(id) => faces::faces_of_person(lib, id, order).unwrap_or_default(),
             None => Vec::new(),
         };
+        let best = match (sel, best_of) {
+            (Some(id), true) => faces::best_per_month(lib, id).unwrap_or_else(|e| {
+                log::warn!("Best of laden: {e:#}");
+                Vec::new()
+            }),
+            _ => Vec::new(),
+        };
         self.person_dates = v.iter().filter_map(|(f, d)| Some((f.id, d.clone()?))).collect();
         self.person_faces = v.into_iter().map(|(f, _)| f).collect();
+        self.best = best;
     }
 
     fn reload_suggestions(&mut self) {
@@ -1732,6 +1745,20 @@ impl FacesUi {
             self.unassign(&ids);
         }
         ui.horizontal(|ui| {
+            if ui
+                .add(egui::Button::selectable(self.best_of, tr!("★ Best of")))
+                .on_hover_text(tr!("Zeitleiste: je Monat das beste Foto der Person – Pick und Sterne zuerst, dann Bildqualität, Gesichtsgröße und frontale Haltung; abgelehnte und zum Löschen vorgemerkte nur, wenn es nichts anderes gibt"))
+                .clicked()
+            {
+                self.best_of = !self.best_of;
+                self.selected.clear();
+                self.reload_person_faces();
+            }
+            ui.add_space(space::S);
+            if self.best_of {
+                ui.label(RichText::new(tr!("{n} Monate – Doppelklick öffnet das Foto", n = self.best.len())).color(st::FAINT).size(font::CAPTION));
+                return;
+            }
             ui.label(RichText::new(tr!("Sortieren")).color(st::MUTED));
             let before = self.person_order;
             egui::ComboBox::from_id_salt("person-order").selected_text(order_label(self.person_order)).show_ui(ui, |ui| {
@@ -1752,6 +1779,10 @@ impl FacesUi {
         let name = p.name.clone();
         let pid = p.id;
         let cover = p.cover.as_ref().map(|c| c.id);
+        if self.best_of {
+            self.best_timeline(ui, pid, cover, actions);
+            return;
+        }
         self.face_grid(ui, "person-faces", &faces, CELL, actions, |this, ui, f| {
             let ids = this.menu_targets(f);
             if ids.len() == 1 {
@@ -1769,6 +1800,76 @@ impl FacesUi {
             }
             ui.separator();
             this.assign_menu(ui, f);
+        });
+    }
+
+    /// „Best of“ als Zeitleiste: je Jahr eine Zeile mit zwölf Monatsfeldern, darin das beste
+    /// Foto des Monats ([`faces::best_per_month`]); Monate ohne Foto bleiben als leeres Feld
+    /// stehen, damit die Spalten über die Jahre zusammenpassen.
+    fn best_timeline(&mut self, ui: &mut egui::Ui, pid: i64, cover: Option<i64>, actions: &mut Vec<Action>) {
+        if self.best.is_empty() {
+            ui.label(RichText::new(tr!("Keine Fotos mit Aufnahmedatum")).color(st::MUTED));
+            return;
+        }
+        let gap = space::S;
+        let year_w = 52.0;
+        let cell = ((ui.available_width() - year_w - 12.0 * gap - 16.0) / 12.0).clamp(56.0, CELL * 1.4);
+        let best = self.best.clone();
+        let mut years: Vec<&str> = best.iter().filter_map(|b| b.month.get(..4)).collect();
+        years.dedup();
+        egui::ScrollArea::vertical().id_salt("person-best").auto_shrink([false, false]).show_rows(ui, cell + gap, years.len(), |ui, range| {
+            for year in &years[range] {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    let (yr, _) = ui.allocate_exact_size(Vec2::new(year_w, cell), Sense::hover());
+                    ui.painter().text(yr.left_center(), Align2::LEFT_CENTER, *year, st::semibold(font::BODY + 2.0), st::TEXT);
+                    for m in 1..=12u32 {
+                        let key = format!("{year}-{m:02}");
+                        let (rect, resp) = ui.allocate_exact_size(Vec2::splat(cell), Sense::click());
+                        let Some(b) = best.iter().find(|b| b.month == key) else {
+                            // leerer Monat: nur das Monatskürzel
+                            let p = ui.painter_at(rect);
+                            p.rect_stroke(rect.shrink(1.0), radius::MEDIUM, Stroke::new(1.0, st::FAINT.gamma_multiply(0.4)), StrokeKind::Inside);
+                            p.text(rect.center(), Align2::CENTER_CENTER, month_short(m), FontId::proportional(font::SMALL), st::FAINT);
+                            continue;
+                        };
+                        let f = &b.face;
+                        let tex = self.thumb(f);
+                        draw_face(ui, rect, tex.as_ref(), false, self.selected.contains(&f.id), false);
+                        let p = ui.painter_at(rect);
+                        st::chip(&p, rect.left_bottom() + Vec2::new(3.0, -3.0), Align2::LEFT_BOTTOM, month_short(m), st::TEXT, FontId::proportional(font::CAPTION));
+                        let file = f.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                        let resp = resp.on_hover_text(trn!(
+                            b.photos,
+                            "{month} {year}: einziges Foto\n{file}\naufgenommen {date}",
+                            "{month} {year}: bestes von {n} Fotos\n{file}\naufgenommen {date}",
+                            month = month_short(m),
+                            year = *year,
+                            file,
+                            date = day_label(&b.taken)
+                        ));
+                        if resp.double_clicked() {
+                            actions.push(Action::OpenPhoto(f.path.clone()));
+                        } else if resp.clicked() {
+                            self.selected.clear();
+                            self.selected.insert(f.id);
+                        }
+                        let fid = f.id;
+                        resp.context_menu(|ui| {
+                            let t = if cover == Some(fid) { tr!("✓ Personenbild") } else { tr!("Als Personenbild verwenden") };
+                            if ui.add_enabled(cover != Some(fid), egui::Button::new(t)).clicked() {
+                                self.set_cover(pid, Some(fid));
+                                ui.close();
+                            }
+                            if ui.button(tr!("Foto öffnen")).clicked() {
+                                actions.push(Action::OpenPhoto(b.face.path.clone()));
+                                ui.close();
+                            }
+                        });
+                    }
+                });
+                ui.add_space(gap - ui.spacing().item_spacing.y);
+            }
         });
     }
 
@@ -2775,6 +2876,24 @@ fn order_label(o: faces::PersonOrder) -> &'static str {
         faces::PersonOrder::Newest => tr!("Neueste zuerst"),
         faces::PersonOrder::Oldest => tr!("Älteste zuerst"),
         faces::PersonOrder::Folder => tr!("Nach Ordner"),
+    }
+}
+
+/// Kurzer Monatsname (gleiche Übersetzungen wie die Datumsauswahl).
+fn month_short(m: u32) -> &'static str {
+    match m {
+        1 => tr!("Jan"),
+        2 => tr!("Feb"),
+        3 => tr!("Mär"),
+        4 => tr!("Apr"),
+        5 => tr!("Mai"),
+        6 => tr!("Jun"),
+        7 => tr!("Jul"),
+        8 => tr!("Aug"),
+        9 => tr!("Sep"),
+        10 => tr!("Okt"),
+        11 => tr!("Nov"),
+        _ => tr!("Dez"),
     }
 }
 

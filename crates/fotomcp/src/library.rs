@@ -593,6 +593,38 @@ pub fn tools(lib_path: PathBuf, changed: OnChange) -> Vec<Tool> {
 
     let lp = p.clone();
     v.push(Tool::new(
+        "person_best_of",
+        "Je Aufnahmemonat das beste Foto einer Person (Pick und Sterne zuerst, dann Bildqualität, Gesichtsgröße und frontale Haltung), ältester Monat zuerst – wie „Best of“ in fotoLib.",
+        json!({ "type": "object", "properties": {
+            "person": { "type": ["string", "integer"], "description": "Name oder ID der Person" },
+            "from": { "type": "string", "description": "ab Monat JJJJ-MM (optional)" },
+            "to": { "type": "string", "description": "bis Monat JJJJ-MM (optional)" }
+        }, "required": ["person"] }),
+        true,
+        move |a| {
+            let lib = open(&lp)?;
+            let who = a.get("person").ok_or_else(|| anyhow::anyhow!("person fehlt"))?;
+            let found: Option<(i64, String)> = match (who.as_i64(), who.as_str()) {
+                (Some(id), _) => lib.conn.query_row("SELECT id, name FROM persons WHERE id = ?1 AND secret = 0", [id], |r| Ok((r.get(0)?, r.get(1)?))).ok(),
+                (_, Some(name)) => lib
+                    .conn
+                    .query_row("SELECT id, name FROM persons WHERE name = ?1 COLLATE NOCASE AND secret = 0", [name.trim()], |r| Ok((r.get(0)?, r.get(1)?)))
+                    .ok(),
+                _ => None,
+            };
+            let Some((id, name)) = found else { anyhow::bail!("Person nicht gefunden") };
+            let (from, to) = (arg_str(a, "from").unwrap_or_default(), arg_str(a, "to").unwrap_or_default());
+            let months: Vec<Value> = fotocore::faces::best_per_month_with(&lib, id, false)?
+                .into_iter()
+                .filter(|b| (from.is_empty() || b.month.as_str() >= from) && (to.is_empty() || b.month.as_str() <= to))
+                .map(|b| json!({ "month": b.month, "path": b.face.path.to_string_lossy(), "taken": b.taken, "photos_in_month": b.photos }))
+                .collect();
+            Ok(json!({ "person": name, "months": months }))
+        },
+    ));
+
+    let lp = p.clone();
+    v.push(Tool::new(
         "list_folders",
         "Ordner der Library mit Anzahl Aufnahmen (Fotos und Videos, neueste zuerst).",
         json!({ "type": "object", "properties": { "contains": { "type": "string" }, "limit": { "type": "integer", "default": 100 } } }),

@@ -696,6 +696,81 @@ pub fn faces_of_person(lib: &Library, person: i64, order: PersonOrder) -> Result
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// Bestes Foto einer Person in einem Monat („Best of“).
+#[derive(Debug, Clone)]
+pub struct BestOf {
+    /// `JJJJ-MM`
+    pub month: String,
+    pub face: Face,
+    /// Aufnahmezeit des gewählten Fotos (`JJJJ-MM-TTTHH:MM:SS`)
+    pub taken: String,
+    /// Fotos der Person in diesem Monat
+    pub photos: usize,
+}
+
+/// Wert eines Fotos für „Best of“: erst nicht abgelehnt/nicht zum Löschen vorgemerkt, dann
+/// Pick, dann Sterne, dann Bildqualität (KI-Wert, sonst Messung, sonst neutral 50) plus
+/// Gesichtsgröße und frontale Kopfhaltung – ein großes, scharfes, frontales Gesicht gewinnt.
+fn best_of_key(pick: i64, rating: i64, to_delete: bool, ai: Option<f64>, classic: Option<f64>, f: &Face) -> (bool, bool, i64, i64) {
+    let usable = !to_delete && crate::xmp::Pick::from_i64(pick) != crate::xmp::Pick::Rejected;
+    let quality = ai.or(classic).unwrap_or(50.0).clamp(0.0, 100.0);
+    let size = (f.bx.w.max(f.bx.h) as f64 / 0.25).min(1.0) * 30.0;
+    let frontal = (1.0 - f.yaw.unwrap_or(30.0).abs() as f64 / 90.0).clamp(0.0, 1.0) * 10.0;
+    (usable, crate::xmp::Pick::from_i64(pick) == crate::xmp::Pick::Accepted, rating, ((quality + size + frontal) * 100.0) as i64)
+}
+
+/// Je Aufnahmemonat das beste Foto einer Person ([`best_of_key`]), ältester Monat zuerst.
+/// Fotos ohne Datum fallen weg; ausgeblendete und (bei „NSFW ausblenden“) NSFW-Fotos auch.
+pub fn best_per_month(lib: &Library, person: i64) -> Result<Vec<BestOf>> {
+    best_per_month_with(lib, person, crate::hidden::revealed())
+}
+
+/// Wie [`best_per_month`]; `reveal` = ausgeblendete Aufnahmen mit berücksichtigen (MCP: nie).
+pub fn best_per_month_with(lib: &Library, person: i64, reveal: bool) -> Result<Vec<BestOf>> {
+    crate::quality::ensure_table(&lib.conn)?;
+    crate::quality_ai::ensure_table(&lib.conn)?;
+    let date = "(SELECT COALESCE(MIN(x.taken), strftime('%Y-%m-%dT%H:%M:%S', MIN(x.mtime), 'unixepoch', 'localtime'))
+                 FROM files x WHERE x.folder = f.folder AND x.stem = f.stem)";
+    let sql = format!(
+        "SELECT {FACE_COLS}, {date} AS d, IFNULL(l.pick, 0), IFNULL(l.rating, 0), IFNULL(l.to_delete, 0), qa.score, q.score
+         FROM faces f
+         LEFT JOIN labels l ON l.folder = f.folder AND l.stem = f.stem
+         LEFT JOIN quality_ai qa ON qa.folder = f.folder AND qa.stem = f.stem
+         LEFT JOIN quality q ON q.folder = f.folder AND q.stem = f.stem
+         WHERE f.person_id = ?1 AND f.state = 'confirmed' AND {} AND {}",
+        crate::hidden::group_visible_sql("f", reveal),
+        crate::nsfw::visible_sql("f")
+    );
+    let mut st = lib.conn.prepare(&sql)?;
+    let rows = st.query_map([person], |r| {
+        let f = face_row(r)?;
+        let d: Option<String> = r.get(15)?;
+        let key = best_of_key(r.get(16)?, r.get(17)?, r.get::<_, i64>(18)? != 0, r.get(19)?, r.get(20)?, &f);
+        Ok((f, d, key))
+    })?;
+    // Monat → (bester Schlüssel, Gesicht, Datum, Fotos des Monats)
+    let mut months: std::collections::BTreeMap<String, ((bool, bool, i64, i64), Face, String, std::collections::HashSet<String>)> = Default::default();
+    for row in rows {
+        let (f, d, key) = row?;
+        let Some(d) = d.filter(|d| d.len() >= 7) else { continue };
+        let month = d[..7].to_string();
+        let shot = format!("{}|{}", f.folder.to_string_lossy().to_lowercase(), f.stem.to_lowercase());
+        match months.get_mut(&month) {
+            Some(m) => {
+                m.3.insert(shot);
+                // bei Gleichstand das frühere Foto (stabile Auswahl)
+                if key > m.0 || (key == m.0 && d < m.2) {
+                    *m = (key, f, d, std::mem::take(&mut m.3));
+                }
+            }
+            None => {
+                months.insert(month, (key, f, d, [shot].into_iter().collect()));
+            }
+        }
+    }
+    Ok(months.into_iter().map(|(month, (_, face, taken, shots))| BestOf { month, face, taken, photos: shots.len() }).collect())
+}
+
 /// Offene Vorschläge (optional nur für eine Person), beste zuerst.
 pub fn suggestions(lib: &Library, person: Option<i64>) -> Result<Vec<Face>> {
     // Ausgeblendete Personen nie vorschlagen, ihre Vorschläge nicht zeigen
@@ -1983,6 +2058,43 @@ mod tests {
         let dated = faces_of_person(&lib, pid, PersonOrder::Newest).unwrap();
         assert_eq!(dated[0].1.as_deref(), Some("2021-01-01T08:00:00"));
         assert_eq!(dated[3].1, None);
+    }
+
+    #[test]
+    fn best_photo_per_month() {
+        let lib = Library::open(Path::new(":memory:")).unwrap();
+        let pid = get_or_create_person(&lib, "Testperson").unwrap();
+        crate::quality::ensure_table(&lib.conn).unwrap();
+        crate::quality_ai::ensure_table(&lib.conn).unwrap();
+        // (Name, Datum, Gesichtsbreite, Sterne, Pick, KI-Wert)
+        let shots = [
+            ("a", "2019-05-01T10:00:00", 0.10, 0, 0, Some(40.0)),
+            ("b", "2019-05-20T10:00:00", 0.10, 0, 0, Some(90.0)), // beste Qualität im Mai
+            ("c", "2019-05-21T10:00:00", 0.30, 5, 1, Some(99.0)), // abgelehnt: zählt nicht
+            ("d", "2019-07-02T10:00:00", 0.05, 3, 0, None),       // Sterne schlagen …
+            ("e", "2019-07-03T10:00:00", 0.30, 0, 0, Some(95.0)), // … gute Qualität
+            ("f", "2020-01-02T10:00:00", 0.20, 0, 0, None),
+        ];
+        for (stem, taken, w, rating, pick, ai) in shots {
+            let (folder, path) = ("C:\\p".to_string(), format!("C:\\p\\{stem}.jpg"));
+            lib.conn
+                .execute("INSERT INTO files (path, folder, stem, ext, kind, size, mtime, taken) VALUES (?1, ?2, ?3, 'JPG', 'jpeg', 1, 0, ?4)", params![path, folder, stem, taken])
+                .unwrap();
+            lib.conn
+                .execute(
+                    "INSERT INTO faces (path, folder, stem, x, y, w, h, score, state, person_id) VALUES (?1, ?2, ?3, 0.1, 0.1, ?4, ?4, 0.9, 'confirmed', ?5)",
+                    params![path, folder, stem, w, pid],
+                )
+                .unwrap();
+            lib.conn.execute("INSERT INTO labels (folder, stem, rating, pick) VALUES (?1, ?2, ?3, ?4)", params![folder, stem, rating, pick]).unwrap();
+            if let Some(s) = ai {
+                lib.conn.execute("INSERT INTO quality_ai (folder, stem, score) VALUES (?1, ?2, ?3)", params![folder, stem, s]).unwrap();
+            }
+        }
+        let best = best_per_month(&lib, pid).unwrap();
+        let got: Vec<(&str, &str, usize)> = best.iter().map(|b| (b.month.as_str(), b.face.stem.as_str(), b.photos)).collect();
+        assert_eq!(got, [("2019-05", "b", 3), ("2019-07", "d", 2), ("2020-01", "f", 1)]);
+        assert_eq!(best[0].taken, "2019-05-20T10:00:00");
     }
 
     #[test]

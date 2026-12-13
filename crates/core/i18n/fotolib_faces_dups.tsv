@@ -314,3 +314,10 @@ Reihenfolge der Fotos nach Aufnahmedatum (EXIF, sonst Dateidatum) oder nach Ordn
 Neueste zuerst	Newest first
 Älteste zuerst	Oldest first
 Nach Ordner	By folder
+★ Best of	★ Best of
+Zeitleiste: je Monat das beste Foto der Person – Pick und Sterne zuerst, dann Bildqualität, Gesichtsgröße und frontale Haltung; abgelehnte und zum Löschen vorgemerkte nur, wenn es nichts anderes gibt	Timeline: the person’s best photo for each month – picks and stars first, then image quality, face size and frontal pose; rejected photos and photos marked for deletion only if there is nothing else
+{n} Monate – Doppelklick öffnet das Foto	{n} months – double-click opens the photo
+Keine Fotos mit Aufnahmedatum	No photos with a capture date
+{month} {year}: einziges Foto\n{file}\naufgenommen {date}	{month} {year}: only photo\n{file}\ntaken {date}
+{month} {year}: bestes von {n} Fotos\n{file}\naufgenommen {date}	{month} {year}: best of {n} photos\n{file}\ntaken {date}
+Foto öffnen	Open photo
