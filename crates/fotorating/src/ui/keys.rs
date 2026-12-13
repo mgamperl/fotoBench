@@ -27,6 +27,7 @@ impl App {
             || self.event_dialog.is_some()
             || self.exif_dialog.is_some()
             || self.folder_dialog.is_some()
+            || self.face_off.is_some()
             || self.album_dialog.is_some()
             || self.purge_dialog.is_some()
             || self.resort.is_some()

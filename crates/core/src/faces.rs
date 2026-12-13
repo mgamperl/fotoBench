@@ -25,6 +25,12 @@
 //!   unbekannten Gesichtern noch in Vorschlägen. Nichts wird dabei geändert – wer die Grenze
 //!   senkt, sieht sie wieder. Bestätigte Gesichter bleiben immer.
 //!
+//! * Gesichtserkennung je Ordner ausschalten ([`exclude_folder`], Tabelle `face_excluded`):
+//!   Der Ordner samt Unterordnern wird nicht mehr untersucht und seine Sidecar-Regionen nicht
+//!   mehr eingelesen; seine Gesichter und Scan-Einträge verschwinden aus der Library, als wäre
+//!   er nie untersucht worden. Ob die Sidecars die Regionen behalten, entscheidet der Aufrufer
+//!   ([`crate::xmp_faces::strip_group`]).
+//!
 //! Koordinaten in der Datenbank: normiert 0..1 auf dem **gedrehten** Bild (EXIF-Orientierung
 //! angewandt), linke obere Ecke + Breite/Höhe. Die XMP-Regionen (MWG) rechnet
 //! [`crate::xmp_faces`] um.
@@ -1540,10 +1546,12 @@ pub fn scan_targets(lib: &Library, scope: &Scope) -> Result<Vec<Target>> {
             }
         }
     };
-    // Ausgeblendete Ordner/Alben nicht untersuchen
+    // Ausgeblendete Ordner/Alben und Ordner mit ausgeschalteter Gesichtserkennung nicht untersuchen
+    ensure_excluded(lib)?;
     let sql = format!(
-        "SELECT folder, stem, path, kind, ext, mtime FROM files f WHERE kind IN ('jpeg','raw','heif','png') {cond} AND {} ORDER BY folder DESC, stem",
-        crate::hidden::visible_sql("f")
+        "SELECT folder, stem, path, kind, ext, mtime FROM files f WHERE kind IN ('jpeg','raw','heif','png') {cond} AND {} AND {} ORDER BY folder DESC, stem",
+        crate::hidden::visible_sql("f"),
+        not_excluded_sql("f")
     );
     let mut st = lib.conn.prepare(&sql)?;
     let rows = st.query_map(rusqlite::params_from_iter(args.iter()), |r| {
@@ -1583,6 +1591,97 @@ pub fn scan_targets(lib: &Library, scope: &Scope) -> Result<Vec<Target>> {
         !matches!(crate::library::Kind::from_ext(&ext), crate::library::Kind::Heif)
     });
     Ok(out)
+}
+
+// ---------------------------------------------------------------------------
+// Gesichtserkennung je Ordner ausschalten
+// ---------------------------------------------------------------------------
+
+fn ensure_excluded(lib: &Library) -> Result<()> {
+    lib.conn.execute("CREATE TABLE IF NOT EXISTS face_excluded (folder TEXT PRIMARY KEY COLLATE NOCASE, since TEXT NOT NULL)", [])?;
+    Ok(())
+}
+
+/// SQL-Bedingung: Ordner der Zeile `alias` (Spalte `folder`) liegt in keinem Ordner mit
+/// ausgeschalteter Gesichtserkennung. Die Tabelle muss existieren ([`ensure_excluded`]).
+fn not_excluded_sql(alias: &str) -> String {
+    format!(
+        "NOT EXISTS (SELECT 1 FROM face_excluded x WHERE {alias}.folder = x.folder OR lower(substr({alias}.folder, 1, length(x.folder) + 1)) = lower(x.folder || '\\'))"
+    )
+}
+
+/// Bedingung für Gesichter, Pfade usw. unter `folder` (der Ordner selbst und Unterordner).
+fn under_sql(col: &str) -> String {
+    format!("({col} = ?1 OR lower(substr({col}, 1, length(?1) + 1)) = lower(?1 || '\\'))")
+}
+
+/// Ordner mit ausgeschalteter Gesichtserkennung (wie eingetragen).
+pub fn excluded_folders(lib: &Library) -> Result<Vec<PathBuf>> {
+    ensure_excluded(lib)?;
+    let mut st = lib.conn.prepare("SELECT folder FROM face_excluded ORDER BY folder")?;
+    let rows = st.query_map([], |r| r.get::<_, String>(0))?;
+    Ok(rows.filter_map(|r| r.ok()).map(PathBuf::from).collect())
+}
+
+/// Eingetragener Ordner, über den `folder` ausgeschaltet ist (er selbst oder ein Elternordner).
+pub fn excluded_by<'a>(excluded: &'a [PathBuf], folder: &Path) -> Option<&'a PathBuf> {
+    excluded.iter().find(|x| crate::library::path_under(folder, x))
+}
+
+/// Liegt `folder` in einem Ordner mit ausgeschalteter Gesichtserkennung?
+pub fn is_excluded(lib: &Library, folder: &Path) -> Result<bool> {
+    ensure_excluded(lib)?;
+    let f = folder.to_string_lossy().trim_end_matches('\\').to_string();
+    Ok(lib.conn.query_row(&format!("SELECT NOT {} FROM (SELECT ?1 AS folder) f", not_excluded_sql("f")), [&f], |r| r.get::<_, bool>(0))?)
+}
+
+/// Gesichter der Library unter `folder`: (alle, mit Person bestätigt).
+pub fn count_in_folder(lib: &Library, folder: &Path) -> Result<(i64, i64)> {
+    let f = folder.to_string_lossy().trim_end_matches('\\').to_string();
+    Ok(lib.conn.query_row(
+        &format!("SELECT COUNT(*), COALESCE(SUM(person_id IS NOT NULL AND state = 'confirmed'), 0) FROM faces WHERE {}", under_sql("folder")),
+        [&f],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?)
+}
+
+/// Schaltet die Gesichtserkennung für `folder` samt Unterordnern aus: trägt ihn ein und
+/// entfernt seine Gesichter (mit Ablehnungen) und Scan-Einträge aus der Library – als wäre er
+/// nie untersucht worden. Sidecars bleiben unverändert. Gibt die Aufnahmen zurück, auf denen
+/// Personen bestätigt waren (für [`crate::xmp_faces::strip_group`], falls die Regionen auch
+/// aus den Sidecars sollen).
+pub fn exclude_folder(lib: &Library, folder: &Path) -> Result<Vec<(PathBuf, String)>> {
+    ensure_excluded(lib)?;
+    let f = folder.to_string_lossy().trim_end_matches('\\').to_string();
+    let named: Vec<(PathBuf, String)> = {
+        let mut st = lib.conn.prepare(&format!(
+            "SELECT DISTINCT folder, stem FROM faces WHERE person_id IS NOT NULL AND state = 'confirmed' AND {}",
+            under_sql("folder")
+        ))?;
+        let rows = st.query_map([&f], |r| Ok((PathBuf::from(r.get::<_, String>(0)?), r.get::<_, String>(1)?)))?;
+        rows.filter_map(|r| r.ok()).collect()
+    };
+    let tx = lib.conn.unchecked_transaction()?;
+    // Unterordner-Einträge gehen im neuen Eintrag auf
+    tx.execute(&format!("DELETE FROM face_excluded WHERE {}", under_sql("folder")), [&f])?;
+    tx.execute("INSERT INTO face_excluded (folder, since) VALUES (?1, datetime('now'))", [&f])?;
+    tx.execute(&format!("DELETE FROM face_rejections WHERE face_id IN (SELECT id FROM faces WHERE {})", under_sql("folder")), [&f])?;
+    let n = tx.execute(&format!("DELETE FROM faces WHERE {}", under_sql("folder")), [&f])?;
+    // Scan-Einträge von Bildern und Sidecars, damit ein Wiedereinschalten alles neu liest
+    tx.execute(&format!("DELETE FROM face_scans WHERE {}", under_sql("path")), [&f])?;
+    tx.commit()?;
+    log::info!("Gesichtserkennung aus: {f} ({n} Gesichter aus der Library entfernt)");
+    Ok(named)
+}
+
+/// Schaltet die Gesichtserkennung für `folder` (und darin ausgeschaltete Unterordner) wieder
+/// ein. Die nächste Gesichtersuche untersucht ihn neu und liest die Sidecar-Regionen wieder
+/// ein. Gibt `false` zurück, wenn ein Elternordner ausgeschaltet bleibt.
+pub fn include_folder(lib: &Library, folder: &Path) -> Result<bool> {
+    ensure_excluded(lib)?;
+    let f = folder.to_string_lossy().trim_end_matches('\\').to_string();
+    lib.conn.execute(&format!("DELETE FROM face_excluded WHERE {}", under_sql("folder")), [&f])?;
+    Ok(excluded_by(&excluded_folders(lib)?, folder).is_none())
 }
 
 /// Wurde die Datei mit diesem Stand (mtime) und Modell schon untersucht?
@@ -1672,6 +1771,10 @@ pub const SAME_FACE_IOU: f32 = 0.35;
 /// Datei werden ersetzt; Erkennungen, die ein vorhandenes Gesicht (bestätigt, ignoriert,
 /// aus XMP) überdecken, ergänzen dort nur den Merkmalsvektor. Eine kurze Transaktion.
 pub fn store_scan(lib: &Library, t: &Target, model: &str, found: &[Detected]) -> Result<()> {
+    // während eines laufenden Scans ausgeschaltet: nichts mehr eintragen
+    if is_excluded(lib, &t.folder)? {
+        return Ok(());
+    }
     let tx = lib.conn.unchecked_transaction()?;
     let folder = t.folder.to_string_lossy().to_string();
     let path = t.path.to_string_lossy().to_string();

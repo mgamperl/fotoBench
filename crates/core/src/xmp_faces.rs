@@ -735,6 +735,9 @@ pub fn group_files(lib: &Library, folder: &Path, stem: &str) -> Result<GroupFile
 /// passende Gesichter bestätigt bzw. neu eingetragen (Quelle `xmp`).
 /// Gibt die Zahl zugeordneter Gesichter zurück.
 pub fn import_group(lib: &Library, g: &GroupFiles, force: bool) -> Result<usize> {
+    if faces::is_excluded(lib, &g.folder)? {
+        return Ok(0);
+    }
     let Some((side, mt)) = crate::rating::newest_sidecar(&g.folder, &g.stem, &g.exts) else { return Ok(0) };
     if !force && faces::is_scanned(lib, &side, mt, XMP_SCAN_MODEL)? {
         return Ok(0);
@@ -806,13 +809,33 @@ pub fn import_group(lib: &Library, g: &GroupFiles, force: bool) -> Result<usize>
 /// vorhandene `<stem>.<ext>.xmp`) und gleicht die Tabelle `keywords` ab.
 /// `extra_remove`: zusätzlich zu entfernende Stichwörter (z. B. alte Stichwörter einer Person).
 pub fn write_group(lib: &Library, folder: &Path, stem: &str, extra_remove: &[String]) -> Result<()> {
+    write_group_with(lib, folder, stem, extra_remove, false)
+}
+
+/// Entfernt aus den vorhandenen Sidecars einer Aufnahme alle benannten Gesichtsregionen samt
+/// Personen-Stichwörtern (und den zusätzlichen Stichwörtern dieser Personen) – für „Gesichts-
+/// erkennung ausschalten, Gesichter löschen“. Andere Regionen, Bewertungen und Stichwörter
+/// bleiben; neue Sidecars entstehen nicht. Liest vorher nichts ein und vermerkt nichts als
+/// untersucht.
+pub fn strip_group(lib: &Library, folder: &Path, stem: &str) -> Result<()> {
+    write_group_with(lib, folder, stem, &[], true)
+}
+
+fn write_group_with(lib: &Library, folder: &Path, stem: &str, extra_remove: &[String], strip: bool) -> Result<()> {
+    // Gesichtserkennung aus und Regionen behalten: Sidecars nie anfassen (die Library kennt die
+    // Gesichter dort nicht mehr und würde sie sonst entfernen)
+    if !strip && faces::is_excluded(lib, folder)? {
+        return Ok(());
+    }
     let g = group_files(lib, folder, stem)?;
     let _lock = xmp::sidecar_lock();
-    if let Err(e) = import_group(lib, &g, false) {
+    if !strip && let Err(e) = import_group(lib, &g, false) {
         log::warn!("{}: Regionen einlesen: {e:#}", folder.join(stem).display());
     }
     // bestätigte Gesichter mit Personen
-    let rows: Vec<(String, String, FaceBox)> = {
+    let rows: Vec<(String, String, FaceBox)> = if strip {
+        Vec::new()
+    } else {
         let mut st = lib.conn.prepare(
             "SELECT p.name, p.keywords, f.x, f.y, f.w, f.h FROM faces f JOIN persons p ON p.id = f.person_id
              WHERE f.folder = ?1 AND f.stem = ?2 AND +f.state = 'confirmed' ORDER BY f.x",
@@ -894,7 +917,7 @@ pub fn write_group(lib: &Library, folder: &Path, stem: &str, extra_remove: &[Str
     }
     // Eigene Änderung nicht wieder als fremde einlesen; Stichwort-Tabelle abgleichen
     let tx = lib.conn.unchecked_transaction()?;
-    for p in &targets {
+    for p in targets.iter().filter(|_| !strip) {
         if let Ok(md) = std::fs::metadata(p) {
             let mt = md.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64);
             faces::record_scan(&tx, p, mt, XMP_SCAN_MODEL, rows.len())?;
@@ -1136,4 +1159,67 @@ mod tests {
         drop(lib);
         let _ = std::fs::remove_dir_all(&d);
     }
+
+    #[test]
+    fn exclude_folder_keep_or_strip() {
+        use crate::meta::Meta;
+        let d = std::env::temp_dir().join(format!("fotocore-faceoff-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (aus, sub, an) = (d.join("Urlaub"), d.join("Urlaub").join("Tag2"), d.join("Weihnachtsmarkt"));
+        std::fs::create_dir_all(&d).unwrap();
+        let lib = Library::open(&d.join("lib.sqlite")).unwrap();
+        let mut pid = 0;
+        for dir in [&aus, &sub, &an] {
+            std::fs::create_dir_all(dir).unwrap();
+            image::RgbImage::from_pixel(60, 40, image::Rgb([128, 128, 128])).save(dir.join("A.JPG")).unwrap();
+            xmp::write_sidecar(&dir.join("A.xmp"), &xmp::Labels { rating: 3, ..Default::default() }).unwrap();
+            lib.upsert_file(&dir.join("A.JPG"), &Meta::default(), "", None).unwrap();
+            let t = faces::scan_targets(&lib, &faces::Scope::Folder { path: dir.clone(), recursive: false }).unwrap();
+            faces::store_scan(&lib, &t[0], "m", &[faces::Detected { bx: FaceBox { x: 0.1, y: 0.2, w: 0.2, h: 0.3 }, score: 0.9, embedding: vec![1.0, 0.0], sharpness: None, ..Default::default() }]).unwrap();
+            let f = faces::faces_of_group(&lib, dir, "A").unwrap();
+            pid = faces::name_faces(&lib, &[f[0].id], "Erika").unwrap().0;
+            write_group(&lib, dir, "A", &[]).unwrap();
+        }
+        assert_eq!(faces::count_in_folder(&lib, &aus).unwrap(), (2, 2));
+        assert_eq!(faces::scan_targets(&lib, &faces::Scope::All).unwrap().len(), 3);
+
+        // ausschalten, Sidecars behalten: Library ohne die Gesichter, Scan überspringt den Ordner
+        let named = faces::exclude_folder(&lib, &aus).unwrap();
+        assert_eq!(named.len(), 2);
+        assert_eq!(faces::count_in_folder(&lib, &aus).unwrap(), (0, 0));
+        assert_eq!(faces::count_in_folder(&lib, &an).unwrap(), (1, 1), "anderer Ordner bleibt");
+        let left: Vec<PathBuf> = faces::scan_targets(&lib, &faces::Scope::All).unwrap().into_iter().map(|t| t.folder).collect();
+        assert_eq!(left, [an.clone()]);
+        assert!(faces::scan_targets(&lib, &faces::Scope::Folder { path: sub.clone(), recursive: true }).unwrap().is_empty());
+        let n: i64 = lib.conn.query_row("SELECT COUNT(*) FROM face_scans WHERE path LIKE '%Urlaub%'", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 0, "als wäre nie untersucht worden");
+        assert_eq!(read_regions(&std::fs::read_to_string(aus.join("A.xmp")).unwrap()).unwrap().face_names(), ["Erika"]);
+        assert!(faces::excluded_by(&faces::excluded_folders(&lib).unwrap(), &sub).is_some());
+        assert_eq!(faces::persons(&lib).unwrap().iter().find(|p| p.id == pid).map(|p| p.faces), Some(1));
+        // Zurückschreiben und Einlesen lassen ausgeschaltete Ordner in Ruhe
+        write_group(&lib, &aus, "A", &[]).unwrap();
+        assert_eq!(read_regions(&std::fs::read_to_string(aus.join("A.xmp")).unwrap()).unwrap().face_names(), ["Erika"]);
+        assert_eq!(import_group(&lib, &group_files(&lib, &aus, "A").unwrap(), true).unwrap(), 0);
+        assert!(faces::is_excluded(&lib, &sub).unwrap() && !faces::is_excluded(&lib, &an).unwrap());
+
+        // Gesichter auch aus den Sidecars: Regionen und Namen weg, Bewertung bleibt
+        for (folder, stem) in &named {
+            strip_group(&lib, folder, stem).unwrap();
+        }
+        for dir in [&aus, &sub] {
+            let x = std::fs::read_to_string(dir.join("A.xmp")).unwrap();
+            assert!(read_regions(&x).unwrap().face_names().is_empty(), "{x}");
+            assert!(!x.contains("Erika"), "{x}");
+            assert_eq!(xmp::read_labels(&x).unwrap().rating, 3);
+        }
+        assert!(read_regions(&std::fs::read_to_string(an.join("A.xmp")).unwrap()).unwrap().face_names() == ["Erika"]);
+
+        // Unterordner allein lässt sich nicht einschalten, der eingetragene Ordner schon
+        assert!(!faces::include_folder(&lib, &sub).unwrap());
+        assert!(faces::include_folder(&lib, &aus).unwrap());
+        assert_eq!(faces::scan_targets(&lib, &faces::Scope::All).unwrap().len(), 3);
+        drop(lib);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
 }

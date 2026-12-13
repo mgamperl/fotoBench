@@ -702,3 +702,29 @@ nur in Library-Ordner	only into library folders
 „{name}“ nach „{dir}“ verschieben	Move “{name}” to “{dir}”
 „{name}“ – auf einen Ordner ziehen	“{name}” – drag onto a folder
 „{name}“: {why}	“{name}”: {why}
+Ausgeschaltet über den Ordner {folder} – schaltet ihn samt Unterordnern wieder ein.	Turned off via the folder {folder} – turns it back on with its subfolders.
+Ausschalten	Turn off
+Ausschalten, aus Sidecars löschen	Turn off, delete from sidecars
+Ausschalten, in Sidecars behalten	Turn off, keep in sidecars
+Bisher erkannt: {n} Gesicht	Detected so far: {n} face
+Bisher erkannt: {n} Gesichter	Detected so far: {n} faces
+Entfernt Gesichtsrahmen und Personen-Stichwörter aus den Sidecars dieser Fotos. Bewertungen, andere Stichwörter und die Fotos selbst bleiben unverändert.	Removes face frames and person keywords from the sidecars of these photos. Ratings, other keywords and the photos themselves stay unchanged.
+Gesichter aus Sidecars entfernen: {e}	Remove faces from sidecars: {e}
+Gesichter aus Sidecars entfernen: {n} Fehler, z. B. {first}	Remove faces from sidecars: {n} errors, e.g. {first}
+Gesichter aus {n} Sidecar entfernt	Faces removed from {n} sidecar
+Gesichter aus {n} Sidecars entfernt	Faces removed from {n} sidecars
+Gesichtserkennung aus – Gesichter werden aus {n} Sidecar entfernt …	Face recognition off – removing faces from {n} sidecar …
+Gesichtserkennung aus – Gesichter werden aus {n} Sidecars entfernt …	Face recognition off – removing faces from {n} sidecars …
+Gesichtserkennung ausschalten …	Turn off face recognition …
+Gesichtserkennung ausschalten: {e}	Turn off face recognition: {e}
+Gesichtserkennung ausschalten?	Turn off face recognition?
+Gesichtserkennung einschalten	Turn on face recognition
+Gesichtserkennung einschalten: {e}	Turn on face recognition: {e}
+Gesichtserkennung in „{name}“ ausgeschaltet	Face recognition turned off in “{name}”
+Gesichtserkennung ist hier ausgeschaltet. Einschalten sucht wieder Gesichter und liest Namen aus den Sidecars ein.	Face recognition is turned off here. Turning it on searches for faces again and reads names from the sidecars.
+Gesichtserkennung wieder an – Gesichtersuche läuft	Face recognition back on – face search running
+Gesichtsrahmen und Personennamen bleiben in den Sidecars, z. B. für Lightroom. Schaltest du die Erkennung wieder ein, liest fotoLib sie wieder ein.	Face frames and person names stay in the sidecars, e.g. for Lightroom. If you turn recognition back on, fotoLib reads them again.
+In diesem Ordner und seinen Unterordnern keine Gesichter mehr suchen und anzeigen, z. B. für Fotos von Fremden oder Motive ohne Personen	Stop searching for and showing faces in this folder and its subfolders, e.g. for photos of strangers or subjects without people
+Namen und Gesichtsrahmen stehen auch in den Sidecars (XMP) der Fotos. Sollen sie dort bleiben?	Names and face frames are also stored in the photos’ sidecars (XMP). Should they stay there?
+fotoLib sucht in diesem Ordner und seinen Unterordnern keine Gesichter mehr. In der Personenansicht und der Library erscheinen seine Gesichter nicht mehr – als wäre er nie untersucht worden.	fotoLib no longer searches for faces in this folder and its subfolders. Its faces no longer appear in the People view or the library – as if it had never been scanned.
+{n} davon mit Namen.	{n} of them named.

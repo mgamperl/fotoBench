@@ -6,6 +6,9 @@ written for users.
 
 ## [Unreleased]
 
+### New
+- fotoLib folder menu: **Turn off face recognition …** for a folder and its subfolders. Its faces disappear from the People view and the library as if it had never been scanned; already named faces can be kept in the sidecars or deleted from them. **Turn on face recognition** brings the folder back.
+
 ### Changed
 - Face suggestions: if two faces in a photo match the same person best, only the more similar one is suggested; the other no longer gets its second-best person as a substitute (measured: that was right only about one time in five).
 

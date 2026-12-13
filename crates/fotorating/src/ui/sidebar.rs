@@ -155,10 +155,7 @@ impl App {
             ui.close();
         }
         ui.separator();
-        if ui.button(tr!("Gesichter in diesem Ordner suchen")).on_hover_text(tr!("Mit Unterordnern, im Hintergrund – Fortschritt unten in der Statusleiste")).clicked() {
-            self.faces.scan_folder(path);
-            ui.close();
-        }
+        self.face_folder_menu(ui, path);
         if ui.button(tr!("Im {fm} öffnen", fm = fotocore::os::FILE_MANAGER)).clicked() {
             if let Err(e) = fotocore::os::open(path) {
                 log::warn!("{e:#}");
