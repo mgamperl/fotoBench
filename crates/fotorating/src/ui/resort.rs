@@ -165,7 +165,7 @@ impl App {
         let preset = self.settings.resort_presets[i].clone();
         // Ereignis vorschlagen: aus dem Namen des Quellordners (z. B. „20250614_Ausflug“)
         let event = source.file_name().map(|n| crate::event::split_name(&n.to_string_lossy()).1).unwrap_or_default();
-        let mut event_suggestions = crate::event::recent_events();
+        let mut event_suggestions = crate::event::recent_visible_events(&self.lib);
         for f in &self.folders {
             if let Some(n) = f.path.file_name() {
                 let e = crate::event::split_name(&n.to_string_lossy()).1;

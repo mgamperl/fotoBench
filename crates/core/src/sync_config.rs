@@ -400,6 +400,13 @@ impl Config {
         self.event_history.insert(0, event.to_string());
         self.event_history.truncate(100);
     }
+
+    /// Streicht `event` aus den Vorschlägen (Groß-/Kleinschreibung egal). Ordner und Fotos
+    /// mit diesem Ereignis bleiben unverändert.
+    pub fn forget_event(&mut self, event: &str) {
+        let event = event.trim();
+        self.event_history.retain(|e| !e.trim().eq_ignore_ascii_case(event));
+    }
 }
 
 #[cfg(test)]
@@ -472,5 +479,17 @@ mod tests {
         let c: Config = toml::from_str(text).unwrap();
         assert!(c.backups[0].folders.is_empty());
         assert_eq!(c.backups[0].interval_hours, 6);
+    }
+
+    #[test]
+    fn event_history_remember_and_forget() {
+        let mut c = Config::default();
+        for e in ["Hochzeit", "Urlaub", " hochzeit ", ""] {
+            c.remember_event(e);
+        }
+        assert_eq!(c.event_history, ["hochzeit", "Urlaub"]);
+        c.forget_event("HOCHZEIT ");
+        c.forget_event("gibt es nicht");
+        assert_eq!(c.event_history, ["Urlaub"]);
     }
 }

@@ -427,3 +427,4 @@ Protokoll:	Log:
 kürzen nach	trim after
 Tagen	days
 Ältere Zeilen in den Protokollen von fotoSync und fotoLib werden einmal am Tag gelöscht.	Older lines in the fotoSync and fotoLib logs are deleted once a day.
+Aus den Vorschlägen entfernen (Ordner und Fotos bleiben unverändert)	Remove from suggestions (folders and photos stay unchanged)

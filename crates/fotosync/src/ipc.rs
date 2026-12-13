@@ -37,6 +37,8 @@ pub enum CardChoice {
 pub enum FromUi {
     Card { choice: CardChoice, name: String, delete_policy: DeletePolicy },
     Event { event: Option<String> },
+    /// Ereignis aus den Vorschlägen streichen (× im Popup); die Abfrage läuft weiter
+    ForgetEvent { event: String },
     Delete { delete: bool, remember: bool },
     Cancel,
 }

@@ -174,6 +174,41 @@ impl Hidden {
     }
 }
 
+/// Ereignis-Vorschläge (z. B. die zuletzt in fotoSync verwendeten) ohne Ereignisse, die nur in
+/// ausgeblendeten Ordnern vorkommen: Ein Ereignis steckt im Ordnernamen (`20250614_Ausflug`).
+/// Kommt es auch in einem sichtbaren Ordner vor oder in keinem bekannten, bleibt es stehen.
+/// `reveal` = nichts streichen.
+pub fn visible_events(conn: &Connection, events: Vec<String>, reveal: bool) -> Result<Vec<String>> {
+    if reveal || events.is_empty() {
+        return Ok(events);
+    }
+    let h = Hidden::load(conn)?;
+    if h.folders.is_empty() {
+        return Ok(events);
+    }
+    // Namen der untersten Ordnerebenen (dort stehen Datum und Ereignis), getrennt nach sichtbar/ausgeblendet
+    let (mut shown, mut hidden): (HashSet<String>, HashSet<String>) = (HashSet::new(), HashSet::new());
+    let mut st = conn.prepare("SELECT DISTINCT folder FROM files")?;
+    let rows = st.query_map([], |r| r.get::<_, String>(0))?;
+    for row in rows {
+        let folder = row?;
+        let set = if h.folder_hidden(Path::new(&folder)) { &mut hidden } else { &mut shown };
+        for name in folder_key(&folder).rsplit(['\\', '/']).take(3) {
+            set.insert(name.trim().to_lowercase());
+        }
+    }
+    let names_event = |names: &HashSet<String>, ev: &str| {
+        names.iter().any(|n| n == ev || [b'_', b' ', b'-'].iter().any(|&sep| n.len() > ev.len() && n.ends_with(ev) && n.as_bytes()[n.len() - ev.len() - 1] == sep))
+    };
+    Ok(events
+        .into_iter()
+        .filter(|e| {
+            let ev = e.trim().to_lowercase();
+            ev.is_empty() || !names_event(&hidden, &ev) || names_event(&shown, &ev)
+        })
+        .collect())
+}
+
 /// Markierungen für Tests direkt in der Datenbank setzen.
 #[cfg(test)]
 pub(crate) mod test_marks {
@@ -281,5 +316,29 @@ mod tests {
         assert_eq!(faces::person_by_name_any(&lib, "erika").unwrap(), Some(erika), "Sidecar-Namen: zuerst die ausgeblendete");
         drop(lib);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn events_only_from_visible_folders() {
+        let lib = Library::open(Path::new(":memory:")).unwrap();
+        let add = |folder: &str| {
+            lib.conn
+                .execute(
+                    "INSERT INTO files (path, folder, stem, ext, kind, size, mtime) VALUES (?1, ?2, 'A', 'jpg', 'jpeg', 1, 0)",
+                    params![format!("{folder}\\A.jpg"), folder],
+                )
+                .unwrap();
+        };
+        add(r"D:\F\2025\20250614_Ausflug");
+        add(r"D:\F\2025\20250701_Geheim");
+        add(r"D:\F\2025\20250702_Sommerfest");
+        add(r"D:\Privat\20250703_Sommerfest");
+        hide_folder(&lib.conn, Path::new(r"D:\F\2025\20250701_Geheim"));
+        hide_folder(&lib.conn, Path::new(r"D:\Privat"));
+        let ev = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let all = ev(&["Ausflug", "geheim", "Sommerfest", "Neu"]);
+        // „Geheim“ nur ausgeblendet: weg; „Sommerfest“ auch sichtbar: bleibt; unbekanntes bleibt
+        assert_eq!(visible_events(&lib.conn, all.clone(), false).unwrap(), ev(&["Ausflug", "Sommerfest", "Neu"]));
+        assert_eq!(visible_events(&lib.conn, all.clone(), true).unwrap(), all);
     }
 }

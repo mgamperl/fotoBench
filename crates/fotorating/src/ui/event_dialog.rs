@@ -19,7 +19,7 @@ impl App {
         let (base, ev) = event::split_name(&name);
         let video = event::video_counterpart(folder);
         // Vorschläge: zuletzt in fotoSync verwendete Ereignisse und Ereignisse anderer Ordner
-        let mut suggestions = event::recent_events();
+        let mut suggestions = event::recent_visible_events(&self.lib);
         for f in &self.folders {
             if let Some(n) = f.path.file_name() {
                 let e = event::split_name(&n.to_string_lossy()).1;

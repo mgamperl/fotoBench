@@ -1120,17 +1120,27 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
             card: card_name.clone(),
             files: files.len(),
             bytes: total_bytes,
-            suggestions: cfg.event_history.clone(),
+            suggestions: visible_event_history(&cfg),
             timeout_secs: cfg.event_timeout_secs,
         },
     );
-    let event = match recv(&ui) {
-        Recv::Msg(FromUi::Event { event }) => event.unwrap_or_default().trim().to_string(),
-        Recv::Msg(FromUi::Cancel) => {
-            notify(&card_name, tr!("Sync abgebrochen."));
-            return Ok(None);
+    let event = loop {
+        match recv(&ui) {
+            Recv::Msg(FromUi::Event { event }) => break event.unwrap_or_default().trim().to_string(),
+            Recv::Msg(FromUi::ForgetEvent { event }) => {
+                // × am Vorschlag: aus der Liste streichen, weiter auf die Antwort warten
+                if let Err(e) = Config::update(|c| c.forget_event(&event)) {
+                    log::warn!("Ereignis-Vorschlag entfernen: {e:#}");
+                } else {
+                    log::info!("Ereignis-Vorschlag entfernt: {event}");
+                }
+            }
+            Recv::Msg(FromUi::Cancel) => {
+                notify(&card_name, tr!("Sync abgebrochen."));
+                return Ok(None);
+            }
+            _ => break String::new(),
         }
-        _ => String::new(),
     };
     let ui_closed_early = !ui.as_mut().map(|u| u.is_open()).unwrap_or(false);
     if ui_closed_early {
@@ -1317,4 +1327,15 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
         }
     })?;
     Ok(Some(idle_text(&summary)))
+}
+
+/// Ereignis-Vorschläge für das Popup: ohne Ereignisse, die nur aus ausgeblendeten Ordnern
+/// stammen. Ohne Library (oder bei Fehlern) keine Vorschläge, damit nichts durchrutscht.
+fn visible_event_history(cfg: &Config) -> Vec<String> {
+    let filtered = fotocore::library::Library::open_default()
+        .and_then(|lib| fotocore::hidden::visible_events(&lib.conn, cfg.event_history.clone(), fotocore::hidden::revealed()));
+    filtered.unwrap_or_else(|e| {
+        log::warn!("Ereignis-Vorschläge filtern: {e:#}");
+        Vec::new()
+    })
 }

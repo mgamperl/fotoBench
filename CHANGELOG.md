@@ -11,6 +11,7 @@ written for users.
 - fotoLib search: the **date filter is a date picker** – choose a whole year, a month or a day (typing still works).
 - fotoLib search: **Ctrl+mouse wheel zooms the timeline**; zoomed in it shows weeks instead of months, with month names and a scroll bar.
 - fotoLib: **remove keyword suggestions** with the × next to them (typos, old keywords); the photos keep the keyword, “Bring back removed suggestions” restores them.
+- fotoSync: **remove event suggestions** with the × next to them when asked for the event of a card.
 - fotoLib: **View → Sort order** for “All photos”, search, albums and parent folders: newest first (new default) or oldest first; a folder at the lowest level stays in shooting order.
 - fotoLib: **Change capture year …** in the context menu for photos taken with the wrong year set in the camera; only the year changes, stored in the XMP sidecar (image files stay untouched). Sorting, timeline, date filter and reorganizing into date folders use the corrected date.
 

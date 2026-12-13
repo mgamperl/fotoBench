@@ -383,22 +383,38 @@ impl eframe::App for SyncPopup {
 
                     // Autovervollständigung
                     let q = text.trim().to_lowercase();
-                    let matches: Vec<&String> = suggestions
+                    let matches: Vec<String> = suggestions
                         .iter()
                         .filter(|s| q.is_empty() || s.to_lowercase().contains(&q))
                         .filter(|s| !s.eq_ignore_ascii_case(text.trim()))
                         .take(5)
+                        .cloned()
                         .collect();
                     if !matches.is_empty() {
                         let mut picked = None;
+                        let mut forget: Option<String> = None;
                         egui::Frame::group(ui.style()).show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             for m in &matches {
-                                if ui.selectable_label(false, m.as_str()).clicked() {
-                                    picked = Some((*m).clone());
-                                }
+                                // × rechts nimmt das Ereignis aus den Vorschlägen
+                                ui.horizontal(|ui| {
+                                    let x_w = ui.spacing().interact_size.y + ui.spacing().item_spacing.x;
+                                    let w = (ui.available_width() - x_w).max(0.0);
+                                    if ui.add_sized([w, ui.spacing().interact_size.y], egui::Button::selectable(false, m.as_str())).clicked() {
+                                        picked = Some(m.clone());
+                                    }
+                                    if ui.small_button("×").on_hover_text(tr!("Aus den Vorschlägen entfernen (Ordner und Fotos bleiben unverändert)")).clicked() {
+                                        forget = Some(m.clone());
+                                    }
+                                });
                             }
                         });
+                        if let Some(f) = forget {
+                            suggestions.retain(|s| !s.eq_ignore_ascii_case(&f));
+                            reply(&FromUi::ForgetEvent { event: f });
+                            *deadline = None;
+                            resp.request_focus();
+                        }
                         if ui.input(|i| i.key_pressed(egui::Key::Tab)) && !q.is_empty() {
                             picked = Some(matches[0].clone());
                         }

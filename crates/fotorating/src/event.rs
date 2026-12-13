@@ -42,8 +42,17 @@ fn roots_from_config() -> Option<(String, String)> {
     Some((root("photo_folder")?, root("video_folder")?))
 }
 
-/// Ereignisse, die in fotoSync zuletzt verwendet wurden (für Vorschläge).
-pub fn recent_events() -> Vec<String> {
+/// Ereignisse, die in fotoSync zuletzt verwendet wurden, ohne solche, die nur aus
+/// ausgeblendeten Ordnern stammen (für Vorschläge).
+pub fn recent_visible_events(lib: &fotocore::library::Library) -> Vec<String> {
+    fotocore::hidden::visible_events(&lib.conn, recent_events(), fotocore::hidden::revealed()).unwrap_or_else(|e| {
+        log::warn!("Ereignis-Vorschläge filtern: {e:#}");
+        Vec::new()
+    })
+}
+
+/// Ereignisse, die in fotoSync zuletzt verwendet wurden (ungefiltert).
+fn recent_events() -> Vec<String> {
     let Ok(text) = std::fs::read_to_string(fotocore::paths::app_dir().join("config.toml")) else { return Vec::new() };
     let Ok(v) = toml::from_str::<toml::Table>(&text) else { return Vec::new() };
     v.get("event_history")
