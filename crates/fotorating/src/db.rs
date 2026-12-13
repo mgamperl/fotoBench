@@ -209,18 +209,24 @@ pub fn source_title(lib: &Library, src: &Source) -> String {
     }
 }
 
-/// Lädt alle Gruppen einer Quelle, gefiltert mit `query`, sortiert nach Aufnahmezeit.
-/// Bei Quellen über die ganze Bibliothek filtert auch die Bewertung per SQL,
-/// sonst filtert der Aufrufer die Bewertung im Speicher.
 /// Ordnet geladene Gruppen (aufsteigend nach Aufnahmezeit) für die Anzeige: „Alle Fotos“,
-/// Suche und Alben mit `newest` neueste zuerst; Ordner, Importe und Personen bleiben
+/// Suche, Alben und übergeordnete Ordner (Fotos aus mehreren Unterordnern) mit `newest`
+/// neueste zuerst. Ein Ordner der untersten Ebene, Importe und Personen bleiben
 /// chronologisch, weil man dort der Reihe nach sichtet.
 pub fn apply_order(groups: &mut [Group], src: &Source, newest: bool) {
-    if newest && matches!(src, Source::All | Source::Album(_)) {
+    let wide = match src {
+        Source::All | Source::Album(_) => true,
+        Source::Folder(p) => groups.iter().any(|g| !g.folder.as_os_str().eq_ignore_ascii_case(p.as_os_str())),
+        _ => false,
+    };
+    if newest && wide {
         groups.reverse();
     }
 }
 
+/// Lädt alle Gruppen einer Quelle, gefiltert mit `query`, sortiert nach Aufnahmezeit.
+/// Bei Quellen über die ganze Bibliothek filtert auch die Bewertung per SQL,
+/// sonst filtert der Aufrufer die Bewertung im Speicher.
 pub fn load_groups(lib: &Library, src: &Source, query: &Query) -> Result<Vec<Group>> {
     load_groups_with(lib, src, query, BULK)
 }
@@ -712,10 +718,15 @@ mod tests {
         let mut g = base.clone();
         apply_order(&mut g, &Source::Album(1), false);
         assert_eq!(stems(&g), ["ohne", "A", "B"]);
-        // Ordner bleiben chronologisch
+        // Ordner der untersten Ebene bleiben chronologisch …
         let mut g = base.clone();
         apply_order(&mut g, &Source::Folder(PathBuf::from("X")), true);
         assert_eq!(stems(&g), ["ohne", "A", "B"]);
+        // … übergeordnete (Fotos aus Unterordnern) folgen der Library-Sortierung
+        let mut g = base.clone();
+        g[2].folder = PathBuf::from(r"X\2024");
+        apply_order(&mut g, &Source::Folder(PathBuf::from("x")), true);
+        assert_eq!(stems(&g), ["B", "A", "ohne"]);
     }
 
     fn group_of(files: &[(&str, Kind)]) -> Group {

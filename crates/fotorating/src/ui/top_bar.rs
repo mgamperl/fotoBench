@@ -173,8 +173,8 @@ impl App {
                     }
                 })
                 .response
-                .on_hover_text(tr!("Reihenfolge nach Aufnahmezeit in „Alle Fotos“, Suche und Alben. Ordner zeigen ihre Fotos immer der Reihe nach (älteste zuerst)."));
-                if reorder && matches!(self.source, Some(crate::db::Source::All | crate::db::Source::Album(_))) {
+                .on_hover_text(tr!("Reihenfolge nach Aufnahmezeit in „Alle Fotos“, Suche, Alben und übergeordneten Ordnern (z. B. ein Jahr mit Monatsordnern). Ein Ordner der untersten Ebene zeigt seine Fotos immer der Reihe nach (älteste zuerst)."));
+                if reorder && matches!(self.source, Some(crate::db::Source::All | crate::db::Source::Album(_) | crate::db::Source::Folder(_))) {
                     self.reload_groups(None);
                     self.scroll_to_cur = true;
                 }

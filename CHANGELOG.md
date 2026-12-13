@@ -11,7 +11,7 @@ written for users.
 - fotoLib search: the **date filter is a date picker** – choose a whole year, a month or a day (typing still works).
 - fotoLib search: **Ctrl+mouse wheel zooms the timeline**; zoomed in it shows weeks instead of months, with month names and a scroll bar.
 - fotoLib: **remove keyword suggestions** with the × next to them (typos, old keywords); the photos keep the keyword, “Bring back removed suggestions” restores them.
-- fotoLib: **View → Sort order** for “All photos”, search and albums: newest first (new default) or oldest first; folders stay in shooting order.
+- fotoLib: **View → Sort order** for “All photos”, search, albums and parent folders: newest first (new default) or oldest first; a folder at the lowest level stays in shooting order.
 - fotoLib: **Change capture year …** in the context menu for photos taken with the wrong year set in the camera; only the year changes, stored in the XMP sidecar (image files stay untouched). Sorting, timeline, date filter and reorganizing into date folders use the corrected date.
 
 ### Changed
@@ -19,6 +19,7 @@ written for users.
 - fotoLib search: the **color filter is a drop-down** and takes less space in the search bar.
 
 ### Fixed
+- Reorganize: a photo with a video of the same name (e.g. phone motion photos) was read as a video and sorted by its file date instead of the capture date; it could also land in the video folder.
 - fotoLib: keyword suggestions when adding keywords no longer include keywords that only NSFW photos carry while “Hide NSFW” is on.
 
 ## [0.1.7] - 2026-12-13

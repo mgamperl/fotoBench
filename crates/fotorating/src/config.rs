@@ -78,7 +78,8 @@ pub struct Settings {
     pub nsfw_controls: bool,
     /// Trennzeilen mit Datum in der Galerie (Menü Ansicht)
     pub dividers: Dividers,
-    /// Reihenfolge von „Alle Fotos“, Suche und Alben (Menü Ansicht); Ordner bleiben chronologisch
+    /// Reihenfolge von „Alle Fotos“, Suche, Alben und übergeordneten Ordnern (Menü Ansicht);
+    /// Ordner der untersten Ebene bleiben chronologisch
     pub library_order: LibraryOrder,
     /// Zuletzt gewählter Zielordner und Optionen für „Album exportieren“
     pub export_dir: String,

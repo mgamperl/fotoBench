@@ -613,7 +613,7 @@ neueste zuerst	newest first
 Neueste Aufnahmen oben (Standard)	Newest shots at the top (default)
 Älteste Aufnahmen oben	Oldest shots at the top
 Sortierung: {o}	Sort order: {o}
-Reihenfolge nach Aufnahmezeit in „Alle Fotos“, Suche und Alben. Ordner zeigen ihre Fotos immer der Reihe nach (älteste zuerst).	Order by capture time in “All photos”, search and albums. Folders always show their photos in sequence (oldest first).
+Reihenfolge nach Aufnahmezeit in „Alle Fotos“, Suche, Alben und übergeordneten Ordnern (z. B. ein Jahr mit Monatsordnern). Ein Ordner der untersten Ebene zeigt seine Fotos immer der Reihe nach (älteste zuerst).	Order by capture time in “All photos”, search, albums and parent folders (e.g. a year with month folders). A folder at the lowest level always shows its photos in sequence (oldest first).
 {t} (geändert, Kamera: {exif})	{t} (changed, camera: {exif})
 Aufnahmejahr ändern …	Change capture year …
 Für Fotos mit falsch eingestelltem Kamerajahr: nur das Jahr ändern, Monat, Tag und Uhrzeit bleiben (XMP-Sidecar, die Bilddatei bleibt unverändert)	For photos taken with the wrong year set in the camera: change only the year, month, day and time stay (XMP sidecar, the image file stays unchanged)
