@@ -287,14 +287,25 @@ Die Personen werden als Gesichtsbereiche in die XMP-Dateien geschrieben, so wie 
   <li><b>Unterordner einbeziehen</b> nimmt auch die Fotos aus Unterordnern mit. <b>Unterordner erhalten</b> legt sie im neuen Zielordner wieder im gleichen Unterordner ab (aus <code>…\20261206_Markt\auswahl\B1.JPG</code> wird <code>…\2026\12\20261206_Markt\auswahl\…</code>), sonst landen sie direkt im Zielordner.</li>
   <li><b>Ereignis aus dem Ordnernamen übernehmen</b> und <b>Leere Ordner danach entfernen</b> wirken wie beschrieben.</li>
 </ul>
-<p>Vor dem Verschieben prüft fotoLib jedes Ziel und zeigt unter <b>Konflikte</b> links, was schon da ist, und rechts, was einsortiert werden soll. Byte-gleiche Aufnahmen sind „= identisch“, sonst „≠ verschieden“. Je Konflikt wählst du:</p>
+<p>Vor dem Verschieben prüft fotoLib jedes Ziel und zeigt unter <b>Konflikte</b> links, was schon da ist (<b>Vorhanden</b>), und rechts, was einsortiert werden soll (<b>Neu</b>). Byte-gleiche Aufnahmen sind „= identisch“, sonst „≠ verschieden“. Unter den Angaben steht die Auflösung in Megapixeln; die bessere Fassung trägt ein grünes Abzeichen („höhere Auflösung“, bei gleicher Pixelzahl „mit RAW“ oder „größere Datei“).</p>
+<figure><img src="img/rating-umsortieren.jpg" alt="Konflikte beim Umsortieren mit Entscheidungsleiste je Zeile">
+<figcaption>Vier Zeilen markiert (orange Rand), oben „Wirkt auf 4 markierte“ und die Knöpfe für gemeinsame Entscheidungen. Jede Zeile hat unten eine Leiste mit vier gleich breiten Feldern; das gewählte ist hell mit farbigem Strich.</figcaption></figure>
+<p>Die Entscheidung je Konflikt triffst du in der Leiste unter der Zeile – ein Klick irgendwo ins Feld genügt, die Zahl rechts ist die Taste dafür:</p>
 <ul class="tight">
-  <li><b>Vorhandene behalten</b>: die neue Aufnahme kommt in den Papierkorb. Hat sie Formate, die der vorhandenen fehlen (z. B. das RAF), wandern diese zur vorhandenen („+RAF ergänzen“).</li>
-  <li><b>Neue behalten</b>: ersetzt die vorhandene, diese kommt in den Papierkorb.</li>
-  <li><b>Beide behalten</b>: die neue bekommt einen freien Namen (<code>…_1</code>).</li>
-  <li><b>Überspringen</b>: die neue bleibt, wo sie ist.</li>
+  <li><b>1 · Vorhandene behalten</b>: die neue Aufnahme kommt in den Papierkorb. Hat sie Formate, die der vorhandenen fehlen (z. B. das RAF), wandern diese zur vorhandenen („+RAF“).</li>
+  <li><b>2 · Neue behalten</b>: ersetzt die vorhandene, diese kommt in den Papierkorb. Ihre Bewertung geht auf die neue über (die höheren Sterne, Pick vor Reject). Hat die neue kein Sidecar, bleibt das der vorhandenen. Bei einem Duplikat bleiben Formate liegen, die nur die vorhandene hat. Ausgegraut ist das Feld, wenn sonst etwas Einmaliges verloren ginge (die andere Aufnahme hat Formate, die der neuen fehlen) und bei Duplikaten in bevorzugten Ordnern.</li>
+  <li><b>3 · Beide behalten</b>: die neue bekommt einen freien Namen (<code>…_1</code>).</li>
+  <li><b>4 · Überspringen</b>: die neue bleibt, wo sie ist.</li>
 </ul>
-<p>Vorgeschlagen ist bei Duplikaten „Vorhandene behalten“, bei verschiedenen „Beide behalten“. Die Knöpfe hinter <b>Alle:</b> stellen eine ganze Gruppe auf einmal um und nennen in Klammern, wie viele Konflikte dazugehören: <b>Duplikate: vorhandene behalten</b>, <b>Verschiedene: vorhandene behalten</b> (die abweichenden neuen kommen dann ebenfalls in den Papierkorb), <b>Verschiedene: beide behalten</b> und <b>Alle überspringen</b>. Ein grauer Knopf heißt: alle stehen schon so.</p>
+<p><b>Mehrere auf einmal:</b> Ein Klick auf eine Zeile markiert sie, <b>Strg+Klick</b> nimmt Zeilen dazu oder weg, <b>Umschalt+Klick</b> markiert den Bereich – wie in der Galerie. Mit der Tastatur: <b>↑/↓</b> bewegt den Fokus, mit <b>Umschalt</b> wächst der Bereich, mit <b>Strg</b> kommt die nächste Zeile dazu; <b>Strg+A</b> markiert alle, <b>Esc</b> hebt die Markierung auf (ein zweites Esc schließt den Dialog). Die Tasten <b>1–4</b> und <b>B</b> sowie ein Klick in die Leiste einer markierten Zeile gelten dann für alle markierten. „Markieren:“ wählt mit einem Klick alle <b>Duplikate</b>, alle <b>Verschiedenen</b> oder <b>Alle</b>.</p>
+<p>Die Knöpfe über der Liste wirken auf die Markierung, ohne Markierung auf alle Konflikte („Wirkt auf …“ sagt, worauf):</p>
+<ul class="tight">
+  <li><b>Beste Auflösung</b> (Taste B) wählt je Konflikt die Fassung mit den meisten Pixeln (aus der Datei bzw. den EXIF-Daten). Bei gleicher Pixelzahl gewinnt die Seite mit RAW, dann die größere Datei; ist auch die gleich, bleibt die vorhandene. Byte-gleiche Duplikate behalten die vorhandene, fehlende Formate wandern dorthin.</li>
+  <li><b>Vorhandene behalten</b>, <b>Neue behalten</b>, <b>Beide behalten</b>, <b>Überspringen</b> stellen alle betroffenen Konflikte so ein. „Neue behalten“ lässt Konflikte aus, bei denen etwas Einmaliges verloren ginge; der Tooltip nennt, wie viele.</li>
+  <li><b>Vorschlag</b> stellt den ursprünglichen Vorschlag wieder her: bei Duplikaten „Vorhandene behalten“, bei verschiedenen „Beide behalten“.</li>
+</ul>
+<p>Ein grauer Knopf heißt: alle stehen schon so. Unten steht immer, wie viele Aufnahmen einsortiert werden und wie viele Dateien in den Papierkorb kommen – erst „Umsortieren starten“ verschiebt etwas.</p>
+<p><b>Dialoge verschieben:</b> Dialoge ziehst du am oberen Rand mit dem kleinen Griff bzw. an der Titelzeile. Ein Klick, der ein Bedienelement knapp verfehlt, verschiebt den Dialog nicht mehr.</p>
 <p><b>Duplikate in bevorzugten Ordnern:</b> Liegt ein Foto schon byte-gleich in einem <a href="#bevorzugt">bevorzugten Ordner</a>, zeigt fotoLib das als Konflikt „★ Schon im bevorzugten Ordner“, auch wenn das Ziel selbst frei wäre. So entstehen beim Umsortieren mit einer anderen Vorlage keine neuen Duplikate. Vorgeschlagen ist „Im bevorzugten Ordner behalten“ (fehlende Formate wandern dorthin); „Trotzdem einsortieren“ legt das Foto zusätzlich am Ziel ab.</p>
 
 <h2 id="duplikate">Duplikate</h2>

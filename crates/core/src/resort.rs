@@ -212,6 +212,61 @@ pub struct Conflict {
     pub only_incoming: Vec<String>,
     /// Freier Name für „beide behalten“
     pub both_stem: String,
+    /// Kennzahlen `[vorhanden, neu]` für „beste Auflösung“ (gefüllt von [`Plan::measure_sides`])
+    pub sides: [SideInfo; 2],
+}
+
+/// Kennzahlen einer Seite eines Konflikts: größte Pixelzahl ihrer Bilddateien, Dateigröße
+/// insgesamt und ob ein RAW dabei ist.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SideInfo {
+    /// Breite × Höhe der größten Bilddatei (None = nicht lesbar, z. B. Video)
+    pub pixels: Option<(u32, u32)>,
+    pub bytes: u64,
+    pub raw: bool,
+}
+
+impl SideInfo {
+    /// Liest die Kennzahlen aus den Dateien (nur Dateiköpfe bzw. EXIF).
+    pub fn of(files: &[PathBuf]) -> SideInfo {
+        let bytes = files.iter().filter_map(|f| std::fs::metadata(f).ok()).map(|m| m.len()).sum();
+        let raw = files.iter().any(|f| f.extension().is_some_and(|e| crate::group::RAW_EXT.iter().any(|r| r.eq_ignore_ascii_case(&e.to_string_lossy()))));
+        let pixels = files.iter().filter_map(|f| pixel_size(f)).max_by_key(|(w, h)| *w as u64 * *h as u64);
+        SideInfo { pixels, bytes, raw }
+    }
+
+    pub fn megapixels(&self) -> Option<f32> {
+        self.pixels.map(|(w, h)| (w as u64 * h as u64) as f32 / 1_000_000.0)
+    }
+}
+
+/// Pixelmaße einer Bilddatei: Dateikopf (JPG, PNG …), sonst EXIF (RAW, HEIF).
+fn pixel_size(f: &Path) -> Option<(u32, u32)> {
+    let ext = f.extension()?.to_string_lossy().to_lowercase();
+    if crate::group::video_extensions().any(|v| v == ext) {
+        return None;
+    }
+    if let Some(d) = crate::similar::dimensions(f).filter(|d| d.0 > 0 && d.1 > 0) {
+        return Some(d);
+    }
+    let exif = crate::meta::open_exif(f)?;
+    let dim = |tags: [exif::Tag; 2]| tags.iter().find_map(|t| exif.get_field(*t, exif::In::PRIMARY).and_then(|v| v.value.get_uint(0)));
+    let w = dim([exif::Tag::PixelXDimension, exif::Tag::ImageWidth])?;
+    let h = dim([exif::Tag::PixelYDimension, exif::Tag::ImageLength])?;
+    (w > 0 && h > 0).then_some((w, h))
+}
+
+/// Welche Seite ist die bessere Fassung? `Some(true)` = die neue, `Some(false)` = die vorhandene,
+/// `None` = gleichwertig. Regel: mehr Pixel; bei gleicher (oder unbekannter) Pixelzahl die Seite
+/// mit RAW; dann die größere Datei (weniger stark komprimiert).
+pub fn better_incoming(existing: &SideInfo, incoming: &SideInfo) -> Option<bool> {
+    let px = |s: &SideInfo| s.pixels.map(|(w, h)| w as u64 * h as u64).unwrap_or(0);
+    let order = px(incoming).cmp(&px(existing)).then(incoming.raw.cmp(&existing.raw)).then(incoming.bytes.cmp(&existing.bytes));
+    match order {
+        std::cmp::Ordering::Greater => Some(true),
+        std::cmp::Ordering::Less => Some(false),
+        std::cmp::Ordering::Equal => None,
+    }
 }
 
 /// Behandlung einer Aufnahme.
@@ -303,7 +358,7 @@ impl Plan {
                     }
                 }
                 (Action::KeepIncoming, Some(c)) => match &c.existing {
-                    Existing::Disk(files) => v.extend(files.iter().cloned()),
+                    Existing::Disk(files) => v.extend(files.iter().filter(|f| !kept_on_replace(c, &it.src.media, f)).cloned()),
                     Existing::Planned(j) => v.extend(self.items[*j].src.media.iter().cloned()),
                     Existing::Preferred { .. } => {}
                 },
@@ -312,6 +367,97 @@ impl Plan {
         }
         v
     }
+
+    /// Dateien der vorhandenen Seite von Konflikt `i` (leer ohne Konflikt).
+    pub fn existing_files(&self, i: usize) -> Vec<PathBuf> {
+        match self.items.get(i).and_then(|it| it.conflict.as_ref()).map(|c| &c.existing) {
+            Some(Existing::Disk(f)) => f.clone(),
+            Some(Existing::Planned(j)) => self.items.get(*j).map(|o| o.src.media.clone()).unwrap_or_default(),
+            Some(Existing::Preferred { files, .. }) => files.clone(),
+            None => Vec::new(),
+        }
+    }
+
+    /// Kennzahlen beider Seiten aller Konflikte lesen (Hintergrund, nach dem Planen).
+    pub fn measure_sides(&mut self) {
+        for i in 0..self.items.len() {
+            if self.items[i].conflict.is_none() {
+                continue;
+            }
+            let sides = [SideInfo::of(&self.existing_files(i)), SideInfo::of(&self.items[i].src.media)];
+            if let Some(c) = self.items[i].conflict.as_mut() {
+                c.sides = sides;
+            }
+        }
+    }
+
+    /// Darf Konflikt `i` auf „neue behalten“ stehen, ohne dass Einmaliges verloren geht?
+    /// Nicht bei Duplikaten aus bevorzugten Ordnern (dort bleibt die vorhandene immer) und nicht,
+    /// wenn eine ebenfalls einsortierte, byte-gleiche Aufnahme Formate hat, die der neuen fehlen
+    /// (sie würde ganz verworfen). Am Ziel liegende Formate, die der neuen fehlen, bleiben bei
+    /// einem Duplikat liegen (siehe [`execute`]).
+    pub fn keep_incoming_ok(&self, i: usize) -> bool {
+        let Some(it) = self.items.get(i) else { return false };
+        match it.conflict.as_ref().map(|c| (&c.existing, c.identical)) {
+            Some((Existing::Disk(_), _)) => true,
+            Some((Existing::Planned(j), identical)) => {
+                !identical || self.items.get(*j).is_some_and(|o| o.src.media.iter().all(|m| it.src.media.iter().any(|n| same_ext(m, n))))
+            }
+            _ => false,
+        }
+    }
+
+    /// Darf Konflikt `i` auf `a` stehen? Nur Konflikte; „neue behalten“ nur nach
+    /// [`Plan::keep_incoming_ok`], „verschieben“ gibt es für Konflikte nicht.
+    pub fn action_allowed(&self, i: usize, a: Action) -> bool {
+        let Some(it) = self.items.get(i) else { return false };
+        match a {
+            _ if it.conflict.is_none() => false,
+            Action::Move => false,
+            Action::KeepIncoming => self.keep_incoming_ok(i),
+            Action::KeepExisting | Action::KeepBoth | Action::Skip => true,
+        }
+    }
+
+    /// Setzt Konflikt `i` auf `a`, wenn erlaubt ([`Plan::action_allowed`]). `true` = geändert.
+    pub fn set_action(&mut self, i: usize, a: Action) -> bool {
+        if !self.action_allowed(i, a) || self.items[i].action == a {
+            return false;
+        }
+        self.items[i].action = a;
+        true
+    }
+
+    /// Ursprünglicher Vorschlag für Konflikt `i`: Duplikate vorhandene behalten, sonst beide.
+    pub fn proposed_action(&self, i: usize) -> Option<Action> {
+        let c = self.items.get(i)?.conflict.as_ref()?;
+        Some(if c.identical { Action::KeepExisting } else { Action::KeepBoth })
+    }
+
+    /// Entscheidung „beste Auflösung“ für Konflikt `i`: Byte-gleiche Duplikate bleiben bei der
+    /// vorhandenen (fehlende Formate wandern dorthin); sonst gewinnt die bessere Fassung nach
+    /// [`better_incoming`], bei Gleichstand die vorhandene. None ohne Konflikt.
+    pub fn best_action(&self, i: usize) -> Option<Action> {
+        let c = self.items.get(i)?.conflict.as_ref()?;
+        if c.identical {
+            return Some(Action::KeepExisting);
+        }
+        Some(match better_incoming(&c.sides[0], &c.sides[1]) {
+            Some(true) if self.keep_incoming_ok(i) => Action::KeepIncoming,
+            _ => Action::KeepExisting,
+        })
+    }
+}
+
+/// Bleibt die vorhandene Datei `f` liegen, wenn die neue Aufnahme sie ersetzt? Bei Duplikaten
+/// ja, wenn die neue Aufnahme dieses Format nicht hat (sonst ginge es verloren).
+fn kept_on_replace(c: &Conflict, incoming: &[PathBuf], f: &Path) -> bool {
+    c.identical && !incoming.iter().any(|m| same_ext(m, f))
+}
+
+fn same_ext(a: &Path, b: &Path) -> bool {
+    let e = |p: &Path| p.extension().map(|e| e.to_string_lossy().to_lowercase());
+    e(a) == e(b)
 }
 
 fn ext_is(p: &Path, ext: &str) -> bool {
@@ -602,7 +748,7 @@ pub fn plan_with_event(root: &Path, preset: &Preset, event: &str, mut progress: 
                     dest_folder: t.folder,
                     dest_stem: t.stem,
                     event: t.event,
-                    conflict: Some(Conflict { existing, identical, only_incoming, both_stem: both }),
+                    conflict: Some(Conflict { existing, identical, only_incoming, both_stem: both, sides: Default::default() }),
                     action,
                 }
             }
@@ -675,6 +821,7 @@ pub fn mark_preferred_duplicates(plan: &mut Plan, lib: &Library, prefs: &[PathBu
             identical: true,
             only_incoming: only,
             both_stem: it.dest_stem.clone(),
+            sides: Default::default(),
         });
         it.action = Action::KeepExisting;
         n += 1;
@@ -924,6 +1071,31 @@ pub fn move_shots(shots: &[SrcGroup], dest: &Path, lib: Option<&Library>, mut pr
 }
 
 /// Führt den Plan aus. `progress(erledigt, gesamt, aktuelle Datei)`.
+/// Bewertung einer ersetzten Aufnahme mit der der neuen zusammenführen (höhere Sterne, Pick
+/// vor Reject vor nichts – wie beim Löschen von Duplikaten), damit nichts verloren geht.
+fn carry_labels(old: &crate::xmp::Labels, folder: &Path, stem: &str, moved: &[(PathBuf, PathBuf)], lib: Option<&Library>, rep: &mut Report) {
+    use crate::xmp::Pick;
+    let media: Vec<PathBuf> = moved.iter().map(|(_, d)| d.clone()).collect();
+    let exts = crate::rating::extensions(&media);
+    let cur = crate::rating::read(folder, stem, &exts).unwrap_or_default();
+    let rank = |p: Pick| match p {
+        Pick::Accepted => 3,
+        Pick::Rejected => 2,
+        Pick::Pending => 1,
+        Pick::None => 0,
+    };
+    let merged = crate::xmp::Labels {
+        rating: cur.rating.max(old.rating),
+        pick: if rank(old.pick) > rank(cur.pick) { old.pick } else { cur.pick },
+        to_delete: cur.to_delete,
+    };
+    if merged != cur
+        && let Err(e) = crate::rating::write(folder, stem, &exts, &[], &merged, false, lib)
+    {
+        rep.errors.push(tr!("Bewertung übernehmen ({stem}): {e}", stem, e = format!("{e:#}")));
+    }
+}
+
 pub fn execute(plan: &Plan, preset: &Preset, lib: Option<&Library>, log_dir: Option<&Path>, mut progress: impl FnMut(usize, usize, &Path)) -> Report {
     let mut rep = Report::default();
     let mut log = vec!["alt;neu".to_string()];
@@ -957,6 +1129,8 @@ pub fn execute(plan: &Plan, preset: &Preset, lib: Option<&Library>, log_dir: Opt
             touched.insert(g.folder.clone());
             continue;
         }
+        // Bewertung einer ersetzten Aufnahme, die auf die neue übergehen soll
+        let mut carry: Option<crate::xmp::Labels> = None;
         let (stem, only): (String, Option<Vec<PathBuf>>) = match (it.action, &it.conflict) {
             (Action::Skip, _) => {
                 rep.skipped += 1;
@@ -969,16 +1143,25 @@ pub fn execute(plan: &Plan, preset: &Preset, lib: Option<&Library>, log_dir: Opt
             }
             (Action::KeepBoth, None) => (it.dest_stem.clone(), None),
             (Action::KeepIncoming, c) => {
-                if let Some(Conflict { existing: Existing::Disk(files), .. }) = c {
-                    // vorhandene Aufnahme ersetzen: deren Dateien + Sidecars weg
-                    let mut old = files.clone();
-                    old.extend(sidecars_of(&it.dest_folder, &it.dest_stem, files));
+                if let Some(c @ Conflict { existing: Existing::Disk(files), .. }) = c {
+                    // vorhandene Aufnahme ersetzen: deren Dateien in den Papierkorb. Formate, die
+                    // nur sie hat, bleiben bei einem Duplikat liegen (gehören dann zur neuen).
+                    // Ihre Sidecars bleiben, wenn die neue keine hat; sonst wandert die bessere
+                    // Bewertung zur neuen (siehe unten).
+                    let mut old: Vec<PathBuf> = files.iter().filter(|f| !kept_on_replace(c, &g.media, f)).cloned().collect();
+                    let exts_old = crate::rating::extensions(files);
+                    if !g.sidecars().is_empty() {
+                        carry = crate::rating::read(&it.dest_folder, &it.dest_stem, &exts_old);
+                        old.extend(sidecars_of(&it.dest_folder, &it.dest_stem, files));
+                    }
                     remove(&old, &mut rep);
                     if old.iter().any(|p| p.exists()) {
                         rep.errors.push(tr!("{shot}: vorhandene Aufnahme ließ sich nicht entfernen – übersprungen", shot = it.dest_folder.join(&it.dest_stem).display()));
                         continue;
                     }
-                    forget(&mut rep, files, Some((&it.dest_folder, &it.dest_stem)));
+                    let gone: Vec<PathBuf> = files.iter().filter(|f| !kept_on_replace(c, &g.media, f)).cloned().collect();
+                    let whole = gone.len() == files.len();
+                    forget(&mut rep, &gone, whole.then_some((it.dest_folder.as_path(), it.dest_stem.as_str())));
                 }
                 (it.dest_stem.clone(), None)
             }
@@ -1046,6 +1229,11 @@ pub fn execute(plan: &Plan, preset: &Preset, lib: Option<&Library>, log_dir: Opt
             }
         };
         let moved = move_group(g, only.as_deref(), &it.dest_folder, &stem, true, &mut rep, &mut log);
+        if let Some(old) = carry
+            && !moved.is_empty()
+        {
+            carry_labels(&old, &it.dest_folder, &stem, &moved, lib, &mut rep);
+        }
         if !moved.is_empty() {
             rep.moved += 1;
             touched.insert(g.folder.clone());
@@ -1352,5 +1540,132 @@ mod tests {
         library_forget(&lib, &[PathBuf::from(r"D:\b\Y.JPG")], Some((Path::new(r"D:\b"), "Y"))).unwrap();
         let n: i64 = lib.conn.query_row("SELECT count(*) FROM labels", [], |r| r.get(0)).unwrap();
         assert_eq!(n, 0);
+    }
+
+    fn side(px: Option<(u32, u32)>, bytes: u64, raw: bool) -> SideInfo {
+        SideInfo { pixels: px, bytes, raw }
+    }
+
+    #[test]
+    fn better_resolution_rule() {
+        let small = side(Some((4000, 3000)), 5_000_000, false);
+        let big = side(Some((6000, 4000)), 4_000_000, false);
+        // mehr Pixel gewinnt, auch bei kleinerer Datei
+        assert_eq!(better_incoming(&small, &big), Some(true));
+        assert_eq!(better_incoming(&big, &small), Some(false));
+        // gleiche Pixel: RAW vor JPG, dann die größere Datei
+        let raw = side(Some((6000, 4000)), 1_000, true);
+        assert_eq!(better_incoming(&big, &raw), Some(true));
+        let bigger_file = side(Some((6000, 4000)), 9_000_000, false);
+        assert_eq!(better_incoming(&big, &bigger_file), Some(true));
+        // unbekannte Pixel (Video, unlesbar) verlieren gegen bekannte
+        assert_eq!(better_incoming(&side(None, 99_000_000, false), &small), Some(true));
+        // völlig gleich: gleichwertig
+        assert_eq!(better_incoming(&big, &big), None);
+    }
+
+    #[test]
+    fn side_info_reads_pixels_and_raw() {
+        let base = tmp("side");
+        let jpg = base.join("A.JPG");
+        image::RgbImage::new(64, 48).save(&jpg).unwrap();
+        file(&base.join("A.RAF"), b"kein echtes raw", 1_796_550_000);
+        let s = SideInfo::of(&[jpg.clone(), base.join("A.RAF")]);
+        assert_eq!(s.pixels, Some((64, 48)));
+        assert!(s.raw);
+        assert!(s.bytes > 15);
+        assert_eq!(SideInfo::of(&[base.join("fehlt.JPG")]), SideInfo::default());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Plan mit drei Konflikten am Ziel: (0) Duplikat, am Ziel zusätzlich ein RAF; (1) verschieden,
+    /// neue größer; (2) verschieden, vorhandene größer.
+    fn conflict_plan(base: &Path) -> (Plan, PathBuf) {
+        let src = base.join("alt");
+        let dst = base.join("neu");
+        let t = 1_796_550_000;
+        file(&src.join("D1.JPG"), b"dup", t);
+        image::RgbImage::new(80, 60).save(src.join("N1.JPG")).unwrap();
+        image::RgbImage::new(40, 30).save(src.join("V1.JPG")).unwrap();
+        let p0 = Preset { target: dst.display().to_string(), folder: "ziel".into(), file_name: "{name}".into(), ..Preset::default() };
+        let folder = plan(&src, &p0, |_, _| {}).unwrap().items[0].dest_folder.clone();
+        file(&folder.join("D1.JPG"), b"dup", t);
+        file(&folder.join("D1.RAF"), b"nur-am-ziel", t);
+        image::RgbImage::new(40, 30).save(folder.join("N1.JPG")).unwrap();
+        image::RgbImage::new(80, 60).save(folder.join("V1.JPG")).unwrap();
+        let mut p = plan(&src, &p0, |_, _| {}).unwrap();
+        p.items.sort_by(|a, b| a.src.stem.cmp(&b.src.stem));
+        p.measure_sides();
+        (p, folder)
+    }
+
+    #[test]
+    fn best_action_and_keep_new_are_safe() {
+        let base = tmp("best");
+        let (mut p, folder) = conflict_plan(&base);
+        let stems: Vec<&str> = p.items.iter().map(|i| i.src.stem.as_str()).collect();
+        assert_eq!(stems, ["D1", "N1", "V1"]);
+        assert!(p.items[0].conflict.as_ref().unwrap().identical);
+        assert_eq!(p.items[1].conflict.as_ref().unwrap().sides[1].pixels, Some((80, 60)));
+        // beste Auflösung: Duplikat bleibt vorhanden, N1 nimmt die neue, V1 die vorhandene
+        let best: Vec<_> = (0..3).map(|i| p.best_action(i)).collect();
+        assert_eq!(best, [Some(Action::KeepExisting), Some(Action::KeepIncoming), Some(Action::KeepExisting)]);
+        // „neue behalten“ beim Duplikat: das RAF am Ziel hat die neue nicht – es bleibt liegen
+        assert!(p.keep_incoming_ok(0));
+        p.items[0].action = Action::KeepIncoming;
+        let trash = p.to_trash();
+        assert!(trash.contains(&folder.join("D1.JPG")));
+        assert!(!trash.contains(&folder.join("D1.RAF")), "{trash:?}");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn keep_new_blocked_where_unique_files_would_go() {
+        let mut p = Plan::default();
+        let item = |stem: &str, exts: &[&str], conflict: Option<Conflict>| Item {
+            src: SrcGroup { folder: PathBuf::from(r"C:\q"), stem: stem.into(), media: exts.iter().map(|e| PathBuf::from(format!(r"C:\q\{stem}.{e}"))).collect(), video: false, taken: None },
+            dest_folder: PathBuf::from(r"C:\z"),
+            dest_stem: "X".into(),
+            event: String::new(),
+            conflict,
+            action: Action::KeepExisting,
+        };
+        let c = |existing, identical| Some(Conflict { existing, identical, only_incoming: vec![], both_stem: "X_1".into(), sides: Default::default() });
+        p.items.push(item("A", &["JPG", "RAF"], None));
+        // B ist byte-gleich zu A, hat aber kein RAF: A ganz zu verwerfen verlöre das RAF
+        p.items.push(item("B", &["JPG"], c(Existing::Planned(0), true)));
+        // C hat alle Formate von A
+        p.items.push(item("C", &["jpg", "raf"], c(Existing::Planned(0), true)));
+        // D ist verschieden: bewusst ersetzen geht
+        p.items.push(item("D", &["JPG"], c(Existing::Planned(0), false)));
+        p.items.push(item("E", &["JPG"], c(Existing::Preferred { folder: PathBuf::from(r"C:"), stem: "E".into(), files: vec![] }, true)));
+        let ok: Vec<bool> = (0..5).map(|i| p.keep_incoming_ok(i)).collect();
+        assert_eq!(ok, [false, false, true, true, false]);
+        // set_action hält sich daran
+        assert!(!p.set_action(1, Action::KeepIncoming));
+        assert!(p.set_action(3, Action::KeepIncoming));
+        assert!(!p.set_action(3, Action::KeepIncoming), "unverändert");
+        assert!(!p.set_action(0, Action::Skip), "ohne Konflikt nichts zu entscheiden");
+        assert!(p.set_action(4, Action::KeepBoth));
+        assert_eq!(p.proposed_action(3), Some(Action::KeepBoth));
+        assert_eq!(p.proposed_action(4), Some(Action::KeepExisting));
+    }
+
+    #[test]
+    fn replaced_rating_carries_over() {
+        let base = tmp("carry");
+        let jpg = base.join("X.JPG");
+        file(&jpg, b"neu", 1_796_550_000);
+        let old = crate::xmp::Labels { rating: 4, pick: crate::xmp::Pick::Accepted, to_delete: false };
+        let mut rep = Report::default();
+        carry_labels(&old, &base, "X", &[(PathBuf::from(r"C:\q\X.JPG"), jpg.clone())], None, &mut rep);
+        assert!(rep.errors.is_empty(), "{:?}", rep.errors);
+        let l = crate::rating::read(&base, "X", &["JPG".to_string()]).unwrap();
+        assert_eq!((l.rating, l.pick), (4, crate::xmp::Pick::Accepted));
+        // schlechtere alte Bewertung ändert nichts
+        let low = crate::xmp::Labels { rating: 1, ..Default::default() };
+        carry_labels(&low, &base, "X", &[(PathBuf::from(r"C:\q\X.JPG"), jpg)], None, &mut rep);
+        assert_eq!(crate::rating::read(&base, "X", &["JPG".to_string()]).unwrap().rating, 4);
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

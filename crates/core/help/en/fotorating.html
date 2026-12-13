@@ -287,14 +287,25 @@ People are written to the XMP files as face regions, just as Lightroom and digiK
   <li><b>Include subfolders</b> also takes the photos from subfolders. <b>Keep subfolders</b> puts them back into the same subfolder in the new destination (<code>…\20261206_Market\selection\B1.JPG</code> becomes <code>…\2026\12\20261206_Market\selection\…</code>); otherwise they go straight into the destination folder.</li>
   <li><b>Take event from folder name</b> and <b>Remove empty folders afterwards</b> do what they say.</li>
 </ul>
-<p>Before moving, fotoLib checks every destination and shows under <b>Conflicts</b> what is already there on the left and what is to be sorted in on the right. Byte-identical shots are “= identical”, otherwise “≠ different”. For each conflict you choose:</p>
+<p>Before moving, fotoLib checks every destination and shows under <b>Conflicts</b> what is already there on the left (<b>Existing</b>) and what is to be sorted in on the right (<b>New</b>). Byte-identical shots are “= identical”, otherwise “≠ different”. Below the details you see the resolution in megapixels; the better version carries a green badge (“higher resolution”, or with the same pixel count “with RAW” or “larger file”).</p>
+<figure><img src="../img/rating-umsortieren.jpg" alt="Conflicts when reorganizing with a decision bar per row">
+<figcaption>Four rows marked (orange border), at the top “Applies to 4 marked” and the buttons for joint decisions. Each row has a bar with four equally wide fields at the bottom; the chosen one is bright with a colored line. (Screenshot in German.)</figcaption></figure>
+<p>You decide each conflict in the bar below the row – one click anywhere in the field is enough, the number on the right is its key:</p>
 <ul class="tight">
-  <li><b>Keep existing</b>: the new shot goes to the Recycle Bin. If it has formats the existing one lacks (e.g. the RAF), these move to the existing one (“+RAF add”).</li>
-  <li><b>Keep new</b>: replaces the existing one, which goes to the Recycle Bin.</li>
-  <li><b>Keep both</b>: the new one gets a free name (<code>…_1</code>).</li>
-  <li><b>Skip</b>: the new one stays where it is.</li>
+  <li><b>1 · Keep existing</b>: the new shot goes to the Recycle Bin. If it has formats the existing one lacks (e.g. the RAF), these move to the existing one (“+RAF”).</li>
+  <li><b>2 · Keep new</b>: replaces the existing one, which goes to the Recycle Bin. Its rating carries over to the new one (the higher stars, pick before reject). If the new one has no sidecar, the existing one’s sidecar stays. For a duplicate, formats only the existing one has stay where they are. The field is grayed out if something unique would otherwise be lost (the other shot has formats the new one lacks) and for duplicates in preferred folders.</li>
+  <li><b>3 · Keep both</b>: the new one gets a free name (<code>…_1</code>).</li>
+  <li><b>4 · Skip</b>: the new one stays where it is.</li>
 </ul>
-<p>The suggestion for duplicates is “Keep existing”, for different ones “Keep both”. The buttons after <b>All:</b> switch a whole group at once and give in brackets how many conflicts belong to it: <b>Duplicates: keep existing</b>, <b>Different: keep existing</b> (the differing new ones then go to the Recycle Bin as well), <b>Different: keep both</b> and <b>Skip all</b>. A gray button means: all are already set that way.</p>
+<p><b>Several at once:</b> A click on a row marks it, <b>Ctrl+click</b> adds or removes rows, <b>Shift+click</b> marks the range – just like in the gallery. With the keyboard: <b>↑/↓</b> moves the focus, with <b>Shift</b> the range grows, with <b>Ctrl</b> the next row is added; <b>Ctrl+A</b> marks all, <b>Esc</b> clears the marking (a second Esc closes the dialog). The keys <b>1–4</b> and <b>B</b> as well as a click in the bar of a marked row then apply to all marked rows. “Mark:” selects all <b>Duplicates</b>, all <b>Different</b> ones or <b>All</b> with one click.</p>
+<p>The buttons above the list act on the marked rows, without a marking on all conflicts (“Applies to …” tells you which):</p>
+<ul class="tight">
+  <li><b>Best resolution</b> (key B) picks the version with the most pixels for each conflict (from the file or its EXIF data). With the same pixel count the side with a RAW wins, then the larger file; if that is equal too, the existing one stays. Byte-identical duplicates keep the existing one, missing formats move there.</li>
+  <li><b>Keep existing</b>, <b>Keep new</b>, <b>Keep both</b>, <b>Skip</b> set all affected conflicts that way. “Keep new” leaves out conflicts where something unique would be lost; the tooltip tells you how many.</li>
+  <li><b>Suggestion</b> restores the original suggestion: “Keep existing” for duplicates, “Keep both” for different ones.</li>
+</ul>
+<p>A gray button means: all are already set that way. The bottom line always shows how many shots will be sorted in and how many files go to the Recycle Bin – nothing moves until “Start reorganizing”.</p>
+<p><b>Moving dialogs:</b> Drag dialogs by the small handle at the top edge or by the title line. A click that narrowly misses a control no longer moves the dialog.</p>
 <p><b>Duplicates in preferred folders:</b> If a photo is already byte-identical in a <a href="#bevorzugt">preferred folder</a>, fotoLib shows this as the conflict “★ Already in preferred folder”, even if the destination itself would be free. That way reorganizing with a different template creates no new duplicates. The suggestion is “Keep in preferred folder” (missing formats move there); “Sort in anyway” places the photo at the destination as well.</p>
 
 <h2 id="duplikate">Duplicates</h2>

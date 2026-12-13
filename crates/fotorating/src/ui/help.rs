@@ -10,7 +10,7 @@ use super::App;
 
 impl App {
     pub(super) fn ui_help(&mut self, ctx: &egui::Context) {
-        let groups: [(&str, &[(&[&str], &str)]); 4] = [
+        let groups: [(&str, &[(&[&str], &str)]); 5] = [
             (
                 tr!("Bewerten"),
                 &[
@@ -69,6 +69,17 @@ impl App {
                     (&["R"], tr!("JPG ↔ RAF (eingebettetes JPEG)")),
                     (&["+", "−"], tr!("Miniaturen größer / kleiner")),
                     (&["?", "F1"], tr!("diese Hilfe")),
+                ],
+            ),
+            (
+                tr!("Ordner umsortieren (Konflikte)"),
+                &[
+                    (&["1", "–", "4"], tr!("Vorhandene / Neue / Beide behalten / Überspringen")),
+                    (&["B"], tr!("beste Auflösung wählen")),
+                    (&["⇧", "↑", "↓"], tr!("Bereich markieren (auch ⇧+Klick)")),
+                    (&[tr!("Strg"), "↑", "↓"], tr!("nächste Zeile dazu markieren (auch Strg+Klick)")),
+                    (&[tr!("Strg"), "A"], tr!("alle Konflikte markieren")),
+                    (&["Esc"], tr!("Markierung aufheben")),
                 ],
             ),
         ];

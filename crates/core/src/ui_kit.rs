@@ -30,31 +30,20 @@ pub fn apply_text_styles(ctx: &egui::Context, heading: Option<FontId>) {
     });
 }
 
-/// Dialog, der den Rest des Fensters sperrt (wie ein Modal), sich aber an jeder freien
-/// Stelle verschieben lässt. `resizable`: Größe mit der Maus änderbar (dann füllt der Inhalt
-/// die gewählte Größe). Gibt das Ergebnis des Inhalts zurück.
+/// Dialog, der den Rest des Fensters sperrt (wie ein Modal) und sich am Griffbereich oben
+/// (Rand und erste Zeile, siehe [`DRAG_STRIP`]) verschieben lässt. `resizable`: Größe mit der
+/// Maus änderbar (dann füllt der Inhalt die gewählte Größe). Gibt das Ergebnis des Inhalts zurück.
 pub fn dialog<R>(ctx: &egui::Context, id: &str, width: f32, resizable: bool, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let id = Id::unique(("fotodialog", id));
-    let screen = ctx.content_rect();
-    // abgedunkelter Hintergrund (nur Malen – die Sperre macht die Modal-Ebene)
-    ctx.layer_painter(LayerId::new(Order::Middle, id.with("scrim"))).rect_filled(screen, 0.0, Color32::from_black_alpha(110));
-    let mut out = None;
-    let mut w = egui::Window::new("")
-        .id(id)
-        .title_bar(false)
-        .collapsible(false)
-        .order(Order::Foreground)
-        .pivot(Align2::CENTER_CENTER)
-        .default_pos(screen.center())
-        .constrain(true)
-        .frame(egui::Frame::popup(&ctx.global_style()).inner_margin(egui::Margin::same(16)))
-        .resizable(resizable);
+    let mut w = dialog_window(ctx, id).resizable(resizable);
     if resizable {
         w = w.default_width(width).min_width(320.0).min_height(160.0);
     } else {
         w = w.fixed_size(Vec2::new(width, 0.0)).resizable(false);
     }
+    let mut out = None;
     w.show(ctx, |ui| {
+        drag_strip(ui, id);
         if !resizable {
             ui.set_width(width);
         }
@@ -62,6 +51,61 @@ pub fn dialog<R>(ctx: &egui::Context, id: &str, width: f32, resizable: bool, add
     });
     ctx.memory_mut(|m| m.set_modal_layer(LayerId::new(Order::Foreground, id)));
     out.expect("Dialog wurde nicht gezeichnet")
+}
+
+/// Höhe des Griffbereichs zum Verschieben eines Dialogs ab der Oberkante des Inhalts
+/// (dazu kommt der Rand darüber). Typisch liegt dort die Überschrift.
+pub const DRAG_STRIP: f32 = 28.0;
+
+/// Gemeinsamer Rahmen von [`dialog`] und [`dialog_sized`]: abgedunkelter Hintergrund, Lage.
+/// Das Fenster selbst ist nicht „überall ziehbar“ (egui-Vorgabe ohne Titelleiste): Ein Klick,
+/// der ein Kästchen knapp verfehlt und dabei leicht wackelt, verschob sonst den ganzen Dialog.
+/// Gezogen wird nur über [`drag_strip`]; die Lage merkt sich der Dialog selbst.
+fn dialog_window(ctx: &egui::Context, id: Id) -> egui::Window<'static> {
+    let screen = ctx.content_rect();
+    // abgedunkelter Hintergrund (nur Malen – die Sperre macht die Modal-Ebene)
+    ctx.layer_painter(LayerId::new(Order::Middle, id.with("scrim"))).rect_filled(screen, 0.0, Color32::from_black_alpha(110));
+    let mut w = egui::Window::new("")
+        .id(id)
+        .title_bar(false)
+        .collapsible(false)
+        .movable(false)
+        .order(Order::Foreground)
+        .pivot(Align2::CENTER_CENTER)
+        .default_pos(screen.center())
+        .constrain(true)
+        .frame(egui::Frame::popup(&ctx.global_style()).inner_margin(egui::Margin::same(16)));
+    if let Some(pos) = ctx.data(|d| d.get_temp::<egui::Pos2>(id.with("pos"))) {
+        w = w.current_pos(pos);
+    }
+    w
+}
+
+/// Griffbereich oben im Dialog: oberer Rand plus [`DRAG_STRIP`]. Wird vor dem Inhalt
+/// angemeldet, damit Bedienelemente darin (Knöpfe, Text) Vorrang haben.
+fn drag_strip(ui: &mut egui::Ui, id: Id) {
+    let inner = ui.max_rect();
+    let strip = egui::Rect::from_min_max(egui::pos2(inner.left() - 16.0, inner.top() - 16.0), egui::pos2(inner.right() + 16.0, inner.top() + DRAG_STRIP));
+    let r = ui.interact(strip, id.with("griff"), Sense::drag());
+    if r.hovered() || r.dragged() {
+        ui.ctx().set_cursor_icon(if r.dragged() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
+    }
+    // kleiner Griff mittig im oberen Rand als Hinweis
+    let g = egui::Rect::from_center_size(egui::pos2(strip.center().x, inner.top() - 8.0), Vec2::new(36.0, 4.0));
+    let col = if r.hovered() || r.dragged() { c(color::TEXT_FAINT) } else { c(color::BORDER) };
+    ui.painter().rect_filled(g, crate::theme::radius::PILL, col);
+    let delta = r.drag_delta();
+    if delta != Vec2::ZERO {
+        let ctx = ui.ctx().clone();
+        let start = ctx
+            .data(|d| d.get_temp::<egui::Pos2>(id.with("pos")))
+            .or_else(|| egui::AreaState::load(&ctx, id).and_then(|s| s.pivot_pos))
+            .unwrap_or(ctx.content_rect().center());
+        // Mitte im Bildschirm halten, damit der Griff erreichbar bleibt
+        let pos = (start + delta).clamp(ctx.content_rect().min, ctx.content_rect().max);
+        ctx.data_mut(|d| d.insert_temp(id.with("pos"), pos));
+        ctx.request_repaint();
+    }
 }
 
 /// Zustand eines Eintrags im Verlauf.
@@ -230,27 +274,19 @@ pub fn log_lines(ui: &mut egui::Ui, id: &str, lines: &[(Status, String)], max_he
     });
 }
 
-/// Wie [`dialog`], aber in der Größe veränderbar mit Startgröße `size`. Der Inhalt bekommt
+/// Wie [`dialog`] (verschiebbar am Griffbereich oben), aber in der Größe veränderbar mit Startgröße `size`. Der Inhalt bekommt
 /// die aktuelle Größe des Dialogs (`ui.max_rect()`).
 pub fn dialog_sized<R>(ctx: &egui::Context, id: &str, size: Vec2, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let id = Id::unique(("fotodialog", id));
     let screen = ctx.content_rect();
-    ctx.layer_painter(LayerId::new(Order::Middle, id.with("scrim"))).rect_filled(screen, 0.0, Color32::from_black_alpha(110));
     let mut out = None;
-    egui::Window::new("")
-        .id(id)
-        .title_bar(false)
-        .collapsible(false)
-        .order(Order::Foreground)
-        .pivot(Align2::CENTER_CENTER)
-        .default_pos(screen.center())
+    dialog_window(ctx, id)
         .default_size(size)
         .min_size(Vec2::new(480.0, 320.0))
         .max_size(screen.size() - Vec2::splat(16.0))
-        .constrain(true)
         .resizable(true)
-        .frame(egui::Frame::popup(&ctx.global_style()).inner_margin(egui::Margin::same(16)))
         .show(ctx, |ui| {
+            drag_strip(ui, id);
             ui.set_min_size(ui.available_size());
             out = Some(add(ui));
         });
@@ -533,4 +569,67 @@ pub fn hook_viewport(vb: egui::ViewportBuilder) -> egui::ViewportBuilder {
         .with_window_level(egui::WindowLevel::Normal)
         .with_active(false)
         .with_taskbar(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Event, PointerButton, Pos2, RawInput, Rect, pos2};
+
+    /// Zeigt einen Dialog mit einem Kästchen und spielt Zeigerereignisse ab; gibt die Lage
+    /// des Dialogs nach jedem Frame zurück.
+    fn run(frames: Vec<Vec<Event>>) -> Vec<Rect> {
+        let ctx = egui::Context::default();
+        let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1200.0, 800.0));
+        let mut out = Vec::new();
+        let mut flag = false;
+        for ev in std::iter::repeat_n(Vec::new(), 3).chain(frames) {
+            let input = RawInput { screen_rect: Some(screen), events: ev, ..Default::default() };
+            let mut o = ctx.run_ui(input, |ui| {
+                dialog(ui.ctx(), "test-drag", 400.0, false, |ui| {
+                    ui.label("Überschrift");
+                    ui.add_space(80.0);
+                    ui.checkbox(&mut flag, "Kästchen");
+                    ui.add_space(80.0);
+                });
+            });
+            o.textures_delta.clear();
+            out.push(ctx.memory(|m| m.area_rect(Id::unique(("fotodialog", "test-drag")))).expect("Dialog fehlt"));
+        }
+        out
+    }
+
+    fn drag(from: Pos2, to: Pos2) -> Vec<Vec<Event>> {
+        let press = |p, pressed| Event::PointerButton { pos: p, button: PointerButton::Primary, pressed, modifiers: Default::default() };
+        let mid = from + (to - from) * 0.5;
+        vec![
+            vec![Event::PointerMoved(from)],
+            vec![press(from, true)],
+            vec![Event::PointerMoved(mid)],
+            vec![Event::PointerMoved(to)],
+            vec![press(to, false)],
+            vec![],
+        ]
+    }
+
+    #[test]
+    fn dialog_nicht_ueber_leere_flaeche_ziehbar() {
+        let r0 = run(vec![])[0];
+        // mitten in die leere Fläche unter dem Kästchen
+        let p = pos2(r0.center().x + 120.0, r0.bottom() - 40.0);
+        let rects = run(drag(p, p + Vec2::new(60.0, 40.0)));
+        // Lage auf halbe Pixel gerundet: unter einem Pixel ist keine Bewegung
+        let moved = rects.last().unwrap().min - rects.first().unwrap().min;
+        assert!(moved.length() < 1.0, "Dialog darf sich beim Ziehen über die leere Fläche nicht bewegen ({moved:?})");
+    }
+
+    #[test]
+    fn dialog_am_griff_ziehbar() {
+        let r0 = run(vec![])[0];
+        // oberer Rand rechts neben der Überschrift
+        let p = pos2(r0.right() - 40.0, r0.top() + 8.0);
+        let rects = run(drag(p, p + Vec2::new(60.0, 40.0)));
+        let moved = rects.last().unwrap().min - rects.first().unwrap().min;
+        assert!((moved - Vec2::new(60.0, 40.0)).length() < 2.0, "verschoben um {moved:?}");
+    }
 }

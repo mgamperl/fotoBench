@@ -52,6 +52,7 @@ mod mcp;
 mod move_drag;
 mod remove_folder;
 mod resort;
+mod resort_select;
 mod settings_win;
 mod roots;
 mod stats;

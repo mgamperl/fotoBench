@@ -9,6 +9,14 @@ written for users.
 ### New
 - **Nikon NEF/NRW and other camera RAWs** in all programs: Canon CR2/CR3, Sony ARW, Olympus/OM ORF, Panasonic RW2, Leica RWL, Pentax PEF, Samsung SRW, Hasselblad 3FR, Phase One IIQ and DNG get previews from the embedded JPEG (usually full resolution), capture date, camera, lens and exposure from their EXIF data, correct rotation, grouping with the JPG of the same name, and open in fotoViewer without the Windows Raw Image Extension. fotoSync copies all of these from the card (missing RAW extensions are added to existing settings once).
 - fotoLib: **Nudity (AI) filter**: under “+ Scene (AI)” a new range shows how likely a photo contains nudity, to find photos for the NSFW marker faster. Computed from the stored AI feature vectors, so existing libraries get it within seconds; nothing is marked automatically.
+- fotoLib Reorganize folder: **“Best resolution”** picks the version with the most pixels for every conflict (tie: RAW first, then the larger file; byte-identical duplicates keep the existing one), and **“Keep new”** now works for all conflicts at once. Rows can be **multi-selected** (Ctrl/Shift+click, Shift/Ctrl+↑/↓, Ctrl+A) and decided together with the buttons or the keys 1–4 and B.
+- fotoLib Reorganize folder: clearer conflict rows – a decision bar with four equally wide fields (Keep existing · Keep new · Keep both · Skip), resolution in megapixels and a badge on the better version.
+
+### Changed
+- fotoLib Reorganize folder: “Keep new” carries the existing shot's rating over (higher stars, pick before reject), keeps its sidecar if the new shot has none and, for duplicates, keeps formats only the existing shot has. It is unavailable where something unique would be lost.
+
+### Fixed
+- Dialogs no longer move when a click narrowly misses a checkbox or button; they are moved by the handle at the top edge.
 
 ## [0.1.6] - 2026-12-13
 

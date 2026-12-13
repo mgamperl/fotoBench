@@ -16,6 +16,7 @@ use fotocore::theme::{font, radius, space};
 use fotocore::{tr, trn};
 
 use super::App;
+use super::resort_select::ListSel;
 use crate::loader::Level;
 use crate::style as st;
 
@@ -52,20 +53,34 @@ pub(super) struct ResortDialog {
     event_focus: bool,
     /// Beschreibungen der Seiten je Konflikt (einmal von der Platte gelesen)
     info: HashMap<(usize, bool), String>,
+    /// Markierte Zeilen der Konfliktliste
+    marked: ListSel,
+    /// Zeile, die beim nächsten Zeichnen sichtbar gescrollt wird (Tastatur)
+    scroll_to: Option<usize>,
+    /// Bildlauf der Konfliktliste: Versatz und sichtbare Höhe (letzter Frame)
+    scroll_off: f32,
+    scroll_view: f32,
 }
 
 /// Bildschirmfotos der Maske (`FOTORATING_RESORT_SHOTS=<ordner>` + `FOTORATING_RESORT_SRC=<quelle>`,
 /// optional `FOTORATING_RESORT_TARGET=<ziel>` und `FOTORATING_RESORT_RUN=1` zum Ausführen).
+/// Ablauf: Maske, Prüfung, Mehrfachauswahl über eingespeiste Tasten (↓, Umschalt+↓, 2× Strg+↓),
+/// Taste 2 („neue behalten“ für die Markierung), Esc + „Beste Auflösung“ für alle, „Neue
+/// behalten“ für alle, zuletzt (mit `_RUN`) das Ergebnis. Markierung und Entscheidungen je
+/// Schritt stehen im Log. Mit `_RUN` wird die zuletzt gewählte Entscheidung ausgeführt – nur
+/// mit Testdateien.
 pub(super) struct ResortShots {
     dir: PathBuf,
     step: usize,
     at: Instant,
     taken: bool,
+    /// noch einzuspeisende Tasten (eine je Frame)
+    keys: std::collections::VecDeque<(Key, egui::Modifiers)>,
 }
 
 impl ResortShots {
     pub(super) fn from_env() -> Option<ResortShots> {
-        std::env::var_os("FOTORATING_RESORT_SHOTS").map(|d| ResortShots { dir: PathBuf::from(d), step: 0, at: Instant::now(), taken: false })
+        std::env::var_os("FOTORATING_RESORT_SHOTS").map(|d| ResortShots { dir: PathBuf::from(d), step: 0, at: Instant::now(), taken: false, keys: Default::default() })
     }
 }
 
@@ -172,6 +187,10 @@ impl App {
             stage: Stage::Setup,
             error: None,
             info: HashMap::new(),
+            marked: ListSel::default(),
+            scroll_to: None,
+            scroll_off: 0.0,
+            scroll_view: 0.0,
         });
     }
 
@@ -446,6 +465,7 @@ impl App {
         let Some(d) = &mut self.resort else { return };
         d.error = None;
         d.info.clear();
+        d.marked = ListSel::default();
         let (tx, rx) = mpsc::channel();
         let progress = Arc::new(Mutex::new((0, 0)));
         let (src, preset, p2) = (d.source.clone(), d.preset.clone(), progress.clone());
@@ -462,6 +482,8 @@ impl App {
                     Ok(_) => {}
                     Err(e) => plan.errors.push(tr!("Bevorzugte Ordner prüfen: {e}", e = format!("{e:#}"))),
                 }
+                // Auflösung beider Seiten für „beste Auflösung“ (nur Dateiköpfe)
+                plan.measure_sides();
                 plan
             });
             let r = r.map_err(|e| format!("{e:#}"));
@@ -495,52 +517,17 @@ impl App {
         ui.horizontal(|ui| {
             ui.selectable_value(tab, ReviewTab::Conflicts, tr!("Konflikte ({conf})", conf));
             ui.selectable_value(tab, ReviewTab::Moves, tr!("Verschieben ({moves})", moves));
-            if *tab == ReviewTab::Conflicts && conf > 0 {
-                ui.separator();
-                ui.label(RichText::new(tr!("Alle:")).color(st::MUTED));
-                // Knopf je Gruppe (Duplikate/verschiedene/alle) und Aktion; gesperrt, wenn schon alle so stehen
-                let mut bulk = |ui: &mut egui::Ui, label: &str, tip: &str, which: fn(&resort::Conflict) -> bool, a: Action| {
-                    let hit = |it: &resort::Item| it.conflict.as_ref().is_some_and(which);
-                    let total = plan.items.iter().filter(|it| hit(it)).count();
-                    let change = plan.items.iter().filter(|it| hit(it) && it.action != a).count();
-                    if total == 0 {
-                        return;
-                    }
-                    let tip = if change == 0 { tr!("{tip}\n\nAlle {total} stehen schon so.", tip, total) } else { tr!("{tip}\n\nÄndert {change} von {total}.", tip, change, total) };
-                    if ui.add_enabled(change > 0, egui::Button::new(format!("{label} ({total})")).small()).on_hover_text(tip).on_disabled_hover_text(tr!("Alle stehen schon so")).clicked() {
-                        for it in plan.items.iter_mut().filter(|it| it.conflict.as_ref().is_some_and(which)) {
-                            it.action = a;
-                        }
-                    }
-                };
-                bulk(
-                    ui,
-                    tr!("Duplikate: vorhandene behalten"),
-                    tr!("Byte-gleiche Aufnahmen: die neue kommt in den Papierkorb, fehlende Formate wandern zur vorhandenen. Das ist schon der Vorschlag."),
-                    |c| c.identical,
-                    Action::KeepExisting,
-                );
-                bulk(
-                    ui,
-                    tr!("Verschiedene: vorhandene behalten"),
-                    tr!("Gleicher Name, aber anderer Inhalt: die neue Aufnahme kommt trotzdem in den Papierkorb. Nur wählen, wenn die vorhandenen sicher die richtigen sind."),
-                    |c| !c.identical,
-                    Action::KeepExisting,
-                );
-                bulk(
-                    ui,
-                    tr!("Verschiedene: beide behalten"),
-                    tr!("Gleicher Name, anderer Inhalt: die neue bekommt einen Namen mit _1, _2 … (Vorschlag)."),
-                    |c| !c.identical,
-                    Action::KeepBoth,
-                );
-                bulk(ui, tr!("Alle überspringen"), tr!("Die neuen Aufnahmen bleiben, wo sie sind."), |_| true, Action::Skip);
-            }
         });
-        ui.add_space(space::XS);
-        let list_h = (h - 260.0).max(200.0);
         let conflicts: Vec<usize> = plan.items.iter().enumerate().filter(|(_, i)| i.conflict.is_some()).map(|(k, _)| k).collect();
         let tab = *tab;
+        if tab == ReviewTab::Conflicts && conf > 0 {
+            ui.add_space(space::XS);
+            self.ui_resort_bulk(ui, &conflicts);
+        }
+        ui.add_space(space::XS);
+        let list_h = (h - 300.0).max(200.0);
+        let d = self.resort.as_mut().unwrap();
+        let Stage::Review { plan, .. } = &mut d.stage else { return false };
         if tab == ReviewTab::Moves {
             let rows: Vec<usize> = plan.items.iter().enumerate().filter(|(_, i)| i.conflict.is_none()).map(|(k, _)| k).collect();
             egui::ScrollArea::vertical().max_height(list_h).auto_shrink([false, true]).show_rows(ui, 18.0, rows.len(), |ui, range| {
@@ -600,124 +587,263 @@ impl App {
         close
     }
 
-    /// Konfliktliste: links vorhanden, rechts neu, darunter die Auswahl.
-    fn ui_resort_conflicts(&mut self, ui: &mut egui::Ui, rows: &[usize], list_h: f32) {
-        const ROW: f32 = 156.0;
-        const THUMB: f32 = 112.0;
-        egui::ScrollArea::vertical().id_salt("resort-conflicts").max_height(list_h).auto_shrink([false, true]).show_rows(ui, ROW, rows.len(), |ui, range| {
-            for &k in &rows[range] {
-                // Daten der Zeile
-                let (existing_files, incoming_files, identical, only, both_stem, dest_stem, src_label, dest_label, which, action) = {
-                    let d = self.resort.as_ref().unwrap();
-                    let Stage::Review { plan, .. } = &d.stage else { return };
-                    let it = &plan.items[k];
-                    let c = it.conflict.as_ref().unwrap();
-                    let existing: Vec<PathBuf> = match &c.existing {
-                        Existing::Disk(f) => f.clone(),
-                        Existing::Planned(j) => plan.items[*j].src.media.clone(),
-                        Existing::Preferred { files, .. } => files.clone(),
-                    };
-                    // Art der vorhandenen Seite: 0 = am Ziel, 1 = ebenfalls geplant, 2 = bevorzugter Ordner
-                    let (dest_label, which) = match &c.existing {
-                        Existing::Disk(_) => (tr!("liegt in: {path}", path = short_path(&it.dest_folder.join(&it.dest_stem), 3)), 0),
-                        Existing::Planned(j) => (
-                            tr!(
-                                "kommt ebenfalls an dieses Ziel, aus: {path}",
-                                path = short_path(&plan.items[*j].src.folder.join(&plan.items[*j].src.stem), 3)
-                            ),
-                            1,
-                        ),
-                        Existing::Preferred { folder, stem, .. } => (tr!("bevorzugter Ordner: {path}", path = short_path(&folder.join(stem), 3)), 2),
-                    };
-                    (
-                        existing,
-                        it.src.media.clone(),
-                        c.identical,
-                        c.only_incoming.clone(),
-                        c.both_stem.clone(),
-                        it.dest_stem.clone(),
-                        tr!(
-                            "liegt noch in: {src}\nsoll nach: {dest}",
-                            src = short_path(&it.src.folder.join(&it.src.stem), 3),
-                            dest = short_path(&it.dest_folder.join(&it.dest_stem), 3)
-                        ),
-                        dest_label,
-                        which,
-                        it.action,
-                    )
-                };
-                let info_l = self.resort_info(k, false, &existing_files);
-                let info_r = self.resort_info(k, true, &incoming_files);
-                let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW - 6.0), Sense::hover());
-                ui.painter().rect_filled(rect, radius::MEDIUM, st::SURFACE);
-                let half = (rect.width() - 150.0) / 2.0;
-                // links vorhanden, rechts neu
-                for (side, files, label, info, x) in [
-                    (0, &existing_files, &dest_label, &info_l, rect.left() + 8.0),
-                    (1, &incoming_files, &src_label, &info_r, rect.left() + 8.0 + half + 150.0),
-                ] {
-                    let img = Rect::from_min_size(Pos2::new(x, rect.top() + 8.0), Vec2::splat(THUMB));
-                    self.resort_thumb(ui, display_file(files), img);
-                    let tx = img.right() + 10.0;
-                    let width = half - THUMB - 24.0;
-                    let p = ui.painter_at(Rect::from_min_size(Pos2::new(tx, rect.top()), Vec2::new(width, ROW)));
-                    let title = if side == 1 {
-                        tr!("Wird einsortiert (noch nicht verschoben)")
-                    } else if which == 1 {
-                        tr!("Wird ebenfalls einsortiert")
-                    } else if which == 2 {
-                        tr!("★ Schon im bevorzugten Ordner")
-                    } else {
-                        tr!("Schon am Ziel")
-                    };
-                    p.text(Pos2::new(tx, rect.top() + 10.0), Align2::LEFT_TOP, title, st::semibold(font::BODY), st::TEXT);
-                    let g = ui.painter().layout(label.clone(), FontId::proportional(font::CAPTION), st::MUTED, width);
-                    p.galley(Pos2::new(tx, rect.top() + 32.0), g.clone(), st::MUTED);
-                    p.text(Pos2::new(tx, rect.top() + 36.0 + g.size().y), Align2::LEFT_TOP, info, FontId::proportional(font::CAPTION), st::FAINT);
+    /// Werkzeugleiste über der Konfliktliste: Wirkungsbereich (Markierung oder alle), Knöpfe
+    /// für gemeinsame Entscheidungen und zum Markieren ganzer Gruppen.
+    fn ui_resort_bulk(&mut self, ui: &mut egui::Ui, rows: &[usize]) {
+        let d = self.resort.as_mut().unwrap();
+        let Stage::Review { plan, .. } = &mut d.stage else { return };
+        let marked = &mut d.marked;
+        let scope: Vec<usize> = if marked.set.is_empty() { rows.to_vec() } else { marked.set.iter().filter_map(|&p| rows.get(p).copied()).collect() };
+        ui.horizontal_wrapped(|ui| {
+            let what = if marked.set.is_empty() { tr!("Wirkt auf alle {n} Konflikte", n = rows.len()) } else { tr!("Wirkt auf {n} markierte", n = scope.len()) };
+            ui.label(RichText::new(what).strong()).on_hover_text(tr!(
+                "Zeilen markieren: Klick, Strg+Klick (dazu/weg), Umschalt+Klick (Bereich), ↑/↓ mit Umschalt oder Strg, Strg+A alle, Esc hebt die Markierung auf.\nDie Knöpfe und die Tasten 1–4 und B wirken auf die Markierung, ohne Markierung die Knöpfe auf alle Konflikte."
+            ));
+            if !marked.set.is_empty() && ui.small_button(tr!("Markierung aufheben")).clicked() {
+                marked.clear();
+            }
+            ui.separator();
+            ui.label(RichText::new(tr!("Markieren:")).color(st::MUTED));
+            let mut mark = |ui: &mut egui::Ui, label: String, tip: &str, hit: &dyn Fn(&resort::Conflict) -> bool| {
+                let pos: Vec<usize> = rows.iter().enumerate().filter(|(_, k)| plan.items[**k].conflict.as_ref().is_some_and(hit)).map(|(p, _)| p).collect();
+                if ui.add_enabled(!pos.is_empty(), egui::Button::new(format!("{label} ({})", pos.len())).small()).on_hover_text(tip).clicked() {
+                    marked.set = pos.into_iter().collect();
                 }
-                // Mitte: gleich / verschieden
-                let mid = Pos2::new(rect.left() + 8.0 + half + 75.0, rect.top() + 50.0);
-                let (txt, col) = if identical { (tr!("= identisch"), st::PICK) } else { (tr!("≠ verschieden"), st::WARNING) };
-                ui.painter().text(mid, Align2::CENTER_CENTER, txt, st::semibold(font::BODY), col);
-                if identical && !only.is_empty() {
-                    ui.painter().text(mid + Vec2::new(0.0, 20.0), Align2::CENTER_CENTER, tr!("+ {formats} nur neu", formats = only.join(", ")), FontId::proportional(font::CAPTION), st::MUTED);
+            };
+            mark(ui, tr!("Duplikate").into(), tr!("Alle byte-gleichen Aufnahmen markieren"), &|c| c.identical);
+            mark(ui, tr!("Verschiedene").into(), tr!("Alle mit gleichem Namen, aber anderem Inhalt markieren"), &|c| !c.identical);
+            mark(ui, tr!("Alle").into(), tr!("Alle Konflikte markieren (Strg+A)"), &|_| true);
+        });
+        ui.horizontal_wrapped(|ui| {
+            let n = scope.len();
+            for b in [Bulk::Best, Bulk::Set(Action::KeepExisting), Bulk::Set(Action::KeepIncoming), Bulk::Set(Action::KeepBoth), Bulk::Set(Action::Skip), Bulk::Proposal] {
+                let (change, blocked) = bulk_count(plan, &scope, b);
+                let (label, tip) = b.text();
+                let mut tip = tip.to_string();
+                tip.push_str("\n\n");
+                tip.push_str(&if change == 0 { tr!("Alle {n} stehen schon so.", n) } else { tr!("Ändert {change} von {n}.", change, n) });
+                if blocked > 0 {
+                    tip.push_str(&format!("\n{}", tr!("{blocked} bleiben, weil sonst Dateien verloren gingen, die es nur dort gibt (oder die vorhandene in einem bevorzugten Ordner liegt).", blocked)));
                 }
-                // Auswahl
-                let bar = Rect::from_min_size(Pos2::new(rect.left() + 8.0, rect.bottom() - 28.0), Vec2::new(rect.width() - 16.0, 24.0));
-                let mut a = action;
-                let preferred = which == 2;
-                ui.scope_builder(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center)), |ui| {
-                    if preferred {
-                        let keep_txt = if only.is_empty() {
-                            tr!("Im bevorzugten Ordner behalten").to_string()
-                        } else {
-                            tr!("Im bevorzugten Ordner behalten (+{formats} ergänzen)", formats = only.join(", "))
-                        };
-                        ui.radio_value(&mut a, Action::KeepExisting, keep_txt)
-                            .on_hover_text(tr!("Die neue Aufnahme kommt in den Papierkorb, fehlende Formate wandern in den bevorzugten Ordner"));
-                        ui.radio_value(&mut a, Action::KeepBoth, tr!("Trotzdem einsortieren")).on_hover_text(tr!("Als {name} einsortieren – dann gibt es das Foto zweimal", name = dest_stem));
-                        ui.radio_value(&mut a, Action::Skip, tr!("Überspringen")).on_hover_text(tr!("Die neue Aufnahme bleibt, wo sie ist"));
-                        return;
-                    }
-                    let keep_txt = if identical && !only.is_empty() {
-                        tr!("Vorhandene behalten (+{formats} ergänzen)", formats = only.join(", "))
-                    } else {
-                        tr!("Vorhandene behalten").into()
-                    };
-                    ui.radio_value(&mut a, Action::KeepExisting, keep_txt).on_hover_text(tr!("Die neue Aufnahme kommt in den Papierkorb"));
-                    ui.radio_value(&mut a, Action::KeepIncoming, tr!("Neue behalten")).on_hover_text(tr!("Ersetzt die vorhandene ({name}) – diese kommt in den Papierkorb", name = dest_stem));
-                    ui.radio_value(&mut a, Action::KeepBoth, tr!("Beide behalten ({name})", name = both_stem));
-                    ui.radio_value(&mut a, Action::Skip, tr!("Überspringen")).on_hover_text(tr!("Die neue Aufnahme bleibt, wo sie ist"));
-                });
-                if a != action
-                    && let Some(d) = self.resort.as_mut()
-                    && let Stage::Review { plan, .. } = &mut d.stage
-                {
-                    plan.items[k].action = a;
+                let text = if b == Bulk::Best { RichText::new(label).strong() } else { RichText::new(label) };
+                if ui.add_enabled(change > 0, egui::Button::new(text)).on_hover_text(tip).on_disabled_hover_text(tr!("Alle stehen schon so")).clicked() {
+                    bulk_apply(plan, &scope, b);
                 }
-                ui.add_space(6.0);
             }
         });
+    }
+
+    /// Konfliktliste: links vorhanden, rechts neu, darunter die Entscheidung als Leiste mit
+    /// vier gleich breiten Feldern. Ein Klick auf die Zeile markiert sie (Strg/Umschalt wie in
+    /// der Galerie); ein Feld in einer markierten Zeile entscheidet für die ganze Markierung.
+    fn ui_resort_conflicts(&mut self, ui: &mut egui::Ui, rows: &[usize], list_h: f32) {
+        const ROW: f32 = 168.0;
+        const THUMB: f32 = 112.0;
+        const BAR: f32 = 30.0;
+        self.resort_conflict_keys(ui, rows);
+        let d = self.resort.as_mut().unwrap();
+        let mut sa = egui::ScrollArea::vertical().id_salt("resort-conflicts").max_height(list_h).auto_shrink([false, true]);
+        if let Some(pos) = d.scroll_to.take() {
+            // Zeile mit Fokus sichtbar halten
+            let (top, bottom) = (pos as f32 * ROW, (pos + 1) as f32 * ROW);
+            if top < d.scroll_off {
+                sa = sa.vertical_scroll_offset(top);
+            } else if bottom > d.scroll_off + d.scroll_view {
+                sa = sa.vertical_scroll_offset(bottom - d.scroll_view);
+            }
+        }
+        let mut clicked: Option<(usize, egui::Modifiers)> = None;
+        let mut decide: Option<(usize, Action)> = None;
+        let out = ui.scope(|ui| {
+            // Zeilenabstand steckt in ROW, damit show_rows richtig rechnet
+            ui.spacing_mut().item_spacing.y = 0.0;
+            sa.show_rows(ui, ROW, rows.len(), |ui, range| {
+                for pos in range {
+                    let k = rows[pos];
+                    let Some(row) = self.resort_row(k) else { return };
+                    let info_l = self.resort_info(k, false, &row.existing);
+                    let info_r = self.resort_info(k, true, &row.incoming);
+                    let d = self.resort.as_ref().unwrap();
+                    let (selected, focused) = (d.marked.contains(pos), d.marked.cur == Some(pos));
+                    let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW), Sense::click());
+                    let card = Rect::from_min_max(rect.min, Pos2::new(rect.right(), rect.bottom() - 6.0));
+                    let fill = if selected {
+                        st::accent_alpha(26)
+                    } else if resp.hovered() {
+                        st::SURFACE_HOVER
+                    } else {
+                        st::SURFACE
+                    };
+                    let stroke = if selected {
+                        Stroke::new(1.5, st::accent_alpha(170))
+                    } else if focused {
+                        Stroke::new(1.0, st::MUTED)
+                    } else {
+                        Stroke::NONE
+                    };
+                    ui.painter().rect(card, radius::MEDIUM, fill, stroke, StrokeKind::Inside);
+                    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+                    if resp.clicked() {
+                        clicked = Some((pos, ui.input(|i| i.modifiers)));
+                    }
+                    let half = (card.width() - 150.0) / 2.0;
+                    let better = if row.identical { None } else { resort::better_incoming(&row.sides[0], &row.sides[1]) };
+                    let same_px = row.sides[0].pixels.is_some() && row.sides[0].pixels.map(|(w, h)| w as u64 * h as u64) == row.sides[1].pixels.map(|(w, h)| w as u64 * h as u64);
+                    // Grund für „bessere Fassung“ wie in der Regel: Pixel, dann RAW, dann Dateigröße
+                    let why = if !same_px {
+                        tr!("höhere Auflösung")
+                    } else if row.sides[0].raw != row.sides[1].raw {
+                        tr!("mit RAW")
+                    } else {
+                        tr!("größere Datei")
+                    };
+                    // links vorhanden, rechts neu
+                    for (side, files, label, info, x) in [
+                        (0, &row.existing, &row.dest_label, &info_l, card.left() + 8.0),
+                        (1, &row.incoming, &row.src_label, &info_r, card.left() + 8.0 + half + 150.0),
+                    ] {
+                        let img = Rect::from_min_size(Pos2::new(x, card.top() + 8.0), Vec2::splat(THUMB));
+                        self.resort_thumb(ui, display_file(files), img);
+                        let tx = img.right() + 10.0;
+                        let width = half - THUMB - 24.0;
+                        let p = ui.painter_at(Rect::from_min_size(Pos2::new(tx, card.top()), Vec2::new(width, ROW)));
+                        let title = if side == 1 {
+                            tr!("Neu: wird einsortiert")
+                        } else if row.which == 1 {
+                            tr!("Vorhanden: wird ebenfalls einsortiert")
+                        } else if row.which == 2 {
+                            tr!("Vorhanden: im bevorzugten Ordner")
+                        } else {
+                            tr!("Vorhanden: schon am Ziel")
+                        };
+                        let tr_ = p.text(Pos2::new(tx, card.top() + 10.0), Align2::LEFT_TOP, title, st::semibold(font::BODY), st::TEXT);
+                        if better == Some(side == 1) {
+                            st::chip(&p, Pos2::new(tr_.right() + 8.0, tr_.center().y), Align2::LEFT_CENTER, why, st::PICK, FontId::proportional(font::SMALL));
+                        }
+                        let g = ui.painter().layout(label.clone(), FontId::proportional(font::CAPTION), st::MUTED, width);
+                        p.galley(Pos2::new(tx, card.top() + 32.0), g.clone(), st::MUTED);
+                        let mut line = info.clone();
+                        if let Some(mp) = row.sides[side].megapixels() {
+                            let (w, h) = row.sides[side].pixels.unwrap_or_default();
+                            line.push_str(&format!("\n{} ({w}×{h})", tr!("{mp} MP", mp = format!("{mp:.1}"))));
+                        }
+                        let gi = ui.painter().layout(line, FontId::proportional(font::CAPTION), st::FAINT, width);
+                        p.galley(Pos2::new(tx, card.top() + 36.0 + g.size().y), gi, st::FAINT);
+                    }
+                    // Mitte: gleich / verschieden
+                    let mid = Pos2::new(card.left() + 8.0 + half + 75.0, card.top() + 50.0);
+                    let (txt, col) = if row.identical { (tr!("= identisch"), st::PICK) } else { (tr!("≠ verschieden"), st::WARNING) };
+                    ui.painter().text(mid, Align2::CENTER_CENTER, txt, st::semibold(font::BODY), col);
+                    if row.identical && !row.only.is_empty() {
+                        ui.painter().text(mid + Vec2::new(0.0, 20.0), Align2::CENTER_CENTER, tr!("+ {formats} nur neu", formats = row.only.join(", ")), FontId::proportional(font::CAPTION), st::MUTED);
+                    } else if !row.identical && same_px {
+                        ui.painter().text(mid + Vec2::new(0.0, 20.0), Align2::CENTER_CENTER, tr!("gleiche Auflösung"), FontId::proportional(font::CAPTION), st::MUTED);
+                    }
+                    // Entscheidung
+                    let bar = Rect::from_min_size(Pos2::new(card.left() + 8.0, card.bottom() - 8.0 - BAR), Vec2::new(card.width() - 16.0, BAR));
+                    if let Some(a) = decision_bar(ui, k, bar, &row, selected) {
+                        decide = Some((pos, a));
+                    }
+                }
+            })
+        });
+        let out = out.inner;
+        let d = self.resort.as_mut().unwrap();
+        d.scroll_off = out.state.clamped_offset().y;
+        d.scroll_view = out.inner_rect.height();
+        if let Some((pos, m)) = clicked {
+            d.marked.click(pos, m.command, m.shift);
+        }
+        if let Some((pos, a)) = decide
+            && let Stage::Review { plan, .. } = &mut d.stage
+        {
+            // in einer markierten Zeile gilt die Wahl für die ganze Markierung
+            let targets: Vec<usize> = if d.marked.contains(pos) { d.marked.set.iter().copied().collect() } else { vec![pos] };
+            let items: Vec<usize> = targets.iter().filter_map(|&p| rows.get(p).copied()).collect();
+            bulk_apply(plan, &items, Bulk::Set(a));
+            if !d.marked.contains(pos) {
+                d.marked.cur = Some(pos);
+            }
+        }
+    }
+
+    /// Tasten der Konfliktliste (nur, wenn kein Eingabefeld den Fokus hat).
+    fn resort_conflict_keys(&mut self, ui: &mut egui::Ui, rows: &[usize]) {
+        if ui.memory(|m| m.focused().is_some()) {
+            return;
+        }
+        let d = self.resort.as_mut().unwrap();
+        let Stage::Review { plan, .. } = &mut d.stage else { return };
+        // Tasten mit ihren eigenen Modifikatoren auswerten (auch mehrere je Frame, Hook)
+        let keys: Vec<(Key, egui::Modifiers)> = ui.input(|i| {
+            i.events
+                .iter()
+                .filter_map(|e| match e {
+                    egui::Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
+                    _ => None,
+                })
+                .collect()
+        });
+        for (key, m) in keys {
+            let bulk = match key {
+                Key::ArrowDown | Key::ArrowUp => {
+                    d.marked.step(if key == Key::ArrowDown { 1 } else { -1 }, rows.len(), m.command, m.shift);
+                    d.scroll_to = d.marked.cur;
+                    None
+                }
+                Key::A if m.command => {
+                    d.marked.select_all(rows.len());
+                    None
+                }
+                _ if m.command || m.alt => None,
+                Key::Num1 => Some(Bulk::Set(Action::KeepExisting)),
+                Key::Num2 => Some(Bulk::Set(Action::KeepIncoming)),
+                Key::Num3 => Some(Bulk::Set(Action::KeepBoth)),
+                Key::Num4 => Some(Bulk::Set(Action::Skip)),
+                Key::B => Some(Bulk::Best),
+                _ => None,
+            };
+            if let Some(b) = bulk {
+                let items: Vec<usize> = d.marked.targets().into_iter().filter_map(|p| rows.get(p).copied()).collect();
+                bulk_apply(plan, &items, b);
+            }
+        }
+        // Esc hebt erst die Markierung auf, erst dann schließt es den Dialog
+        if !d.marked.set.is_empty() && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape)) {
+            d.marked.clear();
+        }
+    }
+
+    /// Anzeigedaten einer Konfliktzeile.
+    fn resort_row(&self, k: usize) -> Option<RowData> {
+        let d = self.resort.as_ref()?;
+        let Stage::Review { plan, .. } = &d.stage else { return None };
+        let it = plan.items.get(k)?;
+        let c = it.conflict.as_ref()?;
+        // Art der vorhandenen Seite: 0 = am Ziel, 1 = ebenfalls geplant, 2 = bevorzugter Ordner
+        let (dest_label, which) = match &c.existing {
+            Existing::Disk(_) => (tr!("liegt in: {path}", path = short_path(&it.dest_folder.join(&it.dest_stem), 3)), 0),
+            Existing::Planned(j) => (tr!("kommt ebenfalls an dieses Ziel, aus: {path}", path = short_path(&plan.items[*j].src.folder.join(&plan.items[*j].src.stem), 3)), 1),
+            Existing::Preferred { folder, stem, .. } => (tr!("bevorzugter Ordner: {path}", path = short_path(&folder.join(stem), 3)), 2),
+        };
+        Some(RowData {
+            existing: plan.existing_files(k),
+            incoming: it.src.media.clone(),
+            identical: c.identical,
+            only: c.only_incoming.clone(),
+            both_stem: c.both_stem.clone(),
+            dest_stem: it.dest_stem.clone(),
+            src_label: tr!(
+                "liegt noch in: {src}\nsoll nach: {dest}",
+                src = short_path(&it.src.folder.join(&it.src.stem), 3),
+                dest = short_path(&it.dest_folder.join(&it.dest_stem), 3)
+            ),
+            dest_label,
+            which,
+            action: it.action,
+            incoming_ok: plan.keep_incoming_ok(k),
+            sides: c.sides,
+        })
     }
 
     fn resort_info(&mut self, k: usize, incoming: bool, files: &[PathBuf]) -> String {
@@ -835,9 +961,23 @@ impl App {
     // ----- Bildschirmfotos ----------------------------------------------------
 
     fn run_resort_shots(&mut self, ctx: &egui::Context) {
-        const NAMES: [&str; 3] = ["resort-1-maske", "resort-2-pruefung", "resort-3-fertig"];
+        const NAMES: [&str; 7] = [
+            "resort-1-maske",
+            "resort-2-pruefung",
+            "resort-3-mehrfachauswahl",
+            "resort-4-auswahl-neu",
+            "resort-5-beste-aufloesung",
+            "resort-6-alle-neu",
+            "resort-7-fertig",
+        ];
         let Some(s) = &mut self.resort_shots else { return };
         ctx.request_repaint_after(Duration::from_millis(100));
+        // eingespeiste Tasten: eine je Frame, damit jede für sich wirkt
+        if let Some((key, modifiers)) = s.keys.pop_front() {
+            ctx.input_mut(|i| i.events.push(egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }));
+            s.at = Instant::now();
+            return;
+        }
         if s.step == 0 && self.resort.is_none() && s.at.elapsed() > Duration::from_millis(1500) {
             if let Some(src) = std::env::var_os("FOTORATING_RESORT_SRC") {
                 self.open_resort(Path::new(&src));
@@ -874,14 +1014,26 @@ impl App {
             if let Some(d) = &self.resort
                 && let Stage::Review { plan, .. } = &d.stage
             {
+                let act = |a: Action| match a {
+                    Action::Move => "verschieben",
+                    Action::KeepExisting => "vorhanden",
+                    Action::KeepIncoming => "neu",
+                    Action::KeepBoth => "beide",
+                    Action::Skip => "überspringen",
+                };
+                let decisions: Vec<String> = plan.items.iter().filter(|i| i.conflict.is_some()).map(|i| format!("{}={}", i.src.stem, act(i.action))).collect();
                 log::info!(
-                    "Umsortieren geprüft: {} Aufnahmen, {} richtig, {} Einträge, {} Konflikte, {} Duplikate, Papierkorb {}",
+                    "Umsortieren geprüft ({}): {} Aufnahmen, {} richtig, {} Einträge, {} Konflikte, {} Duplikate, Papierkorb {}; markiert {:?}, Fokus {:?}; Entscheidungen {}",
+                    NAMES.get(s.step).unwrap_or(&""),
                     plan.total,
                     plan.correct,
                     plan.items.len(),
                     plan.conflicts(),
                     plan.duplicates(),
-                    plan.to_trash().len()
+                    plan.to_trash().len(),
+                    d.marked.set,
+                    d.marked.cur,
+                    decisions.join(" ")
                 );
             }
             if let Some(d) = &self.resort
@@ -897,9 +1049,29 @@ impl App {
             s.step += 1;
             s.at = Instant::now();
             s.taken = false;
+            use egui::Modifiers as M;
+            let bulk_all = |this: &mut Self, b: Bulk| {
+                if let Some(d) = this.resort.as_mut()
+                    && let Stage::Review { plan, .. } = &mut d.stage
+                {
+                    let all: Vec<usize> = (0..plan.items.len()).filter(|&i| plan.items[i].conflict.is_some()).collect();
+                    let n = bulk_apply(plan, &all, b);
+                    log::info!("Umsortieren-Hook: {b:?} für alle – {n} geändert");
+                }
+            };
             match s.step {
                 1 => self.start_resort_plan(),
-                2 => {
+                // ↓ (erste Zeile), Umschalt+↓ (zwei), Strg+↓ zweimal (vier markiert)
+                2 => s.keys.extend([(Key::ArrowDown, M::NONE), (Key::ArrowDown, M::SHIFT), (Key::ArrowDown, M::COMMAND), (Key::ArrowDown, M::COMMAND)]),
+                // Taste 2: die Markierung auf „neue behalten“
+                3 => s.keys.push_back((Key::Num2, M::NONE)),
+                // Esc hebt die Markierung auf, dann „Beste Auflösung“ für alle
+                4 => {
+                    s.keys.push_back((Key::Escape, M::NONE));
+                    bulk_all(self, Bulk::Best);
+                }
+                5 => bulk_all(self, Bulk::Set(Action::KeepIncoming)),
+                6 => {
                     if std::env::var_os("FOTORATING_RESORT_RUN").is_some() {
                         self.start_resort_run();
                     } else {
@@ -910,4 +1082,166 @@ impl App {
             }
         }
     }
+}
+
+/// Anzeigedaten einer Konfliktzeile (aus dem Plan kopiert, damit beim Zeichnen `self` frei ist).
+struct RowData {
+    existing: Vec<PathBuf>,
+    incoming: Vec<PathBuf>,
+    identical: bool,
+    only: Vec<String>,
+    both_stem: String,
+    dest_stem: String,
+    src_label: String,
+    dest_label: String,
+    /// 0 = am Ziel, 1 = ebenfalls geplant, 2 = bevorzugter Ordner
+    which: u8,
+    action: Action,
+    incoming_ok: bool,
+    sides: [resort::SideInfo; 2],
+}
+
+/// Gemeinsame Entscheidung für mehrere Konflikte (Knöpfe über der Liste, Tasten).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Bulk {
+    /// je Konflikt die Fassung mit der höchsten Auflösung ([`Plan::best_action`])
+    Best,
+    Set(Action),
+    /// zurück zum ursprünglichen Vorschlag
+    Proposal,
+}
+
+impl Bulk {
+    fn target(self, plan: &Plan, i: usize) -> Option<Action> {
+        match self {
+            Bulk::Best => plan.best_action(i),
+            Bulk::Set(a) => Some(a),
+            Bulk::Proposal => plan.proposed_action(i),
+        }
+    }
+
+    fn text(self) -> (&'static str, &'static str) {
+        match self {
+            Bulk::Best => (
+                tr!("Beste Auflösung"),
+                tr!("Wählt je Konflikt die Fassung mit der höchsten Auflösung (Pixel aus der Datei bzw. den EXIF-Daten). Bei Gleichstand gewinnt die Seite mit RAW, dann die größere Datei; ist auch die gleich, bleibt die vorhandene. Byte-gleiche Duplikate behalten die vorhandene, fehlende Formate wandern dorthin. Die andere Fassung kommt in den Papierkorb. (Taste B)"),
+            ),
+            Bulk::Set(Action::KeepExisting) => (tr!("Vorhandene behalten"), tr!("Die neuen Aufnahmen kommen in den Papierkorb; bei Duplikaten wandern fehlende Formate zur vorhandenen. (Taste 1)")),
+            Bulk::Set(Action::KeepIncoming) => (
+                tr!("Neue behalten"),
+                tr!("Die neuen Aufnahmen ersetzen die vorhandenen, diese kommen in den Papierkorb. Bewertungen gehen auf die neue über; Formate, die bei einem Duplikat nur die vorhandene hat, bleiben liegen. (Taste 2)"),
+            ),
+            Bulk::Set(Action::KeepBoth) => (tr!("Beide behalten"), tr!("Die neuen bekommen einen freien Namen mit _1, _2 … (Taste 3)")),
+            Bulk::Set(_) => (tr!("Überspringen"), tr!("Die neuen Aufnahmen bleiben, wo sie sind. (Taste 4)")),
+            Bulk::Proposal => (tr!("Vorschlag"), tr!("Zurück zum Vorschlag: bei Duplikaten die vorhandene behalten, bei verschiedenen beide.")),
+        }
+    }
+}
+
+/// Wie viele der Konflikte `items` würde `b` ändern, und wie viele dürfen nicht so stehen?
+fn bulk_count(plan: &Plan, items: &[usize], b: Bulk) -> (usize, usize) {
+    let (mut change, mut blocked) = (0, 0);
+    for &i in items {
+        let Some(a) = b.target(plan, i) else { continue };
+        if plan.items[i].action == a {
+            continue;
+        }
+        if plan.action_allowed(i, a) {
+            change += 1;
+        } else {
+            blocked += 1;
+        }
+    }
+    (change, blocked)
+}
+
+/// Setzt `b` für die Konflikte `items` (nur erlaubte Entscheidungen). Gibt die Anzahl zurück.
+fn bulk_apply(plan: &mut Plan, items: &[usize], b: Bulk) -> usize {
+    let mut n = 0;
+    for &i in items {
+        if let Some(a) = b.target(plan, i)
+            && plan.set_action(i, a)
+        {
+            n += 1;
+        }
+    }
+    n
+}
+
+/// Entscheidungsleiste einer Konfliktzeile: vier gleich breite Felder (Vorhandene · Neue ·
+/// Beide · Überspringen), ganze Fläche klickbar, Taste rechts im Feld. Gibt die Wahl zurück.
+fn decision_bar(ui: &mut egui::Ui, k: usize, bar: Rect, row: &RowData, selected: bool) -> Option<Action> {
+    let preferred = row.which == 2;
+    let keep_txt = match (preferred, row.identical && !row.only.is_empty()) {
+        (true, false) => tr!("Im bevorzugten Ordner behalten").to_string(),
+        (true, true) => tr!("Im bevorzugten Ordner behalten (+{formats})", formats = row.only.join(", ")),
+        (false, true) => tr!("Vorhandene behalten (+{formats})", formats = row.only.join(", ")),
+        (false, false) => tr!("Vorhandene behalten").to_string(),
+    };
+    let keep_tip = if preferred {
+        tr!("Die neue Aufnahme kommt in den Papierkorb, fehlende Formate wandern in den bevorzugten Ordner").to_string()
+    } else if row.identical {
+        tr!("Die neue Aufnahme kommt in den Papierkorb, fehlende Formate wandern zur vorhandenen").to_string()
+    } else {
+        tr!("Die neue Aufnahme kommt in den Papierkorb").to_string()
+    };
+    let new_tip = if row.incoming_ok {
+        tr!("Ersetzt die vorhandene ({name}) – diese kommt in den Papierkorb, ihre Bewertung geht auf die neue über", name = row.dest_stem)
+    } else if preferred {
+        tr!("Die Aufnahme im bevorzugten Ordner bleibt immer – „Trotzdem einsortieren“ legt die neue zusätzlich ab").to_string()
+    } else {
+        tr!("Geht nicht: Die andere Aufnahme hat Formate, die der neuen fehlen – sie gingen verloren").to_string()
+    };
+    let (both_txt, both_tip) = if preferred {
+        (tr!("Trotzdem einsortieren").to_string(), tr!("Als {name} einsortieren – dann gibt es das Foto zweimal", name = row.dest_stem))
+    } else {
+        (tr!("Beide behalten ({name})", name = row.both_stem), tr!("Die neue bekommt den freien Namen {name}", name = row.both_stem))
+    };
+    let segs = [
+        (Action::KeepExisting, keep_txt, keep_tip, true, st::PICK),
+        (Action::KeepIncoming, tr!("Neue behalten").to_string(), new_tip, row.incoming_ok, st::INFO),
+        (Action::KeepBoth, both_txt, both_tip, true, st::ACCENT),
+        (Action::Skip, tr!("Überspringen").to_string(), tr!("Die neue Aufnahme bleibt, wo sie ist").to_string(), true, st::MUTED),
+    ];
+    let p = ui.painter().clone();
+    p.rect_filled(bar, radius::MEDIUM, st::CANVAS);
+    let gap = 2.0;
+    let w = (bar.width() - gap * 5.0) / 4.0;
+    let mut out = None;
+    for (n, (a, text, tip, enabled, col)) in segs.into_iter().enumerate() {
+        let r = Rect::from_min_size(Pos2::new(bar.left() + gap + n as f32 * (w + gap), bar.top() + gap), Vec2::new(w, bar.height() - gap * 2.0));
+        let sense = if enabled { Sense::click() } else { Sense::hover() };
+        let resp = ui.interact(r, ui.scope_id().with(("resort-entscheidung", k, n)), sense);
+        let on = row.action == a;
+        if on {
+            p.rect_filled(r, radius::SMALL, st::SURFACE_ACTIVE);
+            p.rect_filled(Rect::from_min_size(Pos2::new(r.left() + 6.0, r.bottom() - 3.0), Vec2::new(r.width() - 12.0, 3.0)), radius::SMALL, col);
+        } else if enabled && resp.hovered() {
+            p.rect_filled(r, radius::SMALL, st::SURFACE);
+        }
+        let color = if !enabled {
+            st::FAINT
+        } else if on {
+            st::TEXT
+        } else {
+            st::MUTED
+        };
+        // Taste rechts, Text gekürzt davor
+        let key = (n + 1).to_string();
+        let kr = p.text(Pos2::new(r.right() - 8.0, r.center().y), Align2::RIGHT_CENTER, &key, FontId::proportional(font::SMALL), st::FAINT);
+        let mut job = egui::text::LayoutJob::simple_singleline(text.clone(), if on { st::semibold(font::CAPTION) } else { FontId::proportional(font::CAPTION) }, color);
+        job.wrap = egui::text::TextWrapping::truncate_at_width((kr.left() - r.left() - 18.0).max(10.0));
+        let g = p.layout_job(job);
+        p.galley(Pos2::new(r.left() + 10.0, r.center().y - g.size().y / 2.0), g, color);
+        let mut full = format!("{text}\n{tip}\n\n{}", tr!("Taste {key}", key));
+        if selected {
+            full.push_str(&format!(" – {}", tr!("gilt für alle markierten Zeilen")));
+        }
+        let resp = if enabled { resp.on_hover_cursor(egui::CursorIcon::PointingHand) } else { resp };
+        resp.clone().on_hover_text(full);
+        if enabled && resp.clicked() {
+            out = Some(a);
+        }
+    }
+    out
 }

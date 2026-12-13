@@ -465,18 +465,7 @@ Bevorzugte Ordner prüfen: {e}	Checking preferred folders: {e}
 {total} Aufnahmen · {correct} schon richtig · {moves} zu verschieben · {conf} Konflikte, davon {dups} Duplikate (byte-gleich)	{total} shots · {correct} already correct · {moves} to move · {conf} conflicts, of which {dups} duplicates (byte-identical)
 Konflikte ({conf})	Conflicts ({conf})
 Verschieben ({moves})	Move ({moves})
-Alle:	All:
-{tip}\n\nAlle {total} stehen schon so.	{tip}\n\nAll {total} are already set this way.
-{tip}\n\nÄndert {change} von {total}.	{tip}\n\nChanges {change} of {total}.
 Alle stehen schon so	All are already set this way
-Duplikate: vorhandene behalten	Duplicates: keep existing
-Byte-gleiche Aufnahmen: die neue kommt in den Papierkorb, fehlende Formate wandern zur vorhandenen. Das ist schon der Vorschlag.	Byte-identical shots: the new one goes to the Recycle Bin, missing formats move to the existing one. This is already the suggestion.
-Verschiedene: vorhandene behalten	Different: keep existing
-Gleicher Name, aber anderer Inhalt: die neue Aufnahme kommt trotzdem in den Papierkorb. Nur wählen, wenn die vorhandenen sicher die richtigen sind.	Same name but different content: the new shot still goes to the Recycle Bin. Only choose this if the existing ones are definitely the right ones.
-Verschiedene: beide behalten	Different: keep both
-Gleicher Name, anderer Inhalt: die neue bekommt einen Namen mit _1, _2 … (Vorschlag).	Same name, different content: the new one gets a name with _1, _2 … (suggestion).
-Alle überspringen	Skip all
-Die neuen Aufnahmen bleiben, wo sie sind.	The new shots stay where they are.
 Nichts zu verschieben	Nothing to move
 Keine Konflikte – alle Ziele sind frei.	No conflicts – all destinations are free.
 {n} Aufnahmen werden einsortiert{renamed}{skipped} · {trash} Dateien kommen in den Papierkorb	{n} shots will be sorted in{renamed}{skipped} · {trash} files go to the Recycle Bin
@@ -489,26 +478,59 @@ liegt in: {path}	located in: {path}
 kommt ebenfalls an dieses Ziel, aus: {path}	also goes to this destination, from: {path}
 bevorzugter Ordner: {path}	preferred folder: {path}
 liegt noch in: {src}\nsoll nach: {dest}	still located in: {src}\nshould go to: {dest}
-Wird einsortiert (noch nicht verschoben)	Will be sorted in (not moved yet)
-Wird ebenfalls einsortiert	Will also be sorted in
-★ Schon im bevorzugten Ordner	★ Already in preferred folder
-Schon am Ziel	Already at destination
 = identisch	= identical
 ≠ verschieden	≠ different
 + {formats} nur neu	+ {formats} only new
 Im bevorzugten Ordner behalten	Keep in preferred folder
-Im bevorzugten Ordner behalten (+{formats} ergänzen)	Keep in preferred folder (add +{formats})
+Im bevorzugten Ordner behalten (+{formats})	Keep in preferred folder (+{formats})
 Die neue Aufnahme kommt in den Papierkorb, fehlende Formate wandern in den bevorzugten Ordner	The new shot goes to the Recycle Bin, missing formats move to the preferred folder
 Trotzdem einsortieren	Sort in anyway
 Als {name} einsortieren – dann gibt es das Foto zweimal	Sort in as {name} – then the photo exists twice
 Überspringen	Skip
 Die neue Aufnahme bleibt, wo sie ist	The new shot stays where it is
-Vorhandene behalten (+{formats} ergänzen)	Keep existing (add +{formats})
+Vorhandene behalten (+{formats})	Keep existing (+{formats})
 Vorhandene behalten	Keep existing
 Die neue Aufnahme kommt in den Papierkorb	The new shot goes to the Recycle Bin
 Neue behalten	Keep new
-Ersetzt die vorhandene ({name}) – diese kommt in den Papierkorb	Replaces the existing one ({name}) – it goes to the Recycle Bin
 Beide behalten ({name})	Keep both ({name})
+Bewertung übernehmen ({stem}): {e}	Carry over rating ({stem}): {e}
+Beste Auflösung	Best resolution
+Wählt je Konflikt die Fassung mit der höchsten Auflösung (Pixel aus der Datei bzw. den EXIF-Daten). Bei Gleichstand gewinnt die Seite mit RAW, dann die größere Datei; ist auch die gleich, bleibt die vorhandene. Byte-gleiche Duplikate behalten die vorhandene, fehlende Formate wandern dorthin. Die andere Fassung kommt in den Papierkorb. (Taste B)	Picks the version with the highest resolution for each conflict (pixels from the file or its EXIF data). On a tie the side with a RAW wins, then the larger file; if that is equal too, the existing one stays. Byte-identical duplicates keep the existing one, missing formats move there. The other version goes to the Recycle Bin. (Key B)
+Die neuen Aufnahmen kommen in den Papierkorb; bei Duplikaten wandern fehlende Formate zur vorhandenen. (Taste 1)	The new shots go to the Recycle Bin; for duplicates, missing formats move to the existing one. (Key 1)
+Die neuen Aufnahmen ersetzen die vorhandenen, diese kommen in den Papierkorb. Bewertungen gehen auf die neue über; Formate, die bei einem Duplikat nur die vorhandene hat, bleiben liegen. (Taste 2)	The new shots replace the existing ones, which go to the Recycle Bin. Ratings carry over to the new one; formats that only the existing duplicate has stay where they are. (Key 2)
+Beide behalten	Keep both
+Die neuen bekommen einen freien Namen mit _1, _2 … (Taste 3)	The new ones get a free name with _1, _2 … (Key 3)
+Die neuen Aufnahmen bleiben, wo sie sind. (Taste 4)	The new shots stay where they are. (Key 4)
+Vorschlag	Suggestion
+Zurück zum Vorschlag: bei Duplikaten die vorhandene behalten, bei verschiedenen beide.	Back to the suggestion: keep the existing one for duplicates, both for different ones.
+Die neue Aufnahme kommt in den Papierkorb, fehlende Formate wandern zur vorhandenen	The new shot goes to the Recycle Bin, missing formats move to the existing one
+Ersetzt die vorhandene ({name}) – diese kommt in den Papierkorb, ihre Bewertung geht auf die neue über	Replaces the existing one ({name}) – it goes to the Recycle Bin, its rating carries over to the new one
+Die Aufnahme im bevorzugten Ordner bleibt immer – „Trotzdem einsortieren“ legt die neue zusätzlich ab	The shot in the preferred folder always stays – “Sort in anyway” files the new one as well
+Geht nicht: Die andere Aufnahme hat Formate, die der neuen fehlen – sie gingen verloren	Not possible: the other shot has formats the new one lacks – they would be lost
+Die neue bekommt den freien Namen {name}	The new one gets the free name {name}
+Taste {key}	Key {key}
+gilt für alle markierten Zeilen	applies to all marked rows
+Wirkt auf alle {n} Konflikte	Applies to all {n} conflicts
+Wirkt auf {n} markierte	Applies to {n} marked
+Zeilen markieren: Klick, Strg+Klick (dazu/weg), Umschalt+Klick (Bereich), ↑/↓ mit Umschalt oder Strg, Strg+A alle, Esc hebt die Markierung auf.\nDie Knöpfe und die Tasten 1–4 und B wirken auf die Markierung, ohne Markierung die Knöpfe auf alle Konflikte.	Marking rows: click, Ctrl+click (add/remove), Shift+click (range), ↑/↓ with Shift or Ctrl, Ctrl+A all, Esc clears the marking.\nThe buttons and the keys 1–4 and B act on the marked rows; without a marking the buttons act on all conflicts.
+Markierung aufheben	Clear marking
+Markieren:	Mark:
+Alle byte-gleichen Aufnahmen markieren	Mark all byte-identical shots
+Alle mit gleichem Namen, aber anderem Inhalt markieren	Mark all with the same name but different content
+Verschiedene	Different
+Alle Konflikte markieren (Strg+A)	Mark all conflicts (Ctrl+A)
+Alle {n} stehen schon so.	All {n} are already set this way.
+Ändert {change} von {n}.	Changes {change} of {n}.
+{blocked} bleiben, weil sonst Dateien verloren gingen, die es nur dort gibt (oder die vorhandene in einem bevorzugten Ordner liegt).	{blocked} stay as they are, because otherwise files that only exist there would be lost (or the existing one is in a preferred folder).
+höhere Auflösung	higher resolution
+mit RAW	with RAW
+größere Datei	larger file
+Neu: wird einsortiert	New: will be sorted in
+Vorhanden: wird ebenfalls einsortiert	Existing: will also be sorted in
+Vorhanden: im bevorzugten Ordner	Existing: in preferred folder
+Vorhanden: schon am Ziel	Existing: already at destination
+{mp} MP	{mp} MP
+gleiche Auflösung	same resolution
 Fertig	Done
 Fertig – mit Fehlern	Done – with errors
 {moved} Aufnahmen einsortiert{renamed} · {dropped} verworfen · {skipped} übersprungen · {sidecars} Sidecars mitgenommen	{moved} shots sorted in{renamed} · {dropped} discarded · {skipped} skipped · {sidecars} sidecars taken along
@@ -631,3 +653,9 @@ Bewertungen	Ratings
 # Einführung erneut zeigen (Hilfe)
 Einführung erneut zeigen	Show introduction again
 Überblick und Einrichtung von Sync, Backup und Library-Ordner	Overview and setup of sync, backup and library folder
+Ordner umsortieren (Konflikte)	Reorganize folder (conflicts)
+Vorhandene / Neue / Beide behalten / Überspringen	Keep existing / new / both / skip
+beste Auflösung wählen	pick the best resolution
+Bereich markieren (auch ⇧+Klick)	mark a range (also ⇧+click)
+nächste Zeile dazu markieren (auch Strg+Klick)	add the next row to the marking (also Ctrl+click)
+alle Konflikte markieren	mark all conflicts
