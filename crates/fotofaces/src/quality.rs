@@ -319,6 +319,8 @@ struct Runner {
     failed_since: Option<Instant>,
     /// Ladefehler des Modells (nicht ständig neu versuchen)
     blocked_until: Option<Instant>,
+    /// Nacktheits-Werte aus den gespeicherten Bildvektoren schon nachgerechnet (einmal je Start)
+    nude_filled: bool,
 }
 
 impl Runner {
@@ -337,6 +339,15 @@ impl Runner {
             }
         }
         let Some(lib) = &self.lib else { return Duration::from_secs(60) };
+        if !self.nude_filled {
+            // braucht das Modell nicht, nur die gespeicherten Vektoren (auch nach einem Update)
+            match quality_ai::fill_nude(&lib.conn) {
+                Ok(0) => {}
+                Ok(n) => log::info!("KI-Nacktheit: {n} Aufnahmen aus gespeicherten Bildvektoren berechnet"),
+                Err(e) => log::warn!("KI-Nacktheit nachrechnen: {e:#}"),
+            }
+            self.nude_filled = true;
+        }
         if self.failed_since.is_none_or(|t| t.elapsed() > fotocore::os::FAILED_RETRY) {
             self.failed.clear();
             self.failed_since = Some(Instant::now());

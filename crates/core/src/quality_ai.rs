@@ -39,6 +39,15 @@
 //! der normierte Bildvektor des ganzen Bilds (SigLIP base/16, 768 Werte) als BLOB aus 768
 //! IEEE-754-Halbgenauigkeitszahlen (f16, little-endian, 1536 Bytes, [`encode_f16`]) samt
 //! Modellkennung. Eigene Tabelle, damit Abfragen auf `quality_ai` klein bleiben.
+//!
+//! **Nacktheit** (Filter „Nacktheit (KI)“, zum leichteren Finden von NSFW-Fotos): aus dem
+//! gespeicherten Bildvektor, ohne erneuten Modell-Durchlauf ([`nude_prob`]). Textvektoren in
+//! `nsfw_text.bin` (`fotofaces/tools/nsfw_text.py`): Zeile 0 = Mittel mehrerer „nackt“-Prompts,
+//! danach je Alltagsmotiv (Strand, Badekleidung, Baby, Porträt, Landschaft …) eine eigene Zeile;
+//! Softmax wie bei den Szenen, der Anteil von Zeile 0 ist der Wert 0–1. Tabelle `ai_nude`
+//! (Ordner, Name, Wert, [`NUDE_VER`]); [`fill_nude`] rechnet fehlende oder veraltete Zeilen nach
+//! (nach einem Update in Sekunden für den ganzen Bestand). Setzt nie selbst das Stichwort `nsfw`:
+//! Der Filter hilft nur beim Finden, markiert wird von Hand.
 
 use std::path::PathBuf;
 
@@ -94,6 +103,55 @@ pub const SCENE_SCALE: f32 = 117.33;
 
 /// Länge des Bildvektors (SigLIP base).
 pub const EMBED_DIM: usize = 768;
+
+/// Stand der Nacktheits-Textvektoren; erhöhen, wenn `nsfw_text.bin` neu erzeugt wird, dann rechnet
+/// [`fill_nude`] alle Werte nach.
+pub const NUDE_VER: i64 = 1;
+
+/// Textvektoren „nackt“ + Gegen-Prompts (Zeilen × [`EMBED_DIM`] f32, little-endian).
+static NUDE_TEXT: &[u8] = include_bytes!("nsfw_text.bin");
+
+/// Wahrscheinlichkeit 0–1, dass ein Foto Nacktheit zeigt, aus dem normierten Bildvektor
+/// (Softmax über „nackt“ und die Gegen-Prompts). `None` bei falscher Vektorlänge.
+pub fn nude_prob(embedding: &[f32]) -> Option<f32> {
+    if embedding.len() != EMBED_DIM {
+        return None;
+    }
+    let cos: Vec<f32> = NUDE_TEXT
+        .chunks_exact(4 * EMBED_DIM)
+        .map(|row| row.chunks_exact(4).zip(embedding).map(|(b, e)| f32::from_le_bytes([b[0], b[1], b[2], b[3]]) * e).sum())
+        .collect();
+    scene_softmax(&cos).first().copied().filter(|p| p.is_finite())
+}
+
+/// Rechnet den Nacktheits-Wert für alle Aufnahmen mit Bildvektor nach, deren Wert fehlt oder zu
+/// einem älteren [`NUDE_VER`] gehört. Kurze Transaktionen (je 1000), weil mehrere Programme
+/// dieselbe DB öffnen. Gibt die Zahl der berechneten Aufnahmen zurück.
+pub fn fill_nude(conn: &Connection) -> Result<usize> {
+    ensure_table(conn)?;
+    let mut done = 0;
+    loop {
+        let rows: Vec<(String, String, Vec<u8>)> = {
+            let mut st = conn.prepare_cached(
+                "SELECT e.folder, e.stem, e.vec FROM ai_embedding e
+                 LEFT JOIN ai_nude n ON n.folder = e.folder AND n.stem = e.stem
+                 WHERE n.ver IS NULL OR n.ver <> ?1 LIMIT 1000",
+            )?;
+            st.query_map([NUDE_VER], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<_>>()?
+        };
+        if rows.is_empty() {
+            return Ok(done);
+        }
+        let tx = conn.unchecked_transaction()?;
+        for (f, s, v) in &rows {
+            // unbrauchbarer Vektor: als 0 ablegen, damit er nicht immer wieder gelesen wird
+            let p = nude_prob(&decode_f16(v)).unwrap_or(0.0);
+            tx.execute("INSERT OR REPLACE INTO ai_nude (folder, stem, prob, ver) VALUES (?1, ?2, ?3, ?4)", params![f, s, p as f64, NUDE_VER])?;
+        }
+        tx.commit()?;
+        done += rows.len();
+    }
+}
 
 /// Bezeichnung zu einem Szenen-Schlüssel, in der Oberflächensprache. Die deutsche Bezeichnung
 /// in [`SCENES`] ist zugleich der gespeicherte Filterwert (Feld `scene`) und bleibt im MCP.
@@ -215,6 +273,13 @@ pub fn ensure_table(conn: &Connection) -> rusqlite::Result<()> {
             model  TEXT NOT NULL,          -- wie quality_ai.model
             vec    BLOB NOT NULL,          -- 768 × f16 little-endian, normiert (encode_f16)
             PRIMARY KEY (folder, stem)
+        );
+        CREATE TABLE IF NOT EXISTS ai_nude (
+            folder TEXT NOT NULL,
+            stem   TEXT NOT NULL,
+            prob   REAL NOT NULL,          -- 0–1 (nude_prob)
+            ver    INTEGER NOT NULL,       -- NUDE_VER bei der Berechnung
+            PRIMARY KEY (folder, stem)
         );",
     )?;
     let have: Vec<String> = {
@@ -319,11 +384,15 @@ pub fn store_full(conn: &Connection, folder: &str, stem: &str, path: &str, mtime
     )?;
     if c.embedding.is_empty() {
         tx.execute("DELETE FROM ai_embedding WHERE folder = ?1 AND stem = ?2", params![folder, stem])?;
+        tx.execute("DELETE FROM ai_nude WHERE folder = ?1 AND stem = ?2", params![folder, stem])?;
     } else {
         tx.execute(
             "INSERT OR REPLACE INTO ai_embedding (folder, stem, model, vec) VALUES (?1, ?2, ?3, ?4)",
             params![folder, stem, model, encode_f16(c.embedding)],
         )?;
+        // aus dem gespeicherten (f16-)Vektor, damit der Wert genau dem von fill_nude entspricht
+        let p = nude_prob(&decode_f16(&encode_f16(c.embedding))).unwrap_or(0.0);
+        tx.execute("INSERT OR REPLACE INTO ai_nude (folder, stem, prob, ver) VALUES (?1, ?2, ?3, ?4)", params![folder, stem, p as f64, NUDE_VER])?;
     }
     tx.commit()?;
     crate::quality_redo::clear(conn, folder, stem, crate::quality_redo::Part::Ai)?;
@@ -484,6 +553,15 @@ pub static FILTERS: filter::Source = filter::Source {
         scene_field("scene_document", tk!("Dokument/Screenshot"), "qa.scene_document"),
         scene_field("scene_sport", tk!("Sport/Action"), "qa.scene_sport"),
         scene_field("scene_night", tk!("Nacht/Feuerwerk"), "qa.scene_night"),
+        filter::Field {
+            key: "ai_nude",
+            label: tk!("Nacktheit (KI)"),
+            group: GROUP_SCENE,
+            help: tk!("Wie wahrscheinlich das Foto Nacktheit zeigt, laut KI-Modell (SigLIP). Hilft, Fotos für die NSFW-Markierung zu finden, z. B. „ab 50 %“; markiert wird nichts automatisch. Nicht fehlerfrei: Strand- und Badefotos können anschlagen, Teilansichten fehlen."),
+            kind: filter::Kind::Range { format: filter::Format::Percent, log: false, bounds: Some((0.0, 1.0)) },
+            from: "files x JOIN ai_nude nu ON nu.folder = x.folder AND nu.stem = x.stem",
+            value: "nu.prob",
+        },
     ],
 };
 
@@ -655,7 +733,8 @@ mod tests {
             let f = filter::field(&format!("scene_{k}")).unwrap_or_else(|| panic!("Feld scene_{k}"));
             assert_eq!((f.label, f.value), (l, format!("qa.scene_{k}").as_str()));
         }
-        assert_eq!(FILTERS.fields.iter().filter(|f| f.group == GROUP_SCENE).count(), SCENES.len() + 1);
+        // Szene (Auswahl) + je Szene ein Anteil + Nacktheit
+        assert_eq!(FILTERS.fields.iter().filter(|f| f.group == GROUP_SCENE).count(), SCENES.len() + 2);
     }
 
     #[test]
@@ -710,5 +789,67 @@ mod tests {
         // neu ohne Vektor → alter Vektor fällt weg
         store(&lib.conn, r"C:\F", "A", r"C:\F\A.JPG", 11, "neu", 0.3, 0.3).unwrap();
         assert_eq!(embedding(&lib.conn, r"C:\F", "A").unwrap(), None);
+    }
+
+    /// Zeile `i` der Nacktheits-Textvektoren als Bildvektor.
+    fn nude_row(i: usize) -> Vec<f32> {
+        NUDE_TEXT[i * 4 * EMBED_DIM..(i + 1) * 4 * EMBED_DIM].chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect()
+    }
+
+    #[test]
+    fn nude_prob_separates_text_rows() {
+        assert_eq!(NUDE_TEXT.len() % (4 * EMBED_DIM), 0);
+        assert!(NUDE_TEXT.len() / (4 * EMBED_DIM) >= 10, "nackt + Gegen-Prompts");
+        // Bild = „nackt“-Textvektor → hoch; Bild = ein Gegen-Prompt → niedrig
+        assert!(nude_prob(&nude_row(0)).unwrap() > 0.9);
+        for i in 1..NUDE_TEXT.len() / (4 * EMBED_DIM) {
+            assert!(nude_prob(&nude_row(i)).unwrap() < 0.1, "Gegen-Prompt {i}");
+        }
+        assert_eq!(nude_prob(&[1.0; 3]), None);
+        let p = nude_prob(&[0.0; EMBED_DIM]).unwrap();
+        assert!((0.0..=1.0).contains(&p));
+    }
+
+    #[test]
+    fn nude_stored_filled_and_filtered() {
+        let lib = Library::open(Path::new(":memory:")).unwrap();
+        add(&lib, r"C:\F\N.JPG", "jpeg", 1, "2025-01-01T10:00:00");
+        add(&lib, r"C:\F\S.JPG", "jpeg", 2, "2025-01-02T10:00:00");
+        add(&lib, r"C:\F\O.JPG", "jpeg", 3, "2025-01-03T10:00:00");
+        let nude = nude_row(0);
+        let safe = nude_row(10);
+        fn c(e: &[f32]) -> Computed<'_> {
+            Computed { quality_raw: 0.3, sharp_raw: 0.3, embedding: e, ..Computed::default() }
+        }
+        store_full(&lib.conn, r"C:\F", "N", r"C:\F\N.JPG", 1, "m", &c(&nude)).unwrap();
+        store_full(&lib.conn, r"C:\F", "S", r"C:\F\S.JPG", 2, "m", &c(&safe)).unwrap();
+        // O: Ergebnis ohne Vektor → kein Nacktheits-Wert
+        store(&lib.conn, r"C:\F", "O", r"C:\F\O.JPG", 3, "m", 0.3, 0.3).unwrap();
+        let prob = |stem: &str| -> Option<f64> {
+            lib.conn.query_row("SELECT prob FROM ai_nude WHERE stem = ?1", [stem], |r| r.get(0)).optional().unwrap()
+        };
+        assert!(prob("N").unwrap() > 0.9 && prob("S").unwrap() < 0.1 && prob("O").is_none());
+        assert_eq!(fill_nude(&lib.conn).unwrap(), 0, "alles aktuell");
+
+        // Filter „ab 50 %“ findet nur N; „unter 50 %“ nur S (ohne Wert passt nichts)
+        let stems = |cond: filter::Cond| -> String {
+            let q = crate::album::Query { conds: vec![cond], ..Default::default() };
+            let (cond, args) = q.sql_nsfw(true, false);
+            let sql = format!("SELECT DISTINCT f.stem FROM files f LEFT JOIN labels l ON l.folder = f.folder AND l.stem = f.stem WHERE {cond} ORDER BY f.stem");
+            let mut st = lib.conn.prepare(&sql).unwrap();
+            st.query_map(rusqlite::params_from_iter(args), |r| r.get::<_, String>(0)).unwrap().map(|r| r.unwrap()).collect()
+        };
+        assert_eq!(stems(filter::Cond::range("ai_nude", Some(0.5), None)), "N");
+        assert_eq!(stems(filter::Cond::range("ai_nude", None, Some(0.5))), "S");
+
+        // Werte fehlen (Bestand vor dem Update) oder sind veraltet → fill_nude rechnet nach
+        lib.conn.execute_batch("DELETE FROM ai_nude WHERE stem = 'N'; UPDATE ai_nude SET ver = 0, prob = 0.5 WHERE stem = 'S';").unwrap();
+        assert_eq!(fill_nude(&lib.conn).unwrap(), 2);
+        assert!(prob("N").unwrap() > 0.9 && prob("S").unwrap() < 0.1);
+        assert_eq!(fill_nude(&lib.conn).unwrap(), 0);
+
+        // neu ohne Vektor → Wert fällt weg
+        store(&lib.conn, r"C:\F", "N", r"C:\F\N.JPG", 1, "m", 0.3, 0.3).unwrap();
+        assert_eq!(prob("N"), None);
     }
 }

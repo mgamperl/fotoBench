@@ -149,6 +149,8 @@ Sport/Action	Sports/action
 Nacht/Feuerwerk	Night/fireworks
 Szene (KI)	Scene (AI)
 Anteil dieser Szene laut KI-Modell (0–100 %, alle Szenen zusammen 100 %). Ab etwa 50 % ist die Einordnung recht sicher.	Share of this scene according to the AI model (0–100%, all scenes together 100%). From about 50% the classification is fairly reliable.
+Nacktheit (KI)	Nudity (AI)
+Wie wahrscheinlich das Foto Nacktheit zeigt, laut KI-Modell (SigLIP). Hilft, Fotos für die NSFW-Markierung zu finden, z. B. „ab 50 %“; markiert wird nichts automatisch. Nicht fehlerfrei: Strand- und Badefotos können anschlagen, Teilansichten fehlen.	How likely the photo shows nudity, according to the AI model (SigLIP). Helps you find photos for the NSFW marker, e.g. “50 % and up”; nothing is marked automatically. Not perfect: beach and swimwear photos can trigger it, partial views may be missed.
 KI-Qualität	AI quality
 Gesamteindruck laut KI-Modell (SigLIP): 0 % = schwach, 100 % = sehr gut. Berechnet fotoLib im Hintergrund, wenn „KI-Bewertung“ eingeschaltet ist.	Overall impression according to the AI model (SigLIP): 0% = weak, 100% = very good. fotoLib computes it in the background when “AI rating” is turned on.
 KI-Schärfe	AI sharpness

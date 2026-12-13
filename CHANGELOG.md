@@ -6,6 +6,9 @@ written for users.
 
 ## [Unreleased]
 
+### New
+- fotoLib: **Nudity (AI) filter**: under “+ Scene (AI)” a new range shows how likely a photo contains nudity, to find photos for the NSFW marker faster. Computed from the stored AI feature vectors, so existing libraries get it within seconds; nothing is marked automatically.
+
 ## [0.1.6] - 2026-12-13
 
 ### New
