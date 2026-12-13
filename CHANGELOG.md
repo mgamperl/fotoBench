@@ -6,6 +6,8 @@ written for users.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-13
+
 ### New
 - fotoLib People: in the suggestions, Shift+arrow keys select several suggestions (Ctrl+arrow moves only the outline); P/A, X and S then act on all of them.
 - **Nikon NEF/NRW and other camera RAWs** in all programs: Canon CR2/CR3, Sony ARW, Olympus/OM ORF, Panasonic RW2, Leica RWL, Pentax PEF, Samsung SRW, Hasselblad 3FR, Phase One IIQ and DNG get previews from the embedded JPEG (usually full resolution), capture date, camera, lens and exposure from their EXIF data, correct rotation, grouping with the JPG of the same name, and open in fotoViewer without the Windows Raw Image Extension. fotoSync copies all of these from the card (missing RAW extensions are added to existing settings once).
