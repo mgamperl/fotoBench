@@ -487,7 +487,7 @@ impl App {
             if let Some(t) = m.taken {
                 parts.push(t.format(tr!("%d.%m.%Y %H:%M:%S")).to_string());
             }
-            let cam = format!("{} {}", m.make, m.model).trim().to_string();
+            let cam = fotocore::meta::camera_name(m.make.trim(), m.model.trim());
             if !cam.is_empty() {
                 parts.push(cam);
             }

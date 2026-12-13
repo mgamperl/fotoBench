@@ -1,6 +1,6 @@
 [package]
 name = "fotoviewer"
-description = "fotoViewer – schneller Bildbetrachter mit RAF+JPG-Gruppierung"
+description = "fotoViewer – schneller Bildbetrachter mit RAW+JPG-Gruppierung"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

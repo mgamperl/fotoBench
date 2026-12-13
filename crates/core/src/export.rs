@@ -39,7 +39,7 @@ pub struct Shot {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Formats {
-    /// JPG und RAW (RAF …), was davon vorhanden ist
+    /// JPG und RAW (RAF, NEF, CR3 …), was davon vorhanden ist
     #[default]
     JpgRaw,
     /// nur JPG
@@ -66,9 +66,9 @@ impl Formats {
     /// Erklärung (Tooltip) in der Oberflächensprache.
     pub fn hint(self) -> &'static str {
         match self {
-            Formats::JpgRaw => crate::tr!("JPG und RAW-Datei (RAF) jeder Aufnahme, soweit vorhanden"),
+            Formats::JpgRaw => crate::tr!("JPG und RAW-Datei (RAF, NEF, CR3 …) jeder Aufnahme, soweit vorhanden"),
             Formats::Jpg => crate::tr!("Nur die JPG-Datei jeder Aufnahme"),
-            Formats::Raw => crate::tr!("Nur die RAW-Datei (RAF) jeder Aufnahme"),
+            Formats::Raw => crate::tr!("Nur die RAW-Datei (RAF, NEF, CR3 …) jeder Aufnahme"),
             Formats::All => crate::tr!("Alle Dateien jeder Aufnahme, auch HIF/HEIF, PNG und TIFF"),
         }
     }

@@ -142,7 +142,7 @@ fn register_at(root: &str, exe: &str) -> Result<()> {
     let caps_path = format!(r"{root}\fotoViewer\Capabilities");
     let (caps, _) = hkcu.create_subkey(&caps_path)?;
     caps.set_value("ApplicationName", &APP_NAME)?;
-    caps.set_value("ApplicationDescription", &tr!("Schneller Bildbetrachter mit RAF+JPG-Gruppierung"))?;
+    caps.set_value("ApplicationDescription", &tr!("Schneller Bildbetrachter mit RAW+JPG-Gruppierung"))?;
     caps.set_value("ApplicationIcon", &icon)?;
     let (assoc, _) = caps.create_subkey("FileAssociations")?;
 

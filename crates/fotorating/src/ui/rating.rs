@@ -147,7 +147,7 @@ impl App {
             ui.close();
         }
         if let Some((std_label, alt_label)) = self.groups[first].switch_labels() {
-            let t = tr!("{what} anzeigen", what = i18n::t(if self.raw_mode { std_label } else { alt_label }));
+            let t = tr!("{what} anzeigen", what = i18n::t(if self.raw_mode { std_label } else { &alt_label }));
             if item(ui, t.into(), "R", false) {
                 self.raw_mode = !self.raw_mode;
                 ui.close();

@@ -8,7 +8,8 @@
 //! unter `previews\<key[0..2]>\`. Die Vorschauen sind bereits gemäß
 //! EXIF-Orientierung gedreht.
 //!
-//! Quelle: JPEG direkt; RAF über das eingebettete JPEG (bei der X-T5 4416×2944).
+//! Quelle: JPEG direkt; Kamera-RAWs (RAF, NEF, CR2/CR3, ARW, ORF, RW2, DNG …) über das größte
+//! eingebettete JPEG ([`crate::raw`], bei der X-T5 4416×2944, bei Nikon Z meist volle Auflösung).
 //! PNG wird dekodiert (Transparenz auf Weiß). Videos: Standbild der Windows-Shell. HEIF wird (noch) nicht unterstützt -> Zustand `unsupported`.
 //! Für die 100-%-Ansicht muss das Original geladen werden.
 //!
@@ -89,10 +90,11 @@ pub fn move_cached(old: &Path, new: &Path) {
     }
 }
 
-/// Liefert die JPEG-Bytes einer Datei: die Datei selbst oder bei RAF das eingebettete JPEG.
+/// Liefert die JPEG-Bytes einer Datei: die Datei selbst oder bei Kamera-RAWs das größte
+/// eingebettete JPEG (mit der Ausrichtung der RAW-Datei, siehe [`crate::raw::read_preview`]).
 pub fn source_jpeg(path: &Path) -> Result<Option<Vec<u8>>> {
     let mut f = std::fs::File::open(path).with_context(|| format!("{} öffnen", path.display()))?;
-    let mut head = [0u8; 92];
+    let mut head = [0u8; 16];
     let n = f.read(&mut head)?;
     if n >= 3 && head[..3] == [0xFF, 0xD8, 0xFF] {
         f.seek(SeekFrom::Start(0))?;
@@ -100,16 +102,13 @@ pub fn source_jpeg(path: &Path) -> Result<Option<Vec<u8>>> {
         f.read_to_end(&mut buf)?;
         return Ok(Some(buf));
     }
-    if n == 92 && &head[..15] == b"FUJIFILMCCD-RAW" {
-        let off = u32::from_be_bytes(head[84..88].try_into().unwrap()) as u64;
-        let len = u32::from_be_bytes(head[88..92].try_into().unwrap()) as u64;
-        if len == 0 || len > 64 * 1024 * 1024 {
+    // Nur echte RAWs: ein gewöhnliches TIFF hätte höchstens eine winzige Miniatur
+    if crate::raw::is_raw_container(&head[..n]) && crate::group::kind_of(path) == Some(crate::group::Kind::Raw) {
+        let jpeg = crate::raw::read_preview(path)?;
+        if jpeg.is_none() && head.starts_with(b"FUJIFILMCCD-RAW") {
             bail!("RAF ohne gültiges eingebettetes JPEG");
         }
-        f.seek(SeekFrom::Start(off))?;
-        let mut buf = vec![0u8; len as usize];
-        f.read_exact(&mut buf)?;
-        return Ok(Some(buf));
+        return Ok(jpeg);
     }
     Ok(None)
 }
@@ -160,7 +159,7 @@ pub fn decode_png(path: &Path) -> Result<DynamicImage> {
     Ok(DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(rgba).into_rgb8()))
 }
 
-/// Dekodiert das Original: JPEG, eingebettetes JPEG im RAF oder PNG; `None` bei anderen Formaten.
+/// Dekodiert das Original: JPEG, eingebettetes JPEG eines RAW oder PNG; `None` bei anderen Formaten.
 /// Bei Videos das Vorschaubild der Windows-Shell (unter macOS/Linux `None`).
 pub fn decode_source(path: &Path) -> Result<Option<DynamicImage>> {
     if crate::group::is_video(path) {

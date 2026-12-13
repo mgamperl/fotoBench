@@ -191,9 +191,9 @@ Die alte Datei in {from} ließ sich nicht entfernen ({e}) – sie kann gelöscht
 nur JPG	JPG only
 nur RAW	RAW only
 alle Formate	all formats
-JPG und RAW-Datei (RAF) jeder Aufnahme, soweit vorhanden	JPG and RAW file (RAF) of each shot, where available
+JPG und RAW-Datei (RAF, NEF, CR3 …) jeder Aufnahme, soweit vorhanden	JPG and RAW file (RAF, NEF, CR3 …) of each shot, where available
 Nur die JPG-Datei jeder Aufnahme	Only the JPG file of each shot
-Nur die RAW-Datei (RAF) jeder Aufnahme	Only the RAW file (RAF) of each shot
+Nur die RAW-Datei (RAF, NEF, CR3 …) jeder Aufnahme	Only the RAW file (RAF, NEF, CR3 …) of each shot
 Alle Dateien jeder Aufnahme, auch HIF/HEIF, PNG und TIFF	All files of each shot, including HIF/HEIF, PNG and TIFF
 Zielordner {dir} anlegen: {e}	Creating destination folder {dir}: {e}
 leere Datei (0 Byte)	empty file (0 bytes)

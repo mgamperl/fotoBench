@@ -569,4 +569,53 @@ mod tests {
         assert_eq!(plan2[0].dest, root.join("Fotos").join("DSCF0001.RAF"));
         let _ = std::fs::remove_dir_all(&base);
     }
+
+    /// Minimales TIFF-RAW (NEF/NRW): IFD0 mit Hersteller/Modell und EXIF-IFD mit Aufnahmedatum.
+    fn tiny_raw(date: &str) -> Vec<u8> {
+        let ifd = |entries: &[(u16, u16, u32, u32)]| {
+            let mut v = (entries.len() as u16).to_le_bytes().to_vec();
+            for &(t, ty, c, val) in entries {
+                v.extend(t.to_le_bytes());
+                v.extend(ty.to_le_bytes());
+                v.extend(c.to_le_bytes());
+                v.extend(val.to_le_bytes());
+            }
+            v.extend(0u32.to_le_bytes());
+            v
+        };
+        let date = format!("{date}\0");
+        let (ifd0, exif) = (8u32, 8 + 2 + 3 * 12 + 4);
+        let strings = exif + 2 + 12 + 4;
+        let (make, model) = ("NIKON CORPORATION\0", "NIKON Z 6\0");
+        let mut f = vec![b'I', b'I', 42, 0];
+        f.extend(ifd0.to_le_bytes());
+        f.extend(ifd(&[(0x010F, 2, make.len() as u32, strings), (0x0110, 2, model.len() as u32, strings + make.len() as u32), (0x8769, 4, 1, exif)]));
+        f.extend(ifd(&[(0x9003, 2, date.len() as u32, strings + (make.len() + model.len()) as u32)]));
+        f.extend(make.as_bytes());
+        f.extend(model.as_bytes());
+        f.extend(date.as_bytes());
+        f
+    }
+
+    /// Nikon-Karte: NEF/NRW werden erkannt, das Aufnahmedatum kommt aus dem RAW, NEF und JPG
+    /// derselben Aufnahme behalten denselben Namen.
+    #[test]
+    fn nikon_card_scan_and_plan() {
+        let base = test_dir("nikon");
+        let dir = base.join("DCIM").join("100NCZ_6");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("DSC_0001.NEF"), tiny_raw("2025:07:14 10:11:12")).unwrap();
+        std::fs::write(dir.join("DSC_0002.NRW"), tiny_raw("2025:07:14 10:12:00")).unwrap();
+        std::fs::write(dir.join("notiz.txt"), b"x").unwrap();
+        let root = base.join("ziel");
+        let cfg = Config { photo_folder: format!(r"{}\{{date:yyyy}}\{{camera}}", root.display()), file_name: "{date:yyyymmdd}_{date:hhnnss}_{name}".into(), ..Config::default() };
+        let files = crate::card::scan(&base.to_string_lossy(), &cfg);
+        let names: Vec<String> = files.iter().map(|f| f.path.file_name().unwrap().to_string_lossy().to_string()).collect();
+        assert_eq!(names, ["DSC_0001.NEF", "DSC_0002.NRW"]);
+        let plan = plan(&files, &cfg, "", "").unwrap();
+        assert_eq!(plan[0].dest, root.join("2025").join("NIKON Z 6").join("20250714_101112_DSC_0001.NEF"));
+        assert_eq!(plan[0].date_source, "EXIF");
+        assert_eq!(plan[1].dest.file_name().unwrap(), "20250714_101200_DSC_0002.NRW");
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

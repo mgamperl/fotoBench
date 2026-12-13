@@ -47,7 +47,7 @@ that Lightroom, digiKam, DxO and LightCraft can read (<a href="index.html#sideca
 <p>On the first start without a library folder, the <b>introduction</b> guides you through the first sync (catalog folder and naming scheme), the first backup and the first library folder – every step can be skipped (details in the <a href="fotosync.html#einfuehrung">fotoSync help</a>). Open it again: <kbd>?</kbd> → “Show introduction again”.</p>
 <ol>
   <li>Use <b>+ Folder</b> (top right) to add a photo folder, e.g. the catalog that fotoSync copies into. Photos that fotoSync imports from the SD card are added automatically and appear under <b>Imports</b>.</li>
-  <li>Click a folder, an album or an import on the left. The gallery shows the shots. RAF, JPG and HIF with the same name are <i>one</i> shot.</li>
+  <li>Click a folder, an album or an import on the left. The gallery shows the shots. RAW (RAF, NEF, CR3 …), JPG and HIF with the same name are <i>one</i> shot.</li>
   <li><kbd>Enter</kbd> opens the single view. Browse with <kbd>←</kbd> <kbd>→</kbd>, give <kbd>1</kbd>–<kbd>5</kbd> stars, pick with <kbd>P</kbd>, reject with <kbd>X</kbd>.</li>
 </ol>
 <div class="tip"><kbd>?</kbd> or <kbd>F1</kbd> opens the help window at any time, with the tabs Keyboard shortcuts, Manual (this help) and Versions and updates.</div>
@@ -63,7 +63,7 @@ that Lightroom, digiKam, DxO and LightCraft can read (<a href="index.html#sideca
 
 <h2 id="ansichten">Gallery, single view, compare</h2>
 <p>At the top left you switch between <b>Gallery</b> (<kbd>G</kbd>, also from “People” and “Duplicates”), <b>Single view</b> (<kbd>Enter</kbd>), <b>Compare</b> (<kbd>C</kbd>) and <b>People</b>.
-The <b>JPG / RAF</b> toggle (<kbd>R</kbd>) shows the image embedded in the RAF instead of the camera JPG.
+The <b>JPG / RAW</b> toggle (<kbd>R</kbd>, labeled with the extension, e.g. “RAF” or “NEF”) shows the image embedded in the RAW file instead of the camera JPG.
 If a video (MOV, MP4 …) has a PNG with the same name next to it, both belong to one shot: by default the <b>video</b> plays, the same toggle is then called <b>Video / PNG</b> and <kbd>R</kbd> shows the still image. For live photos (JPG + MOV) the photo remains the main view.</p>
 <p>When you pick a different source on the left (folder, “All photos”, album …), the gallery starts at the top with the first photo. When fotoLib refreshes the list in the background – for example because another program changed ratings – the gallery stays where it is.</p>
 <h3 id="kachel">Rating right on the thumbnail</h3>
@@ -362,8 +362,9 @@ When you are done, the top bar shows <b>🗑 Delete marked (n)</b>.</p>
 
 <h2 id="formate">File formats</h2>
 <ul>
-  <li><b>RAF + JPG + HIF</b> with the same name are one shot with one shared rating.</li>
-  <li><b>JPG, PNG</b>, GIF, WebP, BMP, TIFF and ICO are displayed directly; RAF via the embedded preview image.</li>
+  <li><b>RAW + JPG + HIF</b> with the same name are one shot with one shared rating (e.g. <code>DSC_0001.NEF</code> + <code>DSC_0001.JPG</code>).</li>
+  <li><b>JPG, PNG</b>, GIF, WebP, BMP, TIFF and ICO are displayed directly.</li>
+  <li><b>Camera RAWs</b> via the embedded JPEG the camera stores along: Fujifilm RAF, Nikon NEF/NRW, Canon CR2/CR3, Sony ARW, Olympus/OM ORF, Panasonic RW2, Leica RWL/DNG, Pentax PEF, Samsung SRW, Hasselblad 3FR, Phase One IIQ and DNG. Capture date, camera, lens and exposure come from the RAW file’s EXIF data, portrait shots are rotated. Most cameras embed a full-resolution image, Sony and Panasonic only about 1600–1900 pixels wide. fotoLib does not develop RAWs itself.</li>
   <li>Play videos in fotoViewer.</li>
 </ul>
 
@@ -443,7 +444,7 @@ When you are done, the top bar shows <b>🗑 Delete marked (n)</b>.</p>
   <tr><td><kbd>Space</kbd></td><td>zoom to focus point ↔ fit</td></tr>
   <tr><td>Double-click, mouse wheel, draw frame</td><td>zoom</td></tr>
   <tr><td>Click at the left / right edge</td><td>single view: previous / next image</td></tr>
-  <tr><td><kbd>F</kbd> · <kbd>N</kbd> · <kbd>R</kbd></td><td>focus square · people · JPG ↔ RAF or video ↔ PNG</td></tr>
+  <tr><td><kbd>F</kbd> · <kbd>N</kbd> · <kbd>R</kbd></td><td>focus square · people · JPG ↔ RAW or video ↔ PNG</td></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>search</td></tr>
   <tr><td><kbd>?</kbd> <kbd>F1</kbd></td><td>keyboard shortcuts</td></tr>
   <tr><th>Compare</th><th></th></tr>

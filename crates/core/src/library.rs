@@ -217,7 +217,7 @@ pub enum Kind {
 impl Kind {
     pub fn from_ext(ext: &str) -> Kind {
         match ext.to_ascii_lowercase().as_str() {
-            "raf" | "dng" | "cr2" | "cr3" | "nef" | "arw" | "orf" | "rw2" | "pef" | "srw" => Kind::Raw,
+            e if crate::group::RAW_EXT.contains(&e) => Kind::Raw,
             "jpg" | "jpeg" => Kind::Jpeg,
             "hif" | "heif" | "heic" => Kind::Heif,
             "png" => Kind::Png,
@@ -323,7 +323,8 @@ impl Library {
         let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         let ext = path.extension().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         let taken = meta.taken.map(|t| t.format("%Y-%m-%dT%H:%M:%S").to_string());
-        let camera = format!("{} {}", meta.make, meta.model).trim().to_string();
+        // wie in den Filtern: „NIKON CORPORATION“ + „NIKON Z 6“ → „NIKON Z 6“
+        let camera = crate::meta::camera_name(meta.make.trim(), meta.model.trim());
         self.conn.execute(
             "INSERT INTO files (path, folder, stem, ext, kind, size, mtime, taken, camera, lens, orig_name, import_id, preview_state)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'pending')

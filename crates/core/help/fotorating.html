@@ -47,7 +47,7 @@ die Lightroom, digiKam, DxO und LightCraft lesen können (<a href="index.html#si
 <p>Beim ersten Start ohne Library-Ordner führt die <b>Einführung</b> durch den ersten Sync (Katalogordner und Namensschema), das erste Backup und den ersten Library-Ordner – jeder Schritt lässt sich überspringen (Details in der <a href="fotosync.html#einfuehrung">fotoSync-Hilfe</a>). Erneut öffnen: <kbd>?</kbd> → „Einführung erneut zeigen“.</p>
 <ol>
   <li>Mit <b>+ Ordner</b> (oben rechts) einen Foto-Ordner aufnehmen, z. B. den Katalog, in den fotoSync kopiert. Fotos, die fotoSync von der SD-Karte importiert, kommen von selbst dazu und stehen unter <b>Importe</b>.</li>
-  <li>Links einen Ordner, ein Album oder einen Import anklicken. Die Galerie zeigt die Aufnahmen. RAF, JPG und HIF mit gleichem Namen sind <i>eine</i> Aufnahme.</li>
+  <li>Links einen Ordner, ein Album oder einen Import anklicken. Die Galerie zeigt die Aufnahmen. RAW (RAF, NEF, CR3 …), JPG und HIF mit gleichem Namen sind <i>eine</i> Aufnahme.</li>
   <li><kbd>Enter</kbd> öffnet das Einzelbild. Mit <kbd>←</kbd> <kbd>→</kbd> blättern, mit <kbd>1</kbd>–<kbd>5</kbd> Sterne vergeben, mit <kbd>P</kbd> picken, mit <kbd>X</kbd> verwerfen.</li>
 </ol>
 <div class="tip"><kbd>?</kbd> oder <kbd>F1</kbd> öffnet jederzeit das Hilfefenster mit den Reitern Tastenkürzel, Handbuch (diese Hilfe) und Versionen und Updates.</div>
@@ -63,7 +63,7 @@ die Lightroom, digiKam, DxO und LightCraft lesen können (<a href="index.html#si
 
 <h2 id="ansichten">Galerie, Einzelbild, Vergleich</h2>
 <p>Oben links schaltest du zwischen <b>Galerie</b> (<kbd>G</kbd>, auch aus „Personen“ und „Duplikate“), <b>Einzelbild</b> (<kbd>Enter</kbd>), <b>Vergleich</b> (<kbd>C</kbd>) und <b>Personen</b> um.
-Der Umschalter <b>JPG / RAF</b> (<kbd>R</kbd>) zeigt statt des Kamera-JPGs das im RAF eingebettete Bild.
+Der Umschalter <b>JPG / RAW</b> (<kbd>R</kbd>, beschriftet mit der Endung, z. B. „RAF“ oder „NEF“) zeigt statt des Kamera-JPGs das in der RAW-Datei eingebettete Bild.
 Liegt neben einem Video (MOV, MP4 …) ein PNG gleichen Namens, gehören beide zu einer Aufnahme: Standardmäßig läuft das <b>Video</b>, derselbe Umschalter heißt dann <b>Video / PNG</b> und zeigt mit <kbd>R</kbd> das Standbild. Bei Live-Fotos (JPG + MOV) bleibt das Foto die Hauptansicht.</p>
 <p>Wählst du links eine andere Quelle (Ordner, „Alle Fotos“, Album …), beginnt die Galerie oben beim ersten Foto. Aktualisiert fotoLib die Liste im Hintergrund – etwa wenn ein anderes Programm Bewertungen geändert hat –, bleibt die Galerie an ihrer Stelle stehen.</p>
 <h3 id="kachel">Bewerten direkt auf der Kachel</h3>
@@ -362,8 +362,9 @@ Wenn du fertig bist, zeigt die obere Leiste <b>🗑 Vorgemerkte löschen (n)</b>
 
 <h2 id="formate">Dateiformate</h2>
 <ul>
-  <li><b>RAF + JPG + HIF</b> gleichen Namens sind eine Aufnahme mit einer gemeinsamen Bewertung.</li>
-  <li><b>JPG, PNG</b>, GIF, WebP, BMP, TIFF und ICO werden direkt angezeigt; RAF über das eingebettete Vorschaubild.</li>
+  <li><b>RAW + JPG + HIF</b> gleichen Namens sind eine Aufnahme mit einer gemeinsamen Bewertung (z. B. <code>DSC_0001.NEF</code> + <code>DSC_0001.JPG</code>).</li>
+  <li><b>JPG, PNG</b>, GIF, WebP, BMP, TIFF und ICO werden direkt angezeigt.</li>
+  <li><b>Kamera-RAWs</b> über das eingebettete JPEG, das die Kamera mitspeichert: Fujifilm RAF, Nikon NEF/NRW, Canon CR2/CR3, Sony ARW, Olympus/OM ORF, Panasonic RW2, Leica RWL/DNG, Pentax PEF, Samsung SRW, Hasselblad 3FR, Phase One IIQ und DNG. Aufnahmedatum, Kamera, Objektiv und Belichtung kommen aus den EXIF-Daten der RAW-Datei, Hochkantbilder werden gedreht. Bei den meisten Kameras hat das eingebettete Bild volle Auflösung, bei Sony und Panasonic nur etwa 1600–1900 Pixel Breite. fotoLib entwickelt RAWs nicht selbst.</li>
   <li>Videos spielst du in fotoViewer ab.</li>
 </ul>
 
@@ -443,7 +444,7 @@ Wenn du fertig bist, zeigt die obere Leiste <b>🗑 Vorgemerkte löschen (n)</b>
   <tr><td><kbd>Leertaste</kbd></td><td>Zoom auf den Fokuspunkt ↔ Einpassen</td></tr>
   <tr><td>Doppelklick, Mausrad, Rahmen ziehen</td><td>zoomen</td></tr>
   <tr><td>Klick am linken / rechten Rand</td><td>Einzelbild: vorheriges / nächstes Bild</td></tr>
-  <tr><td><kbd>F</kbd> · <kbd>N</kbd> · <kbd>R</kbd></td><td>Fokusquadrat · Personen · JPG ↔ RAF bzw. Video ↔ PNG</td></tr>
+  <tr><td><kbd>F</kbd> · <kbd>N</kbd> · <kbd>R</kbd></td><td>Fokusquadrat · Personen · JPG ↔ RAW bzw. Video ↔ PNG</td></tr>
   <tr><td><kbd>Strg</kbd>+<kbd>F</kbd></td><td>Suche</td></tr>
   <tr><td><kbd>?</kbd> <kbd>F1</kbd></td><td>Tastenkürzel</td></tr>
   <tr><th>Vergleich</th><th></th></tr>

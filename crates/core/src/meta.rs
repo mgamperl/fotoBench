@@ -1,8 +1,8 @@
-//! Auslesen von Aufnahmedatum und Kameradaten aus JPEG, HEIF, RAF, TIFF-RAWs
+//! Auslesen von Aufnahmedatum und Kameradaten aus JPEG, HEIF, Kamera-RAWs ([`crate::raw`])
 //! und QuickTime/MP4-Videos.
 
 use std::fs::File;
-use std::io::{BufReader, Cursor, Read, Seek, SeekFrom};
+use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
 use chrono::{Local, NaiveDate, NaiveDateTime, TimeZone, Utc};
@@ -45,28 +45,17 @@ pub fn read(path: &Path, is_video: bool) -> Meta {
     meta
 }
 
-/// EXIF-Block einer Datei (bei RAF aus dem eingebetteten JPEG).
+/// EXIF-Block einer Datei. Kamera-RAWs (RAF, NEF, CR3, ORF, RW2 …) über [`crate::raw::exif`],
+/// sonst JPEG/HEIF/PNG/WebP über den Container-Leser.
 pub(crate) fn open_exif(path: &Path) -> Option<exif::Exif> {
     let mut file = File::open(path).ok()?;
     let mut head = [0u8; 16];
     file.read_exact(&mut head).ok()?;
+    if crate::raw::is_raw_container(&head) {
+        return crate::raw::exif(path);
+    }
     file.seek(SeekFrom::Start(0)).ok()?;
-
-    let exif = if &head[..15] == b"FUJIFILMCCD-RAW" {
-        // RAF: bei Offset 84 steht Offset/Länge des eingebetteten JPEG, das die
-        // vollständigen EXIF-Daten enthält.
-        let mut hdr = [0u8; 92];
-        file.read_exact(&mut hdr).ok()?;
-        let off = u32::from_be_bytes(hdr[84..88].try_into().ok()?) as u64;
-        let len = u32::from_be_bytes(hdr[88..92].try_into().ok()?) as u64;
-        file.seek(SeekFrom::Start(off)).ok()?;
-        let mut jpeg = Vec::new();
-        file.take(len.min(512 * 1024)).read_to_end(&mut jpeg).ok()?;
-        exif::Reader::new().read_from_container(&mut Cursor::new(jpeg)).ok()?
-    } else {
-        exif::Reader::new().read_from_container(&mut BufReader::new(file)).ok()?
-    };
-    Some(exif)
+    exif::Reader::new().read_from_container(&mut BufReader::new(file)).ok()
 }
 
 /// Text eines EXIF-Felds (ASCII ohne Nullen, sonst die Standarddarstellung).
@@ -240,8 +229,15 @@ pub fn shooting(path: &Path) -> Option<Shooting> {
     Some(Shooting { camera, lens, focal, aperture, shutter, iso, exposure_comp, program, metering, flash, white_balance, taken, gps })
 }
 
-/// „FUJIFILM“ + „X-T5“ → „FUJIFILM X-T5“; doppelte Herstellernamen im Modell weglassen.
-pub(crate) fn camera_name(make: &str, model: &str) -> String {
+/// „FUJIFILM“ + „X-T5“ → „FUJIFILM X-T5“; doppelte Herstellernamen im Modell weglassen,
+/// Firmenzusätze kürzen („OLYMPUS CORPORATION“ + „E-M1MarkII“ → „OLYMPUS E-M1MarkII“).
+pub fn camera_name(make: &str, model: &str) -> String {
+    let upper = make.to_uppercase();
+    let make = if make.split_whitespace().count() > 1 && ["CORPORATION", "CORP.", "COMPANY", "CO.,", "LTD", "INC."].iter().any(|s| upper.contains(s)) {
+        make.split_whitespace().next().unwrap_or(make).trim_end_matches(',')
+    } else {
+        make
+    };
     let first = make.split_whitespace().next().unwrap_or("").to_lowercase();
     if model.is_empty() {
         make.to_string()
@@ -338,5 +334,9 @@ mod tests {
         assert_eq!(camera_name("FUJIFILM", "X-T5"), "FUJIFILM X-T5");
         assert_eq!(camera_name("Canon", "Canon EOS R5"), "Canon EOS R5");
         assert_eq!(camera_name("", "iPhone"), "iPhone");
+        assert_eq!(camera_name("NIKON CORPORATION", "NIKON Z 6"), "NIKON Z 6");
+        assert_eq!(camera_name("OLYMPUS CORPORATION", "E-M1MarkII"), "OLYMPUS E-M1MarkII");
+        assert_eq!(camera_name("RICOH IMAGING COMPANY, LTD.", "PENTAX K-1"), "RICOH PENTAX K-1");
+        assert_eq!(camera_name("OM Digital Solutions", "OM-1"), "OM-1");
     }
 }

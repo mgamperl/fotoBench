@@ -29,7 +29,7 @@
 <div>
 <h1>🖼 fotoViewer</h1>
 <p class="lead">Ein schneller Bildbetrachter als Ersatz für die Windows-Fotos-App. Er zeigt das angeklickte Bild sofort,
-liest den Ordner im Hintergrund und fasst RAF, JPG und HIF gleichen Namens zu <i>einem</i> Eintrag zusammen.</p>
+liest den Ordner im Hintergrund und fasst RAW (RAF, NEF, CR3 …), JPG und HIF gleichen Namens zu <i>einem</i> Eintrag zusammen.</p>
 
 <figure><img src="img/viewer.jpg" alt="fotoViewer mit einem Bild">
 <figcaption>Oben Blättern, Format und Bewertung, rechts die Befehle. Unten links die Infozeile mit Datum, Größe und Auflösung (<kbd>I</kbd>).</figcaption></figure>
@@ -41,7 +41,7 @@ liest den Ordner im Hintergrund und fasst RAF, JPG und HIF gleichen Namens zu <i
   <li><kbd>Enter</kbd> oder <kbd>G</kbd> wechselt zur <b>Galerie</b> mit allen Bildern des Ordners. Die Größe der Miniaturen stellst du mit <kbd>+</kbd> / <kbd>−</kbd> oder dem Regler ein.</li>
   <li><b>Zoom</b>: <kbd>Strg</kbd>+Mausrad oder <kbd>+</kbd> / <kbd>−</kbd>. Doppelklick wechselt zwischen 100 % und Einpassen. Ziehen verschiebt den Ausschnitt.</li>
   <li><kbd>F11</kbd> schaltet Vollbild ohne Leisten ein und aus.</li>
-  <li><kbd>Tab</kbd> oder <kbd>R</kbd> wechselt zwischen JPG, RAF und HIF derselben Aufnahme. Das geht auch über die Knöpfe neben dem Dateinamen.</li>
+  <li><kbd>Tab</kbd> oder <kbd>R</kbd> wechselt zwischen JPG, RAW und HIF derselben Aufnahme. Das geht auch über die Knöpfe neben dem Dateinamen.</li>
   <li><b>„?“</b> oder <kbd>F1</kbd> öffnet das Hilfefenster: Tastenkürzel, diese Anleitung sowie Versionen und Updates.</li>
 </ul>
 
@@ -49,9 +49,9 @@ liest den Ordner im Hintergrund und fasst RAF, JPG und HIF gleichen Namens zu <i
 <table>
   <tr><th>Format</th><th>Hinweis</th></tr>
   <tr><td>JPG, PNG, GIF, WebP, BMP, TIFF, ICO</td><td>eingebaut</td></tr>
-  <tr><td>RAF (Fujifilm)</td><td>zeigt das eingebettete Vorschau-JPEG, sehr schnell</td></tr>
+  <tr><td>Kamera-RAWs: RAF, NEF/NRW, CR2/CR3, ARW, ORF, RW2, PEF, DNG, SRW, 3FR, IIQ …</td><td>zeigt das eingebettete JPEG (meist volle Auflösung), sehr schnell, richtig gedreht</td></tr>
   <tr><td>HEIF / HEIC / HIF, AVIF</td><td>braucht unter Windows die „HEIF-Bilderweiterungen“ aus dem Microsoft Store</td></tr>
-  <tr><td>andere RAWs (DNG, CR3, NEF, ARW …)</td><td>braucht unter Windows die „Raw-Bilderweiterung“ aus dem Microsoft Store</td></tr>
+  <tr><td>RAWs ohne eingebettetes JPEG (z. B. manche DNG vom Handy, CRW, MRW, X3F)</td><td>braucht unter Windows die „Raw-Bilderweiterung“ aus dem Microsoft Store</td></tr>
   <tr><td>Videos (MP4, MOV …)</td><td>Wiedergabe im Fenster mit VLC, siehe unten</td></tr>
 </table>
 
@@ -75,12 +75,12 @@ Ein zweiter Klick auf denselben Stern nimmt die Sterne weg.
   <li><b>Zuschneiden</b> (<kbd>C</kbd>): Rahmen aufziehen, an Ecken und Kanten anpassen. Seitenverhältnisse: Frei, Original, 3:2, 4:3, 16:9, 1:1. Mit <kbd>X</kbd> drehst du das Verhältnis, mit <kbd>[</kbd> <kbd>]</kbd> drehst du das Bild um 90°, <kbd>H</kbd> richtet den Horizont aus. <kbd>Enter</kbd> übernimmt, <kbd>Esc</kbd> bricht ab.</li>
   <li><b>Spiegeln</b>: Rechtsklick aufs Bild › <i>Horizontal spiegeln</i> (links und rechts tauschen) oder <i>Vertikal spiegeln</i> (oben und unten tauschen). Im Zuschneiden gibt es dafür die Knöpfe „Spiegeln H“ und „Spiegeln V“ bzw. <kbd>Umschalt</kbd>+<kbd>H</kbd> und <kbd>Umschalt</kbd>+<kbd>V</kbd>. Wie jede Bearbeitung wird das Ergebnis erst mit <i>Speichern</i> oder <i>Als Kopie speichern</i> geschrieben; <i>Verwerfen</i> lässt die Datei unverändert.</li>
   <li><b>Größe</b> (<kbd>Strg</kbd>+<kbd>R</kbd>): Breite und Höhe frei eingeben, in Prozent (25/50/75 %) oder über die lange Kante (1920/2560/3840 px).</li>
-  <li>Danach: <b>Speichern</b> überschreibt das Original (JPG, PNG, TIFF, BMP, WebP). <b>Als Kopie speichern</b> legt <code>&lt;name&gt;_bearbeitet</code> an; RAF und HEIF werden dabei als JPG gespeichert. EXIF-Daten und Farbprofil bleiben erhalten.</li>
+  <li>Danach: <b>Speichern</b> überschreibt das Original (JPG, PNG, TIFF, BMP, WebP). <b>Als Kopie speichern</b> legt <code>&lt;name&gt;_bearbeitet</code> an; RAWs und HEIF werden dabei als JPG gespeichert. EXIF-Daten und Farbprofil bleiben erhalten.</li>
   <li><b>Drucken</b>: <kbd>Strg</kbd>+<kbd>P</kbd> öffnet den Windows-Druckassistenten.</li>
 </ul>
 
 <h2 id="loeschen">Löschen</h2>
-<p><kbd>Entf</kbd> verschiebt die ganze Aufnahme (RAF, JPG, HIF und Sidecars) <b>ohne Rückfrage in den Papierkorb</b>. Von dort lässt sie sich wiederherstellen.
+<p><kbd>Entf</kbd> verschiebt die ganze Aufnahme (RAW, JPG, HIF und Sidecars) <b>ohne Rückfrage in den Papierkorb</b>. Von dort lässt sie sich wiederherstellen.
 <kbd>⇧</kbd>+<kbd>Entf</kbd> löscht nur die gerade angezeigte Datei.</p>
 
 <h2 id="tasten">Alle Tasten</h2>
@@ -94,7 +94,7 @@ Ein zweiter Klick auf denselben Stern nimmt die Sterne weg.
   <tr><td><kbd>F11</kbd></td><td>Vollbild</td><td>Vollbild</td></tr>
   <tr><td><kbd>Strg</kbd>+Rad, <kbd>+</kbd> <kbd>−</kbd></td><td>Zoom</td><td>Miniaturgröße</td></tr>
   <tr><td><kbd>Strg</kbd>+<kbd>0</kbd> / <kbd>1</kbd></td><td>Einpassen / 100 %</td><td>–</td></tr>
-  <tr><td><kbd>Tab</kbd>, <kbd>R</kbd></td><td>JPG ↔ RAF ↔ HIF</td><td>–</td></tr>
+  <tr><td><kbd>Tab</kbd>, <kbd>R</kbd></td><td>JPG ↔ RAW ↔ HIF</td><td>–</td></tr>
   <tr><td><kbd>C</kbd> · <kbd>Strg</kbd>+<kbd>R</kbd> · <kbd>Strg</kbd>+<kbd>S</kbd></td><td>Zuschneiden · Größe · Speichern</td><td>–</td></tr>
   <tr><td><kbd>Strg</kbd>+<kbd>P</kbd></td><td>Drucken</td><td>–</td></tr>
   <tr><td><kbd>I</kbd></td><td>Infozeile</td><td>–</td></tr>

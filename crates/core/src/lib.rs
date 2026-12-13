@@ -4,6 +4,7 @@
 //! * [`naming`] – Platzhalter-Vorlagen für Ordner und Dateinamen
 //! * [`library`] – Foto-Library (SQLite) mit Importen und Dateien
 //! * [`preview`] – Vorschau-Cache (Miniatur + Bildschirmgröße)
+//! * [`raw`] – Kamera-RAWs (NEF, CR2/CR3, ARW, ORF, RW2, DNG …): eingebettetes JPEG und EXIF
 //! * [`album`] – Filter (Suche) und Alben, [`keywords`] – Stichwort-Index
 //! * [`export`] – Album in einen Ordner exportieren (nur kopieren, BLAKE3-geprüft, ohne Namenskonflikte)
 //! * [`filter`] – Filtergerüst: Felder (Aufnahmedaten, Qualität …) und kombinierbare Bedingungen
@@ -78,6 +79,7 @@ pub mod preview;
 pub mod quality;
 pub mod quality_ai;
 pub mod quality_redo;
+pub mod raw;
 pub mod relocate;
 pub mod rating;
 pub mod resort;

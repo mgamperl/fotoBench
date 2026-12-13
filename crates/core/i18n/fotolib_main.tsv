@@ -16,7 +16,7 @@ Video	Video
 R: Video abspielen	R: play video
 R: Standbild (PNG gleichen Namens) zeigen	R: show still image (PNG with the same name)
 R: Kamera-JPG	R: camera JPG
-R: im RAF eingebettetes JPEG	R: JPEG embedded in the RAF
+R: im RAW eingebettetes JPEG ({raw})	R: JPEG embedded in the RAW file ({raw})
 Filter: {f}	Filter: {f}
 Suche ({n})	Search ({n})
 Suche	Search

@@ -72,10 +72,13 @@ impl App {
             ui.add_space(space::S);
             // Bei Video+PNG heißt derselbe Umschalter „Video | PNG“
             let video = self.current().is_some_and(|g| g.video_still().is_some());
+            // Beschriftung nach der RAW-Datei der aktuellen Aufnahme (RAF, NEF, CR3 …)
+            let raw = self.current().map(|g| g.raw_label()).unwrap_or_else(|| "RAW".into());
+            let raw_hint = tr!("R: im RAW eingebettetes JPEG ({raw})", raw = raw);
             let opts = if video {
                 [(tr!("Video"), tr!("R: Video abspielen")), ("PNG", tr!("R: Standbild (PNG gleichen Namens) zeigen"))]
             } else {
-                [("JPG", tr!("R: Kamera-JPG")), ("RAF", tr!("R: im RAF eingebettetes JPEG"))]
+                [("JPG", tr!("R: Kamera-JPG")), (raw.as_str(), raw_hint.as_str())]
             };
             if let Some(i) = st::segmented(ui, &opts, self.raw_mode as usize) {
                 self.raw_mode = i == 1;

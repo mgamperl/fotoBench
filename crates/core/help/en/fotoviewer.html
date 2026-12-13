@@ -29,7 +29,7 @@
 <div>
 <h1>🖼 fotoViewer</h1>
 <p class="lead">A fast image viewer to replace the Windows Photos app. It shows the image you clicked immediately,
-reads the folder in the background and groups RAF, JPG and HIF with the same name into <i>one</i> entry.</p>
+reads the folder in the background and groups RAW (RAF, NEF, CR3 …), JPG and HIF with the same name into <i>one</i> entry.</p>
 
 <figure><img src="../img/viewer.jpg" alt="fotoViewer showing an image">
 <figcaption>At the top: browsing, format and rating; on the right the commands. At the bottom left the info line with date, size and resolution (<kbd>I</kbd>).</figcaption></figure>
@@ -41,7 +41,7 @@ reads the folder in the background and groups RAF, JPG and HIF with the same nam
   <li><kbd>Enter</kbd> or <kbd>G</kbd> switches to the <b>Gallery</b> with all images in the folder. Set the thumbnail size with <kbd>+</kbd> / <kbd>−</kbd> or the slider.</li>
   <li><b>Zoom</b>: <kbd>Ctrl</kbd>+mouse wheel or <kbd>+</kbd> / <kbd>−</kbd>. Double-click toggles between 100 % and Fit. Dragging pans the view.</li>
   <li><kbd>F11</kbd> toggles full screen without toolbars.</li>
-  <li><kbd>Tab</kbd> or <kbd>R</kbd> switches between JPG, RAF and HIF of the same shot. The buttons next to the file name do the same.</li>
+  <li><kbd>Tab</kbd> or <kbd>R</kbd> switches between JPG, RAW and HIF of the same shot. The buttons next to the file name do the same.</li>
   <li><b>“?”</b> or <kbd>F1</kbd> opens the help window: keyboard shortcuts, this manual, and versions and updates.</li>
 </ul>
 
@@ -49,9 +49,9 @@ reads the folder in the background and groups RAF, JPG and HIF with the same nam
 <table>
   <tr><th>Format</th><th>Note</th></tr>
   <tr><td>JPG, PNG, GIF, WebP, BMP, TIFF, ICO</td><td>built in</td></tr>
-  <tr><td>RAF (Fujifilm)</td><td>shows the embedded preview JPEG, very fast</td></tr>
+  <tr><td>Camera RAWs: RAF, NEF/NRW, CR2/CR3, ARW, ORF, RW2, PEF, DNG, SRW, 3FR, IIQ …</td><td>shows the embedded JPEG (usually full resolution), very fast, correctly rotated</td></tr>
   <tr><td>HEIF / HEIC / HIF, AVIF</td><td>on Windows, requires the “HEIF Image Extensions” from the Microsoft Store</td></tr>
-  <tr><td>other RAWs (DNG, CR3, NEF, ARW …)</td><td>on Windows, requires the “Raw Image Extension” from the Microsoft Store</td></tr>
+  <tr><td>RAWs without an embedded JPEG (e.g. some phone DNGs, CRW, MRW, X3F)</td><td>on Windows, requires the “Raw Image Extension” from the Microsoft Store</td></tr>
   <tr><td>Videos (MP4, MOV …)</td><td>played in the window using VLC, see below</td></tr>
 </table>
 
@@ -75,12 +75,12 @@ Clicking the same star a second time removes the stars.
   <li><b>Crop</b> (<kbd>C</kbd>): drag out a frame and adjust it at the corners and edges. Aspect ratios: Free, Original, 3:2, 4:3, 16:9, 1:1. <kbd>X</kbd> rotates the ratio, <kbd>[</kbd> <kbd>]</kbd> rotate the image by 90°, <kbd>H</kbd> straightens the horizon. <kbd>Enter</kbd> applies, <kbd>Esc</kbd> cancels.</li>
   <li><b>Flip</b>: right-click the image › <i>Flip horizontally</i> (swap left and right) or <i>Flip vertically</i> (swap top and bottom). While cropping, use the “Flip H” and “Flip V” buttons or <kbd>Shift</kbd>+<kbd>H</kbd> and <kbd>Shift</kbd>+<kbd>V</kbd>. As with every edit, the result is only written with <i>Save</i> or <i>Save as copy</i>; <i>Discard</i> leaves the file unchanged.</li>
   <li><b>Resize</b> (<kbd>Ctrl</kbd>+<kbd>R</kbd>): enter width and height freely, as a percentage (25/50/75 %) or by the long edge (1920/2560/3840 px).</li>
-  <li>Afterwards: <b>Save</b> overwrites the original (JPG, PNG, TIFF, BMP, WebP). <b>Save as copy</b> creates <code>&lt;name&gt;_bearbeitet</code>; RAF and HEIF are saved as JPG in that case. EXIF data and the color profile are preserved.</li>
+  <li>Afterwards: <b>Save</b> overwrites the original (JPG, PNG, TIFF, BMP, WebP). <b>Save as copy</b> creates <code>&lt;name&gt;_bearbeitet</code>; RAWs and HEIF are saved as JPG in that case. EXIF data and the color profile are preserved.</li>
   <li><b>Print</b>: <kbd>Ctrl</kbd>+<kbd>P</kbd> opens the Windows print wizard.</li>
 </ul>
 
 <h2 id="loeschen">Deleting</h2>
-<p><kbd>Del</kbd> moves the whole shot (RAF, JPG, HIF and sidecars) <b>to the Recycle Bin without asking</b>. It can be restored from there.
+<p><kbd>Del</kbd> moves the whole shot (RAW, JPG, HIF and sidecars) <b>to the Recycle Bin without asking</b>. It can be restored from there.
 <kbd>⇧</kbd>+<kbd>Del</kbd> deletes only the file currently shown.</p>
 
 <h2 id="tasten">All keys</h2>
@@ -94,7 +94,7 @@ Clicking the same star a second time removes the stars.
   <tr><td><kbd>F11</kbd></td><td>full screen</td><td>full screen</td></tr>
   <tr><td><kbd>Ctrl</kbd>+wheel, <kbd>+</kbd> <kbd>−</kbd></td><td>zoom</td><td>thumbnail size</td></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>0</kbd> / <kbd>1</kbd></td><td>fit / 100 %</td><td>–</td></tr>
-  <tr><td><kbd>Tab</kbd>, <kbd>R</kbd></td><td>JPG ↔ RAF ↔ HIF</td><td>–</td></tr>
+  <tr><td><kbd>Tab</kbd>, <kbd>R</kbd></td><td>JPG ↔ RAW ↔ HIF</td><td>–</td></tr>
   <tr><td><kbd>C</kbd> · <kbd>Ctrl</kbd>+<kbd>R</kbd> · <kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>crop · resize · save</td><td>–</td></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>print</td><td>–</td></tr>
   <tr><td><kbd>I</kbd></td><td>info line</td><td>–</td></tr>

@@ -243,6 +243,11 @@ pub struct Config {
     pub remove_patterns: Vec<String>,
     pub photo_extensions: Vec<String>,
     pub video_extensions: Vec<String>,
+    /// Stand der RAW-Endungen in `photo_extensions`: 0 = alte Liste, 1 = alle Endungen aus
+    /// [`crate::group::RAW_EXT`] wurden einmal ergänzt (NRW, PEF, SRW, 3FR …). Einmalig, damit
+    /// bewusst entfernte Endungen entfernt bleiben.
+    #[serde(default)]
+    pub raw_formats: u32,
     /// Sekunden, bis der Sync ohne Ereignisnamen startet.
     pub event_timeout_secs: u32,
     pub autostart: bool,
@@ -276,10 +281,12 @@ impl Default for Config {
             video_folder: r"D:\Fotos\Fuji XT5\Videos\{date:yyyy}\{date:mm}\{date:yyyymmdd}[_{event}]".into(),
             file_name: "{date:yyyymmdd}_{date:hhnnss}_{name}".into(),
             remove_patterns: crate::naming::default_remove_patterns(),
-            photo_extensions: ["raf", "jpg", "jpeg", "hif", "heif", "heic", "dng", "tif", "tiff", "cr2", "cr3", "nef", "arw", "orf", "rw2", "png"]
+            photo_extensions: ["jpg", "jpeg", "hif", "heif", "heic", "tif", "tiff", "png"]
                 .iter()
+                .chain(crate::group::RAW_EXT)
                 .map(|s| s.to_string())
                 .collect(),
+            raw_formats: RAW_FORMATS,
             video_extensions: ["mov", "mp4", "m4v", "avi", "mts", "m2ts"].iter().map(|s| s.to_string()).collect(),
             event_timeout_secs: 30,
             autostart: true,
@@ -311,6 +318,9 @@ pub fn log_dir() -> PathBuf {
     crate::paths::log_dir()
 }
 
+/// Aktueller Stand von [`Config::raw_formats`].
+const RAW_FORMATS: u32 = 1;
+
 pub enum FileKind {
     Photo,
     Video,
@@ -325,7 +335,23 @@ impl Config {
             return Ok(cfg);
         }
         let text = std::fs::read_to_string(&path).with_context(|| format!("{} lesen", path.display()))?;
-        toml::from_str(&text).with_context(|| format!("{} ist ungültig", path.display()))
+        let mut cfg: Config = toml::from_str(&text).with_context(|| format!("{} ist ungültig", path.display()))?;
+        cfg.add_raw_formats();
+        Ok(cfg)
+    }
+
+    /// Ergänzt einmalig alle bekannten RAW-Endungen (ältere Konfigurationen kannten nur einige),
+    /// damit z. B. NRW, PEF oder SRW von der Karte kopiert werden.
+    fn add_raw_formats(&mut self) {
+        if self.raw_formats >= RAW_FORMATS {
+            return;
+        }
+        for ext in crate::group::RAW_EXT {
+            if !self.photo_extensions.iter().any(|e| e.eq_ignore_ascii_case(ext)) {
+                self.photo_extensions.push(ext.to_string());
+            }
+        }
+        self.raw_formats = RAW_FORMATS;
     }
 
     /// Schreibt die Konfiguration atomar (temporäre Datei + Umbenennen).
@@ -379,6 +405,25 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn raw_formats_added_once() {
+        let mut c: Config = toml::from_str("photo_extensions = [\"raf\", \"jpg\", \"nef\"]").unwrap();
+        assert_eq!(c.raw_formats, 0);
+        c.add_raw_formats();
+        assert!(["nrw", "pef", "srw", "3fr", "cr3", "orf", "rw2"].iter().all(|e| c.photo_extensions.iter().any(|x| x == e)));
+        assert_eq!(c.photo_extensions.iter().filter(|e| *e == "nef").count(), 1);
+        assert!(c.kind_of("NEF").is_some());
+        // bewusst entfernt: bleibt entfernt
+        c.photo_extensions.retain(|e| e != "pef");
+        let mut again: Config = toml::from_str(&toml::to_string(&c).unwrap()).unwrap();
+        again.add_raw_formats();
+        assert!(!again.photo_extensions.iter().any(|e| e == "pef"));
+        // neue Konfiguration: alles schon drin
+        let d = Config::default();
+        assert_eq!(d.raw_formats, RAW_FORMATS);
+        assert!(matches!(d.kind_of("nef"), Some(FileKind::Photo)) && matches!(d.kind_of("NRW"), Some(FileKind::Photo)));
+    }
 
     fn pair(source: &str) -> BackupPair {
         BackupPair { id: "p".into(), name: "Katalog".into(), source: source.into(), ..Default::default() }

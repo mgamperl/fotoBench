@@ -205,7 +205,8 @@ impl App {
         // Personen aus: Rahmen nur beim Darüberfahren (Klicks bleiben beim Bild: Zoom, Rahmen ziehen)
         self.loupe_faces(ui, rect, gi, !self.settings.show_faces);
         let g = self.groups[gi].clone();
-        let tag = if !self.raw_mode { None } else if g.video_still().is_some() { Some("PNG") } else if g.raw().is_some() { Some("RAF") } else { None };
+        let raw_label = g.raw_label();
+        let tag = if !self.raw_mode { None } else if g.video_still().is_some() { Some("PNG") } else if g.raw().is_some() { Some(raw_label.as_str()) } else { None };
         self.rating_overlay(ui, rect, gi, tag);
         if let Some(ViewChange::Nav(d)) = change {
             self.go(d);

@@ -118,7 +118,7 @@ impl Group {
     pub fn photo(&self) -> Option<&Path> {
         self.jpeg().or(self.of(Kind::Png)).or(self.raw())
     }
-    /// Anzuzeigende Datei: JPG (Standard) bzw. RAF (wenn `raw` gewünscht oder kein JPG da);
+    /// Anzuzeigende Datei: JPG (Standard) bzw. RAW (wenn `raw` gewünscht oder kein JPG da);
     /// bei Videos das Video. Video+PNG: standardmäßig das Video, mit `raw` (Taste R) das PNG.
     pub fn display(&self, raw: bool) -> Option<&Path> {
         if let Some(still) = self.video_still() {
@@ -128,14 +128,18 @@ impl Group {
         photo.or(self.video())
     }
     /// Kann man mit R umschalten? Liefert die Beschriftungen (Standard, Alternative).
-    pub fn switch_labels(&self) -> Option<(&'static str, &'static str)> {
+    pub fn switch_labels(&self) -> Option<(&'static str, String)> {
         if self.video_still().is_some() {
-            Some(("Video", "PNG"))
+            Some(("Video", "PNG".into()))
         } else if self.raw().is_some() && self.jpeg().is_some() {
-            Some(("JPG", "RAF"))
+            Some(("JPG", self.raw_label()))
         } else {
             None
         }
+    }
+    /// Endung der RAW-Datei zur Anzeige („RAF“, „NEF“, „CR3“ …), sonst „RAW“.
+    pub fn raw_label(&self) -> String {
+        self.raw().map(fotocore::group::ext_label).filter(|s| !s.is_empty()).unwrap_or_else(|| "RAW".into())
     }
     pub fn extensions(&self) -> Vec<String> {
         self.members.iter().filter_map(|m| m.path.extension().map(|e| e.to_string_lossy().to_string())).collect()
@@ -710,7 +714,7 @@ mod tests {
         let g = group_of(&[("S.png", Kind::Png), ("S.mp4", Kind::Video)]);
         assert_eq!(g.display(false), Some(Path::new("S.mp4")));
         assert_eq!(g.display(true), Some(Path::new("S.png")));
-        assert_eq!(g.switch_labels(), Some(("Video", "PNG")));
+        assert_eq!(g.switch_labels(), Some(("Video", "PNG".to_string())));
         assert_eq!(g.photo(), Some(Path::new("S.png")));
         // Live-Foto (JPG+MOV): das Foto bleibt Standard
         let live = group_of(&[("S.jpg", Kind::Jpeg), ("S.mov", Kind::Video)]);
@@ -719,7 +723,7 @@ mod tests {
         // JPG+RAF unverändert
         let jr = group_of(&[("S.jpg", Kind::Jpeg), ("S.raf", Kind::Raw)]);
         assert_eq!(jr.display(true), Some(Path::new("S.raf")));
-        assert_eq!(jr.switch_labels(), Some(("JPG", "RAF")));
+        assert_eq!(jr.switch_labels(), Some(("JPG", "RAF".to_string())));
         assert_eq!(group_of(&[("S.mov", Kind::Video)]).switch_labels(), None);
     }
 

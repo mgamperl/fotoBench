@@ -28,7 +28,7 @@ fotoViewer wurde als Bildbetrachter ausgetragen.	fotoViewer has been unregistere
 Fehler:\n{e}	Error:\n{e}
 Fenster konnte nicht geöffnet werden:\n{e}	Could not open the window:\n{e}
 Bild (fotoViewer)	Image (fotoViewer)
-Schneller Bildbetrachter mit RAF+JPG-Gruppierung	Fast image viewer with RAF+JPG grouping
+Schneller Bildbetrachter mit RAW+JPG-Gruppierung	Fast image viewer with RAW+JPG grouping
 Die Registrierung als Bildbetrachter gibt es nur unter Windows. Unter macOS und Linux die Zuordnung im Dateimanager festlegen („Öffnen mit“).	Registering as an image viewer is only available on Windows. On macOS and Linux, set the association in the file manager (“Open with”).
 Pick	Pick
 Abgelehnt	Rejected

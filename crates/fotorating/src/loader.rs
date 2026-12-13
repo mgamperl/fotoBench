@@ -20,7 +20,7 @@ pub enum Level {
     Thumb,
     /// Bildschirmvorschau aus dem Cache (2560 px)
     Screen,
-    /// Original in voller Auflösung (JPG bzw. eingebettetes JPEG der RAF)
+    /// Original in voller Auflösung (JPG bzw. eingebettetes JPEG der RAW-Datei)
     Full,
 }
 
@@ -277,24 +277,20 @@ fn load_image(path: &Path, level: Level, lib: &mut Option<fotocore::library::Lib
     Ok(to_color_image(img))
 }
 
-/// Kopf der JPEG-Daten (für EXIF und Abmessungen): bei JPG die ersten 512 KB,
-/// bei RAF der Anfang des eingebetteten JPEG.
+/// Kopf der JPEG-Daten (für EXIF und Abmessungen): bei JPG die ersten 512 KB, bei
+/// Kamera-RAWs der Anfang des größten eingebetteten JPEG samt Ausrichtung der RAW-Datei.
 pub fn jpeg_head(path: &Path) -> Result<Vec<u8>> {
     const HEAD: u64 = 512 * 1024;
     let mut f = std::fs::File::open(path).with_context(|| format!("{} öffnen", path.display()))?;
-    let mut magic = [0u8; 92];
+    let mut magic = [0u8; 3];
     let n = f.read(&mut magic)?;
-    let (off, len) = if n == 92 && &magic[..15] == b"FUJIFILMCCD-RAW" {
-        (u32::from_be_bytes(magic[84..88].try_into().unwrap()) as u64, u32::from_be_bytes(magic[88..92].try_into().unwrap()) as u64)
-    } else if n >= 3 && magic[..3] == [0xFF, 0xD8, 0xFF] {
-        (0, u64::MAX)
-    } else {
-        bail!("kein JPEG/RAF");
-    };
-    f.seek(SeekFrom::Start(off))?;
-    let mut buf = Vec::new();
-    f.take(len.min(HEAD)).read_to_end(&mut buf)?;
-    Ok(buf)
+    if n == 3 && magic == [0xFF, 0xD8, 0xFF] {
+        f.seek(SeekFrom::Start(0))?;
+        let mut buf = Vec::new();
+        f.take(HEAD).read_to_end(&mut buf)?;
+        return Ok(buf);
+    }
+    fotocore::raw::read_preview_head(path, HEAD).ok_or_else(|| anyhow!("kein JPEG und kein RAW mit eingebettetem JPEG"))
 }
 
 /// Abmessungen aus dem SOF-Segment.
