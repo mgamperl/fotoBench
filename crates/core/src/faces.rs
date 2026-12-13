@@ -662,14 +662,38 @@ pub fn face(lib: &Library, id: i64) -> Result<Option<Face>> {
     Ok(query_faces(lib, "f.id = ?1", [id])?.into_iter().next())
 }
 
-/// Bestätigte Gesichter einer Person (neueste Aufnahmen zuerst).
-pub fn faces_of_person(lib: &Library, person: i64) -> Result<Vec<Face>> {
-    let cond = format!(
-        "f.person_id = ?1 AND f.state = 'confirmed' AND {} AND {} ORDER BY f.folder DESC, f.stem DESC",
+/// Reihenfolge der Fotos einer Person im Tab „Personen“.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum PersonOrder {
+    /// Aufnahmedatum, neueste zuerst
+    #[default]
+    Newest,
+    /// Aufnahmedatum, älteste zuerst (z. B. Kinder beim Großwerden)
+    Oldest,
+    /// Nach Ordner und Dateiname
+    Folder,
+}
+
+/// Bestätigte Gesichter einer Person mit dem Aufnahmedatum ihrer Aufnahme (ISO, lokale Kamerazeit).
+/// Ohne EXIF-Datum zählt das Änderungsdatum der Datei; Aufnahmen ganz ohne Datum stehen am Ende.
+pub fn faces_of_person(lib: &Library, person: i64, order: PersonOrder) -> Result<Vec<(Face, Option<String>)>> {
+    // Frühestes Datum der Dateien einer Aufnahme (RAW + JPG gehören zusammen)
+    let date = "(SELECT COALESCE(MIN(x.taken), strftime('%Y-%m-%dT%H:%M:%S', MIN(x.mtime), 'unixepoch', 'localtime'))
+                 FROM files x WHERE x.folder = f.folder AND x.stem = f.stem)";
+    let by = match order {
+        PersonOrder::Newest => "d IS NULL, d DESC, f.folder DESC, f.stem DESC",
+        PersonOrder::Oldest => "d IS NULL, d ASC, f.folder ASC, f.stem ASC",
+        PersonOrder::Folder => "f.folder DESC, f.stem DESC",
+    };
+    let sql = format!(
+        "SELECT {FACE_COLS}, {date} AS d FROM faces f
+         WHERE f.person_id = ?1 AND f.state = 'confirmed' AND {} AND {} ORDER BY {by}",
         crate::hidden::visible_sql("f"),
         crate::nsfw::visible_sql("f")
     );
-    query_faces(lib, &cond, [person])
+    let mut st = lib.conn.prepare(&sql)?;
+    let rows = st.query_map([person], |r| Ok((face_row(r)?, r.get::<_, Option<String>>(15)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 /// Offene Vorschläge (optional nur für eine Person), beste zuerst.
@@ -1921,6 +1945,44 @@ mod tests {
         let b = FaceBox { x: 0.25, y: 0.0, w: 0.5, h: 0.5 };
         assert!((a.iou(&b) - 1.0 / 3.0).abs() < 1e-5);
         assert_eq!(a.iou(&FaceBox { x: 0.6, y: 0.6, w: 0.1, h: 0.1 }), 0.0);
+    }
+
+    #[test]
+    fn person_faces_sorted_by_date() {
+        let lib = Library::open(Path::new(":memory:")).unwrap();
+        let pid = get_or_create_person(&lib, "Testperson").unwrap();
+        // (Ordner, Name, Aufnahmedatum): Ordnerreihenfolge passt absichtlich nicht zum Datum
+        let shots = [("C:\\b", "x", Some("2019-05-01T10:00:00")), ("C:\\a", "y", Some("2021-01-01T08:00:00")), ("C:\\c", "z", None)];
+        for (folder, stem, taken) in shots {
+            let path = format!("{folder}\\{stem}.jpg");
+            lib.conn
+                .execute(
+                    "INSERT INTO files (path, folder, stem, ext, kind, size, mtime, taken) VALUES (?1, ?2, ?3, 'JPG', 'jpeg', 1, 0, ?4)",
+                    params![path, folder, stem, taken],
+                )
+                .unwrap();
+            lib.conn
+                .execute(
+                    "INSERT INTO faces (path, folder, stem, x, y, w, h, score, state, person_id) VALUES (?1, ?2, ?3, 0.1, 0.1, 0.2, 0.2, 0.9, 'confirmed', ?4)",
+                    params![path, folder, stem, pid],
+                )
+                .unwrap();
+        }
+        // Gesicht in einer Aufnahme ohne Dateieintrag: kein Datum, steht am Ende
+        lib.conn
+            .execute(
+                "INSERT INTO faces (path, folder, stem, x, y, w, h, score, state, person_id) VALUES ('C:\\d\\w.jpg', 'C:\\d', 'w', 0.1, 0.1, 0.2, 0.2, 0.9, 'confirmed', ?1)",
+                [pid],
+            )
+            .unwrap();
+        let stems = |o: PersonOrder| faces_of_person(&lib, pid, o).unwrap().into_iter().map(|(f, _)| f.stem).collect::<Vec<_>>();
+        // „z“ hat kein EXIF-Datum: Änderungsdatum 1970 zählt
+        assert_eq!(stems(PersonOrder::Newest), ["y", "x", "z", "w"]);
+        assert_eq!(stems(PersonOrder::Oldest), ["z", "x", "y", "w"]);
+        assert_eq!(stems(PersonOrder::Folder), ["w", "z", "x", "y"]);
+        let dated = faces_of_person(&lib, pid, PersonOrder::Newest).unwrap();
+        assert_eq!(dated[0].1.as_deref(), Some("2021-01-01T08:00:00"));
+        assert_eq!(dated[3].1, None);
     }
 
     #[test]

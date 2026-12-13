@@ -18,6 +18,10 @@ use crate::style as st;
 
 /// Kennung des Stichwort-Menüs in der Filterleiste (auch für den Screenshot-Hook)
 pub(super) const PICKER_KEYWORD: &str = "picker-kw";
+/// Kennung des Personen-Menüs in der Filterleiste (auch für den Screenshot-Hook)
+pub(super) const PICKER_PERSON: &str = "picker-person";
+/// Kantenlänge des Personenbilds in der Auswahl „+ Person“
+const PERSON_ICON: f32 = 22.0;
 /// Zuletzt verwendete bzw. häufigste Stichwörter im Menü „+ Stichwort“ (ohne Suchtext)
 const RECENT_SHOWN: usize = 3;
 const FREQUENT_SHOWN: usize = 10;
@@ -280,8 +284,8 @@ impl App {
                 self.query.persons.remove(i);
                 edited = true;
             }
-            let persons: Vec<(String, i64)> = self.all_persons.iter().map(|p| (p.clone(), -1)).collect();
-            if let Some(p) = self.picker(ui, tr!("+ Person"), "picker-person", &persons, &self.query.persons.clone(), None) {
+            let persons: Vec<(String, i64)> = self.all_persons.clone();
+            if let Some(p) = self.picker(ui, tr!("+ Person"), PICKER_PERSON, &persons, &self.query.persons.clone(), None) {
                 self.query.persons.push(p);
                 edited = true;
             }
@@ -293,9 +297,9 @@ impl App {
 
             ui.add_space(space::S);
             ui.label(RichText::new(tr!("Datum")).color(st::MUTED));
-            for (v, hint) in [(&mut self.query.date_from, tr!("von JJJJ-MM-TT")), (&mut self.query.date_to, tr!("bis JJJJ-MM-TT"))] {
-                let tip = tr!("Jahr (2025), Monat (2025-12) oder Tag (2025-12-24), jeweils einschließlich");
-                if ui.add(fotocore::ui_kit::text_field(v).hint_text(hint).desired_width(118.0)).on_hover_text(tip).changed() {
+            for (id, v, hint) in [("from", &mut self.query.date_from, tr!("von …")), ("to", &mut self.query.date_to, tr!("bis …"))] {
+                let tip = tr!("Jahr, Monat oder Tag wählen (jeweils einschließlich)");
+                if super::date_pick::date_picker(ui, id, v, hint, tip) {
                     edited = true;
                     // Datumsfilter eingetippt: Zeitstrahl dazu zeigen
                     if !v.trim().is_empty() {
@@ -530,7 +534,25 @@ impl App {
                     }
                     for (e, n) in list {
                         let text = if *n >= 0 { format!("{e}   ({n})") } else { e.clone() };
-                        let r = ui.selectable_label(i == self.picker_sel, text);
+                        let r = if id == PICKER_PERSON {
+                            // Personen mit kleinem Personenbild
+                            ui.horizontal(|ui| {
+                                let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(PERSON_ICON), egui::Sense::hover());
+                                match self.faces.person_cover(e) {
+                                    Some(tex) => {
+                                        let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+                                        egui::Image::new((tex.id(), rect.size())).uv(uv).corner_radius(PERSON_ICON / 2.0).paint_at(ui, rect);
+                                    }
+                                    None => {
+                                        ui.painter().circle_filled(rect.center(), PERSON_ICON / 2.0, st::IMAGE_BG);
+                                    }
+                                }
+                                ui.selectable_label(i == self.picker_sel, text)
+                            })
+                            .inner
+                        } else {
+                            ui.selectable_label(i == self.picker_sel, text)
+                        };
                         if (down || up) && i == self.picker_sel {
                             r.scroll_to_me(None);
                         }

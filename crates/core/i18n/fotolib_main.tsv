@@ -567,3 +567,35 @@ Zeitstrahl	Timeline
 Zähle Fotos je Monat …	Counting photos per month …
 {from} bis {to} – loslassen zum Filtern	{from} to {to} – release to filter
 {month}: {n} Aufnahmen – klicken filtert diesen Monat, Ziehen wählt einen Zeitraum	{month}: {n} shots – click filters this month, drag picks a time span
+bis …	to …
+von …	from …
+Jahr, Monat oder Tag wählen (jeweils einschließlich)	Choose a year, month or day (each inclusive)
+Mo	Mo
+Di	Tu
+Mi	We
+Do	Th
+Fr	Fr
+Sa	Sa
+So	Su
+JJJJ-MM-TT	YYYY-MM-DD
+Auch eintippen: Jahr (2025), Monat (2025-12) oder Tag (2025-12-24)	Or type: year (2025), month (2025-12) or day (2025-12-24)
+Leeren	Clear
+Jan	Jan
+Feb	Feb
+Mär	Mar
+Apr	Apr
+Mai	May
+Jun	Jun
+Jul	Jul
+Aug	Aug
+Sep	Sep
+Okt	Oct
+Nov	Nov
+Dez	Dec
+Jahr zurück	Previous year
+Jahr vor	Next year
+Alle Fotos des Jahres {y}	All photos of the year {y}
+ganzes Jahr	whole year
+Ganzen Monat wählen; danach optional einen Tag	Choose the whole month; then optionally a day
+alle Farben	all colors
+Nur Fotos mit dieser Farbmarkierung zeigen	Show only photos with this color label

@@ -301,15 +301,46 @@ impl App {
 
     /// Farbfilter in der Filterleiste.
     pub(super) fn color_filter(&mut self, ui: &mut egui::Ui) -> bool {
+        // Aufklappliste statt Farbpunkten nebeneinander: braucht in der Filterleiste weniger Platz
         ui.label(RichText::new(tr!("Farbe")).color(st::MUTED));
-        let mut edited = false;
-        ui.scope(|ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            if let Some(c) = color_picker(ui, self.query.color, tr!("nur Fotos ohne Farbe"), false) {
-                self.query.color = if self.query.color == Some(c) { None } else { Some(c) };
-                edited = true;
+        let before = self.query.color;
+        let name = |c: Option<ColorLabel>| match c {
+            None => tr!("alle Farben"),
+            Some(ColorLabel::None) => tr!("ohne Farbe"),
+            Some(c) => c.name_de(),
+        };
+        // Punkt bzw. durchgestrichener Kreis vor dem Eintrag
+        let mark = |ui: &mut egui::Ui, c: Option<ColorLabel>| {
+            let d = font::BODY;
+            let (rect, _) = ui.allocate_exact_size(Vec2::splat(d), Sense::hover());
+            let p = ui.painter();
+            match c {
+                Some(ColorLabel::None) => {
+                    p.circle_stroke(rect.center(), d / 2.0 - 2.0, Stroke::new(1.0, st::MUTED));
+                    let o = d / 2.0 - 3.5;
+                    p.line_segment([rect.center() + Vec2::new(-o, o), rect.center() + Vec2::new(o, -o)], Stroke::new(1.0, st::MUTED));
+                }
+                Some(c) => dot(p, rect.center(), d / 2.0 - 2.0, c),
+                None => {}
             }
-        });
-        edited
+        };
+        let entries: Vec<Option<ColorLabel>> = [None].into_iter().chain(ColorLabel::ALL.into_iter().map(Some)).chain([Some(ColorLabel::None)]).collect();
+        egui::ComboBox::from_id_salt("filter-color")
+            .width(110.0)
+            .selected_text(name(self.query.color))
+            .show_ui(ui, |ui| {
+                for c in entries {
+                    ui.horizontal(|ui| {
+                        mark(ui, c);
+                        ui.selectable_value(&mut self.query.color, c, name(c));
+                    });
+                }
+            })
+            .response
+            .on_hover_text(tr!("Nur Fotos mit dieser Farbmarkierung zeigen"));
+        if let Some(c) = self.query.color.filter(|c| *c != ColorLabel::None) {
+            mark(ui, Some(c));
+        }
+        self.query.color != before
     }
 }

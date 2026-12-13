@@ -433,14 +433,19 @@ pub fn remove_items(conn: &Connection, id: i64, items: &[(String, String)]) -> R
 /// Bedingung „Aufnahme `f` gehört zum statischen Album“ (ein Parameter: Album-ID).
 pub const STATIC_MEMBER_SQL: &str = "EXISTS (SELECT 1 FROM album_items x WHERE x.album_id = ? AND x.folder = f.folder AND x.stem = f.stem)";
 
-/// Namen bekannter (nicht ignorierter, nicht ausgeblendeter)
-/// Personen, für Vorschläge im Filter.
-pub fn person_names(conn: &Connection) -> Result<Vec<String>> {
+/// Namen bekannter (nicht ignorierter, nicht ausgeblendeter) Personen mit der Zahl ihrer Fotos,
+/// häufigste zuerst – für die Auswahl im Filter.
+pub fn person_names(conn: &Connection) -> Result<Vec<(String, i64)>> {
+    // Anzahl sichtbarer Aufnahmen mit bestätigtem Gesicht; häufige Personen zuerst
     let mut st = conn.prepare(&format!(
-        "SELECT p.name FROM persons p WHERE p.ignored = 0 AND {} ORDER BY p.name COLLATE NOCASE",
+        "SELECT p.name, (SELECT COUNT(DISTINCT f.folder || '|' || f.stem) FROM faces f
+                         WHERE f.person_id = p.id AND f.state = 'confirmed' AND {} AND {}) AS n
+         FROM persons p WHERE p.ignored = 0 AND {} ORDER BY n DESC, p.name COLLATE NOCASE",
+        crate::hidden::visible_sql("f"),
+        crate::nsfw::visible_sql("f"),
         crate::hidden::person_visible("p")
     ))?;
-    let rows = st.query_map([], |r| r.get(0))?;
+    let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
@@ -449,6 +454,25 @@ mod tests {
     use super::*;
     use crate::library::Library;
     use crate::meta::Meta;
+
+    #[test]
+    fn person_names_most_frequent_first() {
+        let lib = Library::open(std::path::Path::new(":memory:")).unwrap();
+        let anna = crate::faces::get_or_create_person(&lib, "Anna").unwrap();
+        let bert = crate::faces::get_or_create_person(&lib, "bert").unwrap();
+        crate::faces::get_or_create_person(&lib, "Carla").unwrap();
+        // Bert auf zwei Aufnahmen (eine davon mit zwei Gesichtern), Anna auf einer
+        for (stem, pid) in [("a", bert), ("a", bert), ("b", bert), ("c", anna)] {
+            lib.conn
+                .execute(
+                    "INSERT INTO faces (path, folder, stem, x, y, w, h, score, state, person_id) VALUES ('C:\\p\\x.jpg', 'C:\\p', ?1, 0.1, 0.1, 0.2, 0.2, 0.9, 'confirmed', ?2)",
+                    rusqlite::params![stem, pid],
+                )
+                .unwrap();
+        }
+        let names = person_names(&lib.conn).unwrap();
+        assert_eq!(names, [("bert".to_string(), 2), ("Anna".to_string(), 1), ("Carla".to_string(), 0)]);
+    }
 
     #[test]
     fn query_and_albums() {

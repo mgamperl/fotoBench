@@ -30,6 +30,10 @@ impl App {
             self.settings.sure_threshold = self.faces.sure_threshold;
             self.settings.save();
         }
+        if self.faces.person_order != self.settings.person_order {
+            self.settings.person_order = self.faces.person_order;
+            self.settings.save();
+        }
         if self.faces.take_open() {
             if self.mode == Mode::Compare {
                 self.leave_compare();

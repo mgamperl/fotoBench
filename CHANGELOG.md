@@ -6,6 +6,14 @@ written for users.
 
 ## [Unreleased]
 
+### New
+- fotoLib People: **sort a person's photos by capture date** (newest or oldest first) or by folder; the capture month is shown on each tile, the exact day in the tooltip.
+- fotoLib search: the **date filter is a date picker** – choose a whole year, a month or a day (typing still works).
+
+### Changed
+- fotoLib search: “+ Person” lists people **by number of photos** (most frequent first) with a small person picture and the count.
+- fotoLib search: the **color filter is a drop-down** and takes less space in the search bar.
+
 ## [0.1.7] - 2026-12-13
 
 ### New

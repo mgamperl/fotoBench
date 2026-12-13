@@ -57,6 +57,7 @@ mod settings_win;
 mod roots;
 mod stats;
 mod timeline;
+mod date_pick;
 mod broken;
 mod video;
 mod grid_layout;
@@ -420,7 +421,8 @@ struct App {
     album_counts: HashMap<i64, i64>,
     /// Vorschläge für die Filterleiste
     all_keywords: Vec<(String, i64)>,
-    all_persons: Vec<String>,
+    /// Personen mit Zahl ihrer Fotos, häufigste zuerst (Auswahl „+ Person“)
+    all_persons: Vec<(String, i64)>,
     cameras: Vec<String>,
     lenses: Vec<String>,
     /// Stichwörter für das Auswahlmenü der Filterleiste (ohne NSFW-Markierung, wenn ausgeblendet)
@@ -493,6 +495,7 @@ impl App {
         }
         let last_person = settings.last_person;
         let sure_threshold = settings.sure_threshold;
+        let person_order = settings.person_order;
         let mut app = App {
             loader: Loader::new(ctx.clone(), threads.max(2)),
             writer: Writer::new(ctx.clone()),
@@ -609,6 +612,7 @@ impl App {
                 let mut f = crate::faces::FacesUi::new();
                 f.preselect_person(last_person);
                 f.sure_threshold = sure_threshold;
+                f.person_order = person_order;
                 f
             },
             face_actions: Vec::new(),

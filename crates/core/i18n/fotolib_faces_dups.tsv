@@ -308,3 +308,9 @@ Trotzdem zeigen	Show anyway
 {n} Gesicht wird wieder gezeigt	{n} face is shown again
 {n} Gesichter werden wieder gezeigt	{n} faces are shown again
 Diese Gesichter zählen ab jetzt trotz Mindestgröße und -sicherheit: Sie erscheinen bei „Unbekannt“ und bekommen Vorschläge.	From now on these faces count despite minimum size and confidence: they appear under “Unknown” and get suggestions.
+Sortieren	Sort
+Reihenfolge der Fotos nach Aufnahmedatum (EXIF, sonst Dateidatum) oder nach Ordner	Order of the photos by capture date (EXIF, otherwise file date) or by folder
+{file}\naufgenommen {date}	{file}\ntaken {date}
+Neueste zuerst	Newest first
+Älteste zuerst	Oldest first
+Nach Ordner	By folder

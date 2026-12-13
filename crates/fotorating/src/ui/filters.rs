@@ -446,7 +446,7 @@ impl App {
                 next(step, at);
             }
             12 if t > Duration::from_secs(1) => {
-                self.picker_open = Some("picker-person".to_string());
+                self.picker_open = Some(super::albums::PICKER_PERSON.to_string());
                 next(step, at);
             }
             13 if t > Duration::from_secs(2) => {

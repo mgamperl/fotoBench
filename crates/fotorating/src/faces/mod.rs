@@ -153,6 +153,10 @@ pub struct FacesUi {
     /// Schwelle für „Sichere übernehmen“ (0..1, in den Einstellungen gemerkt)
     pub sure_threshold: f32,
     person_faces: Vec<Face>,
+    /// Aufnahmedatum je Gesicht (ISO, lokale Kamerazeit) für die Anzeige im Gitter
+    person_dates: HashMap<i64, String>,
+    /// Reihenfolge der Fotos einer Person (in den Einstellungen gemerkt)
+    pub person_order: faces::PersonOrder,
     rename: String,
     keywords: String,
     merge_into: Option<i64>,
@@ -241,6 +245,8 @@ impl FacesUi {
             scroll_to_person: false,
             sure_threshold: SURE_DEFAULT,
             person_faces: Vec::new(),
+            person_dates: HashMap::new(),
+            person_order: faces::PersonOrder::default(),
             rename: String::new(),
             keywords: String::new(),
             merge_into: None,
@@ -499,13 +505,14 @@ impl FacesUi {
     }
 
     fn reload_person_faces(&mut self) {
-        let sel = self.sel_person;
+        let (sel, order) = (self.sel_person, self.person_order);
         let Some(lib) = self.lib() else { return };
         let v = match sel {
-            Some(id) => faces::faces_of_person(lib, id).unwrap_or_default(),
+            Some(id) => faces::faces_of_person(lib, id, order).unwrap_or_default(),
             None => Vec::new(),
         };
-        self.person_faces = v;
+        self.person_dates = v.iter().filter_map(|(f, d)| Some((f.id, d.clone()?))).collect();
+        self.person_faces = v.into_iter().map(|(f, _)| f).collect();
     }
 
     fn reload_suggestions(&mut self) {
@@ -537,6 +544,16 @@ impl FacesUi {
         self.sel_person = Some(id);
         self.fill_person_fields();
         self.reload_person_faces();
+    }
+
+    /// Personenbild (Gesichtsausschnitt) zu einem Namen, z. B. für die Personen-Auswahl der Suche.
+    /// Lädt im Hintergrund nach; bis dahin `None`.
+    pub fn person_cover(&mut self, name: &str) -> Option<TextureHandle> {
+        if self.dirty {
+            self.reload();
+        }
+        let cover = self.persons.iter().find(|p| p.name.eq_ignore_ascii_case(name))?.cover.clone()?;
+        self.thumb(&cover)
     }
 
     /// Zuletzt gewählte Person (wird in den Einstellungen gemerkt).
@@ -1714,7 +1731,22 @@ impl FacesUi {
             let ids: Vec<i64> = self.selected.iter().copied().collect();
             self.unassign(&ids);
         }
-        ui.label(RichText::new(tr!("Rechtsklick auf ein Gesicht: als Personenbild verwenden, anderer Person zuordnen …")).color(st::FAINT).size(font::CAPTION));
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(tr!("Sortieren")).color(st::MUTED));
+            let before = self.person_order;
+            egui::ComboBox::from_id_salt("person-order").selected_text(order_label(self.person_order)).show_ui(ui, |ui| {
+                for o in [faces::PersonOrder::Newest, faces::PersonOrder::Oldest, faces::PersonOrder::Folder] {
+                    ui.selectable_value(&mut self.person_order, o, order_label(o));
+                }
+            })
+            .response
+            .on_hover_text(tr!("Reihenfolge der Fotos nach Aufnahmedatum (EXIF, sonst Dateidatum) oder nach Ordner"));
+            if self.person_order != before {
+                self.reload_person_faces();
+            }
+            ui.add_space(space::M);
+            ui.label(RichText::new(tr!("Rechtsklick auf ein Gesicht: als Personenbild verwenden, anderer Person zuordnen …")).color(st::FAINT).size(font::CAPTION));
+        });
         ui.add_space(space::XS);
         let faces = self.person_faces.clone();
         let name = p.name.clone();
@@ -1778,7 +1810,17 @@ impl FacesUi {
                                     s2 = if unsure { tr!(" – zu unsicher") } else { "" }
                                 ))
                             }
-                            None => resp.on_hover_text(file),
+                            // Fotos einer Person: Aufnahmemonat als Chip (beim Sortieren nach Datum) und im Tooltip
+                            None => match self.person_dates.get(&f.id).filter(|_| id == "person-faces") {
+                                Some(d) => {
+                                    if self.person_order != faces::PersonOrder::Folder {
+                                        let p = ui.painter_at(rect);
+                                        st::chip(&p, rect.left_bottom() + Vec2::new(3.0, -3.0), Align2::LEFT_BOTTOM, &month_label(d), st::TEXT, FontId::proportional(font::CAPTION));
+                                    }
+                                    resp.on_hover_text(tr!("{file}\naufgenommen {date}", file, date = day_label(d)))
+                                }
+                                None => resp.on_hover_text(file),
+                            },
                         };
                         if resp.double_clicked() {
                             actions.push(Action::OpenPhoto(f.path.clone()));
@@ -2727,6 +2769,31 @@ impl FacesUi {
 }
 
 /// Gesichtsausschnitt zeichnen.
+/// Bezeichnung einer Reihenfolge im Tab „Personen“.
+fn order_label(o: faces::PersonOrder) -> &'static str {
+    match o {
+        faces::PersonOrder::Newest => tr!("Neueste zuerst"),
+        faces::PersonOrder::Oldest => tr!("Älteste zuerst"),
+        faces::PersonOrder::Folder => tr!("Nach Ordner"),
+    }
+}
+
+/// „2019-05-01T10:00:00“ → „05.2019“ (kurz genug für den Chip auf der Miniatur).
+fn month_label(iso: &str) -> String {
+    match (iso.get(0..4), iso.get(5..7)) {
+        (Some(y), Some(m)) => format!("{m}.{y}"),
+        _ => iso.to_string(),
+    }
+}
+
+/// „2019-05-01T10:00:00“ → „01.05.2019“.
+fn day_label(iso: &str) -> String {
+    match (iso.get(0..4), iso.get(5..7), iso.get(8..10)) {
+        (Some(y), Some(m), Some(d)) => format!("{d}.{m}.{y}"),
+        _ => iso.to_string(),
+    }
+}
+
 fn draw_face(ui: &egui::Ui, rect: Rect, tex: Option<&TextureHandle>, cursor: bool, selected: bool, dim: bool) {
     let p = ui.painter_at(rect.expand(2.0));
     p.rect_filled(rect, radius::MEDIUM, st::IMAGE_BG);

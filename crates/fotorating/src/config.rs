@@ -42,6 +42,8 @@ pub struct Settings {
     pub last_person: Option<i64>,
     /// Schwelle für „Sichere übernehmen“ bei den Gesichter-Vorschlägen (0..1)
     pub sure_threshold: f32,
+    /// Reihenfolge der Fotos einer Person im Tab „Personen“
+    pub person_order: fotocore::faces::PersonOrder,
     /// Aufgeklappte Ordner im Ordnerbaum (Pfade in Kleinbuchstaben).
     pub expanded_folders: Vec<String>,
     /// Ordnerbaum schon einmal eingerichtet (sonst werden Wurzel und neuestes Jahr aufgeklappt).
@@ -132,6 +134,7 @@ impl Default for Settings {
             last_folder: None,
             last_person: None,
             sure_threshold: crate::faces::SURE_DEFAULT,
+            person_order: Default::default(),
             expanded_folders: Vec::new(),
             folder_tree_init: false,
             favorite_folders: Vec::new(),
