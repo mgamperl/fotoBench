@@ -351,7 +351,7 @@ When you are done, the top bar shows <b>🗑 Delete marked (n)</b>.</p>
 <figure><img src="../img/rating-entfernen.jpg" alt="Remove from library confirmation" style="max-width:600px"></figure>
 
 <h2 id="statistik">Library statistics</h2>
-<p><b>View → Library statistics …</b> shows an overview of the whole library:</p>
+<p><b>View → Library statistics …</b> shows an overview of the whole library. The <b>Overview</b> tab contains:</p>
 <ul>
   <li><b>Size:</b> shots, files, folders and disk space used, broken down into RAW, JPG, HEIF, PNG and videos.</li>
   <li><b>Period:</b> first and last shot and one bar per year. Hovering shows the number of shots and their disk space.</li>
@@ -359,7 +359,14 @@ When you are done, the top bar shows <b>🗑 Delete marked (n)</b>.</p>
   <li><b>Places:</b> the event names of the folders (<code>20130828_Seaside</code> → “Seaside”), identical names counted together. GPS positions are not in the index and therefore don’t count.</li>
   <li><b>Cameras</b> and <b>ratings</b> (stars, pick, reject).</li>
 </ul>
-<p>Photos marked NSFW are not counted while “Hide NSFW” is on.</p>
+<p>The <b>AI &amp; faces</b> tab shows how far the background analyses have progressed:</p>
+<ul>
+  <li><b>AI rating and classification:</b> how many photos have a current AI rating, out of how many in total (videos don’t count). Photos with an older value – file changed, new model or queued for recomputation – are listed below; they will be recomputed. Also how many photos have a <b>nudity value</b> for the “Nudity (AI)” filter and how many of them are at 50 % or more.</li>
+  <li><b>Scenes:</b> how many photos the AI has classified per scene (landscape, city, portrait …).</li>
+  <li><b>Image quality (classic):</b> how many photos are measured (sharpness, exposure, noise, series).</li>
+  <li><b>Faces:</b> how many photos have been searched for faces, how many faces were found and how many of them are named, suggested, unknown, hidden by the limits under “What counts as a face” or ignored, plus the number of people.</li>
+</ul>
+<p>Hidden folders, albums and people never count in either tab, and photos marked NSFW don’t count while “Hide NSFW” is on. AI assistants get the same numbers through the MCP tool <code>analysis_stats</code>.</p>
 
 <h2 id="kaputt">Finding broken files</h2>
 <p><b>View → Find broken files …</b> briefly reads every image and video file in the library and lists those that can no longer be opened in any program: empty files, files that contain only zeros at the start (typical of aborted copies), and files without a header matching their extension. The search runs in the background, shows its progress and can be cancelled; nothing is changed in the process.</p>

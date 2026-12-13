@@ -514,3 +514,31 @@ Galerie: Fotos mit Gesichtern ohne Namen bekommen links oben einen Punkt mit der
 Galerie: Fotos mit Gesichtern ohne Namen bekommen in der Symbolzeile unter dem Bild ein Personen-Symbol mit der Anzahl (ohne ignorierte und ausgeblendete kleine Gesichter)	Gallery: photos with faces without a name get a person icon with the count in the icon row below the image (without ignored and hidden small faces)
 {n} Gesicht ohne Namen	{n} face without a name
 {n} Gesichter ohne Namen	{n} faces without a name
+# Library-Statistik: Tab „KI & Gesichter“
+Umfang, Zeitraum, Personen, Orte, Kameras und Bewertungen	Size, time span, people, places, cameras and ratings
+KI & Gesichter	AI & faces
+Wie weit Bildqualität, KI-Bewertung und Gesichtersuche schon gerechnet sind	How far image quality, AI rating and face search have progressed
+Zähle KI-Werte und Gesichter …	Counting AI values and faces …
+{done} von {total} Fotos ({pct} %)	{done} of {total} photos ({pct} %)
+KI-Bewertung und Einordnung	AI rating and classification
+Qualität, Schärfe und Szene laut KI-Modell (SigLIP); rechnet im Hintergrund, wenn „KI-Bewertung“ eingeschaltet ist.	Quality, sharpness and scene according to the AI model (SigLIP); computed in the background when “AI rating” is switched on.
+{n} Fotos mit älterem KI-Wert (werden neu berechnet)	{n} photos with an older AI value (will be recomputed)
+Datei seit der Bewertung geändert, neues Modell oder zur Neuberechnung vorgemerkt. Der alte Wert gilt bis dahin weiter.	File changed since the rating, new model, or queued for recomputation. The old value stays valid until then.
+Nacktheits-Wert	Nudity value
+Wahrscheinlichkeit für Nacktheit laut KI, für den Filter „Nacktheit (KI)“. Kommt aus demselben Bildvektor wie die KI-Bewertung.	Probability of nudity according to the AI, used by the “Nudity (AI)” filter. Comes from the same image vector as the AI rating.
+{n} Fotos, davon {likely} ab {pct} %	{n} photos, {likely} of them at {pct} % or more
+Szenen	Scenes
+Noch keine Fotos eingeordnet	No photos classified yet
+Bildqualität (klassisch)	Image quality (classic)
+Gemessene Schärfe, Belichtung, Rauschen und Serien.	Measured sharpness, exposure, noise and series.
+Gesichter	Faces
+Auf Gesichter durchsucht	Searched for faces
+Gefundene Gesichter	Faces found
+{faces} auf {n} Foto	{faces} on {n} photo
+{faces} auf {n} Fotos	{faces} on {n} photos
+Benannt	Named
+Vorgeschlagen	Suggested
+Unter den Grenzen	Below the limits
+Zu kleine oder unsichere Gesichter, ausgeblendet durch Mindestgröße und Mindestsicherheit (Personen → „Was zählt als Gesicht“).	Faces that are too small or uncertain, hidden by minimum size and minimum confidence (People → “What counts as a face”).
+Ignoriert	Ignored
+{n} ({with} mit bestätigten Gesichtern)	{n} ({with} with confirmed faces)

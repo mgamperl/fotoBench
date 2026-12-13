@@ -456,7 +456,7 @@ pub fn renormalize(conn: &Connection) -> Result<usize> {
 
 /// Bedingung „Aufnahme `f` hat einen aktuellen KI-Wert für `model` (Parameter `?1`)“ – und ist
 /// nicht zur Neuberechnung vorgemerkt ([`crate::quality_redo`]).
-const CURRENT: &str = "(EXISTS (SELECT 1 FROM quality_ai q JOIN files d ON d.path = q.path
+pub(crate) const CURRENT: &str = "(EXISTS (SELECT 1 FROM quality_ai q JOIN files d ON d.path = q.path
      WHERE q.folder = f.folder AND q.stem = f.stem AND q.model = ?1 AND q.mtime = d.mtime)
      AND NOT EXISTS (SELECT 1 FROM quality_redo rq WHERE rq.folder = f.folder AND rq.stem = f.stem AND rq.ai = 1))";
 

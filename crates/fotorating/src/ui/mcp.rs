@@ -108,6 +108,20 @@ pub(super) fn start(ctx: egui::Context) -> fotomcp::UiBridge<UiReq> {
         ),
         Tool::new("face_scan_status", "Fortschritt der Gesichtersuche.", obj(json!({})), true, ui(&h, |_| UiReq::FaceStatus)),
         Tool::new(
+            "analysis_stats",
+            "Stand der Auswertungen über die ganze Library (wie fotoLib: Library-Statistik → KI & Gesichter): Fotos gesamt, davon klassisch gemessen (quality_measured), \
+             mit aktueller KI-Bewertung (ai_rated; ai_outdated = alter Wert, wird neu berechnet), Fotos je Szene, Nacktheits-Wert (nude_rated, nude_likely ab nude_likely_from), \
+             Gesichtersuche (durchsuchte Fotos, gefundene Gesichter: benannt, vorgeschlagen, unbekannt, unter den Grenzen, ignoriert) und Personen. Ausgeblendetes zählt nie mit.",
+            obj(json!({})),
+            true,
+            |_| {
+                let lib = fotocore::library::Library::open(&fotocore::paths::library_path())?;
+                // nie ausgeblendete Inhalte (MCP)
+                let a = fotocore::stats::analysis(&lib, false, fotofaces::quality::MODEL_ID, fotofaces::MODEL_ID)?;
+                Ok(fotomcp::library::analysis_json(&a))
+            },
+        ),
+        Tool::new(
             "recompute_quality",
             "Bildqualität neu berechnen lassen (klassische Messung und KI-Bewertung): genau eines von folder (samt Unterordnern), album (Name/ID) oder paths (Dateien). \
              Die Fotos werden vorgemerkt und im Hintergrund vor allen anderen gerechnet; bisherige Werte bleiben bis dahin stehen. Ergebnis: Zahl der vorgemerkten Fotos. \

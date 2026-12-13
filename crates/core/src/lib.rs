@@ -26,7 +26,7 @@
 //! * [`quality_ai`] – KI-Bewertung (Qualität, Schärfe, Szene, Bildvektor): Tabellen, Normierung, Filterfelder; gerechnet in `fotofaces::quality`
 //! * [`quality_redo`] – Bildqualität gezielt neu berechnen (Foto, Ordner, Album): Vorrang-Warteschlange für Messung und KI
 //! * [`event_keywords`] – Ereignis aus dem Ordnernamen automatisch als Stichwort (Import, Umsortieren, Bestand)
-//! * [`stats`] – Statistik über die Library (Umfang, Zeitraum, Personen, Orte)
+//! * [`stats`] – Statistik über die Library (Umfang, Zeitraum, Personen, Orte) und Stand von KI-Bewertung und Gesichtersuche
 //! * [`integrity`] – kaputte Bild-/Videodateien finden (leer, Nullen, falscher Dateikopf)
 //! * [`resort`] – bestehende Ordner nach einem Schema neu einsortieren (mit Konflikt-/Duplikatprüfung)
 //! * [`sync_config`] – Konfiguration von fotoSync samt Backup-Jobs (auch in fotoLib bearbeitet)

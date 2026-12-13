@@ -827,6 +827,33 @@ pub fn tools(lib_path: PathBuf, changed: OnChange) -> Vec<Tool> {
     v
 }
 
+/// Stand der Auswertungen ([`fotocore::stats::analysis`]) für das Werkzeug `analysis_stats` in
+/// fotoLib (dort sind die Modellkennungen bekannt). Szenen mit Schlüssel und deutscher
+/// Bezeichnung wie im Filterfeld `scene`.
+pub fn analysis_json(a: &fotocore::stats::Analysis) -> Value {
+    let scenes: Vec<Value> = a
+        .scenes
+        .iter()
+        .map(|c| {
+            let label = fotocore::quality_ai::SCENES.iter().find(|s| s.0 == c.name).map(|s| s.1).unwrap_or(&c.name);
+            json!({ "scene": c.name, "label": label, "photos": c.count })
+        })
+        .collect();
+    json!({
+        "photos": a.photos,
+        "quality_measured": a.quality_done,
+        "ai_rated": a.ai_done, "ai_outdated": a.ai_outdated,
+        "scenes": scenes,
+        "nude_rated": a.nude_done, "nude_likely": a.nude_likely, "nude_likely_from": fotocore::stats::NUDE_LIKELY,
+        "faces": {
+            "photos_to_scan": a.face_targets, "photos_scanned": a.face_scanned, "photos_with_faces": a.with_faces,
+            "total": a.faces_total(), "named": a.faces_named, "suggested": a.faces_suggested, "unknown": a.faces_unknown,
+            "below_limits": a.faces_small, "ignored": a.faces_ignored,
+        },
+        "persons": a.persons, "persons_with_faces": a.persons_with_faces,
+    })
+}
+
 /// Qualität einer Aufnahme samt Serie (ausgeblendete Mitglieder fehlen in der Liste).
 pub fn quality_json(lib: &Library, folder: &str, stem: &str) -> Result<Value> {
     use fotocore::quality;

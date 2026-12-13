@@ -351,7 +351,7 @@ Wenn du fertig bist, zeigt die obere Leiste <b>🗑 Vorgemerkte löschen (n)</b>
 <figure><img src="img/rating-entfernen.jpg" alt="Rückfrage Aus Library entfernen" style="max-width:600px"></figure>
 
 <h2 id="statistik">Library-Statistik</h2>
-<p><b>Ansicht → Library-Statistik …</b> zeigt einen Überblick über die ganze Library:</p>
+<p><b>Ansicht → Library-Statistik …</b> zeigt einen Überblick über die ganze Library. Der Tab <b>Übersicht</b> enthält:</p>
 <ul>
   <li><b>Umfang:</b> Aufnahmen, Dateien, Ordner und belegter Speicherplatz, aufgeteilt nach RAW, JPG, HEIF, PNG und Videos.</li>
   <li><b>Zeitraum:</b> erste und letzte Aufnahme und eine Säule je Jahr. Beim Darüberfahren steht die Zahl der Aufnahmen und ihr Speicherplatz.</li>
@@ -359,7 +359,14 @@ Wenn du fertig bist, zeigt die obere Leiste <b>🗑 Vorgemerkte löschen (n)</b>
   <li><b>Orte:</b> die Ereignisnamen der Ordner (<code>20130828_Hamburg</code> → „Hamburg“), gleiche Namen zusammengezählt. GPS-Positionen stehen nicht im Index und zählen daher nicht.</li>
   <li><b>Kameras</b> und <b>Bewertungen</b> (Sterne, Pick, Reject).</li>
 </ul>
-<p>NSFW-markierte Fotos zählen nicht mit, solange „NSFW ausblenden“ an ist.</p>
+<p>Der Tab <b>KI & Gesichter</b> zeigt, wie weit die Auswertungen im Hintergrund sind:</p>
+<ul>
+  <li><b>KI-Bewertung und Einordnung:</b> wie viele Fotos eine aktuelle KI-Bewertung haben, von wie vielen insgesamt (Videos zählen nicht). Fotos mit älterem Wert – Datei geändert, neues Modell oder zur Neuberechnung vorgemerkt – stehen darunter; sie werden neu berechnet. Dazu, wie viele Fotos einen <b>Nacktheits-Wert</b> für den Filter „Nacktheit (KI)“ haben und wie viele davon ab 50 %.</li>
+  <li><b>Szenen:</b> wie viele Fotos die KI je Szene eingeordnet hat (Landschaft, Stadt, Personenaufnahme …).</li>
+  <li><b>Bildqualität (klassisch):</b> wie viele Fotos gemessen sind (Schärfe, Belichtung, Rauschen, Serien).</li>
+  <li><b>Gesichter:</b> wie viele Fotos auf Gesichter durchsucht sind, wie viele Gesichter gefunden wurden und davon benannt, vorgeschlagen, unbekannt, wegen der Grenzen unter „Was zählt als Gesicht“ ausgeblendet oder ignoriert sind, dazu die Zahl der Personen.</li>
+</ul>
+<p>Ausgeblendete Ordner, Alben und Personen zählen in beiden Tabs nie mit, NSFW-markierte Fotos nicht, solange „NSFW ausblenden“ an ist. KI-Assistenten bekommen dieselben Zahlen über das MCP-Werkzeug <code>analysis_stats</code>.</p>
 
 <h2 id="kaputt">Kaputte Dateien suchen</h2>
 <p><b>Ansicht → Kaputte Dateien suchen …</b> liest jede Bild- und Videodatei der Library kurz an und listet die, die sich in keinem Programm mehr öffnen lassen: leere Dateien, Dateien, die am Anfang nur Nullen enthalten (typisch für abgebrochene Kopien), und Dateien ohne zur Endung passenden Dateikopf. Die Suche läuft im Hintergrund, zeigt den Fortschritt und lässt sich abbrechen; dabei wird nichts verändert.</p>

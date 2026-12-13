@@ -735,7 +735,7 @@ impl Accept {
 
     /// SQL-Bedingung für Gesichter, die zählen (Alias `f`): innerhalb der Grenzen oder von
     /// Hand freigegeben ([`keep_faces`]).
-    fn sql(&self, f: &str) -> String {
+    pub(crate) fn sql(&self, f: &str) -> String {
         format!(
             "((MAX({f}.w, {f}.h) >= {} AND {f}.score >= {}) OR {f}.id IN (SELECT face_id FROM face_keep))",
             self.min_size.max(0.0),

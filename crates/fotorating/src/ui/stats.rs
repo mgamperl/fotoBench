@@ -1,22 +1,84 @@
-//! Library-Statistik (Menü „Ansicht“ → „Library-Statistik …“): Umfang, Zeitraum, Personen,
-//! Orte, Kameras und Bewertungen. Die Abfrage ([`fotocore::stats::compute`]) dauert auf
-//! großen Libraries über eine Sekunde und läuft deshalb in einem eigenen Thread.
+//! Library-Statistik (Menü „Ansicht“ → „Library-Statistik …“) mit zwei Tabs: „Übersicht“
+//! (Umfang, Zeitraum, Personen, Orte, Kameras, Bewertungen – [`fotocore::stats::compute`]) und
+//! „KI & Gesichter“ (Stand von Qualitätsmessung, KI-Bewertung, Szenen, Nacktheits-Wert und
+//! Gesichtersuche – [`fotocore::stats::analysis`]). Beide Abfragen dauern auf großen Libraries
+//! über eine Sekunde und laufen deshalb je in einem eigenen Thread.
 
 use std::path::PathBuf;
 use std::sync::mpsc;
 
 use eframe::egui::{self, Key, RichText, Sense, Vec2};
-use fotocore::stats::{Count, Stats};
+use fotocore::stats::{Analysis, Count, Stats};
 use fotocore::theme::{font, radius, space};
 use fotocore::{tr, trn};
 
 use super::App;
 use crate::style as st;
 
-pub(super) enum StatsDialog {
-    Loading(mpsc::Receiver<Result<Stats, String>>),
-    Ready(Box<Stats>),
+/// Ergebnis einer Abfrage im Hintergrund.
+pub(super) enum Load<T> {
+    Loading(mpsc::Receiver<Result<T, String>>),
+    Ready(Box<T>),
     Failed(String),
+}
+
+impl<T: Send + 'static> Load<T> {
+    fn spawn(f: impl FnOnce(&fotocore::library::Library) -> anyhow::Result<T> + Send + 'static) -> Self {
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let r = fotocore::library::Library::open_default().and_then(|lib| f(&lib)).map_err(|e| format!("{e:#}"));
+            let _ = tx.send(r);
+        });
+        Load::Loading(rx)
+    }
+
+    /// Ergebnis abholen; `true`, solange noch gerechnet wird.
+    fn poll(&mut self) -> bool {
+        let Load::Loading(rx) = self else { return false };
+        match rx.try_recv() {
+            Ok(Ok(v)) => *self = Load::Ready(Box::new(v)),
+            Ok(Err(e)) => *self = Load::Failed(e),
+            Err(mpsc::TryRecvError::Empty) => return true,
+            Err(mpsc::TryRecvError::Disconnected) => *self = Load::Failed(tr!("Berechnung abgebrochen").into()),
+        }
+        false
+    }
+
+    fn done(&self) -> bool {
+        !matches!(self, Load::Loading(_))
+    }
+
+    /// Ergebnis zeigen bzw. Warte- oder Fehlertext.
+    fn show(&self, ui: &mut egui::Ui, waiting: &str, body: impl FnOnce(&mut egui::Ui, &T)) {
+        match self {
+            Load::Loading(_) => {
+                ui.add_space(space::L);
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(waiting);
+                });
+            }
+            Load::Failed(e) => {
+                ui.add_space(space::M);
+                ui.label(RichText::new(tr!("Statistik nicht verfügbar: {e}", e)).color(st::REJECT));
+            }
+            Load::Ready(v) => {
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| body(ui, v));
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum StatsTab {
+    Overview,
+    Analysis,
+}
+
+pub(super) struct StatsDialog {
+    tab: StatsTab,
+    overview: Load<Stats>,
+    analysis: Load<Analysis>,
 }
 
 /// „63.414“ bzw. „63,414“ (Tausendertrenner je Sprache)
@@ -118,29 +180,21 @@ fn pair(ui: &mut egui::Ui, label: &str, value: String) {
 }
 
 impl App {
-    /// Statistik öffnen und im Hintergrund berechnen.
+    /// Statistik öffnen und im Hintergrund berechnen (beide Tabs zugleich).
     pub(super) fn open_stats(&mut self) {
-        let (tx, rx) = mpsc::channel();
         let reveal = fotocore::hidden::revealed();
-        std::thread::spawn(move || {
-            let r = fotocore::library::Library::open_default()
-                .and_then(|lib| fotocore::stats::compute(&lib.conn, reveal))
-                .map_err(|e| format!("{e:#}"));
-            let _ = tx.send(r);
+        self.stats = Some(StatsDialog {
+            tab: StatsTab::Overview,
+            overview: Load::spawn(move |lib| fotocore::stats::compute(&lib.conn, reveal)),
+            analysis: Load::spawn(move |lib| fotocore::stats::analysis(lib, reveal, fotofaces::quality::MODEL_ID, fotofaces::MODEL_ID)),
         });
-        self.stats = Some(StatsDialog::Loading(rx));
     }
 
     pub(super) fn ui_stats(&mut self, ctx: &egui::Context) {
         self.run_stats_shot(ctx);
         let Some(d) = &mut self.stats else { return };
-        if let StatsDialog::Loading(rx) = d {
-            match rx.try_recv() {
-                Ok(Ok(s)) => *d = StatsDialog::Ready(Box::new(s)),
-                Ok(Err(e)) => *d = StatsDialog::Failed(e),
-                Err(mpsc::TryRecvError::Empty) => ctx.request_repaint_after(std::time::Duration::from_millis(100)),
-                Err(mpsc::TryRecvError::Disconnected) => *d = StatsDialog::Failed(tr!("Berechnung abgebrochen").into()),
-            }
+        if d.overview.poll() | d.analysis.poll() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
         let mut close = false;
         fotocore::ui_kit::dialog_sized(ctx, "library-stats", Vec2::new(760.0, 860.0), |ui| {
@@ -152,21 +206,21 @@ impl App {
                     }
                 });
             });
-            match d {
-                StatsDialog::Loading(_) => {
-                    ui.add_space(space::L);
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(tr!("Zähle Fotos, Personen und Orte …"));
-                    });
+            ui.add_space(space::S);
+            ui.horizontal(|ui| {
+                for (t, label, tip) in [
+                    (StatsTab::Overview, tr!("Übersicht"), tr!("Umfang, Zeitraum, Personen, Orte, Kameras und Bewertungen")),
+                    (StatsTab::Analysis, tr!("KI & Gesichter"), tr!("Wie weit Bildqualität, KI-Bewertung und Gesichtersuche schon gerechnet sind")),
+                ] {
+                    if ui.selectable_label(d.tab == t, RichText::new(label).font(st::semibold(font::BODY))).on_hover_text(tip).clicked() {
+                        d.tab = t;
+                    }
                 }
-                StatsDialog::Failed(e) => {
-                    ui.add_space(space::M);
-                    ui.label(RichText::new(tr!("Statistik nicht verfügbar: {e}", e)).color(st::REJECT));
-                }
-                StatsDialog::Ready(s) => {
-                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| stats_body(ui, s));
-                }
+            });
+            ui.separator();
+            match d.tab {
+                StatsTab::Overview => d.overview.show(ui, tr!("Zähle Fotos, Personen und Orte …"), stats_body),
+                StatsTab::Analysis => d.analysis.show(ui, tr!("Zähle KI-Werte und Gesichter …"), analysis_body),
             }
         });
         if close {
@@ -175,7 +229,8 @@ impl App {
     }
 
     /// Test: `FOTORATING_STATS_SHOT=<png>` öffnet die Statistik, speichert ein
-    /// Bildschirmfoto, sobald sie berechnet ist, und beendet das Programm.
+    /// Bildschirmfoto des Tabs „Übersicht“, sobald sie berechnet ist, dann eines des Tabs
+    /// „KI & Gesichter“ als `<name>_ki.png` daneben, und beendet das Programm.
     fn run_stats_shot(&mut self, ctx: &egui::Context) {
         use std::sync::atomic::{AtomicU32, Ordering};
         static STEP: AtomicU32 = AtomicU32::new(0);
@@ -189,20 +244,33 @@ impl App {
                 self.open_stats();
                 STEP.store(1, Ordering::SeqCst);
             }
-            1 if matches!(self.stats, Some(StatsDialog::Ready(_) | StatsDialog::Failed(_))) => {
+            1 if self.stats.as_ref().is_some_and(|d| d.overview.done() && d.analysis.done()) => {
                 *at = Some(std::time::Instant::now());
                 STEP.store(2, Ordering::SeqCst);
             }
-            2 if t > 1.0 => {
-                let path = PathBuf::from(png);
+            // 2: Übersicht, 4: „KI & Gesichter“ (erst einen Schritt später umschalten, denn das
+            // Bild zeigt den Frame, in dem es angefordert wurde)
+            step @ (2 | 4) if t > 1.0 => {
+                let mut path = PathBuf::from(&png);
+                if step == 4 {
+                    let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+                    path.set_file_name(format!("{stem}_ki.png"));
+                }
                 ctx.request_screenshot(move |img| {
                     let raw: Vec<u8> = img.pixels().iter().flat_map(|c| c.to_array()).collect();
                     let _ = image::RgbaImage::from_raw(img.resolution()[0] as u32, img.resolution()[1] as u32, raw).map(|i| i.save(&path));
                 });
                 *at = Some(std::time::Instant::now());
-                STEP.store(3, Ordering::SeqCst);
+                STEP.store(step + 1, Ordering::SeqCst);
             }
-            3 if t > 1.5 => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            3 if t > 1.0 => {
+                if let Some(d) = &mut self.stats {
+                    d.tab = StatsTab::Analysis;
+                }
+                *at = Some(std::time::Instant::now());
+                STEP.store(4, Ordering::SeqCst);
+            }
+            5 if t > 1.5 => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             _ => {}
         }
     }
@@ -260,5 +328,75 @@ fn stats_body(ui: &mut egui::Ui, s: &Stats) {
             pair(ui, "Pick", num(s.picks));
             pair(ui, "Reject", num(s.rejects));
         });
+    });
+}
+
+/// „1.234 von 5.000 Fotos (25 %)“ mit Fortschrittsbalken darunter (Spaltenbreite).
+fn progress(ui: &mut egui::Ui, done: i64, total: i64) {
+    // abgerundet nach unten, damit „100 %“ nur bei wirklich allen steht
+    let pct = if total > 0 { (done * 100 / total).clamp(0, 100) } else { 0 };
+    ui.label(tr!("{done} von {total} Fotos ({pct} %)", done = num(done), total = num(total), pct));
+    let frac = if total > 0 { (done as f32 / total as f32).clamp(0.0, 1.0) } else { 0.0 };
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width().min(320.0), space::S), Sense::hover());
+    ui.painter().rect_filled(rect, radius::SMALL, st::SURFACE_ACTIVE);
+    if frac > 0.0 {
+        ui.painter().rect_filled(egui::Rect::from_min_size(rect.min, Vec2::new((rect.width() * frac).max(2.0), rect.height())), radius::SMALL, st::ACCENT);
+    }
+}
+
+fn analysis_body(ui: &mut egui::Ui, a: &Analysis) {
+    ui.columns(2, |cols| {
+        analysis_ai(&mut cols[0], a);
+        analysis_faces(&mut cols[1], a);
+    });
+}
+
+/// Linke Spalte: KI-Bewertung, Nacktheits-Wert, Szenen.
+fn analysis_ai(ui: &mut egui::Ui, a: &Analysis) {
+    section(ui, tr!("KI-Bewertung und Einordnung"));
+    ui.label(RichText::new(tr!("Qualität, Schärfe und Szene laut KI-Modell (SigLIP); rechnet im Hintergrund, wenn „KI-Bewertung“ eingeschaltet ist.")).color(st::MUTED));
+    ui.add_space(space::XS);
+    progress(ui, a.ai_done, a.photos);
+    if a.ai_outdated > 0 {
+        ui.label(RichText::new(tr!("{n} Fotos mit älterem KI-Wert (werden neu berechnet)", n = num(a.ai_outdated))).color(st::MUTED))
+            .on_hover_text(tr!("Datei seit der Bewertung geändert, neues Modell oder zur Neuberechnung vorgemerkt. Der alte Wert gilt bis dahin weiter."));
+    }
+    ui.add_space(space::S);
+    ui.label(RichText::new(tr!("Nacktheits-Wert")).color(st::MUTED))
+        .on_hover_text(tr!("Wahrscheinlichkeit für Nacktheit laut KI, für den Filter „Nacktheit (KI)“. Kommt aus demselben Bildvektor wie die KI-Bewertung."));
+    ui.label(tr!("{n} Fotos, davon {likely} ab {pct} %", n = num(a.nude_done), likely = num(a.nude_likely), pct = (fotocore::stats::NUDE_LIKELY * 100.0).round() as i64));
+
+    section(ui, tr!("Szenen"));
+    if a.scenes.is_empty() {
+        ui.label(RichText::new(tr!("Noch keine Fotos eingeordnet")).color(st::MUTED));
+    }
+    let scenes: Vec<Count> =
+        a.scenes.iter().map(|c| Count { name: fotocore::quality_ai::scene_label(&c.name).map(str::to_string).unwrap_or_else(|| c.name.clone()), ..c.clone() }).collect();
+    bars(ui, &scenes, 130.0, |c| num(c.count));
+}
+
+/// Rechte Spalte: klassische Messung, Gesichtersuche, Gesichter und Personen.
+fn analysis_faces(ui: &mut egui::Ui, a: &Analysis) {
+    section(ui, tr!("Bildqualität (klassisch)"));
+    ui.label(RichText::new(tr!("Gemessene Schärfe, Belichtung, Rauschen und Serien.")).color(st::MUTED));
+    ui.add_space(space::XS);
+    progress(ui, a.quality_done, a.photos);
+
+    section(ui, tr!("Gesichter"));
+    ui.label(RichText::new(tr!("Auf Gesichter durchsucht")).color(st::MUTED));
+    ui.add_space(space::XS);
+    progress(ui, a.face_scanned, a.face_targets);
+    ui.add_space(space::S);
+    egui::Grid::new(ui.scope_id().with("gesichter")).num_columns(2).spacing([space::L, space::XS]).show(ui, |ui| {
+        pair(ui, tr!("Gefundene Gesichter"), trn!(a.with_faces, "{faces} auf {n} Foto", "{faces} auf {n} Fotos", faces = num(a.faces_total()), n = num(a.with_faces)));
+        pair(ui, tr!("Benannt"), num(a.faces_named));
+        pair(ui, tr!("Vorgeschlagen"), num(a.faces_suggested));
+        pair(ui, tr!("Unbekannt"), num(a.faces_unknown));
+        ui.label(RichText::new(tr!("Unter den Grenzen")).color(st::MUTED))
+            .on_hover_text(tr!("Zu kleine oder unsichere Gesichter, ausgeblendet durch Mindestgröße und Mindestsicherheit (Personen → „Was zählt als Gesicht“)."));
+        ui.label(num(a.faces_small));
+        ui.end_row();
+        pair(ui, tr!("Ignoriert"), num(a.faces_ignored));
+        pair(ui, tr!("Personen"), tr!("{n} ({with} mit bestätigten Gesichtern)", n = num(a.persons), with = num(a.persons_with_faces)));
     });
 }

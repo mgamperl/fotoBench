@@ -1,5 +1,6 @@
 //! Statistik über die Library: Umfang, Zeitraum, Kameras, Personen, Orte (Ereignisse) und
-//! Bewertungen.
+//! Bewertungen ([`compute`]) sowie der Stand der Auswertungen – Qualitätsmessung, KI-Bewertung,
+//! Gesichtersuche ([`analysis`]).
 //!
 //! Alles kommt aus dem Index (`library.sqlite`), keine Datei wird gelesen. Ausgeblendete Inhalte
 //! zählen nicht mit, NSFW-markierte nicht bei „NSFW ausblenden“.
@@ -165,6 +166,163 @@ pub fn compute(conn: &Connection, reveal: bool) -> Result<Stats> {
     Ok(s)
 }
 
+/// Stand der Auswertungen (Tab „KI & Gesichter“): klassische Qualitätsmessung, KI-Bewertung
+/// mit Szenen und Nacktheits-Wert, Gesichtersuche und Personen. Zählt wie [`compute`]: ohne
+/// ausgeblendete Ordner, Alben und Personen (außer `reveal`), ohne NSFW-markierte Aufnahmen bei
+/// „NSFW ausblenden“.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Analysis {
+    /// Fotos, die Messung und KI untersuchen (JPG/PNG/RAW, keine Videos)
+    pub photos: i64,
+    /// davon mit aktueller klassischer Messung
+    pub quality_done: i64,
+    /// davon mit aktueller KI-Bewertung (Modell wie `ai_model`, Datei unverändert)
+    pub ai_done: i64,
+    /// KI-Wert vorhanden, aber veraltet (anderes Modell, Datei geändert, vorgemerkt)
+    pub ai_outdated: i64,
+    /// Aufnahmen je Szene (`name` = Schlüssel aus [`crate::quality_ai::SCENES`]), häufigste zuerst
+    pub scenes: Vec<Count>,
+    /// Aufnahmen mit aktuellem Nacktheits-Wert
+    pub nude_done: i64,
+    /// davon mit Wert ab [`NUDE_LIKELY`]
+    pub nude_likely: i64,
+    /// Aufnahmen, die die Gesichtersuche untersucht (wie `faces::scan_targets`)
+    pub face_targets: i64,
+    /// davon mit `face_model` untersucht (Datei unverändert)
+    pub face_scanned: i64,
+    /// Aufnahmen mit mindestens einem gezählten Gesicht (benannt, vorgeschlagen oder unbekannt)
+    pub with_faces: i64,
+    /// bestätigte Gesichter sichtbarer, nicht ignorierter Personen
+    pub faces_named: i64,
+    /// Gesichter mit offenem Vorschlag (innerhalb der Grenzen)
+    pub faces_suggested: i64,
+    /// Gesichter ohne Namen und ohne Vorschlag (innerhalb der Grenzen)
+    pub faces_unknown: i64,
+    /// offene Gesichter unter Mindestgröße/-sicherheit (`faces::Accept`)
+    pub faces_small: i64,
+    /// ignorierte Gesichter bzw. Gesichter ignorierter Personen
+    pub faces_ignored: i64,
+    /// sichtbare, nicht ignorierte Personen
+    pub persons: i64,
+    /// davon mit mindestens einem bestätigten Gesicht
+    pub persons_with_faces: i64,
+}
+
+impl Analysis {
+    /// Alle gefundenen Gesichter (Summe der Arten).
+    pub fn faces_total(&self) -> i64 {
+        self.faces_named + self.faces_suggested + self.faces_unknown + self.faces_small + self.faces_ignored
+    }
+}
+
+/// Ab diesem Nacktheits-Wert (0–1) zählt ein Foto als „wahrscheinlich Nacktheit“ – wie die
+/// Mitte des Filters „Nacktheit (KI)“.
+pub const NUDE_LIKELY: f64 = 0.5;
+
+/// Stand der Auswertungen berechnen. `ai_model`/`face_model`: aktuelle Modellkennungen
+/// (`fotofaces::quality::MODEL_ID`, `fotofaces::MODEL_ID`); ältere Werte zählen als veraltet.
+pub fn analysis(lib: &crate::library::Library, reveal: bool, ai_model: &str, face_model: &str) -> Result<Analysis> {
+    let conn = &lib.conn;
+    crate::quality::ensure_table(conn).context("Tabelle quality anlegen")?;
+    crate::quality_ai::ensure_table(conn).context("Tabellen der KI-Bewertung anlegen")?;
+    let accept = crate::faces::accept(lib);
+    let vis = |a: &str| format!("{} AND {}", crate::hidden::group_visible_sql(a, reveal), crate::nsfw::visible_sql(a));
+    let count = |sql: &str, args: &[&dyn rusqlite::ToSql]| -> Result<i64> { conn.query_row(sql, args, |r| r.get(0)).with_context(|| sql.to_string()) };
+    let mut a = Analysis::default();
+
+    // Fotos wie bei Messung und KI-Bewertung: je Aufnahme JPG/PNG/RAW, Aufnahmen mit Video nicht
+    let photos = format!(
+        "(SELECT DISTINCT x.folder, x.stem FROM files x WHERE x.kind IN ('jpeg', 'png', 'raw') AND {}
+           AND NOT EXISTS (SELECT 1 FROM files v WHERE v.folder = x.folder AND v.stem = x.stem AND v.kind = 'video')) f",
+        vis("x")
+    );
+    a.photos = count(&format!("SELECT COUNT(*) FROM {photos}"), &[])?;
+    a.quality_done = count(
+        &format!("SELECT COUNT(*) FROM {photos} WHERE EXISTS (SELECT 1 FROM quality q WHERE q.folder = f.folder AND q.stem = f.stem AND {})", crate::quality::current_sql("f")),
+        &[],
+    )?;
+    a.ai_done = count(&format!("SELECT COUNT(*) FROM {photos} WHERE {}", crate::quality_ai::CURRENT), &[&ai_model])?;
+    a.ai_outdated = count(
+        &format!(
+            "SELECT COUNT(*) FROM {photos} WHERE EXISTS (SELECT 1 FROM quality_ai qa WHERE qa.folder = f.folder AND qa.stem = f.stem AND qa.score IS NOT NULL) AND NOT {}",
+            crate::quality_ai::CURRENT
+        ),
+        &[&ai_model],
+    )?;
+    let mut st = conn.prepare(&format!(
+        "SELECT qa.scene, COUNT(*) FROM {photos} JOIN quality_ai qa ON qa.folder = f.folder AND qa.stem = f.stem WHERE qa.scene IS NOT NULL GROUP BY qa.scene"
+    ))?;
+    let scenes: Vec<(String, i64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+    a.scenes = top(scenes);
+    let nude = |extra: &str| format!("SELECT COUNT(*) FROM {photos} JOIN ai_nude nu ON nu.folder = f.folder AND nu.stem = f.stem WHERE nu.ver = ?1 {extra}");
+    a.nude_done = count(&nude(""), &[&crate::quality_ai::NUDE_VER])?;
+    a.nude_likely = count(&nude("AND nu.prob >= ?2"), &[&crate::quality_ai::NUDE_VER, &NUDE_LIKELY])?;
+
+    // Gesichtersuche: je Aufnahme die Datei, die auch die Suche nimmt (JPG/PNG vor RAW vor HEIF;
+    // nur HEIF wird nicht untersucht), erledigt bei gleichem Modell und unveränderter Datei
+    let scanned: HashMap<String, (i64, String)> = {
+        let mut st = conn.prepare("SELECT path, mtime, model FROM face_scans")?;
+        st.query_map([], |r| Ok((r.get::<_, String>(0)?.to_lowercase(), (r.get(1)?, r.get(2)?))))?.collect::<rusqlite::Result<_>>()?
+    };
+    let mut best: HashMap<(String, String), (u8, String, i64)> = HashMap::new();
+    let mut st = conn.prepare(&format!("SELECT f.folder, f.stem, f.path, f.kind, f.mtime FROM files f WHERE f.kind IN ('jpeg', 'raw', 'heif', 'png') AND {}", vis("f")))?;
+    let mut rows = st.query([])?;
+    while let Some(r) = rows.next()? {
+        let (folder, stem, path, kind, mtime): (String, String, String, String, i64) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?);
+        let rank = match kind.as_str() {
+            "jpeg" | "png" => 2,
+            "raw" => 1,
+            _ => 0,
+        };
+        let e = best.entry((folder.to_lowercase(), stem.to_lowercase())).or_insert((rank, path.clone(), mtime));
+        if rank > e.0 {
+            *e = (rank, path, mtime);
+        }
+    }
+    for (rank, path, mtime) in best.values() {
+        if *rank == 0 {
+            continue;
+        }
+        a.face_targets += 1;
+        if scanned.get(&path.to_lowercase()).is_some_and(|(mt, m)| mt == mtime && m == face_model) {
+            a.face_scanned += 1;
+        }
+    }
+
+    // Gesichter nach Art; Gesichter ausgeblendeter Personen zählen nicht, ein Vorschlag auf eine
+    // ausgeblendete Person zählt als unbekannt (wie in der Galerie)
+    let pv = crate::hidden::person_visible_sql("p", reveal);
+    let spv = crate::hidden::person_visible_sql("sp", reveal);
+    let classified = format!(
+        "SELECT fa.folder, fa.stem, fa.person_id,
+            CASE WHEN fa.state = 'ignored' OR (fa.person_id IS NOT NULL AND p.ignored = 1) THEN 'ignored'
+                 WHEN fa.state = 'confirmed' AND fa.person_id IS NOT NULL THEN 'named'
+                 WHEN fa.person_id IS NULL AND fa.state IN ('new', 'suggested') AND NOT {acc} THEN 'small'
+                 WHEN fa.state = 'suggested' AND sp.id IS NOT NULL AND {spv} THEN 'suggested'
+                 ELSE 'unknown' END AS cat
+         FROM faces fa LEFT JOIN persons p ON p.id = fa.person_id LEFT JOIN persons sp ON sp.id = fa.suggested_id
+         WHERE {} AND (fa.person_id IS NULL OR {pv})",
+        vis("fa"),
+        acc = accept.sql("fa"),
+    );
+    let mut st = conn.prepare(&format!("SELECT cat, COUNT(*) FROM ({classified}) GROUP BY cat"))?;
+    let mut rows = st.query([])?;
+    while let Some(r) = rows.next()? {
+        let (cat, n): (String, i64) = (r.get(0)?, r.get(1)?);
+        match cat.as_str() {
+            "named" => a.faces_named = n,
+            "suggested" => a.faces_suggested = n,
+            "small" => a.faces_small = n,
+            "ignored" => a.faces_ignored = n,
+            _ => a.faces_unknown += n,
+        }
+    }
+    a.with_faces = count(&format!("SELECT COUNT(*) FROM (SELECT DISTINCT folder, stem FROM ({classified}) WHERE cat IN ('named', 'suggested', 'unknown'))"), &[])?;
+    a.persons_with_faces = count(&format!("SELECT COUNT(DISTINCT person_id) FROM ({classified}) WHERE cat = 'named'"), &[])?;
+    a.persons = count(&format!("SELECT COUNT(*) FROM persons p WHERE p.ignored = 0 AND {pv}"), &[])?;
+    Ok(a)
+}
+
 /// Die häufigsten Einträge, absteigend (bei Gleichstand alphabetisch).
 fn top(items: impl IntoIterator<Item = (String, i64)>) -> Vec<Count> {
     let mut v: Vec<Count> = items.into_iter().map(|(name, count)| Count { name, count, bytes: 0 }).collect();
@@ -251,5 +409,85 @@ mod tests {
         // mit `reveal` zählt der ausgeblendete Ordner mit
         let all = compute(c, true).unwrap();
         assert_eq!((all.groups, all.last.as_deref()), (5, Some("2030-01-01T00:00:00")));
+    }
+
+    #[test]
+    fn analysis_counts_ai_quality_faces() {
+        let lib = Library::open(Path::new(":memory:")).unwrap();
+        let c = &lib.conn;
+        crate::quality::ensure_table(c).unwrap();
+        crate::quality_ai::ensure_table(c).unwrap();
+        for (p, kind) in [
+            (r"D:\T\A.JPG", "jpeg"),
+            (r"D:\T\A.RAF", "raw"),
+            (r"D:\T\B.JPG", "jpeg"),
+            (r"D:\T\C.HIF", "heif"),
+            (r"D:\T\E.MOV", "video"),
+            (r"D:\H\H.JPG", "jpeg"),
+        ] {
+            let path = Path::new(p);
+            c.execute(
+                "INSERT INTO files (path, folder, stem, ext, kind, size, mtime) VALUES (?1, ?2, ?3, '', ?4, 1, 0)",
+                rusqlite::params![p, path.parent().unwrap().to_string_lossy(), path.file_stem().unwrap().to_string_lossy(), kind],
+            )
+            .unwrap();
+        }
+        crate::hidden::test_marks::hide_folder(c, Path::new(r"D:\H"));
+        // Erika sichtbar, Geheim ausgeblendet, Ben ignoriert
+        c.execute("INSERT INTO persons (id, name, created) VALUES (1, 'Erika', ''), (2, 'Geheim', ''), (3, 'Ben', '')", []).unwrap();
+        crate::hidden::test_marks::hide_person(c, 2);
+        c.execute("UPDATE persons SET ignored = 1 WHERE id = 3", []).unwrap();
+        crate::faces::set_accept(&lib, crate::faces::Accept { min_size: 0.03, min_score: 0.0 }).unwrap();
+        let face = |folder: &str, stem: &str, size: f64, person: Option<i64>, state: &str, suggested: Option<i64>| {
+            c.execute(
+                "INSERT INTO faces (path, folder, stem, x, y, w, h, score, person_id, state, suggested_id) VALUES ('', ?1, ?2, 0, 0, ?3, ?3, 0.9, ?4, ?5, ?6)",
+                rusqlite::params![folder, stem, size, person, state, suggested],
+            )
+            .unwrap();
+        };
+        face(r"D:\T", "A", 0.2, Some(1), "confirmed", None);
+        face(r"D:\T", "A", 0.2, None, "suggested", Some(1));
+        face(r"D:\T", "A", 0.2, None, "new", None);
+        face(r"D:\T", "A", 0.01, None, "new", None); // unter der Mindestgröße
+        face(r"D:\T", "A", 0.2, None, "ignored", None);
+        face(r"D:\T", "A", 0.2, Some(2), "confirmed", None); // ausgeblendete Person
+        face(r"D:\T", "A", 0.2, None, "suggested", Some(2)); // Vorschlag auf ausgeblendete Person
+        face(r"D:\T", "B", 0.2, Some(3), "confirmed", None); // ignorierte Person
+        face(r"D:\H", "H", 0.2, Some(1), "confirmed", None); // ausgeblendeter Ordner
+        // klassische Messung: A aktuell (6 nicht ignorierte Gesichter), B mit falscher Gesichterzahl
+        for (folder, stem, path, faces) in [(r"D:\T", "A", r"D:\T\A.JPG", 6), (r"D:\T", "B", r"D:\T\B.JPG", 0), (r"D:\H", "H", r"D:\H\H.JPG", 1)] {
+            c.execute(
+                "INSERT INTO quality (folder, stem, path, mtime, version, faces) VALUES (?1, ?2, ?3, 0, ?4, ?5)",
+                rusqlite::params![folder, stem, path, crate::quality::VERSION, faces],
+            )
+            .unwrap();
+        }
+        // KI: A aktuell, B mit altem Modell, H aktuell
+        for (folder, stem, path, model, scene) in [(r"D:\T", "A", r"D:\T\A.JPG", "ai1", "landscape"), (r"D:\T", "B", r"D:\T\B.JPG", "alt", "city"), (r"D:\H", "H", r"D:\H\H.JPG", "ai1", "city")] {
+            c.execute(
+                "INSERT INTO quality_ai (folder, stem, path, mtime, model, score, scene) VALUES (?1, ?2, ?3, 0, ?4, 50, ?5)",
+                rusqlite::params![folder, stem, path, model, scene],
+            )
+            .unwrap();
+        }
+        for (folder, stem, prob) in [(r"D:\T", "A", 0.9), (r"D:\T", "B", 0.1), (r"D:\H", "H", 0.9)] {
+            c.execute("INSERT INTO ai_nude (folder, stem, prob, ver) VALUES (?1, ?2, ?3, ?4)", rusqlite::params![folder, stem, prob, crate::quality_ai::NUDE_VER]).unwrap();
+        }
+        // Gesichtersuche: A erledigt, B danach geändert (mtime), H erledigt
+        c.execute("INSERT INTO face_scans (path, mtime, model) VALUES ('d:\\t\\a.jpg', 0, 'fm'), ('D:\\T\\B.JPG', 5, 'fm'), ('D:\\H\\H.JPG', 0, 'fm')", []).unwrap();
+
+        let a = analysis(&lib, false, "ai1", "fm").unwrap();
+        assert_eq!((a.photos, a.quality_done, a.ai_done, a.ai_outdated), (2, 1, 1, 1));
+        assert_eq!(a.scenes.iter().map(|s| (s.name.as_str(), s.count)).collect::<Vec<_>>(), [("city", 1), ("landscape", 1)]);
+        assert_eq!((a.nude_done, a.nude_likely), (2, 1));
+        assert_eq!((a.face_targets, a.face_scanned), (2, 1), "nur HEIF wird nicht durchsucht");
+        assert_eq!((a.faces_named, a.faces_suggested, a.faces_unknown, a.faces_small, a.faces_ignored), (1, 1, 2, 1, 2));
+        assert_eq!((a.faces_total(), a.with_faces, a.persons, a.persons_with_faces), (7, 1, 1, 1));
+
+        // mit `reveal`: ausgeblendeter Ordner und ausgeblendete Person zählen mit
+        let r = analysis(&lib, true, "ai1", "fm").unwrap();
+        assert_eq!((r.photos, r.quality_done, r.ai_done, r.nude_likely, r.face_targets, r.face_scanned), (3, 2, 2, 2, 3, 2));
+        assert_eq!((r.faces_named, r.faces_suggested, r.faces_unknown), (3, 2, 1));
+        assert_eq!((r.with_faces, r.persons, r.persons_with_faces), (2, 2, 2));
     }
 }

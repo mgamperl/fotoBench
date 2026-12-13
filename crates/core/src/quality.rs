@@ -1176,7 +1176,7 @@ pub fn row_from(r: &rusqlite::Row, o: usize) -> rusqlite::Result<Row> {
 
 /// Bedingung „Zeile ist aktuell“ für die Aufnahme `f` (Datei unverändert, gleiche Version und
 /// Gesichterzahl, nicht zur Neuberechnung vorgemerkt – [`crate::quality_redo`]).
-fn current_sql(f: &str) -> String {
+pub(crate) fn current_sql(f: &str) -> String {
     format!(
         "q.version = {VERSION} AND q.mtime = (SELECT g.mtime FROM files g WHERE g.path = q.path)
          AND q.faces = (SELECT COUNT(*) FROM faces x WHERE x.folder = {f}.folder AND x.stem = {f}.stem AND x.state != 'ignored')
