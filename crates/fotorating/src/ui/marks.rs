@@ -174,6 +174,8 @@ impl App {
                 self.filter_keywords.push((k.clone(), 1));
             }
             fotocore::keywords::remember_recent(&mut self.settings.recent_keywords, k);
+            // bewusst wieder vergeben: auch wieder vorschlagen
+            self.settings.hidden_keyword_suggestions.retain(|h| !h.trim().eq_ignore_ascii_case(k));
         }
         if ops.iter().any(|(_, add)| *add) {
             self.settings.save();

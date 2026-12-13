@@ -264,7 +264,7 @@ impl App {
                 self.query.keywords.remove(i);
                 edited = true;
             }
-            let kws: Vec<(String, i64)> = self.filter_keywords.clone();
+            let kws = fotocore::keywords::without_suppressed(&self.filter_keywords, &self.settings.hidden_keyword_suggestions);
             let recent = self.settings.recent_keywords.clone();
             if let Some(k) = self.picker(ui, tr!("+ Stichwort"), PICKER_KEYWORD, &kws, &self.query.keywords.clone(), Some(&recent)) {
                 fotocore::keywords::remember_recent(&mut self.settings.recent_keywords, &k);
@@ -477,10 +477,15 @@ impl App {
     /// Auswahlmenü mit Suchfeld. `entries` = (Text, Anzahl; -1 = ohne Anzahl). Mit `recent`
     /// (Stichwörter) in zwei Abschnitten: zuletzt verwendet, darunter die häufigsten
     /// (`fotocore::keywords::sections`). ↑/↓ markiert, Enter übernimmt den markierten Eintrag
-    /// bzw. den getippten Text.
+    /// bzw. den getippten Text. Bei Stichwörtern nimmt × einen Vorschlag aus der Liste
+    /// (`hidden_keyword_suggestions`); das Menü bleibt dafür bei Klicks darin offen.
     fn picker(&mut self, ui: &mut egui::Ui, title: &str, id: &str, entries: &[(String, i64)], taken: &[String], recent: Option<&[String]>) -> Option<String> {
+        use egui::containers::menu::{MenuButton, MenuConfig};
         let mut chosen = None;
-        let resp = ui.menu_button(title, |ui| {
+        let mut hide: Option<String> = None;
+        let mut unhide = false;
+        let cfg = MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+        let (button, _) = MenuButton::new(title).config(cfg).ui(ui, |ui| {
             ui.set_min_width(260.0);
             // Pfeiltasten gehören der Liste, nicht dem Textfeld
             let (down, up) = ui.input_mut(|i| (i.consume_key(egui::Modifiers::NONE, Key::ArrowDown), i.consume_key(egui::Modifiers::NONE, Key::ArrowUp)));
@@ -553,6 +558,16 @@ impl App {
                                 ui.selectable_label(i == self.picker_sel, text)
                             })
                             .inner
+                        } else if recent.is_some() {
+                            // Stichwörter: × nimmt den Vorschlag aus der Liste
+                            ui.horizontal(|ui| {
+                                let r = ui.selectable_label(i == self.picker_sel, text);
+                                if ui.small_button("×").on_hover_text(tr!("Aus den Vorschlägen entfernen (die Fotos behalten das Stichwort)")).clicked() {
+                                    hide = Some(e.clone());
+                                }
+                                r
+                            })
+                            .inner
                         } else {
                             ui.selectable_label(i == self.picker_sel, text)
                         };
@@ -566,11 +581,32 @@ impl App {
                     }
                 }
             });
+            let n_hidden = self.settings.hidden_keyword_suggestions.len();
+            if recent.is_some() && n_hidden > 0 {
+                ui.separator();
+                if ui
+                    .small_button(tr!("Entfernte Vorschläge zurückholen ({n})", n = n_hidden))
+                    .on_hover_text(tr!("Alle mit × entfernten Stichwörter wieder vorschlagen"))
+                    .clicked()
+                {
+                    unhide = true;
+                }
+            }
             if chosen.is_some() {
                 ui.close();
             }
         });
-        if resp.response.clicked() {
+        if let Some(k) = hide {
+            fotocore::keywords::suppress(&mut self.settings.hidden_keyword_suggestions, &mut self.settings.recent_keywords, &k);
+            self.settings.save();
+            self.set_status(tr!("„{k}“ wird nicht mehr vorgeschlagen", k), false);
+        }
+        if unhide {
+            self.settings.hidden_keyword_suggestions.clear();
+            self.settings.save();
+            self.set_status(tr!("Entfernte Stichwort-Vorschläge werden wieder angezeigt"), false);
+        }
+        if button.clicked() {
             self.picker_text.clear();
             self.picker_sel = 0;
         }
@@ -579,7 +615,7 @@ impl App {
             self.picker_open = None;
             self.picker_text.clear();
             self.picker_sel = 0;
-            egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&resp.response));
+            egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&button));
         }
         chosen
     }

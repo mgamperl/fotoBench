@@ -603,3 +603,8 @@ klicken filtert diesen Monat, Ziehen wählt einen Zeitraum	click filters this mo
 klicken filtert diesen Monat, Ziehen wählt einen Zeitraum, Strg+Mausrad zoomt	click filters this month, drag picks a time span, Ctrl+mouse wheel zooms
 klicken filtert diese Woche, Ziehen wählt einen Zeitraum, Strg+Mausrad zoomt	click filters this week, drag picks a time span, Ctrl+mouse wheel zooms
 {month}: {n} Aufnahmen – {hint}	{month}: {n} shots – {hint}
+Aus den Vorschlägen entfernen (die Fotos behalten das Stichwort)	Remove from suggestions (the photos keep the keyword)
+Entfernte Vorschläge zurückholen ({n})	Bring back removed suggestions ({n})
+Alle mit × entfernten Stichwörter wieder vorschlagen	Suggest all keywords removed with × again
+„{k}“ wird nicht mehr vorgeschlagen	“{k}” is no longer suggested
+Entfernte Stichwort-Vorschläge werden wieder angezeigt	Removed keyword suggestions are shown again

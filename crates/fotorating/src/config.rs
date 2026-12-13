@@ -68,6 +68,9 @@ pub struct Settings {
     pub skip_rejected: bool,
     /// Zuletzt im Filter gewählte Stichwörter, neueste zuerst (Vorschläge im Menü „+ Stichwort“)
     pub recent_keywords: Vec<String>,
+    /// Aus den Stichwort-Vorschlägen genommene Stichwörter (× am Vorschlag); die Fotos
+    /// behalten sie, nur Autovervollständigung und „+ Stichwort“ zeigen sie nicht mehr
+    pub hidden_keyword_suggestions: Vec<String>,
     /// Hintergrund hinter dem Bild in Einzelbild und Vergleich (Rechtsklick neben das Bild)
     pub image_bg: ImageBg,
     /// Bedienelemente zum Setzen der NSFW-Markierung zeigen (Kontextmenü, Bewertungsleiste,
@@ -147,6 +150,7 @@ impl Default for Settings {
             hide_nsfw: false,
             skip_rejected: false,
             recent_keywords: Vec::new(),
+            hidden_keyword_suggestions: Vec::new(),
             image_bg: ImageBg::Dark,
             nsfw_controls: true,
             dividers: Dividers::None,

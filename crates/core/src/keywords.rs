@@ -89,6 +89,30 @@ pub fn remember_recent(recent: &mut Vec<String>, keyword: &str) {
     recent.truncate(RECENT_KEEP);
 }
 
+/// Nimmt `keyword` aus den Vorschlägen: merkt es in `suppressed` (ohne Doppelte, Groß-/
+/// Kleinschreibung egal) und streicht es aus `recent`. Die Fotos behalten das Stichwort.
+pub fn suppress(suppressed: &mut Vec<String>, recent: &mut Vec<String>, keyword: &str) {
+    let k = keyword.trim();
+    if k.is_empty() {
+        return;
+    }
+    recent.retain(|r| !r.trim().eq_ignore_ascii_case(k));
+    if !suppressed.iter().any(|s| s.trim().eq_ignore_ascii_case(k)) {
+        suppressed.push(k.to_string());
+    }
+}
+
+/// Ist `keyword` aus den Vorschlägen genommen ([`suppress`])?
+pub fn is_suppressed(suppressed: &[String], keyword: &str) -> bool {
+    let k = keyword.trim();
+    suppressed.iter().any(|s| s.trim().eq_ignore_ascii_case(k))
+}
+
+/// `all` ohne die aus den Vorschlägen genommenen Stichwörter.
+pub fn without_suppressed(all: &[(String, i64)], suppressed: &[String]) -> Vec<(String, i64)> {
+    all.iter().filter(|(k, _)| !is_suppressed(suppressed, k)).cloned().collect()
+}
+
 /// Abschnitte des Stichwort-Auswahlmenüs.
 #[derive(Debug, Default, PartialEq)]
 pub struct Sections {
@@ -369,5 +393,21 @@ mod tests {
         // mit Suchtext gilt die Obergrenze der häufigsten nicht
         let s = sections(&all, &[], "a", &[], 3, 1);
         assert_eq!(s.others.len(), 2);
+    }
+
+    #[test]
+    fn suppressed_suggestions() {
+        let all = vec![("Urlaub".to_string(), 3), ("Berg".to_string(), 2), ("Tippfehlr".to_string(), 1)];
+        let mut recent = vec!["tippfehlr".to_string(), "Berg".into()];
+        let mut sup = Vec::new();
+        suppress(&mut sup, &mut recent, " Tippfehlr ");
+        suppress(&mut sup, &mut recent, "TIPPFEHLR");
+        suppress(&mut sup, &mut recent, "  ");
+        assert_eq!(sup, ["Tippfehlr"]);
+        assert_eq!(recent, ["Berg"]);
+        assert!(is_suppressed(&sup, "tippfehlr"));
+        assert!(!is_suppressed(&sup, "Berg"));
+        let left = without_suppressed(&all, &sup);
+        assert_eq!(left.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(), ["Urlaub", "Berg"]);
     }
 }

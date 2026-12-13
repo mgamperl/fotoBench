@@ -53,7 +53,7 @@ impl App {
         // `all_keywords` ist nach Häufigkeit sortiert
         for (k, _) in &self.all_keywords {
             let l = k.to_lowercase();
-            if on_all(k) || l.eq_ignore_ascii_case(fotocore::xmp::TO_DELETE) {
+            if on_all(k) || l.eq_ignore_ascii_case(fotocore::xmp::TO_DELETE) || fotocore::keywords::is_suppressed(&self.settings.hidden_keyword_suggestions, k) {
                 continue;
             }
             if l.starts_with(&q) {
@@ -207,10 +207,25 @@ impl App {
         if !sugg.is_empty() {
             let sel = self.kw_editor(w).sel;
             let counts: Vec<i64> = sugg.iter().map(|s| self.all_keywords.iter().find(|(k, _)| k == s).map_or(0, |(_, c)| *c)).collect();
+            let mut hide: Option<String> = None;
             egui::Frame::new().fill(st::SURFACE).corner_radius(4.0).inner_margin(egui::Margin::same(4)).show(ui, |ui| {
                 for (j, (s, c)) in sugg.iter().zip(counts).enumerate() {
                     let text = RichText::new(format!("{s}   ")).color(st::TEXT);
-                    let r = ui.add(egui::Button::selectable(sel == Some(j), text).right_text(RichText::new(c.to_string()).font(st::body(font::CAPTION)).color(st::MUTED)));
+                    // × rechts daneben nimmt den Vorschlag aus der Liste (Fotos behalten das Stichwort)
+                    let r = ui
+                        .horizontal(|ui| {
+                            let x_w = ui.spacing().interact_size.y + ui.spacing().item_spacing.x;
+                            let w = (ui.available_width() - x_w).max(0.0);
+                            let r = ui.add_sized(
+                                [w, ui.spacing().interact_size.y],
+                                egui::Button::selectable(sel == Some(j), text).right_text(RichText::new(c.to_string()).font(st::body(font::CAPTION)).color(st::MUTED)),
+                            );
+                            if ui.small_button("×").on_hover_text(tr!("Aus den Vorschlägen entfernen (die Fotos behalten das Stichwort)")).clicked() {
+                                hide = Some(s.clone());
+                            }
+                            r
+                        })
+                        .inner;
                     if r.clicked() {
                         let head = input.rsplit_once(',').map(|(h, _)| format!("{h}, ")).unwrap_or_default();
                         add = self.kw_parse(&format!("{head}{s}"));
@@ -218,6 +233,12 @@ impl App {
                     }
                 }
             });
+            if let Some(k) = hide {
+                fotocore::keywords::suppress(&mut self.settings.hidden_keyword_suggestions, &mut self.settings.recent_keywords, &k);
+                self.settings.save();
+                self.kw_editor(w).focus = true;
+                self.set_status(tr!("„{k}“ wird nicht mehr vorgeschlagen", k), false);
+            }
         } else if !input.trim().is_empty() && w == Where::Info {
             ui.label(RichText::new(tr!("Enter: neues Stichwort anlegen")).font(st::body(font::CAPTION)).color(st::MUTED));
         }
