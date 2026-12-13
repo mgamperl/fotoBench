@@ -55,6 +55,10 @@ impl Writer {
                             if r.extra.taken.is_none() {
                                 r.extra.taken = old.extra.taken;
                             }
+                            // Feld-Änderungen ebenso (der letzte Wert je Feld gilt)
+                            let mut fields = old.extra.fields;
+                            fields.append(&mut r.extra.fields);
+                            r.extra.fields = fields;
                             // Stichwort-Änderungen der Reihe nach: erst die älteren
                             let mut kws = old.extra.keywords;
                             kws.append(&mut r.extra.keywords);

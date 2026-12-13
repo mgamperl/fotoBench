@@ -86,14 +86,28 @@ impl App {
         let item = |ui: &mut egui::Ui, text: String, key: &str, on: bool| {
             ui.add(egui::Button::new(text).shortcut_text(key).selected(on)).clicked()
         };
-        for r in (0..=5u8).rev() {
-            let text = if r == 0 { tr!("Keine Sterne").to_string() } else { st::stars(r) };
-            if item(ui, text, &r.to_string(), all(&|l| l.rating == r)) {
-                self.set_rating(r);
-                ui.close();
+        // Sterne als Untermenü: hält das Kontextmenü kurz; daneben die aktuelle Bewertung
+        let same = labels.first().map(|l| l.rating).filter(|r| labels.iter().all(|l| l.rating == *r));
+        let current = match same {
+            Some(0) => tr!("keine").to_string(),
+            Some(r) => st::stars(r),
+            None => tr!("unterschiedlich").to_string(),
+        };
+        let mut rate = None;
+        ui.menu_button(tr!("Bewertung: {current}", current), |ui| {
+            for r in (0..=5u8).rev() {
+                let text = if r == 0 { tr!("Keine Sterne").to_string() } else { st::stars(r) };
+                if item(ui, text, &r.to_string(), same == Some(r)) {
+                    rate = Some(r);
+                }
             }
+        })
+        .response
+        .on_hover_text(tr!("Sterne 0–5 (Tasten 0–5)"));
+        if let Some(r) = rate {
+            self.set_rating(r);
+            ui.close();
         }
-        ui.separator();
         if item(ui, tr!("✔ Pick (ausgewählt)").into(), "P", all(&|l| l.pick == Pick::Accepted)) {
             self.toggle_pick(Pick::Accepted);
             ui.close();
@@ -112,18 +126,7 @@ impl App {
         }
         ui.separator();
         self.marks_menu(ui, &targets);
-        let (marked, in_sel) = self.marked_for_purge();
-        if !marked.is_empty() {
-            let text = if in_sel {
-                tr!("Vorgemerkte jetzt löschen ({n} in der Auswahl) …", n = marked.len())
-            } else {
-                tr!("Vorgemerkte jetzt löschen ({n}) …", n = marked.len())
-            };
-            if ui.button(RichText::new(text).color(st::REJECT)).on_hover_text(tr!("In den Papierkorb verschieben – mit Rückfrage")).clicked() {
-                self.ask_purge();
-                ui.close();
-            }
-        }
+        // „Vorgemerkte jetzt löschen“ steht nicht hier, sondern als Knopf in der Kopfleiste
         ui.separator();
         if self.mode == Mode::Compare {
             if item(ui, tr!("Vergleich beenden").into(), "C", false) {

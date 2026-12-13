@@ -81,9 +81,13 @@ When you let go there, fotoLib asks for confirmation and <b>moves</b> the shots 
 If the destination already has a shot with the same name, yours stays where it is and is reported in the result – nothing is ever overwritten.</p>
 <h3 id="sortierung">Sort order</h3>
 <p>Under <b>View → Sort order</b> you choose whether “All photos”, the search, albums and <b>parent folders</b> (e.g. a year with month folders) show the <b>newest</b> shots at the top (default) or the <b>oldest</b>. A folder at the lowest level always shows its photos in sequence, oldest first, so you can go through them in shooting order. Photos without a capture date come last with “newest first”.</p>
-<h3 id="aufnahmejahr">Correcting a wrong capture year</h3>
-<p>If the camera was set to the wrong year, select the affected photos and right-click <b>Change capture year …</b>. Enter the correct year; the dialog shows beforehand how the date changes (e.g. “04.05.2009 10:11 → 04.05.2019 10:11”). Only the year changes, month, day and time stay; 29 February becomes the 28th in a non-leap year.</p>
-<p>The new time is stored in the <b>XMP sidecars</b> (<code>exif:DateTimeOriginal</code>, <code>photoshop:DateCreated</code>, like Lightroom’s “Edit Capture Time”), the image files themselves stay unchanged. fotoLib then places the photos by the new date: sort order, timeline, date filter and dividers, and also <b>Reorganize</b> into date folders. The info column shows the new date followed by the original camera time. Lightroom and other programs that read the date from the sidecar see the correction too.</p>
+<h3 id="aufnahmejahr">Edit EXIF data: capture date, camera, title …</h3>
+<p>Right-click a photo (with a multi-selection, all selected ones) or a folder in the sidebar (all photos including subfolders) → <b>Edit EXIF data …</b>. The dialog offers:</p>
+<ul class="tight">
+  <li><b>Capture date</b>: <b>Year only</b> (for a wrong year set in the camera – month, day and time stay; 29 February becomes the 28th in a non-leap year), <b>Set date</b> (all photos get the same date and time, including photos without a date such as scans) or <b>Shift time</b> by days, hours and minutes (wrongly set camera clock, other time zone; negative numbers go back). Beforehand the dialog shows examples of how the date changes (e.g. “04.05.2009 10:11 → 04.05.2019 10:11”).</li>
+  <li><b>Camera make</b>, <b>Camera model</b>, <b>Lens</b>, <b>Title</b>, <b>Description</b>, <b>Creator</b> (separate several with “;”) and <b>Copyright</b>. Only ticked fields are written – typing ticks the box; an empty ticked field removes the value. If all photos share a value it is already filled in, otherwise the field says “mixed” or shows the current camera.</li>
+</ul>
+<p>The new values are stored in the <b>XMP sidecars</b> (capture time in <code>exif:DateTimeOriginal</code> and <code>photoshop:DateCreated</code> like Lightroom’s “Edit Capture Time”, camera in <code>tiff:Make</code>/<code>tiff:Model</code>, lens in <code>exifEX:LensModel</code>/<code>aux:Lens</code>, texts in <code>dc:title</code>, <code>dc:description</code>, <code>dc:creator</code>, <code>dc:rights</code>), the image files themselves stay unchanged. fotoLib then places the photos by the new date: sort order, timeline, date filter and dividers, and also <b>Reorganize</b> into date folders; the camera and lens filters use the new values. The info column shows a changed date followed by the original camera time. Lightroom and other programs that read the sidecar see the correction too.</p>
 <h3 id="trenner">Date dividers and color tint</h3>
 <p>Under <b>View → Dividers</b> you choose <b>none</b>, <b>per day</b> or <b>per month</b>. If, say, a year folder with many subfolders is open, the gallery then structures the photos with a divider such as “Saturday, 27 December 2025” or “December 2025”, with the number of photos next to it.
 It is based on the capture date in gallery order. Photos without a capture date are in a group of their own, “No capture date”. If all photos are from the same day or month, no divider appears. The choice is remembered.</p>
@@ -125,7 +129,7 @@ When compare opens, the first image is always active. <kbd>←</kbd> <kbd>→</k
   <tr><td><kbd>6</kbd> – <kbd>9</kbd></td><td><b>Color label</b> red, yellow, green, blue on/off as in Lightroom (purple via the context menu or the info panel). Saved as <code>xmp:Label</code>; the color appears as a dot on the thumbnail and in the single view.</td></tr>
   <tr><td><kbd>A</kbd></td><td><b>Auto-advance</b>: after pick, reject or “to delete” it moves on to the next image automatically; in compare to the next compared image (it stays on the last one). Whether this also happens after stars is set under ⚙.</td></tr>
 </table>
-<p>Works in gallery, single view and compare, and with a multi-selection on all selected shots. The context menu offers the same commands,
+<p>Works in gallery, single view and compare, and with a multi-selection on all selected shots. The context menu offers the same commands (the stars in the <b>Rating</b> submenu, showing the current rating; deleting is not done there but via <a href="#loeschen">Delete marked</a> in the top bar),
 plus “Add to album”, “Copy path” and <b>Open in</b>: in Explorer (file selected), in fotoViewer and in the programs you set up under <a href="#programme">Settings → Programs</a>.</p>
 <p><b>Skip rejects</b> (toggle at the top): In the single view, fotoLib skips the photos that were already rejected when you opened the single view. That way you can do a second pass through the rest only. Whatever you reject during this round stays reachable – <kbd>←</kbd> takes you back so you can change your mind. Only when you return to the gallery and open the single view again are those skipped too. The gallery always shows everything; to hide rejects entirely, use the filter.</p>
 
@@ -258,10 +262,13 @@ If an <a href="#ki-bewertung">AI quality</a> is also available, the measured qua
   <li>“Add event …”</li>
   <li>“Search in this folder …”</li>
   <li>“Reorganize …” (see <a href="#umsortieren">Reorganize</a>)</li>
+  <li>“Edit EXIF data …” for all photos including subfolders (see <a href="#aufnahmejahr">Edit EXIF data</a>)</li>
   <li>“Rescan”</li>
   <li>“Mark whole folder for deletion …” and “Unmark folder …”: applies to all shots including subfolders. Rated shots are mentioned separately in the confirmation; nothing is deleted until <a href="#loeschen">Delete marked</a></li>
   <li>“Find faces in this folder”</li>
   <li>“Open in Explorer”</li>
+  <li>“New subfolder …”: creates an empty folder on disk (only inside the library folders). It shows up in the folder tree right away, even while it holds no photos yet – e.g. to drag photos into it.</li>
+  <li>“Delete folder …”: moves the folder and its contents to the <b>recycle bin</b>. A confirmation with the number of files, subfolders and shots comes first; afterwards its entries disappear from the library. fotoLib does not delete folders on drives without a recycle bin, and library folders themselves cannot be deleted this way.</li>
   <li>“Remove from library …”</li>
 </ul>
 <p><b>Event</b> (“+ Event” or “Change event” at the top): appends a name to the date folder, e.g. <code>20261206</code> → <code>20261206_ChristmasMarket</code>.

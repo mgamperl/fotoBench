@@ -125,6 +125,14 @@ impl App {
             self.open_resort(path);
             ui.close();
         }
+        if ui
+            .button(tr!("EXIF-Daten ändern …"))
+            .on_hover_text(tr!("Für alle Fotos dieses Ordners samt Unterordnern: Aufnahmedatum, Kamera, Objektiv, Titel, Urheber … (XMP-Sidecars)"))
+            .clicked()
+        {
+            self.open_exif_folder(path);
+            ui.close();
+        }
         if ui.button(tr!("Neu einlesen")).clicked() {
             self.start_scan(path.to_path_buf());
             ui.close();
@@ -160,6 +168,21 @@ impl App {
         ui.separator();
         self.backup_folder_menu(ui, path);
         ui.separator();
+        if self.in_library(path) && path.is_dir() {
+            if ui.button(tr!("Neuer Unterordner …")).on_hover_text(tr!("Leeren Ordner auf der Platte anlegen, z. B. um Fotos hineinzuziehen")).clicked() {
+                self.ask_new_folder(path);
+                ui.close();
+            }
+            if !self.is_root(path)
+                && ui
+                    .button(RichText::new(tr!("Ordner löschen …")).color(st::REJECT))
+                    .on_hover_text(tr!("Ordner samt Inhalt in den Papierkorb verschieben – mit Rückfrage"))
+                    .clicked()
+            {
+                self.ask_delete_folder(path);
+                ui.close();
+            }
+        }
         if ui
             .button(tr!("Aus Library entfernen …"))
             .on_hover_text(tr!("Ordner samt Unterordnern aus fotoLib entfernen – die Dateien auf der Platte bleiben unverändert"))

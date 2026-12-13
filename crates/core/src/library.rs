@@ -322,11 +322,15 @@ impl Library {
         let folder = path.parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
         let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         let ext = path.extension().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        // Eine in der Sidecar geänderte Aufnahmezeit (falsches Kamerajahr) gilt vor dem EXIF
-        let sidecar = if ext.is_empty() { None } else { crate::rating::sidecar_taken(Path::new(&folder), &stem, std::slice::from_ref(&ext)) };
-        let taken = sidecar.or_else(|| meta.taken.map(|t| t.format("%Y-%m-%dT%H:%M:%S").to_string()));
+        // In der Sidecar geänderte Aufnahmezeit, Kamera und Objektiv („EXIF-Daten ändern“)
+        // gelten vor dem EXIF der Datei
+        let (side_taken, side) = match ext.is_empty() {
+            true => (None, None),
+            false => crate::rating::sidecar_meta(Path::new(&folder), &stem, std::slice::from_ref(&ext)).map_or((None, None), |(t, m)| (t, Some(m))),
+        };
+        let taken = side_taken.or_else(|| meta.taken.map(|t| t.format("%Y-%m-%dT%H:%M:%S").to_string()));
         // wie in den Filtern: „NIKON CORPORATION“ + „NIKON Z 6“ → „NIKON Z 6“
-        let camera = crate::meta::camera_name(meta.make.trim(), meta.model.trim());
+        let (camera, lens) = crate::rating::camera_and_lens(&meta.make, &meta.model, &meta.lens, side.as_ref());
         self.conn.execute(
             "INSERT INTO files (path, folder, stem, ext, kind, size, mtime, taken, camera, lens, orig_name, import_id, preview_state)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'pending')
@@ -348,7 +352,7 @@ impl Library {
                 mtime,
                 taken,
                 camera,
-                meta.lens,
+                lens,
                 orig_name,
                 import_id
             ],
@@ -356,7 +360,8 @@ impl Library {
         let id = self.conn.query_row("SELECT id FROM files WHERE path = ?1", [path.to_string_lossy()], |r| r.get(0))?;
         // Aufnahmedaten für Filter gleich mitspeichern (sonst trägt sie der Hintergrund nach)
         if let Some(v) = &meta.shot {
-            crate::exif_values::store(&self.conn, &path.to_string_lossy(), mtime, v)?;
+            let v = crate::exif_values::Values { camera, lens, ..v.clone() };
+            crate::exif_values::store(&self.conn, &path.to_string_lossy(), mtime, &v)?;
         }
         Ok(id)
     }
@@ -464,6 +469,16 @@ impl Library {
     /// Library-Ordner, wird er dort beim Einlesen künftig übersprungen. Gibt die Zahl der
     /// entfernten Dateieinträge zurück.
     pub fn remove_folder(&self, folder: &Path) -> Result<usize> {
+        self.remove_folder_with(folder, true)
+    }
+
+    /// Wie [`Library::remove_folder`], aber ohne den Ordner künftig zu überspringen – für einen
+    /// Ordner, den es auf der Platte nicht mehr gibt (gelöscht).
+    pub fn forget_folder(&self, folder: &Path) -> Result<usize> {
+        self.remove_folder_with(folder, false)
+    }
+
+    fn remove_folder_with(&self, folder: &Path, exclude: bool) -> Result<usize> {
         let f = folder.to_string_lossy().trim_end_matches('\\').to_string();
         anyhow::ensure!(!f.is_empty(), "kein Ordner angegeben");
         let n = f.chars().count() as i64 + 1;
@@ -490,7 +505,7 @@ impl Library {
             [&f],
             |r| r.get::<_, i64>(0),
         )? > 0;
-        if inside {
+        if inside && exclude {
             let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string();
             tx.execute("INSERT OR IGNORE INTO excluded_folders (path, added) VALUES (?1, ?2)", params![f, now])?;
         }

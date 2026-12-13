@@ -111,8 +111,17 @@ pub(crate) fn from_exif(exif: &exif::Exif) -> Values {
 }
 
 /// Liest die Werte einer Datei (leer, wenn sie kein EXIF hat).
+/// Kamera und Objektiv aus der Sidecar („EXIF-Daten ändern“) gelten vor dem EXIF.
 pub fn read(path: &Path) -> Values {
-    crate::meta::open_exif(path).map(|e| from_exif(&e)).unwrap_or_default()
+    let exif = crate::meta::open_exif(path);
+    let mut v = exif.as_ref().map(from_exif).unwrap_or_default();
+    let (Some(folder), Some(stem), Some(ext)) = (path.parent(), path.file_stem(), path.extension()) else { return v };
+    if let Some((_, side)) = crate::rating::sidecar_meta(folder, &stem.to_string_lossy(), &[ext.to_string_lossy().to_string()]) {
+        let text = |t| exif.as_ref().map(|e| crate::meta::field_text(e, t)).unwrap_or_default();
+        let lens = if side.lens.is_empty() { v.lens.clone() } else { side.lens.clone() };
+        (v.camera, v.lens) = crate::rating::camera_and_lens(&text(exif::Tag::Make), &text(exif::Tag::Model), &lens, Some(&side));
+    }
+    v
 }
 
 /// Speichert die Werte einer Datei (`mtime` wie in `files`).

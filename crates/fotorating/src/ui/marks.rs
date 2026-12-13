@@ -88,7 +88,7 @@ impl App {
                 continue;
             }
             self.groups[i].color = new;
-            self.send_extra(i, Extra { color: Some(new), keywords: Vec::new(), taken: None });
+            self.send_extra(i, Extra { color: Some(new), keywords: Vec::new(), ..Default::default() });
         }
         if self.query.color.is_some() {
             self.refresh_view(None);
@@ -157,7 +157,7 @@ impl App {
                     }
                 }
             }
-            self.send_extra(i, Extra { color: None, keywords: ops.clone(), taken: None });
+            self.send_extra(i, Extra { color: None, keywords: ops.clone(), ..Default::default() });
         }
         // Vorschläge der Autovervollständigung und des Filters „+ Stichwort“ aktuell halten –
         // beide werden sonst nur beim Neuladen der Seitenleiste aus der Library gelesen, ein
@@ -261,11 +261,11 @@ impl App {
             }
         });
         if ui
-            .button(tr!("Aufnahmejahr ändern …"))
-            .on_hover_text(tr!("Für Fotos mit falsch eingestelltem Kamerajahr: nur das Jahr ändern, Monat, Tag und Uhrzeit bleiben (XMP-Sidecar, die Bilddatei bleibt unverändert)"))
+            .button(tr!("EXIF-Daten ändern …"))
+            .on_hover_text(tr!("Aufnahmedatum (Jahr, fest oder verschieben), Kamera, Objektiv, Titel, Beschreibung, Urheber, Copyright – in der XMP-Sidecar, die Bilddatei bleibt unverändert"))
             .clicked()
         {
-            self.open_year_dialog(targets);
+            self.open_exif_dialog(targets);
             ui.close();
         }
         // Ansicht → „NSFW-Markierung setzen“ aus: kein Knopf dafür

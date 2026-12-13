@@ -6,6 +6,13 @@ written for users.
 
 ## [Unreleased]
 
+### New
+- fotoLib: **Edit EXIF data …** (context menu of photos, a selection or a folder) replaces “Change capture year”: change only the year, set a date and time, or shift the time by days/hours/minutes; also camera make/model, lens, title, description, creator and copyright. Stored in the XMP sidecars, image files stay untouched; sorting, filters and reorganizing use the new values.
+- fotoLib folder menu: **New subfolder …** and **Delete folder …** (to the recycle bin, with confirmation).
+
+### Changed
+- fotoLib photo context menu: stars are now a **Rating** submenu showing the current rating; “Delete marked now” is no longer in it (use the button in the top bar).
+
 ## [0.1.8] - 2026-12-13
 
 ### New

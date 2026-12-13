@@ -615,15 +615,71 @@ Neueste Aufnahmen oben (Standard)	Newest shots at the top (default)
 Sortierung: {o}	Sort order: {o}
 Reihenfolge nach Aufnahmezeit in „Alle Fotos“, Suche, Alben und übergeordneten Ordnern (z. B. ein Jahr mit Monatsordnern). Ein Ordner der untersten Ebene zeigt seine Fotos immer der Reihe nach (älteste zuerst).	Order by capture time in “All photos”, search, albums and parent folders (e.g. a year with month folders). A folder at the lowest level always shows its photos in sequence (oldest first).
 {t} (geändert, Kamera: {exif})	{t} (changed, camera: {exif})
-Aufnahmejahr ändern …	Change capture year …
-Für Fotos mit falsch eingestelltem Kamerajahr: nur das Jahr ändern, Monat, Tag und Uhrzeit bleiben (XMP-Sidecar, die Bilddatei bleibt unverändert)	For photos taken with the wrong year set in the camera: change only the year, month, day and time stay (XMP sidecar, the image file stays unchanged)
-Aufnahmejahr ändern	Change capture year
-Für Fotos mit falsch eingestelltem Kamerajahr: nur das Jahr ändert sich, Monat, Tag und Uhrzeit bleiben. Die neue Zeit steht in den XMP-Sidecars, die Bilddateien bleiben unverändert.	For photos taken with the wrong year set in the camera: only the year changes, month, day and time stay. The new time is stored in the XMP sidecars, the image files stay unchanged.
 Neues Jahr	New year
 Bitte ein Jahr zwischen 1800 und 2200 eingeben.	Please enter a year between 1800 and 2200.
-Nichts zu ändern – die Fotos haben schon dieses Jahr.	Nothing to change – the photos already have this year.
 {n} Fotos bekommen ein neues Aufnahmedatum:	{n} photos get a new capture date:
 … und {n} weitere	… and {n} more
 {n} Fotos ohne Aufnahmedatum bleiben unverändert.	{n} photos without a capture date stay unchanged.
-Jahr ändern	Change year
-Aufnahmejahr bei {n} Fotos geändert	Capture year changed for {n} photos
+Bewertung: {current}	Rating: {current}
+Sterne 0–5 (Tasten 0–5)	Stars 0–5 (keys 0–5)
+unterschiedlich	mixed
+EXIF-Daten ändern …	Edit EXIF data …
+Aufnahmedatum (Jahr, fest oder verschieben), Kamera, Objektiv, Titel, Beschreibung, Urheber, Copyright – in der XMP-Sidecar, die Bilddatei bleibt unverändert	Capture date (year, fixed or shifted), camera, lens, title, description, creator, copyright – in the XMP sidecar, the image file stays unchanged
+Für alle Fotos dieses Ordners samt Unterordnern: Aufnahmedatum, Kamera, Objektiv, Titel, Urheber … (XMP-Sidecars)	For all photos of this folder and its subfolders: capture date, camera, lens, title, creator … (XMP sidecars)
+EXIF-Daten ändern	Edit EXIF data
+Die neuen Werte stehen in den XMP-Sidecars (Lightroom, digiKam und DxO lesen sie dort), die Bilddateien bleiben unverändert.	The new values are stored in the XMP sidecars (Lightroom, digiKam and DxO read them there), the image files stay unchanged.
+Keine Fotos in diesem Ordner	No photos in this folder
+{what} im Ordner „{name}“ samt Unterordnern	{what} in the folder “{name}” and its subfolders
+bisher {c}	currently {c}
+leer	empty
+ohne Datum	without date
+unverändert	unchanged
+Datum und Uhrzeit bleiben	Date and time stay
+Nur das Jahr	Year only
+Für falsch eingestelltes Kamerajahr: Monat, Tag und Uhrzeit bleiben	For a wrong year set in the camera: month, day and time stay
+Datum setzen	Set date
+Alle Fotos bekommen dasselbe Datum und dieselbe Uhrzeit – auch Fotos ohne Datum (z. B. Scans)	All photos get the same date and time – including photos without a date (e.g. scans)
+Zeit verschieben	Shift time
+Um Tage, Stunden und Minuten vor oder zurück – für eine falsch gestellte Kamerauhr oder eine andere Zeitzone	Forward or back by days, hours and minutes – for a wrongly set camera clock or a different time zone
+TT.MM.JJJJ	DD.MM.YYYY
+Uhrzeit	Time
+HH:MM:SS	HH:MM:SS
+Tage	days
+Stunden	hours
+Minuten	minutes
+Negative Zahl = zurück	Negative number = back
+Datum bitte als TT.MM.JJJJ eingeben.	Please enter the date as DD.MM.YYYY.
+Uhrzeit bitte als HH:MM oder HH:MM:SS eingeben.	Please enter the time as HH:MM or HH:MM:SS.
+Verschieben: nur ganze Zahlen (auch negativ).	Shift: whole numbers only (negative allowed).
+Verschieben: Wert zu groß.	Shift: value too large.
+Das Datum ändert sich bei keinem Foto.	The date does not change for any photo.
+{n} Foto bekommt ein neues Aufnahmedatum:	{n} photo gets a new capture date:
+{n} Foto ohne Aufnahmedatum bleibt unverändert.	{n} photo without a capture date stays unchanged.
+Weitere Angaben	More details
+Nur angehakte Felder werden geschrieben; ein leeres angehaktes Feld entfernt den Wert.	Only ticked fields are written; an empty ticked field removes the value.
+Titel	Title
+Beschreibung	Description
+Urheber	Creator
+Copyright	Copyright
+Mehrere Urheber mit „;“ trennen	Separate several creators with “;”
+EXIF-Daten bei {n} Foto geändert	EXIF data changed for {n} photo
+EXIF-Daten bei {n} Fotos geändert	EXIF data changed for {n} photos
+Neuer Unterordner …	New subfolder …
+Leeren Ordner auf der Platte anlegen, z. B. um Fotos hineinzuziehen	Create an empty folder on disk, e.g. to drag photos into it
+Ordner löschen …	Delete folder …
+Ordner samt Inhalt in den Papierkorb verschieben – mit Rückfrage	Move the folder and its contents to the recycle bin – asks first
+Neuer Unterordner	New subfolder
+Name des Ordners	Folder name
+Diese Zeichen sind nicht erlaubt: < > : " / \\ | ? *	These characters are not allowed: < > : " / \\ | ? *
+Der Name darf nicht mit einem Punkt enden.	The name must not end with a dot.
+Dieser Name ist unter Windows reserviert.	This name is reserved on Windows.
+Diesen Ordner gibt es schon.	This folder already exists.
+Ordner „{n}“ angelegt	Folder “{n}” created
+Ordner löschen?	Delete folder?
+Der Ordner ist leer.	The folder is empty.
+{n} Unterordner	{n} subfolders
+mehr als {what}	more than {what}
+Darin liegen {what} – darunter {shots} Aufnahmen der Library.	It contains {what} – including {shots} shots of the library.
+Der Ordner wandert samt Inhalt in den Papierkorb und lässt sich dort wiederherstellen.	The folder and its contents go to the recycle bin and can be restored from there.
+Dieses Laufwerk hat keinen Papierkorb – fotoLib löscht hier keine Ordner. Bitte im Dateimanager löschen, wenn es wirklich weg soll.	This drive has no recycle bin – fotoLib does not delete folders here. Please delete it in the file manager if it really has to go.
+Ordner „{name}“ in den Papierkorb verschoben	Folder “{name}” moved to the recycle bin

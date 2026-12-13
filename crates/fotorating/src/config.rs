@@ -50,6 +50,9 @@ pub struct Settings {
     pub folder_tree_init: bool,
     /// Favoriten-Ordner (Pfade wie in der Library).
     pub favorite_folders: Vec<String>,
+    /// In fotoLib angelegte, noch leere Ordner: erscheinen im Ordnerbaum, bis Fotos darin
+    /// liegen (die Library kennt nur Ordner mit Fotos).
+    pub created_folders: Vec<String>,
     /// Zugeklappte Abschnitte der Seitenleiste („favoriten“, „ordner“, „importe“, „library“).
     pub collapsed_sections: Vec<String>,
     /// Videos: Lautstärke (0–100), stumm, am Ende von vorn (wie im fotoViewer)
@@ -153,6 +156,7 @@ impl Default for Settings {
             expanded_folders: Vec::new(),
             folder_tree_init: false,
             favorite_folders: Vec::new(),
+            created_folders: Vec::new(),
             collapsed_sections: Vec::new(),
             video_volume: 80,
             video_muted: false,

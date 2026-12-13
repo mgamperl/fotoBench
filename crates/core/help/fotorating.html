@@ -81,9 +81,13 @@ Lässt du dort los, fragt fotoLib nach und <b>verschiebt</b> die Aufnahmen mit a
 Gibt es im Ziel schon eine Aufnahme gleichen Namens, bleibt die eigene liegen und wird im Ergebnis gemeldet – überschrieben wird nie etwas.</p>
 <h3 id="sortierung">Sortierung</h3>
 <p>Unter <b>Ansicht → Sortierung</b> wählst du, ob „Alle Fotos“, die Suche, Alben und <b>übergeordnete Ordner</b> (z. B. ein Jahr mit Monatsordnern) die <b>neuesten</b> Aufnahmen oben zeigen (Standard) oder die <b>ältesten</b>. Ein Ordner der untersten Ebene zeigt seine Fotos immer der Reihe nach, älteste zuerst, damit du sie in Aufnahmereihenfolge sichten kannst. Fotos ohne Aufnahmedatum stehen bei „neueste zuerst“ am Ende.</p>
-<h3 id="aufnahmejahr">Falsches Aufnahmejahr korrigieren</h3>
-<p>War in der Kamera das falsche Jahr eingestellt, wähle die betroffenen Fotos aus und klicke mit der rechten Maustaste auf <b>Aufnahmejahr ändern …</b>. Gib das richtige Jahr ein; der Dialog zeigt vorher, wie sich das Datum ändert (z. B. „04.05.2009 10:11 → 04.05.2019 10:11“). Nur das Jahr wechselt, Monat, Tag und Uhrzeit bleiben; ein 29. Februar wird in einem Nicht-Schaltjahr zum 28.</p>
-<p>Die neue Zeit steht in den <b>XMP-Sidecars</b> (<code>exif:DateTimeOriginal</code>, <code>photoshop:DateCreated</code>, wie bei Lightroom „Aufnahmezeit bearbeiten“), die Bilddateien selbst bleiben unverändert. Danach ordnet fotoLib die Fotos nach dem neuen Datum ein: Sortierung, Zeitstrahl, Datumsfilter und Trenner, ebenso <b>Umsortieren</b> in Datumsordner. Die Info-Spalte zeigt das neue Datum und dahinter die ursprüngliche Kamerazeit. Lightroom und andere Programme, die das Datum aus der Sidecar lesen, sehen die Korrektur ebenfalls.</p>
+<h3 id="aufnahmejahr">EXIF-Daten ändern: Aufnahmedatum, Kamera, Titel …</h3>
+<p>Rechtsklick auf ein Foto (mit Mehrfachauswahl auf alle gewählten) oder auf einen Ordner in der Seitenleiste (alle Fotos samt Unterordnern) → <b>EXIF-Daten ändern …</b>. Der Dialog bietet:</p>
+<ul class="tight">
+  <li><b>Aufnahmedatum</b>: <b>Nur das Jahr</b> (für ein falsch eingestelltes Kamerajahr – Monat, Tag und Uhrzeit bleiben, ein 29. Februar wird in einem Nicht-Schaltjahr zum 28.), <b>Datum setzen</b> (alle Fotos bekommen dasselbe Datum und dieselbe Uhrzeit, auch Fotos ohne Datum wie Scans) oder <b>Zeit verschieben</b> um Tage, Stunden und Minuten (falsch gestellte Kamerauhr, andere Zeitzone; negative Zahlen gehen zurück). Vorher zeigt der Dialog an Beispielen, wie sich das Datum ändert (z. B. „04.05.2009 10:11 → 04.05.2019 10:11“).</li>
+  <li><b>Kamerahersteller</b>, <b>Kameramodell</b>, <b>Objektiv</b>, <b>Titel</b>, <b>Beschreibung</b>, <b>Urheber</b> (mehrere mit „;“ trennen) und <b>Copyright</b>. Geschrieben werden nur angehakte Felder – Tippen setzt den Haken; ein leeres angehaktes Feld entfernt den Wert. Haben alle Fotos denselben Wert, steht er schon im Feld, sonst steht dort „unterschiedlich“ bzw. die bisherige Kamera.</li>
+</ul>
+<p>Die neuen Werte stehen in den <b>XMP-Sidecars</b> (Aufnahmezeit in <code>exif:DateTimeOriginal</code> und <code>photoshop:DateCreated</code> wie bei Lightroom „Aufnahmezeit bearbeiten“, Kamera in <code>tiff:Make</code>/<code>tiff:Model</code>, Objektiv in <code>exifEX:LensModel</code>/<code>aux:Lens</code>, Texte in <code>dc:title</code>, <code>dc:description</code>, <code>dc:creator</code>, <code>dc:rights</code>), die Bilddateien selbst bleiben unverändert. Danach ordnet fotoLib die Fotos nach dem neuen Datum ein: Sortierung, Zeitstrahl, Datumsfilter und Trenner, ebenso <b>Umsortieren</b> in Datumsordner; die Filter nach Kamera und Objektiv nehmen die neuen Angaben. Die Info-Spalte zeigt ein geändertes Datum und dahinter die ursprüngliche Kamerazeit. Lightroom und andere Programme, die die Sidecar lesen, sehen die Korrektur ebenfalls.</p>
 <h3 id="trenner">Trennzeilen nach Datum und Farbtönung</h3>
 <p>Unter <b>Ansicht → Trenner</b> wählst du <b>keine</b>, <b>pro Tag</b> oder <b>pro Monat</b>. Ist z. B. ein Jahresordner mit vielen Unterordnern offen, gliedert die Galerie die Fotos dann mit einer Trennzeile wie „Samstag, 27. Dezember 2025“ bzw. „Dezember 2025“; daneben steht die Zahl der Fotos.
 Grundlage ist das Aufnahmedatum in der Reihenfolge der Galerie. Fotos ohne Aufnahmedatum stehen in einer eigenen Gruppe „Ohne Aufnahmedatum“. Liegen alle Fotos am selben Tag bzw. im selben Monat, erscheint keine Trennzeile. Die Wahl bleibt gespeichert.</p>
@@ -125,7 +129,7 @@ Beim Öffnen ist immer das erste Bild aktiv. <kbd>←</kbd> <kbd>→</kbd> wähl
   <tr><td><kbd>6</kbd> – <kbd>9</kbd></td><td><b>Farbmarkierung</b> Rot, Gelb, Grün, Blau an/aus wie in Lightroom (Lila über das Rechtsklick-Menü oder die Info-Spalte). Gespeichert als <code>xmp:Label</code>; die Farbe erscheint als Punkt an der Miniatur und im Einzelbild.</td></tr>
   <tr><td><kbd>A</kbd></td><td><b>Auto-Weiter</b>: nach Pick, Reject oder „zu löschen“ geht es automatisch zum nächsten Bild, im Vergleich zum nächsten verglichenen Bild (am letzten bleibt es stehen). Ob das auch nach Sternen passiert, stellst du unter ⚙ ein.</td></tr>
 </table>
-<p>Wirkt in Galerie, Einzelbild und Vergleich und bei Mehrfachauswahl auf alle gewählten Aufnahmen. Das Rechtsklickmenü bietet dieselben Befehle,
+<p>Wirkt in Galerie, Einzelbild und Vergleich und bei Mehrfachauswahl auf alle gewählten Aufnahmen. Das Rechtsklickmenü bietet dieselben Befehle (die Sterne im Untermenü <b>Bewertung</b>, daneben die aktuelle Bewertung; gelöscht wird nicht dort, sondern über <a href="#loeschen">Vorgemerkte löschen</a> in der oberen Leiste),
 außerdem „Zu Album hinzufügen“, „Pfad kopieren“ und <b>Öffnen in</b>: im Explorer (Datei markiert), in fotoViewer und in den Programmen, die du unter <a href="#programme">Einstellungen → Programme</a> eingerichtet hast.</p>
 <p><b>Abgelehnte überspringen</b> (Schalter oben): Im Einzelbild lässt fotoLib beim Blättern die Fotos aus, die schon abgelehnt waren, als du das Einzelbild geöffnet hast. So gehst du einen zweiten Durchgang nur durch die übrigen. Was du in dieser Runde ablehnst, bleibt erreichbar – mit <kbd>←</kbd> kommst du zurück und kannst dich umentscheiden. Erst wenn du zur Galerie zurückgehst und das Einzelbild neu öffnest, fallen auch diese weg. Die Galerie zeigt immer alle; ganz ausblenden kannst du Abgelehnte mit dem Filter.</p>
 
@@ -258,10 +262,13 @@ Liegt auch eine <a href="#ki-bewertung">KI-Qualität</a> vor, zählt die gemesse
   <li>„Ereignis hinzufügen …“</li>
   <li>„In diesem Ordner suchen …“</li>
   <li>„Umsortieren …“ (siehe <a href="#umsortieren">Umsortieren</a>)</li>
+  <li>„EXIF-Daten ändern …“ für alle Fotos samt Unterordnern (siehe <a href="#aufnahmejahr">EXIF-Daten ändern</a>)</li>
   <li>„Neu einlesen“</li>
   <li>„Ganzen Ordner zum Löschen vormerken …“ und „Vormerkung im Ordner aufheben …“: wirkt auf alle Aufnahmen samt Unterordnern. Bewertete Aufnahmen werden in der Rückfrage eigens erwähnt; gelöscht wird erst über <a href="#loeschen">Vorgemerkte löschen</a></li>
   <li>„Gesichter in diesem Ordner suchen“</li>
   <li>„Im Explorer öffnen“</li>
+  <li>„Neuer Unterordner …“: legt einen leeren Ordner auf der Platte an (nur innerhalb der Library-Ordner). Er erscheint gleich im Ordnerbaum, auch solange noch keine Fotos darin liegen – z. B. um Fotos hineinzuziehen.</li>
+  <li>„Ordner löschen …“: verschiebt den Ordner samt Inhalt in den <b>Papierkorb</b>. Vorher kommt eine Rückfrage mit der Zahl der Dateien, Unterordner und Aufnahmen; danach verschwinden seine Einträge aus der Library. Auf Laufwerken ohne Papierkorb löscht fotoLib keine Ordner, Library-Ordner selbst lassen sich so nicht löschen.</li>
   <li>„Aus Library entfernen …“</li>
 </ul>
 <p><b>Ereignis</b> (oben „+ Ereignis“ bzw. „Ereignis ändern“): hängt einen Namen an den Datumsordner an, z. B. <code>20261206</code> → <code>20261206_Weihnachtsmarkt</code>.

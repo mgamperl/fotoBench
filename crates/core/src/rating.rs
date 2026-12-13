@@ -36,12 +36,49 @@ pub fn newest_sidecar(folder: &Path, stem: &str, exts: &[String]) -> Option<(Pat
 }
 
 /// In einer XMP-Sidecar gesetzte Aufnahmezeit (`JJJJ-MM-TTTHH:MM:SS`, neueste Sidecar), z. B.
-/// nach „Aufnahmejahr ändern“ oder Lightrooms „Aufnahmezeit bearbeiten“. Gilt vor dem EXIF
+/// nach „EXIF-Daten ändern“ oder Lightrooms „Aufnahmezeit bearbeiten“. Gilt vor dem EXIF
 /// der Bilddatei, damit sich die Library aus den Dateien wieder aufbauen lässt.
 pub fn sidecar_taken(folder: &Path, stem: &str, exts: &[String]) -> Option<String> {
+    sidecar_meta(folder, stem, exts)?.0
+}
+
+/// Aufnahmezeit und weitere Metadaten (Kamera, Objektiv …) aus der neuesten Sidecar, z. B.
+/// nach „EXIF-Daten ändern“. `None`, wenn es keine lesbare Sidecar gibt.
+pub fn sidecar_meta(folder: &Path, stem: &str, exts: &[String]) -> Option<(Option<String>, xmp::Meta)> {
     let (p, _) = newest_sidecar(folder, stem, exts)?;
     let text = std::fs::read_to_string(&p).ok()?;
-    xmp::read_taken(&text).map_err(|e| log::debug!("{}: Aufnahmezeit lesen: {e:#}", p.display())).ok().flatten()
+    let taken = xmp::read_taken(&text).map_err(|e| log::debug!("{}: Aufnahmezeit lesen: {e:#}", p.display())).ok().flatten();
+    let meta = xmp::read_meta(&text).map_err(|e| log::debug!("{}: Metadaten lesen: {e:#}", p.display())).ok()?;
+    Some((taken, meta))
+}
+
+/// Kamera und Objektiv einer Datei: Werte aus der Sidecar ([`sidecar_meta`]) gelten vor dem
+/// EXIF. Hersteller und Modell werden wie in den Filtern zusammengefasst
+/// ([`crate::meta::camera_name`]).
+pub fn camera_and_lens(exif_make: &str, exif_model: &str, exif_lens: &str, side: Option<&xmp::Meta>) -> (String, String) {
+    let pick = |s: Option<&str>, e: &str| s.map(str::trim).filter(|s| !s.is_empty()).unwrap_or(e.trim()).to_string();
+    let make = pick(side.map(|m| m.make.as_str()), exif_make);
+    let model = pick(side.map(|m| m.model.as_str()), exif_model);
+    (crate::meta::camera_name(&make, &model), pick(side.map(|m| m.lens.as_str()), exif_lens))
+}
+
+/// Liest Kamera und Objektiv der Dateien einer Aufnahme neu (EXIF, Sidecar gilt vor) und
+/// trägt sie in `files` und `exif_values` ein – nach „EXIF-Daten ändern“.
+pub fn refresh_camera(lib: &Library, folder: &Path, stem: &str) -> Result<()> {
+    let mut st = lib.conn.prepare("SELECT path, ext, mtime FROM files WHERE folder = ?1 AND stem = ?2 COLLATE NOCASE")?;
+    let rows: Vec<(String, String, i64)> = st.query_map(params![folder.to_string_lossy(), stem], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+    for (path, ext, mtime) in rows {
+        let m = crate::meta::read(Path::new(&path), crate::library::Kind::from_ext(&ext) == crate::library::Kind::Video);
+        let side = sidecar_meta(folder, stem, std::slice::from_ref(&ext)).map(|(_, m)| m);
+        let (camera, lens) = camera_and_lens(&m.make, &m.model, &m.lens, side.as_ref());
+        lib.conn.execute("UPDATE files SET camera = ?2, lens = ?3 WHERE path = ?1", params![path, camera, lens])?;
+        let mut v = m.shot.unwrap_or_default();
+        v.camera = camera;
+        v.lens = lens;
+        crate::exif_values::ensure_table(&lib.conn)?;
+        crate::exif_values::store(&lib.conn, &path, mtime, &v)?;
+    }
+    Ok(())
 }
 
 /// Neueste Quelle für Bewertung und Stichwörter: XMP-Sidecars wie [`newest_sidecar`] und
@@ -170,6 +207,9 @@ pub fn write_with(folder: &Path, stem: &str, exts: &[String], jpegs: &[PathBuf],
                 .execute("UPDATE files SET taken = ?3 WHERE folder = ?1 AND stem = ?2 COLLATE NOCASE", rusqlite::params![f, stem, t])
                 .context("Aufnahmezeit in der Library speichern")?;
         }
+        if [xmp::MetaField::Make, xmp::MetaField::Model, xmp::MetaField::Lens].iter().any(|f| extra.field(*f).is_some()) {
+            refresh_camera(lib, folder, stem).context("Kamera/Objektiv in der Library speichern")?;
+        }
     }
     Ok(())
 }
@@ -211,14 +251,14 @@ mod tests {
         assert_eq!(r, 4);
         assert!(read(&dir, "B", &exts).is_none());
         // Farbe und Stichwort: Sidecar und Library
-        let extra = Extra { color: Some(ColorLabel::Green), keywords: vec![("nsfw".into(), true)], taken: None };
+        let extra = Extra { color: Some(ColorLabel::Green), keywords: vec![("nsfw".into(), true)], ..Default::default() };
         write_with(&dir, "A", &exts, &[], &l, &extra, false, Some(&lib)).unwrap();
         assert_eq!(read_color(&dir, "A", &exts), ColorLabel::Green);
         let c: i64 = lib.conn.query_row("SELECT color FROM labels WHERE stem = 'A'", [], |r| r.get(0)).unwrap();
         assert_eq!(c, ColorLabel::Green.to_i64());
         assert_eq!(crate::keywords::of_group_with(&lib.conn, &dir.to_string_lossy(), "A", true).unwrap(), ["nsfw"]);
         // mehrere Stichwort-Änderungen (umbenennen), toDelete wird nie als Stichwort gespeichert
-        let ops = Extra { color: None, keywords: vec![("nsfw".into(), false), ("Urlaub".into(), true), ("toDelete".into(), true)], taken: None };
+        let ops = Extra { color: None, keywords: vec![("nsfw".into(), false), ("Urlaub".into(), true), ("toDelete".into(), true)], ..Default::default() };
         write_with(&dir, "A", &exts, &[], &l, &ops, false, Some(&lib)).unwrap();
         assert_eq!(crate::keywords::of_group_with(&lib.conn, &dir.to_string_lossy(), "A", true).unwrap(), ["Urlaub"]);
         assert_eq!(crate::keywords::read_group(&dir, "A", &exts).unwrap().keywords, ["Urlaub"]);
@@ -249,6 +289,16 @@ mod tests {
         lib.conn.execute("DELETE FROM files", []).unwrap();
         lib.upsert_file(&jpg, &meta, "", None).unwrap();
         assert_eq!(taken(), "2019-05-04T10:11:12");
+        // Kamera und Objektiv aus „EXIF-Daten ändern“: sofort und nach Neuaufbau in der Library
+        let cam = || -> (String, String) { lib.conn.query_row("SELECT camera, lens FROM files WHERE stem = 'A'", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap() };
+        let fields = Extra { fields: vec![(xmp::MetaField::Make, "Otto".into()), (xmp::MetaField::Model, "Box 6x9".into()), (xmp::MetaField::Lens, "Achromat".into())], ..Default::default() };
+        write_with(&dir, "A", &exts, &[], &Labels::default(), &fields, false, Some(&lib)).unwrap();
+        assert_eq!(cam(), ("Otto Box 6x9".to_string(), "Achromat".to_string()));
+        assert_eq!(crate::exif_values::read(&jpg).camera, "Otto Box 6x9");
+        lib.conn.execute("DELETE FROM files", []).unwrap();
+        lib.upsert_file(&jpg, &meta, "", None).unwrap();
+        assert_eq!(cam(), ("Otto Box 6x9".to_string(), "Achromat".to_string()));
+        assert_eq!(taken(), "2019-05-04T10:11:12", "Zeit bleibt beim Ändern anderer Felder");
         // die Bilddatei selbst ist unverändert
         assert_eq!(std::fs::read(&jpg).unwrap(), b"kein echtes Bild");
         drop(lib);

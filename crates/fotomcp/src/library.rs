@@ -413,7 +413,7 @@ pub fn set_labels(lib: &Library, a: &Value) -> Result<Value> {
         if let Some(d) = del {
             l.to_delete = d;
         }
-        let extra = Extra { color, keywords: kw_ops.clone(), taken: None };
+        let extra = Extra { color, keywords: kw_ops.clone(), ..Default::default() };
         fotocore::rating::write_with(&dir, &stem, &exts, &jpegs, &l, &extra, embed, Some(lib))?;
         let c = color.unwrap_or_else(|| fotocore::rating::read_color(&dir, &stem, &exts));
         let mut entry = json!({ "folder": folder, "name": stem, "rating": l.rating, "pick": pick_name(l.pick), "to_delete": l.to_delete, "color": c.key() });

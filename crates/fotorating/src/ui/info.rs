@@ -50,7 +50,7 @@ impl App {
             heading(ui, &if n > 1 { tr!("STICHWÖRTER ({n} FOTOS)", n) } else { tr!("STICHWÖRTER").to_string() });
             self.keywords_ui(ui, &targets, super::keywords::Where::Info);
             heading(ui, tr!("AUFNAHME"));
-            // Geänderte Aufnahmezeit (Sidecar, „Aufnahmejahr ändern“) vor der Kamerazeit zeigen
+            // Geänderte Aufnahmezeit (Sidecar, „EXIF-Daten ändern“) vor der Kamerazeit zeigen
             let lib_taken = chrono::NaiveDateTime::parse_from_str(&g.taken, "%Y-%m-%dT%H:%M:%S").ok().map(|d| {
                 if fotocore::i18n::lang() == fotocore::i18n::Lang::De { d.format("%d.%m.%Y %H:%M:%S").to_string() } else { d.format("%Y-%m-%d %H:%M:%S").to_string() }
             });

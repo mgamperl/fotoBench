@@ -12,6 +12,8 @@
 //! | Merker      | `fotoRating:flag` = zuletzt von uns geschriebenes Flag (`pick`/`reject`/`pending`/`none`) |
 //! | zu löschen  | Stichwort `toDelete` in `dc:subject`, `digiKam:TagsList`, `lr:hierarchicalSubject` |
 //! | Aufnahmezeit | `exif:DateTimeOriginal` und `photoshop:DateCreated` (wie Lightroom „Aufnahmezeit bearbeiten“) – nur geschrieben, wenn sie geändert wird ([`Extra::taken`]); gelesen von [`read_taken`] |
+//! | Kamera, Objektiv | `tiff:Make`, `tiff:Model`, `exifEX:LensModel` und `aux:Lens` (Lightroom) – nur geschrieben, wenn sie geändert werden ([`Extra::fields`]); gelesen von [`read_meta`] |
+//! | Titel, Beschreibung, Urheber, Copyright | `dc:title`, `dc:description`, `dc:rights` (`rdf:Alt`, `x-default`) und `dc:creator` (`rdf:Seq`) – nur mit [`Extra::fields`] |
 //! | Farbe       | `xmp:Label` (Lightroom-Text `Red`/`Yellow`/`Green`/`Blue`/`Purple`) und `digiKam:ColorLabel` (1/3/4/5/6) – nur geschrieben, wenn sie geändert wird ([`Extra`]) |
 //!
 //! Sidecar-Name: `<stem>.xmp` – gemeinsam für RAF, JPG und HIF einer Aufnahme
@@ -54,6 +56,12 @@ pub const NS_EXIF: &str = "http://ns.adobe.com/exif/1.0/";
 /// Photoshop (`photoshop:DateCreated`).
 pub const NS_PHOTOSHOP: &str = "http://ns.adobe.com/photoshop/1.0/";
 /// Eigener Namensraum für den Merker `fotoRating:flag`.
+/// TIFF (`tiff:Make`, `tiff:Model`).
+pub const NS_TIFF: &str = "http://ns.adobe.com/tiff/1.0/";
+/// EXIF 2.3 (`exifEX:LensModel`).
+pub const NS_EXIFEX: &str = "http://cipa.jp/exif/1.0/";
+/// Adobe-Zusatzfelder (`aux:Lens`, so liest Lightroom das Objektiv).
+pub const NS_AUX: &str = "http://ns.adobe.com/exif/1.0/aux/";
 pub const NS_FOTORATING: &str = "http://ns.fotosync.app/fotorating/1.0/";
 
 /// Stichwort für „zu löschen“.
@@ -239,16 +247,73 @@ pub struct Extra {
     /// Aufnahmezeit setzen (`JJJJ-MM-TTTHH:MM:SS`, lokale Kamerazeit), z. B. bei falsch
     /// eingestelltem Kamerajahr; die Bilddateien selbst bleiben unverändert
     pub taken: Option<String>,
+    /// Weitere Metadaten setzen (leerer Text entfernt das Feld), z. B. „EXIF-Daten ändern“
+    pub fields: Vec<(MetaField, String)>,
 }
 
 impl Extra {
     pub fn is_empty(&self) -> bool {
-        self.color.is_none() && self.keywords.is_empty() && self.taken.is_none()
+        self.color.is_none() && self.keywords.is_empty() && self.taken.is_none() && self.fields.is_empty()
     }
 
     /// Nur ein Stichwort ändern.
     pub fn keyword(k: &str, add: bool) -> Extra {
-        Extra { color: None, keywords: vec![(k.to_string(), add)], taken: None }
+        Extra { keywords: vec![(k.to_string(), add)], ..Default::default() }
+    }
+
+    /// Neuer Wert für `f` (der letzte Eintrag gilt), `None` = bleibt.
+    pub fn field(&self, f: MetaField) -> Option<&str> {
+        self.fields.iter().rev().find(|(g, _)| *g == f).map(|(_, v)| v.trim())
+    }
+}
+
+/// Metadaten, die fotoLib über „EXIF-Daten ändern“ in die Sidecar schreibt. Die Bilddatei
+/// bleibt unverändert; gängige Programme (Lightroom, digiKam, DxO) lesen die Werte aus der XMP.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MetaField {
+    /// Kamerahersteller (`tiff:Make`)
+    Make,
+    /// Kameramodell (`tiff:Model`)
+    Model,
+    /// Objektiv (`exifEX:LensModel`, `aux:Lens`)
+    Lens,
+    /// Titel (`dc:title`)
+    Title,
+    /// Beschreibung (`dc:description`)
+    Description,
+    /// Urheber (`dc:creator`)
+    Creator,
+    /// Copyright (`dc:rights`)
+    Rights,
+}
+
+impl MetaField {
+    pub const ALL: [MetaField; 7] = [MetaField::Make, MetaField::Model, MetaField::Lens, MetaField::Title, MetaField::Description, MetaField::Creator, MetaField::Rights];
+}
+
+/// In einer XMP gefundene Metadaten (fehlende Felder leer).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Meta {
+    pub make: String,
+    pub model: String,
+    pub lens: String,
+    pub title: String,
+    pub description: String,
+    pub creator: String,
+    pub rights: String,
+}
+
+impl Meta {
+    pub fn get(&self, f: MetaField) -> &str {
+        match f {
+            MetaField::Make => &self.make,
+            MetaField::Model => &self.model,
+            MetaField::Lens => &self.lens,
+            MetaField::Title => &self.title,
+            MetaField::Description => &self.description,
+            MetaField::Creator => &self.creator,
+            MetaField::Rights => &self.rights,
+        }
     }
 }
 
@@ -331,6 +396,14 @@ pub(crate) struct Found {
     color_label: Option<i64>,
     date_original: Option<String>,
     date_created: Option<String>,
+    make: Option<String>,
+    model: Option<String>,
+    lens_model: Option<String>,
+    aux_lens: Option<String>,
+    pub(crate) title: Vec<String>,
+    pub(crate) description: Vec<String>,
+    pub(crate) creator: Vec<String>,
+    pub(crate) rights: Vec<String>,
     pub(crate) subjects: Vec<String>,
     pub(crate) tags_list: Vec<String>,
     pub(crate) hier: Vec<String>,
@@ -357,6 +430,31 @@ pub(crate) enum Prop {
     DateOriginal,
     /// `photoshop:DateCreated` – nur mit [`Extra::taken`] verwaltet
     DateCreated,
+    /// Felder von „EXIF-Daten ändern“ – nur mit [`Extra::fields`] verwaltet
+    Make,
+    Model,
+    LensModel,
+    AuxLens,
+    Title,
+    Description,
+    Creator,
+    Rights,
+}
+
+impl Prop {
+    /// Zu welchem Feld von [`MetaField`] gehört die Eigenschaft?
+    fn meta_field(self) -> Option<MetaField> {
+        Some(match self {
+            Prop::Make => MetaField::Make,
+            Prop::Model => MetaField::Model,
+            Prop::LensModel | Prop::AuxLens => MetaField::Lens,
+            Prop::Title => MetaField::Title,
+            Prop::Description => MetaField::Description,
+            Prop::Creator => MetaField::Creator,
+            Prop::Rights => MetaField::Rights,
+            _ => return None,
+        })
+    }
 }
 
 pub(crate) fn prop_of(ns: &str, local: &str) -> Option<Prop> {
@@ -376,6 +474,14 @@ pub(crate) fn prop_of(ns: &str, local: &str) -> Option<Prop> {
         (NS_LR, "hierarchicalSubject") => Prop::Hier,
         (NS_EXIF, "DateTimeOriginal") => Prop::DateOriginal,
         (NS_PHOTOSHOP, "DateCreated") => Prop::DateCreated,
+        (NS_TIFF, "Make") => Prop::Make,
+        (NS_TIFF, "Model") => Prop::Model,
+        (NS_EXIFEX, "LensModel") => Prop::LensModel,
+        (NS_AUX, "Lens") => Prop::AuxLens,
+        (NS_DC, "title") => Prop::Title,
+        (NS_DC, "description") => Prop::Description,
+        (NS_DC, "creator") => Prop::Creator,
+        (NS_DC, "rights") => Prop::Rights,
         _ => return None,
     })
 }
@@ -465,6 +571,10 @@ pub(crate) fn scan(xml: &str) -> Result<Found> {
                             Prop::Subject => found.subjects.push(item),
                             Prop::TagsList => found.tags_list.push(item),
                             Prop::Hier => found.hier.push(item),
+                            Prop::Title => found.title.push(item),
+                            Prop::Description => found.description.push(item),
+                            Prop::Creator => found.creator.push(item),
+                            Prop::Rights => found.rights.push(item),
                             _ => {}
                         }
                         text.clear();
@@ -498,6 +608,10 @@ fn store_simple(f: &mut Found, p: Prop, val: &str) {
         Prop::ColorLabel => f.color_label = num.or(f.color_label),
         Prop::DateOriginal => f.date_original = Some(val.trim().to_string()),
         Prop::DateCreated => f.date_created = Some(val.trim().to_string()),
+        Prop::Make => f.make = Some(val.trim().to_string()),
+        Prop::Model => f.model = Some(val.trim().to_string()),
+        Prop::LensModel => f.lens_model = Some(val.trim().to_string()),
+        Prop::AuxLens => f.aux_lens = Some(val.trim().to_string()),
         _ => {}
     }
 }
@@ -602,6 +716,22 @@ pub fn read_all(xml: &str) -> Result<(Labels, ColorLabel, Vec<String>)> {
     Ok((read_labels(xml)?, read_color(xml)?, read_keywords(xml)?))
 }
 
+/// Kamera, Objektiv, Titel usw. aus einem XMP-Paket ([`MetaField`]).
+pub fn read_meta(xml: &str) -> Result<Meta> {
+    let f = scan(strip_bom(xml))?;
+    let first = |v: &[String]| v.iter().find(|s| !s.trim().is_empty()).cloned().unwrap_or_default();
+    Ok(Meta {
+        make: f.make.unwrap_or_default(),
+        model: f.model.unwrap_or_default(),
+        lens: f.lens_model.filter(|s| !s.is_empty()).or(f.aux_lens).unwrap_or_default(),
+        title: first(&f.title),
+        description: first(&f.description),
+        // mehrere Urheber wie Lightroom mit „; “ verbunden
+        creator: f.creator.iter().filter(|s| !s.trim().is_empty()).cloned().collect::<Vec<_>>().join("; "),
+        rights: first(&f.rights),
+    })
+}
+
 /// Aufnahmezeit aus einem XMP-Paket (`exif:DateTimeOriginal`, sonst `photoshop:DateCreated`)
 /// als `JJJJ-MM-TTTHH:MM:SS` in lokaler Kamerazeit (Bruchteile und Zeitzone fallen weg).
 /// `None`, wenn keines da ist oder sich nicht lesen lässt; ein reines Datum gilt nicht.
@@ -686,6 +816,9 @@ const PREFIXES: &[(&str, &str)] = &[
 
 /// Nur beim Ändern der Aufnahmezeit deklariert (sonst bleiben Sidecars wie bisher).
 const DATE_PREFIXES: &[(&str, &str)] = &[(NS_EXIF, "exif"), (NS_PHOTOSHOP, "photoshop")];
+/// Nur beim Ändern von Kamera bzw. Objektiv deklariert.
+const CAMERA_PREFIXES: &[(&str, &str)] = &[(NS_TIFF, "tiff")];
+const LENS_PREFIXES: &[(&str, &str)] = &[(NS_EXIFEX, "exifEX"), (NS_AUX, "aux")];
 
 /// Eine der Stichwort-Listen, die „zu löschen“ tragen.
 pub(crate) struct ListPlan {
@@ -719,7 +852,7 @@ pub fn merge_with(existing: Option<&str>, labels: &Labels, extra: &Extra, now: &
     let managed = |p: Prop| match p {
         Prop::Label | Prop::ColorLabel => extra.color.is_some(),
         Prop::DateOriginal | Prop::DateCreated => extra.taken.is_some(),
-        _ => true,
+        p => p.meta_field().is_none_or(|f| extra.field(f).is_some()),
     };
     if let Some(t) = &extra.taken
         && norm_taken(t).as_deref() != Some(t.as_str())
@@ -754,6 +887,33 @@ pub fn merge_with(existing: Option<&str>, labels: &Labels, extra: &Extra, now: &
         plan(Prop::TagsList, NS_DIGIKAM, "TagsList", "Seq", &found.tags_list),
         plan(Prop::Hier, NS_LR, "hierarchicalSubject", "Bag", &found.hier),
     ];
+    // Textfelder (Titel usw.): nur wenn sie geändert werden, dann genau ein Eintrag
+    for (prop, field, local, kind, old) in [
+        (Prop::Title, MetaField::Title, "title", "Alt", &found.title),
+        (Prop::Description, MetaField::Description, "description", "Alt", &found.description),
+        (Prop::Rights, MetaField::Rights, "rights", "Alt", &found.rights),
+        (Prop::Creator, MetaField::Creator, "creator", "Seq", &found.creator),
+    ] {
+        let Some(v) = extra.field(field) else { continue };
+        let items: Vec<String> = if v.is_empty() {
+            Vec::new()
+        } else if field == MetaField::Creator {
+            v.split(';').map(str::trim).filter(|s| !s.is_empty()).map(String::from).collect()
+        } else {
+            vec![v.to_string()]
+        };
+        let changed = items.as_slice() != old.as_slice();
+        lists.push(ListPlan { prop, ns: NS_DC, local, kind, changed, exists: !old.is_empty(), items, done: false });
+    }
+    let simple: Vec<(&str, &str, String)> = [
+        (NS_TIFF, "Make", MetaField::Make),
+        (NS_TIFF, "Model", MetaField::Model),
+        (NS_EXIFEX, "LensModel", MetaField::Lens),
+        (NS_AUX, "Lens", MetaField::Lens),
+    ]
+    .into_iter()
+    .filter_map(|(ns, local, f)| extra.field(f).filter(|v| !v.is_empty()).map(|v| (ns, local, quick_xml::escape::escape(v).to_string())))
+    .collect();
 
     let (pick_label, dm_pick, dm_good, lc_flag, gc_flag) = written(labels.pick);
     let (pick_label, dm_pick) = (pick_label.to_string(), dm_pick.to_string());
@@ -843,7 +1003,9 @@ pub fn merge_with(existing: Option<&str>, labels: &Labels, extra: &Extra, now: &
                     }
                     if first {
                         let dates: &[(&str, &str)] = if extra.taken.is_some() { DATE_PREFIXES } else { &[] };
-                        for (ns, pref) in PREFIXES.iter().chain(dates) {
+                        let camera = if extra.field(MetaField::Make).is_some() || extra.field(MetaField::Model).is_some() { CAMERA_PREFIXES } else { &[] };
+                        let lens = if extra.field(MetaField::Lens).is_some() { LENS_PREFIXES } else { &[] };
+                        for (ns, pref) in PREFIXES.iter().chain(dates).chain(camera).chain(lens) {
                             let prefix = match own_decls.iter().find(|(_, u)| u == ns) {
                                 Some((p, _)) => p.clone(),
                                 None => {
@@ -880,6 +1042,9 @@ pub fn merge_with(existing: Option<&str>, labels: &Labels, extra: &Extra, now: &
                         if let Some(t) = &extra.taken {
                             push(&format!("{}:DateTimeOriginal", pf(NS_EXIF)), t);
                             push(&format!("{}:DateCreated", pf(NS_PHOTOSHOP)), t);
+                        }
+                        for (ns, local, v) in &simple {
+                            push(&format!("{}:{local}", pf(ns)), v);
                         }
                     }
                     let name_len = name.len();
@@ -987,6 +1152,17 @@ pub fn merge_with(existing: Option<&str>, labels: &Labels, extra: &Extra, now: &
             bail!("XMP-Zusammenführung fehlerhaft (Farbe {got:?}, erwartet {c:?})");
         }
     }
+    if !extra.fields.is_empty() {
+        let got = read_meta(&out)?;
+        for f in MetaField::ALL {
+            if let Some(v) = extra.field(f) {
+                let want = if f == MetaField::Creator { v.split(';').map(str::trim).filter(|s| !s.is_empty()).collect::<Vec<_>>().join("; ") } else { v.to_string() };
+                if got.get(f) != want {
+                    bail!("XMP-Zusammenführung fehlerhaft ({f:?} {:?}, erwartet {want:?})", got.get(f));
+                }
+            }
+        }
+    }
     if let Some(t) = &extra.taken {
         let got = read_taken(&out)?;
         if got.as_deref() != Some(t.as_str()) {
@@ -1062,7 +1238,11 @@ pub(crate) fn write_list(w: &mut Writer<Vec<u8>>, l: &ListPlan, name: &str, rdf:
     w.write_event(Event::Start(BytesStart::new(format!("{rdfp}{}", l.kind))))?;
     for it in &l.items {
         w.write_event(ind(2))?;
-        w.write_event(Event::Start(BytesStart::new(format!("{rdfp}li"))))?;
+        let mut li = BytesStart::new(format!("{rdfp}li"));
+        if l.kind == "Alt" {
+            li.push_attribute(("xml:lang", "x-default"));
+        }
+        w.write_event(Event::Start(li))?;
         w.write_event(Event::Text(BytesText::new(it)))?;
         w.write_event(Event::End(BytesEnd::new(format!("{rdfp}li"))))?;
     }
@@ -1507,27 +1687,27 @@ mod tests {
         assert!(kept.contains("<xmp:Label>Red</xmp:Label>"));
         assert_eq!(read_color(&kept).unwrap(), ColorLabel::Red);
         // Farbe ändern: alte Felder weg, neue als Attribute
-        let blue = merge_with(Some(&kept), &l, &Extra { color: Some(ColorLabel::Blue), keywords: vec![], taken: None }, "N").unwrap();
+        let blue = merge_with(Some(&kept), &l, &Extra { color: Some(ColorLabel::Blue), keywords: vec![], ..Default::default() }, "N").unwrap();
         assert!(!blue.contains("<xmp:Label>"), "{blue}");
         assert!(blue.contains(r#"xmp:Label="Blue""#) && blue.contains(r#"digiKam:ColorLabel="5""#), "{blue}");
         assert_eq!(read_color(&blue).unwrap(), ColorLabel::Blue);
         assert_eq!(read_labels(&blue).unwrap(), l);
         // entfernen
-        let none = merge_with(Some(&blue), &l, &Extra { color: Some(ColorLabel::None), keywords: vec![], taken: None }, "N").unwrap();
+        let none = merge_with(Some(&blue), &l, &Extra { color: Some(ColorLabel::None), keywords: vec![], ..Default::default() }, "N").unwrap();
         assert!(!none.contains("xmp:Label") && !none.contains("ColorLabel="), "{none}");
         assert_eq!(read_color(&none).unwrap(), ColorLabel::None);
         // nur digiKam-Zahl
         assert_eq!(read_color(&none.replace("rdf:about=\"\"", "rdf:about=\"\" digiKam:ColorLabel=\"4\"")).unwrap(), ColorLabel::Green);
         // Stichwort hinzufügen und entfernen; andere bleiben
-        let nsfw = merge_with(Some(&none), &l, &Extra { color: None, keywords: vec![("nsfw".into(), true)], taken: None }, "N").unwrap();
+        let nsfw = merge_with(Some(&none), &l, &Extra { color: None, keywords: vec![("nsfw".into(), true)], ..Default::default() }, "N").unwrap();
         assert_eq!(read_keywords(&nsfw).unwrap(), ["Urlaub", "nsfw"]);
         assert!(read_labels(&nsfw).unwrap().to_delete);
-        let again = merge_with(Some(&nsfw), &l, &Extra { color: None, keywords: vec![("NSFW".into(), true)], taken: None }, "N").unwrap();
+        let again = merge_with(Some(&nsfw), &l, &Extra { color: None, keywords: vec![("NSFW".into(), true)], ..Default::default() }, "N").unwrap();
         assert_eq!(read_keywords(&again).unwrap(), ["Urlaub", "nsfw"]);
-        let off = merge_with(Some(&again), &l, &Extra { color: None, keywords: vec![("nsfw".into(), false)], taken: None }, "N").unwrap();
+        let off = merge_with(Some(&again), &l, &Extra { color: None, keywords: vec![("nsfw".into(), false)], ..Default::default() }, "N").unwrap();
         assert_eq!(read_keywords(&off).unwrap(), ["Urlaub"]);
         // neue Datei
-        let fresh = merge_with(None, &Labels::default(), &Extra { color: Some(ColorLabel::Purple), keywords: vec![("nsfw".into(), true)], taken: None }, "N").unwrap();
+        let fresh = merge_with(None, &Labels::default(), &Extra { color: Some(ColorLabel::Purple), keywords: vec![("nsfw".into(), true)], ..Default::default() }, "N").unwrap();
         assert_eq!(read_all(&fresh).unwrap(), (Labels::default(), ColorLabel::Purple, vec!["nsfw".to_string()]));
         // mehrere Änderungen: umbenennen (auch nur Groß-/Kleinschreibung), hierarchische Einträge
         let hier = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -1535,7 +1715,7 @@ mod tests {
 <dc:subject><rdf:Bag><rdf:li>urlaub</rdf:li><rdf:li>Erika</rdf:li></rdf:Bag></dc:subject>
 <lr:hierarchicalSubject><rdf:Bag><rdf:li>Personen|Erika</rdf:li></rdf:Bag></lr:hierarchicalSubject>
 </rdf:Description></rdf:RDF></x:xmpmeta>"#;
-        let ops = Extra { color: None, keywords: vec![("urlaub".into(), false), ("Urlaub".into(), true), ("Erika".into(), false), ("Meer".into(), true), ("toDelete".into(), true)], taken: None };
+        let ops = Extra { color: None, keywords: vec![("urlaub".into(), false), ("Urlaub".into(), true), ("Erika".into(), false), ("Meer".into(), true), ("toDelete".into(), true)], ..Default::default() };
         let out = merge_with(Some(hier), &Labels::default(), &ops, "N").unwrap();
         assert_eq!(read_keywords(&out).unwrap(), ["Urlaub", "Meer"]);
         assert!(!read_labels(&out).unwrap().to_delete, "toDelete nur über die Bewertung");
@@ -1579,5 +1759,53 @@ mod tests {
         assert_eq!(read_taken(&fixed).unwrap().as_deref(), Some("2019-07-01T12:00:00"));
         // ungültige Zeit wird nicht geschrieben
         assert!(merge_with(None, &l, &Extra { taken: Some("2019-13-01T00:00:00".into()), ..Default::default() }, "N").is_err());
+    }
+
+    #[test]
+    fn meta_fields_in_sidecar() {
+        use MetaField::*;
+        let l = Labels { rating: 2, ..Default::default() };
+        let base = merge_with(None, &l, &Extra::keyword("Urlaub", true), "N").unwrap();
+        // ohne Änderung: keine neuen Felder und Namensräume
+        assert!(!base.contains(NS_TIFF) && !base.contains("dc:title"));
+        assert_eq!(read_meta(&base).unwrap(), Meta::default());
+        let set = Extra {
+            fields: vec![
+                (Make, "Otto & Söhne".into()),
+                (Model, "Box \"Lotte\"".into()),
+                (Lens, "50 mm <1:2>".into()),
+                (Title, "Weihnachtsmarkt".into()),
+                (Description, "Erika am Stand".into()),
+                (Creator, "Hanna; Otto".into()),
+                (Rights, "© Hanna".into()),
+            ],
+            ..Default::default()
+        };
+        let out = merge_with(Some(&base), &l, &set, "N").unwrap();
+        let m = read_meta(&out).unwrap();
+        assert_eq!(m.make, "Otto & Söhne");
+        assert_eq!(m.model, "Box \"Lotte\"");
+        assert_eq!(m.lens, "50 mm <1:2>");
+        assert_eq!((m.title.as_str(), m.description.as_str(), m.creator.as_str(), m.rights.as_str()), ("Weihnachtsmarkt", "Erika am Stand", "Hanna; Otto", "© Hanna"));
+        assert!(out.contains("xml:lang=\"x-default\""), "{out}");
+        assert_eq!(read_keywords(&out).unwrap(), ["Urlaub"]);
+        assert_eq!(read_labels(&out).unwrap(), l);
+        // andere Änderungen lassen die Felder stehen
+        let kept = merge_with(Some(&out), &l, &Extra::keyword("Berg", true), "N").unwrap();
+        assert_eq!(read_meta(&kept).unwrap(), m);
+        // ein Feld ändern, eines leeren (entfernt), Rest bleibt
+        let ch = Extra { fields: vec![(Title, "Urlaub".into()), (Make, String::new())], ..Default::default() };
+        let out2 = merge_with(Some(&kept), &l, &ch, "N").unwrap();
+        let m2 = read_meta(&out2).unwrap();
+        assert_eq!((m2.title.as_str(), m2.make.as_str(), m2.model.as_str()), ("Urlaub", "", "Box \"Lotte\""));
+        assert_eq!(out2.matches("dc:title").count(), 2, "{out2}");
+        // Lightroom-Form (Elemente, mehrere Sprachen) wird ersetzt
+        let lr = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:tiff="http://ns.adobe.com/tiff/1.0/"><tiff:Model>X1</tiff:Model><dc:title><rdf:Alt><rdf:li xml:lang="x-default">Alt</rdf:li><rdf:li xml:lang="en">Old</rdf:li></rdf:Alt></dc:title></rdf:Description></rdf:RDF></x:xmpmeta>"#;
+        assert_eq!(read_meta(lr).unwrap().model, "X1");
+        let fixed = merge_with(Some(lr), &l, &Extra { fields: vec![(Title, "Neu".into()), (Model, "X2".into())], ..Default::default() }, "N").unwrap();
+        let mf = read_meta(&fixed).unwrap();
+        assert_eq!((mf.title.as_str(), mf.model.as_str()), ("Neu", "X2"));
+        assert_eq!(fixed.matches("tiff:Model").count(), 1, "{fixed}");
+        assert!(!fixed.contains("Old"), "{fixed}");
     }
 }

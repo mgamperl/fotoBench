@@ -9,7 +9,7 @@
 //!   `image_view` (Einzelbild, Vergleich), `loupe` (Bedienelemente darüber), `info` (Info-Spalte),
 //!   `quality_ui` (Qualitätsindikator, Qualitätswerte, Serie vergleichen; Hook `quality_shots`
 //!   = `FOTORATING_QUALITY_SHOTS`)
-//! - Dialoge und Fenster: `event_dialog`, `year_dialog`, `help`, `persons`, `albums`, `dups`, `resort`,
+//! - Dialoge und Fenster: `event_dialog`, `exif_dialog`, `folder_ops`, `help`, `persons`, `albums`, `dups`, `resort`,
 //!   `backup`, `broken`, `stats` …; `shots` ist der Screenshot-Hook `FOTORATING_SHOTS`,
 //!   `compare_shots` prüft die Vergleichs-Tasten (`FOTORATING_COMPARE_SHOTS`), `select_shots` das
 //!   Markieren mit Umschalt/Strg+Pfeil (`FOTORATING_SELECT_SHOTS`), `ai_shots` die
@@ -51,6 +51,8 @@ mod marks;
 mod mcp;
 mod move_drag;
 mod remove_folder;
+mod exif_dialog;
+mod folder_ops;
 mod resort;
 mod resort_select;
 mod settings_win;
@@ -69,7 +71,6 @@ mod top_bar;
 mod status_bar;
 mod sidebar;
 mod event_dialog;
-mod year_dialog;
 mod grid;
 mod image_view;
 mod persons;
@@ -376,8 +377,10 @@ struct App {
     pending_select: Option<PathBuf>,
     /// Dialog „Ereignis zum Ordner“
     event_dialog: Option<EventDialog>,
-    /// Dialog „Aufnahmejahr ändern“
-    year_dialog: Option<year_dialog::YearDialog>,
+    /// Dialog „EXIF-Daten ändern“
+    exif_dialog: Option<exif_dialog::ExifDialog>,
+    /// Dialoge „Neuer Unterordner“ / „Ordner löschen“
+    folder_dialog: Option<folder_ops::FolderDialog>,
     remove_dialog: Option<remove_folder::RemoveDialog>,
     /// Library-Statistik (Menü „Ansicht“)
     stats: Option<stats::StatsDialog>,
@@ -568,7 +571,8 @@ impl App {
             pending_open: None,
             pending_select: select,
             event_dialog: None,
-            year_dialog: None,
+            exif_dialog: None,
+            folder_dialog: None,
             remove_dialog: None,
             stats: None,
             broken: None,
@@ -883,7 +887,8 @@ impl eframe::App for App {
         self.ui_intro(&ctx);
         self.ui_intro_shots(&ctx);
         self.ui_event_dialog(&ctx);
-        self.ui_year_dialog(&ctx);
+        self.ui_exif_dialog(&ctx);
+        self.ui_folder_dialog(&ctx);
         self.ui_remove_dialog(&ctx);
         fotocore::ui_kit::update_dialog(&ctx);
         self.ui_update_shot(&ctx);

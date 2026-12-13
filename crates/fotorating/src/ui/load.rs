@@ -137,7 +137,8 @@ impl App {
         self.reload_nsfw();
         self.hidden = if fotocore::hidden::revealed() { Default::default() } else { fotocore::hidden::Hidden::load(&self.lib.conn).unwrap_or_default() };
         match (db::imports(&self.lib), db::folders(&self.lib), db::roots(&self.lib), db::change_stamp(&self.lib)) {
-            (Ok(i), Ok(f), Ok(r), Ok(s)) => {
+            (Ok(i), Ok(mut f), Ok(r), Ok(s)) => {
+                self.add_created_folders(&mut f, &r);
                 self.imports = i;
                 self.folder_tree = folder_tree::build(&f);
                 self.folders = f;
