@@ -16,6 +16,10 @@ use super::{App, Filter};
 use crate::db::Source;
 use crate::style as st;
 
+/// Suchfeld: Suche startet ab so vielen Zeichen (darunter nur mit Enter).
+const SEARCH_MIN_CHARS: usize = 3;
+/// Suchfeld: so lange Tipp-Pause, bevor gesucht wird.
+const SEARCH_DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(400);
 /// Kennung des Stichwort-Menüs in der Filterleiste (auch für den Screenshot-Hook)
 pub(super) const PICKER_KEYWORD: &str = "picker-kw";
 /// Kennung des Personen-Menüs in der Filterleiste (auch für den Screenshot-Hook)
@@ -240,6 +244,22 @@ impl App {
     // Filterleiste
     // -----------------------------------------------------------------------
 
+    /// Getippten Suchtext nach der Tipp-Pause übernehmen (aus `poll`, jeden Frame).
+    pub(super) fn poll_search_input(&mut self, ctx: &egui::Context) {
+        let Some(t) = self.search_due else { return };
+        let left = SEARCH_DEBOUNCE.saturating_sub(t.elapsed());
+        if !left.is_zero() {
+            ctx.request_repaint_after(left);
+            return;
+        }
+        self.search_due = None;
+        if self.search_input != self.query.text {
+            self.query.text = self.search_input.clone();
+            self.search_applied = self.search_input.clone();
+            self.apply_query();
+        }
+    }
+
     pub(super) fn ui_filter_bar(&mut self, ui: &mut egui::Ui) {
         let mut edited = false;
         ui.horizontal_wrapped(|ui| {
@@ -247,8 +267,14 @@ impl App {
             ui.label(RichText::new(tr!("Suche")).font(st::semibold(font::BODY)).color(st::TEXT));
 
             let ai = fotocore::semantic::available();
+            // Von außen gesetzte Suche (Sprung, Album, MCP) ins Feld übernehmen
+            if self.query.text != self.search_applied {
+                self.search_input = self.query.text.clone();
+                self.search_applied = self.query.text.clone();
+                self.search_due = None;
+            }
             let r = ui.add(
-                fotocore::ui_kit::text_field(&mut self.query.text)
+                fotocore::ui_kit::text_field(&mut self.search_input)
                     .hint_text(if ai { tr!("🔍 Ordner, Datei, Stichwort, Bildinhalt") } else { tr!("🔍 Text in Ordner, Datei, Stichwort") })
                     .desired_width(210.0),
             );
@@ -259,8 +285,18 @@ impl App {
             } else {
                 r
             };
-            if r.changed() {
-                edited = true;
+            if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                // Enter sucht sofort, auch mit weniger als drei Zeichen
+                self.search_due = None;
+                if self.search_input != self.query.text {
+                    self.query.text = self.search_input.clone();
+                    self.search_applied = self.search_input.clone();
+                    self.apply_query();
+                }
+            } else if r.changed() {
+                // Erst ab drei Zeichen (oder leer = Suche aufheben), nach einer Tipp-Pause
+                let n = self.search_input.trim().chars().count();
+                self.search_due = (n == 0 || n >= SEARCH_MIN_CHARS).then(std::time::Instant::now);
             }
             if ai && fotocore::semantic::applies(&self.query.text) {
                 if fotocore::semantic::busy() {

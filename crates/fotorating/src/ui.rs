@@ -437,6 +437,13 @@ struct App {
     field_edit: Option<filters::FieldEdit>,
     /// Filter geändert, wird nach kurzer Pause angewendet
     query_dirty: Option<Instant>,
+    /// Suchfeld: getippter Text; in die Suche (`query.text`) kommt er erst mit Enter oder ab
+    /// drei Zeichen nach einer Tipp-Pause (`search_due`), siehe `ui_filter_bar`
+    search_input: String,
+    /// Zuletzt aus dem Suchfeld übernommener Text – weicht `query.text` davon ab, wurde die Suche
+    /// von außen gesetzt (Sprung, Album, MCP) und das Feld übernimmt sie
+    search_applied: String,
+    search_due: Option<Instant>,
     /// Ein Suchtext ist fertig übersetzt (Freitextsuche, `fotocore::semantic`): Suche neu laden
     semantic_ready: std::sync::Arc<std::sync::atomic::AtomicBool>,
     albums: Vec<fotocore::album::Album>,
@@ -621,6 +628,9 @@ impl App {
             timeline_months: None,
             field_edit: None,
             query_dirty: None,
+            search_input: String::new(),
+            search_applied: String::new(),
+            search_due: None,
             semantic_ready: Default::default(),
             albums: Vec::new(),
             album_counts: HashMap::new(),
