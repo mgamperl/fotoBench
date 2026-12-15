@@ -89,10 +89,23 @@ pub struct Query {
     pub labels: LabelFilter,
     /// Farbmarkierung (`Some(ColorLabel::None)` = ohne Farbe)
     pub color: Option<ColorLabel>,
-    /// Alle diese Stichwörter müssen vorkommen
+    /// Diese Stichwörter müssen vorkommen – alle, mit `keywords_any` genügt eines
     pub keywords: Vec<String>,
-    /// Alle diese Personen müssen erkannt (bestätigt) oder als Stichwort vergeben sein
+    /// `keywords`: eines davon genügt (sonst alle)
+    #[serde(skip_serializing_if = "is_false")]
+    pub keywords_any: bool,
+    /// Keines dieser Stichwörter darf vorkommen
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub keywords_not: Vec<String>,
+    /// Diese Personen müssen erkannt (bestätigt) oder als Stichwort vergeben sein – alle, mit
+    /// `persons_any` genügt eine
     pub persons: Vec<String>,
+    /// `persons`: eine davon genügt (sonst alle)
+    #[serde(skip_serializing_if = "is_false")]
+    pub persons_any: bool,
+    /// Keine dieser Personen darf auf dem Foto sein
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub persons_not: Vec<String>,
     /// Ordner, Dateiname oder Stichwort enthält diesen Text
     pub text: String,
     /// Aufnahmedatum `JJJJ-MM-TT`, jeweils einschließlich
@@ -114,6 +127,10 @@ pub struct Query {
     /// siehe [`crate::filter`]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub conds: Vec<crate::filter::Cond>,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 /// Gleiche Aufnahme wie die Zeile `f`.
@@ -141,11 +158,24 @@ impl Query {
             Some(c) => parts.push(tr!("Farbe {color}", color = c.name_de())),
             None => {}
         }
-        for k in &self.keywords {
-            parts.push(format!("#{k}"));
+        let or = format!(" {} ", tr!("oder"));
+        let kws: Vec<String> = self.keywords.iter().map(|k| format!("#{k}")).collect();
+        if self.keywords_any && kws.len() > 1 {
+            parts.push(kws.join(&or));
+        } else {
+            parts.extend(kws);
         }
-        for p in &self.persons {
-            parts.push(format!("👤 {p}"));
+        let ps: Vec<String> = self.persons.iter().map(|p| format!("👤 {p}")).collect();
+        if self.persons_any && ps.len() > 1 {
+            parts.push(ps.join(&or));
+        } else {
+            parts.extend(ps);
+        }
+        for k in &self.keywords_not {
+            parts.push(tr!("ohne {what}", what = format!("#{k}")));
+        }
+        for p in &self.persons_not {
+            parts.push(tr!("ohne {what}", what = format!("👤 {p}")));
         }
         if !self.text.trim().is_empty() {
             parts.push(format!("„{}“", self.text.trim()));
@@ -202,18 +232,33 @@ impl Query {
         if hide_nsfw {
             conds.push(crate::nsfw::not_nsfw_sql("f"));
         }
-        for k in self.keywords.iter().map(|k| k.trim()).filter(|k| !k.is_empty()) {
-            conds.push(format!("EXISTS (SELECT 1 FROM keywords x WHERE {SAME} AND x.keyword = ? AND {kv})"));
-            args.push(k.to_string());
+        // Stichwörter und Personen: alle bzw. eines davon, dazu „ohne“
+        let kw_cond = format!("EXISTS (SELECT 1 FROM keywords x WHERE {SAME} AND x.keyword = ? AND {kv})");
+        let person_cond = format!(
+            "(EXISTS (SELECT 1 FROM faces x JOIN persons pe ON pe.id = x.person_id
+                      WHERE {SAME} AND x.state = 'confirmed' AND pe.name = ? AND {pv})
+              OR EXISTS (SELECT 1 FROM keywords x WHERE {SAME} AND x.keyword = ? AND {kv}))"
+        );
+        let clean = |v: &[String]| -> Vec<String> { v.iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect() };
+        for (list, any, cond, per) in [(&self.keywords, self.keywords_any, &kw_cond, 1), (&self.persons, self.persons_any, &person_cond, 2)] {
+            let items = clean(list);
+            if items.is_empty() {
+                continue;
+            }
+            for v in &items {
+                args.extend(std::iter::repeat_n(v.clone(), per));
+            }
+            if any {
+                conds.push(format!("({})", vec![cond.as_str(); items.len()].join(" OR ")));
+            } else {
+                conds.extend(std::iter::repeat_n(cond.clone(), items.len()));
+            }
         }
-        for p in self.persons.iter().map(|p| p.trim()).filter(|p| !p.is_empty()) {
-            conds.push(format!(
-                "(EXISTS (SELECT 1 FROM faces x JOIN persons pe ON pe.id = x.person_id
-                          WHERE {SAME} AND x.state = 'confirmed' AND pe.name = ? AND {pv})
-                  OR EXISTS (SELECT 1 FROM keywords x WHERE {SAME} AND x.keyword = ? AND {kv}))"
-            ));
-            args.push(p.to_string());
-            args.push(p.to_string());
+        for (list, cond, per) in [(&self.keywords_not, &kw_cond, 1), (&self.persons_not, &person_cond, 2)] {
+            for v in clean(list) {
+                conds.push(format!("NOT {cond}"));
+                args.extend(std::iter::repeat_n(v, per));
+            }
         }
         let text = self.text.trim();
         if !text.is_empty() {
@@ -554,6 +599,19 @@ mod tests {
         assert_eq!(stems(&Query::default(), true), ["A", "B", "C_x"]);
         assert_eq!(stems(&Query { keywords: vec!["urlaub".into()], ..Query::default() }, true), ["A", "B"]);
         assert_eq!(stems(&Query { persons: vec!["Erika".into()], ..Query::default() }, true), ["A"]);
+        // „eine davon“ und „ohne“
+        crate::keywords::store(&lib.conn, &folder, "C_x", &["Otto".into()], 1).unwrap();
+        let two = vec!["Erika".to_string(), "Otto".to_string()];
+        assert!(stems(&Query { persons: two.clone(), ..Query::default() }, true).is_empty());
+        assert_eq!(stems(&Query { persons: two.clone(), persons_any: true, ..Query::default() }, true), ["A", "C_x"]);
+        assert_eq!(stems(&Query { persons_not: vec!["Otto".into()], ..Query::default() }, true), ["A", "B"]);
+        assert_eq!(stems(&Query { keywords: vec!["Urlaub".into()], keywords_not: vec!["Erika".into()], ..Query::default() }, true), ["B"]);
+        assert_eq!(stems(&Query { keywords: two.clone(), keywords_any: true, ..Query::default() }, true), ["A", "C_x"]);
+        assert_eq!(
+            Query { persons: two, persons_any: true, keywords_not: vec!["Urlaub".into()], ..Query::default() }.describe(),
+            "👤 Erika oder 👤 Otto · ohne #Urlaub"
+        );
+        crate::keywords::store(&lib.conn, &folder, "C_x", &[], 1).unwrap();
         assert_eq!(stems(&Query { labels: LabelFilter::MinStars(3), ..Query::default() }, true), ["A"]);
         assert_eq!(stems(&Query { labels: LabelFilter::MinStars(3), ..Query::default() }, false).len(), 3);
         assert_eq!(stems(&Query { labels: LabelFilter::Unrated, ..Query::default() }, true), ["B", "C_x"]);

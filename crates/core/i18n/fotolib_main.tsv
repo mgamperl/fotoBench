@@ -312,7 +312,6 @@ Stichwörter {summary} ({n} Fotos)	Keywords {summary} ({n} photos)
 Stichwörter {summary}	Keywords {summary}
 # Filter nach Bilddaten
 Bedingung entfernen	Remove condition
-{help} – klicken zum Ändern	{help} – click to change
 + {group}	+ {group}
 Nach Aufnahmedaten filtern: Blende, Belichtungszeit, ISO, Brennweite, Belichtungskorrektur, Kamera, Objektiv, Programm, Blitz	Filter by shooting data: aperture, shutter speed, ISO, focal length, exposure compensation, camera, lens, program, flash
 Nach der Bildqualität filtern: Qualität gesamt und KI-Qualität	Filter by image quality: overall quality and AI quality

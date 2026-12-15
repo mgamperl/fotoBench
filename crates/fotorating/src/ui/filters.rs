@@ -43,6 +43,8 @@ pub(super) struct FieldEdit {
     search: String,
     /// Ja/Nein
     is: bool,
+    /// Bedingung umkehren („nicht …“)
+    not: bool,
     /// Trefferzahl für den Stand `count.0`
     count: Option<(Cond, Option<i64>)>,
     /// Zählung, die gerade im Hintergrund läuft (Bedingung, Ergebnis)
@@ -87,6 +89,7 @@ impl FieldEdit {
             selected: old.values.clone(),
             search: String::new(),
             is: old.is.unwrap_or(true),
+            not: old.not,
             count: None,
             counting: None,
             seen: None,
@@ -103,23 +106,32 @@ impl FieldEdit {
             Kind::Choice => Cond::one_of(key, self.selected.clone()),
             Kind::Bool { .. } => Cond::is(key, self.is),
         };
-        c.normalized()
+        Cond { not: self.not, ..c }.normalized()
     }
 }
 
-/// Aktiver Filter als Chip; gibt (ändern, entfernen) zurück.
-fn cond_chip(ui: &mut egui::Ui, text: &str, tip: &str) -> (bool, bool) {
-    let (mut edit, mut remove) = (false, false);
+/// Aktiver Filter als Chip; gibt (ändern, entfernen, umkehren) zurück. Rechtsklick kehrt die
+/// Bedingung um („nicht …“).
+fn cond_chip(ui: &mut egui::Ui, text: &str, tip: &str, not: bool) -> (bool, bool, bool) {
+    let (mut edit, mut remove, mut flip) = (false, false, false);
     egui::Frame::new()
         .fill(st::accent_alpha(46))
         .corner_radius(radius::PILL)
         .inner_margin(Margin::symmetric(space::S as i8, 1))
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = space::XS;
-            edit = ui.add(egui::Button::new(RichText::new(text).color(st::TEXT)).frame(false)).on_hover_text(tip).clicked();
+            let r = ui.add(egui::Button::new(RichText::new(text).color(if not { st::WARNING } else { st::TEXT })).frame(false)).on_hover_text(tip);
+            edit = r.clicked();
+            r.context_menu(|ui| {
+                let label = if not { tr!("Wieder normal (nicht umgekehrt)") } else { tr!("Umkehren (Fotos, auf die das nicht zutrifft)") };
+                if ui.button(label).clicked() {
+                    flip = true;
+                    ui.close();
+                }
+            });
             remove = ui.add(egui::Button::new(RichText::new("×").color(st::MUTED)).frame(false)).on_hover_text(tr!("Bedingung entfernen")).clicked();
         });
-    (edit, remove)
+    (edit, remove, flip)
 }
 
 /// Tooltip zum Knopf einer Feldgruppe.
@@ -141,19 +153,25 @@ impl App {
     /// Gibt `true` zurück, wenn sich die Suche geändert hat.
     pub(super) fn ui_cond_filters(&mut self, ui: &mut egui::Ui) -> bool {
         let mut changed = false;
-        let (mut edit, mut remove) = (None, None);
+        let (mut edit, mut remove, mut flip) = (None, None, None);
         for (i, c) in self.query.conds.iter().enumerate() {
             let Some(f) = c.field() else { continue };
-            let (e, r) = cond_chip(ui, &c.describe(), &tr!("{help} – klicken zum Ändern", help = f.help_text()));
+            let (e, r, n) = cond_chip(ui, &c.describe(), &tr!("{help} – klicken zum Ändern, Rechtsklick zum Umkehren", help = f.help_text()), c.not);
             if e {
                 edit = Some((f, i));
             }
             if r {
                 remove = Some(i);
             }
+            if n {
+                flip = Some(i);
+            }
         }
         if let Some(i) = remove {
             self.query.conds.remove(i);
+            changed = true;
+        } else if let Some(i) = flip {
+            self.query.conds[i].not = !self.query.conds[i].not;
             changed = true;
         }
         if let Some((f, i)) = edit {
@@ -284,6 +302,13 @@ impl App {
                         ui.radio_value(&mut d.is, false, i18n::t(no));
                     });
                 }
+            }
+            // Ja/Nein hat schon beide Seiten; sonst „nicht …“ zum Ausschließen
+            if !matches!(f.kind, Kind::Bool { .. }) {
+                ui.add_space(space::S);
+                ui.checkbox(&mut d.not, tr!("Umkehren: Fotos, auf die das nicht zutrifft")).on_hover_text(tr!(
+                    "Z. B. alle Fotos außer mit diesem Objektiv. Fotos ohne Angabe (etwa ohne Objektivdaten) passen dann auch."
+                ));
             }
             ui.add_space(space::M);
             let shown = match (&cond, &d.count) {
@@ -560,6 +585,7 @@ fn choice_editor(ui: &mut egui::Ui, d: &mut FieldEdit) {
         ui.label(RichText::new(tr!("Für dieses Feld liegen noch keine Werte vor.")).color(st::FAINT));
         return;
     }
+    ui.label(RichText::new(tr!("Mehrere ankreuzen = Fotos mit einem davon (z. B. zwei Kameras).")).font(st::body(font::SMALL)).color(st::FAINT));
     ui.add(fotocore::ui_kit::text_field(&mut d.search).hint_text(tr!("🔍 Werte durchsuchen …")).desired_width(f32::INFINITY));
     ui.add_space(space::XS);
     let typed = d.search.trim().to_lowercase();

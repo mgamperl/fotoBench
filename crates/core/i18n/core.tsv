@@ -475,3 +475,6 @@ RAW-Dateien öffnet Photoshop über Camera Raw.	Photoshop opens RAW files throug
 Freitextsuche im Suchfeld	Free-text search in the search field
 SigLIP base/16 (Textteil)	SigLIP base/16 (text part)
 SigLIP base/16 (Tokenizer)	SigLIP base/16 (tokenizer)
+oder	or
+ohne {what}	without {what}
+nicht {what}	not {what}

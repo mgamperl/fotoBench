@@ -158,7 +158,7 @@ plus “Add to album”, “Copy path” and <b>Open in</b>: in Explorer (file s
 <table>
   <tr><th>Field</th><th>finds</th></tr>
   <tr><td>Text field</td><td>text in folder, file name or keyword; with AI rating also photos whose <a href="#ki-textsuche">image content</a> matches (“dog on the beach”). The search starts from three characters once you pause typing, or immediately with <kbd>Enter</kbd> (then also for shorter text)</td></tr>
-  <tr><td>+ Keyword</td><td>photos with all chosen keywords</td></tr>
+  <tr><td>+ Keyword</td><td>photos with all chosen keywords or, switched, with one of them (see <a href="#und-oder">all, any of them, without</a>)</td></tr>
   <tr><td>+ Person</td><td>photos with this person (confirmed face or name as keyword). The list shows every person with their picture and number of photos, most frequent first; typing narrows it down</td></tr>
   <tr><td>Date from … to …</td><td>clicking “from …” or “to …” opens the date picker: change the year with <b>&lt;</b>/<b>&gt;</b>, then choose “whole year”, a month or below it a day. Everything is inclusive: “to 2025” means up to New Year’s Eve. You can also type there (<code>2025</code>, <code>2025-12</code>, <code>2025-12-24</code>); “Clear” removes the date. The <b>Timeline</b> button next to it (also opens when you pick a date) shows the library’s photos per month as bars: clicking a bar filters that month, dragging with the mouse a time span; the chosen span is highlighted, “Remove time span” clears the date filter. <kbd>Ctrl</kbd>+mouse wheel over the timeline zooms in and out around the mouse position: once a month is wide enough it shows <b>weeks</b> (a click then filters one week, Monday to Sunday) along with the month names; the mouse wheel or the scroll bar below moves the visible part</td></tr>
   <tr><td>Camera, lens</td><td>choice of all cameras and lenses in the library</td></tr>
@@ -170,6 +170,13 @@ plus “Add to album”, “Copy path” and <b>Open in</b>: in Explorer (file s
 <p id="stichwort-vorschlag-entfernen"><b>Removing suggestions:</b> The <b>×</b> next to a suggestion (in “+ Keyword” and in the suggestions when adding keywords) removes the keyword from all suggestion lists, e.g. a typo or an old keyword from another program. The photos keep the keyword, and you can still type it. If you deliberately use it again, it is suggested again. “Bring back removed suggestions” at the bottom of the “+ Keyword” menu shows them all again.</p>
 <figure><img src="../img/rating-stichwort.jpg" alt="+ Keyword menu">
 <figcaption>Recently used and most frequent keywords in the “+ Keyword” menu.</figcaption></figure>
+<p id="und-oder"><b>All, any of them, without:</b></p>
+<ul>
+  <li>When two or more <b>people</b> are chosen, a switch follows them: <b>all</b> finds only photos showing all of them together, <b>any of them</b> photos with at least one, e.g. Erika or Otto. The same works for <b>keywords</b>.</li>
+  <li><b>Right-click</b> a person or keyword → <b>Exclude</b> turns it into “without …” (orange): photos with this person or keyword drop out, e.g. “👤 Erika · without 👤 Otto”. Right-click “without …” to include it again, click to remove it.</li>
+  <li>For <b>camera, lens</b> and the other choice fields under <a href="#bilddaten">+ Shooting data</a>, several ticks already mean “any of them”. Each of these conditions can be <b>inverted</b>: right-click the chip or use “Invert” in the dialog, e.g. “not Lens: …” or “not ISO from 3200”.</li>
+  <li>Different conditions always apply together, so “Erika or Otto” <b>and</b> “flash fired”.</li>
+</ul>
 <p>The folder menu entry “Search in this folder …” restricts the search to one folder. “In whole library” lifts that again, “Reset” clears everything.</p>
 
 <h3 id="bilddaten">Filtering by shooting data and image quality</h3>
@@ -177,6 +184,7 @@ plus “Add to album”, “Copy path” and <b>Open in</b>: in Explorer (file s
 <ul>
   <li><b>Number ranges</b> (aperture, shutter speed, ISO, mm, EV): the “from” and “to” switches choose the bounds, the slider moves through the values that occur. You can also type the value, e.g. <code>1/250</code>, <code>f/2.8</code>, <code>2.8</code>, <code>+0.7</code> or <code>35</code> (a decimal comma works too). The bounds are inclusive.</li>
   <li><b>Choice</b> (camera, lens, program): tick values; the number in brackets gives the files. With several ticks, any one of them is enough.</li>
+  <li><b>Invert</b> (tick in the dialog or right-click the chip): photos the condition does not apply to, e.g. all except those with one lens. Photos without this value (such as no lens data, videos) match too.</li>
   <li><b>Yes/No</b> (flash): fired or not fired.</li>
 </ul>
 <p>The dialog immediately shows how many photos match together with the other filters. Counting happens in the background as soon as the slider stops for a moment; meanwhile “recounting” appears next to the last number, and the window stays responsive. Each condition then appears as a <b>chip</b> in the search bar: clicking it changes it, <b>×</b> removes it. All conditions apply together. With “As dynamic album …” you can also save them as an album.</p>

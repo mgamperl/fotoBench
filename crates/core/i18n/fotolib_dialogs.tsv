@@ -2,9 +2,7 @@
 # Bereich: fotoLib – Dialoge und Einstellungen
 Suche	Search
 🔍 Text in Ordner, Datei, Stichwort	🔍 Text in folder, file, keyword
-Stichwort entfernen	Remove keyword
 + Stichwort	+ Keyword
-Person entfernen	Remove person
 + Person	+ Person
 Datum	Date
 von JJJJ-MM-TT	from YYYY-MM-DD
@@ -661,3 +659,22 @@ Findet den Text in Ordnern, Dateinamen und Stichwörtern – und Fotos, deren Bi
 Suche nach dem Bildinhalt nicht möglich: {e}	Searching by image content is not possible: {e}
 Suche nach dem Bildinhalt wird vorbereitet (beim ersten Mal wird das Textmodell geladen) …	Preparing the search by image content (the first time, the text model is loaded) …
 🔍 Ordner, Datei, Stichwort, Bildinhalt	🔍 Folder, file, keyword, image content
+Ausschließen (Fotos ohne diese Person)	Exclude (photos without this person)
+Ausschließen (Fotos ohne dieses Stichwort)	Exclude (photos without this keyword)
+Ausschluss entfernen – Rechtsklick: wieder einschließen	Remove exclusion – right-click: include again
+Fotos mit allen diesen Personen – klicken: mit einer davon	Photos with all these people – click: with one of them
+Fotos mit allen diesen Stichwörtern – klicken: mit einem davon	Photos with all these keywords – click: with one of them
+Fotos mit mindestens einem dieser Stichwörter – klicken: mit allen	Photos with at least one of these keywords – click: with all
+Fotos mit mindestens einer dieser Personen – klicken: mit allen	Photos with at least one of these people – click: with all
+Mehrere ankreuzen = Fotos mit einem davon (z. B. zwei Kameras).	Tick several = photos with one of them (e.g. two cameras).
+Person entfernen – Rechtsklick: ausschließen	Remove person – right-click: exclude
+Stichwort entfernen – Rechtsklick: ausschließen	Remove keyword – right-click: exclude
+Umkehren (Fotos, auf die das nicht zutrifft)	Invert (photos it does not apply to)
+Umkehren: Fotos, auf die das nicht zutrifft	Invert: photos it does not apply to
+Wieder einschließen (Fotos mit diesem Stichwort)	Include again (photos with this keyword)
+Wieder einschließen (Fotos mit dieser Person)	Include again (photos with this person)
+Wieder normal (nicht umgekehrt)	Back to normal (not inverted)
+Z. B. alle Fotos außer mit diesem Objektiv. Fotos ohne Angabe (etwa ohne Objektivdaten) passen dann auch.	E.g. all photos except those with this lens. Photos without a value (such as no lens data) match too.
+alle	all
+eine davon	any of them
+{help} – klicken zum Ändern, Rechtsklick zum Umkehren	{help} – click to change, right-click to invert

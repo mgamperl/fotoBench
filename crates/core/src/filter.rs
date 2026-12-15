@@ -183,7 +183,8 @@ pub fn ensure_tables(conn: &Connection) -> Result<()> {
 
 /// Eine Bedingung auf ein Feld. Welche Angaben zählen, hängt vom Feldtyp ab:
 /// Zahlenbereich `min`/`max` (einschließlich, eine Seite darf fehlen), Auswahl `values`
-/// (eine davon), Ja/Nein `is`. Flach gehalten, damit JSON aus MCP und Alben gleich aussieht:
+/// (eine davon), Ja/Nein `is`. `not` kehrt die Bedingung um (Fotos, auf die sie nicht
+/// zutrifft – auch solche ohne Wert, z. B. ohne Objektivangabe). Flach gehalten, damit JSON aus MCP und Alben gleich aussieht:
 /// `{"field":"aperture","min":1.4,"max":2.8}`, `{"field":"lens","values":["XF33mmF1.4"]}`,
 /// `{"field":"flash","is":true}`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -198,6 +199,12 @@ pub struct Cond {
     pub values: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is: Option<bool>,
+    #[serde(skip_serializing_if = "is_false")]
+    pub not: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 // Zahlen in Bedingungen sind nie NaN (`Cond::range` und `normalized` sortieren sie aus)
@@ -221,7 +228,7 @@ impl Cond {
     /// Bereinigt (Grenzen vertauscht, leere Werte, NaN); `None` = filtert nichts.
     pub fn normalized(&self) -> Option<Cond> {
         let f = self.field()?;
-        let mut c = Cond { field: f.key.to_string(), ..Cond::default() };
+        let mut c = Cond { field: f.key.to_string(), not: self.not, ..Cond::default() };
         match f.kind {
             Kind::Range { .. } => {
                 let (mut lo, mut hi) = (self.min.filter(|v| v.is_finite()), self.max.filter(|v| v.is_finite()));
@@ -277,7 +284,8 @@ impl Cond {
             }
             Kind::Bool { .. } => format!("{v} = {}", if c.is == Some(true) { 1 } else { 0 }),
         };
-        Some(format!("EXISTS (SELECT 1 FROM {} WHERE {SAME_FILE} AND {test})", f.from))
+        let not = if c.not { "NOT " } else { "" };
+        Some(format!("{not}EXISTS (SELECT 1 FROM {} WHERE {SAME_FILE} AND {test})", f.from))
     }
 
     /// Kurzbeschreibung für Chips und Titel, z. B. „Blende f/1,4 – f/2,8“ (in der
@@ -286,7 +294,7 @@ impl Cond {
         let Some(c) = self.normalized() else { return self.field.clone() };
         let Some(f) = c.field() else { return self.field.clone() };
         let label = f.title();
-        match f.kind {
+        let text = match f.kind {
             Kind::Range { .. } => match (c.min, c.max) {
                 (Some(a), Some(b)) if f.format(a) == f.format(b) => format!("{label} {}", f.format(a)),
                 (Some(a), Some(b)) => format!("{label} {} – {}", f.format(a), f.format(b)),
@@ -296,7 +304,8 @@ impl Cond {
             },
             Kind::Choice => format!("{label}: {}", c.values.iter().map(|v| choice_text(v)).collect::<Vec<_>>().join(", ")),
             Kind::Bool { yes, no } => format!("{label}: {}", crate::i18n::t(if c.is == Some(true) { yes } else { no })),
-        }
+        };
+        if c.not { tr!("nicht {what}", what = text) } else { text }
     }
 }
 
@@ -513,6 +522,17 @@ mod tests {
         assert_eq!(stems(vec![Cond::is("flash", false)]), "AC");
         // UND
         assert_eq!(stems(vec![Cond::one_of("lens", vec!["XF33mmF1.4 R LM WR".into()]), Cond::range("aperture", None, Some(2.0))]), "A");
+        // Auswahl: eines der Objektive
+        assert_eq!(stems(vec![Cond::one_of("lens", vec!["XF33mmF1.4 R LM WR".into(), "XF56mmF1.2 R".into()])]), "ABC");
+        // nicht: auch Aufnahmen ohne Wert (Video) passen
+        let not = |mut c: Cond| {
+            c.not = true;
+            c
+        };
+        assert_eq!(stems(vec![not(Cond::one_of("lens", vec!["XF56mmF1.2 R".into()]))]), "ACV");
+        assert_eq!(stems(vec![not(Cond::range("aperture", Some(1.4), Some(2.8)))]), "CV");
+        assert_eq!(not(Cond::one_of("lens", vec!["XF56mmF1.2 R".into()])).describe(), "nicht Objektiv: XF56mmF1.2 R");
+        assert_eq!(serde_json::to_string(&not(Cond::is("flash", true))).unwrap(), r#"{"field":"flash","is":true,"not":true}"#);
         // registriertes Feld pro Aufnahme
         assert_eq!(stems(vec![Cond::range("test_score", Some(0.5), None)]), "A");
         // unbekannte Felder und leere Bedingungen filtern nicht

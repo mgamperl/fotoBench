@@ -308,19 +308,14 @@ impl App {
             }
 
             // Stichwörter
-            let mut remove_kw = None;
-            for (i, k) in self.query.keywords.iter().enumerate() {
-                if ui.button(format!("#{k}  ×")).on_hover_text(tr!("Stichwort entfernen")).clicked() {
-                    remove_kw = Some(i);
-                }
-            }
-            if let Some(i) = remove_kw {
-                self.query.keywords.remove(i);
+            let q = &mut self.query;
+            if tag_chips(ui, "#", &mut q.keywords, &mut q.keywords_not, &mut q.keywords_any, ChipTexts::KEYWORDS) {
                 edited = true;
             }
             let kws = fotocore::keywords::without_suppressed(&self.filter_keywords, &self.settings.hidden_keyword_suggestions);
             let recent = self.settings.recent_keywords.clone();
-            if let Some(k) = self.picker(ui, tr!("+ Stichwort"), PICKER_KEYWORD, &kws, &self.query.keywords.clone(), Some(&recent)) {
+            let taken: Vec<String> = self.query.keywords.iter().chain(&self.query.keywords_not).cloned().collect();
+            if let Some(k) = self.picker(ui, tr!("+ Stichwort"), PICKER_KEYWORD, &kws, &taken, Some(&recent)) {
                 fotocore::keywords::remember_recent(&mut self.settings.recent_keywords, &k);
                 self.settings.save();
                 self.query.keywords.push(k);
@@ -328,18 +323,13 @@ impl App {
             }
 
             // Personen
-            let mut remove_p = None;
-            for (i, p) in self.query.persons.iter().enumerate() {
-                if ui.button(format!("👤 {p}  ×")).on_hover_text(tr!("Person entfernen")).clicked() {
-                    remove_p = Some(i);
-                }
-            }
-            if let Some(i) = remove_p {
-                self.query.persons.remove(i);
+            let q = &mut self.query;
+            if tag_chips(ui, "👤 ", &mut q.persons, &mut q.persons_not, &mut q.persons_any, ChipTexts::PERSONS) {
                 edited = true;
             }
             let persons: Vec<(String, i64)> = self.all_persons.clone();
-            if let Some(p) = self.picker(ui, tr!("+ Person"), PICKER_PERSON, &persons, &self.query.persons.clone(), None) {
+            let taken: Vec<String> = self.query.persons.iter().chain(&self.query.persons_not).cloned().collect();
+            if let Some(p) = self.picker(ui, tr!("+ Person"), PICKER_PERSON, &persons, &taken, None) {
                 self.query.persons.push(p);
                 edited = true;
             }
@@ -1072,4 +1062,84 @@ fn album_path_fields(ui: &mut egui::Ui, q: &mut Query, hints: &PathHints) {
         });
         ui.end_row();
     });
+}
+
+/// Texte der Chips für Stichwörter bzw. Personen (Schlüssel für `tr`).
+struct ChipTexts {
+    remove: &'static str,
+    exclude: &'static str,
+    include: &'static str,
+    all_tip: &'static str,
+    any_tip: &'static str,
+}
+
+impl ChipTexts {
+    const KEYWORDS: ChipTexts = ChipTexts {
+        remove: fotocore::tk!("Stichwort entfernen – Rechtsklick: ausschließen"),
+        exclude: fotocore::tk!("Ausschließen (Fotos ohne dieses Stichwort)"),
+        include: fotocore::tk!("Wieder einschließen (Fotos mit diesem Stichwort)"),
+        all_tip: fotocore::tk!("Fotos mit allen diesen Stichwörtern – klicken: mit einem davon"),
+        any_tip: fotocore::tk!("Fotos mit mindestens einem dieser Stichwörter – klicken: mit allen"),
+    };
+    const PERSONS: ChipTexts = ChipTexts {
+        remove: fotocore::tk!("Person entfernen – Rechtsklick: ausschließen"),
+        exclude: fotocore::tk!("Ausschließen (Fotos ohne diese Person)"),
+        include: fotocore::tk!("Wieder einschließen (Fotos mit dieser Person)"),
+        all_tip: fotocore::tk!("Fotos mit allen diesen Personen – klicken: mit einer davon"),
+        any_tip: fotocore::tk!("Fotos mit mindestens einer dieser Personen – klicken: mit allen"),
+    };
+}
+
+/// Chips gewählter Stichwörter bzw. Personen: Klick entfernt, Rechtsklick schließt aus
+/// („ohne …“) bzw. wieder ein; ab zwei gewählten ein Umschalter „alle“ / „eine davon“.
+/// `true`, wenn sich etwas geändert hat.
+fn tag_chips(ui: &mut egui::Ui, prefix: &str, include: &mut Vec<String>, exclude: &mut Vec<String>, any: &mut bool, t: ChipTexts) -> bool {
+    use fotocore::i18n::t as tt;
+    let (mut remove, mut to_exclude, mut remove_not, mut to_include) = (None, None, None, None);
+    for (i, v) in include.iter().enumerate() {
+        let r = ui.button(format!("{prefix}{v}  ×")).on_hover_text(tt(t.remove));
+        if r.clicked() {
+            remove = Some(i);
+        }
+        r.context_menu(|ui| {
+            if ui.button(tt(t.exclude)).clicked() {
+                to_exclude = Some(i);
+                ui.close();
+            }
+        });
+    }
+    if include.len() >= 2 {
+        let (label, tip) = if *any { (tr!("eine davon"), t.any_tip) } else { (tr!("alle"), t.all_tip) };
+        if ui.add(egui::Button::new(RichText::new(label).color(st::MUTED)).small()).on_hover_text(tt(tip)).clicked() {
+            *any = !*any;
+            return true;
+        }
+    }
+    for (i, v) in exclude.iter().enumerate() {
+        let text = tr!("ohne {what}", what = format!("{prefix}{v}"));
+        let r = ui.button(RichText::new(format!("{text}  ×")).color(st::WARNING)).on_hover_text(tr!("Ausschluss entfernen – Rechtsklick: wieder einschließen"));
+        if r.clicked() {
+            remove_not = Some(i);
+        }
+        r.context_menu(|ui| {
+            if ui.button(tt(t.include)).clicked() {
+                to_include = Some(i);
+                ui.close();
+            }
+        });
+    }
+    if let Some(i) = remove {
+        include.remove(i);
+    } else if let Some(i) = to_exclude {
+        let v = include.remove(i);
+        exclude.push(v);
+    } else if let Some(i) = remove_not {
+        exclude.remove(i);
+    } else if let Some(i) = to_include {
+        let v = exclude.remove(i);
+        include.push(v);
+    } else {
+        return false;
+    }
+    true
 }

@@ -212,10 +212,21 @@ pub fn query_from(a: &Value, extra: &mut Vec<String>) -> Result<Query> {
     // Freitextsuche über den Bildinhalt: Suchtext jetzt übersetzen (nur wo ein Textmodell
     // angemeldet ist, also im MCP von fotoLib), damit `Query::sql` den Bildinhalt mitnimmt
     fotocore::semantic::prepare_blocking(&text);
+    let mode = |k: &str| -> Result<bool> {
+        match arg_str(a, k) {
+            None | Some("all") => Ok(false),
+            Some("any") => Ok(true),
+            Some(o) => bail!("{k}: „{o}“ – erlaubt sind all, any"),
+        }
+    };
     Ok(Query {
         labels,
         keywords: arg_strings(a, "keywords"),
+        keywords_any: mode("keywords_mode")?,
+        keywords_not: arg_strings(a, "exclude_keywords"),
         persons: arg_strings(a, "persons"),
+        persons_any: mode("persons_mode")?,
+        persons_not: arg_strings(a, "exclude_persons"),
         text,
         date_from: arg_str(a, "date_from").unwrap_or("").to_string(),
         date_to: arg_str(a, "date_to").unwrap_or("").to_string(),
@@ -273,7 +284,8 @@ fn filters_arg(a: &Value) -> Result<Vec<fotocore::filter::Cond>> {
                 Cond::is(f.key, is)
             }
         };
-        out.push(cond);
+        let not = c.get("not").and_then(Value::as_bool).unwrap_or(false);
+        out.push(Cond { not, ..cond });
     }
     Ok(out)
 }
@@ -558,8 +570,12 @@ pub fn set_exif(lib: &Library, a: &Value) -> Result<Value> {
 fn photo_schema_props() -> Value {
     json!({
         "text": { "type": "string", "description": "Text in Ordnername, Dateiname oder Stichwort; in fotoLib (mit KI-Bewertung) zusätzlich Fotos, deren Bildinhalt zum Text passt, z. B. „dog on the beach“ (englisch trifft am besten). Ist der Text genau ein Stichwort oder eine Person, zählt nur das." },
-        "keywords": { "type": "array", "items": { "type": "string" }, "description": "Alle diese Stichwörter müssen vorkommen" },
-        "persons": { "type": "array", "items": { "type": "string" }, "description": "Alle diese Personen müssen erkannt oder als Stichwort vergeben sein" },
+        "keywords": { "type": "array", "items": { "type": "string" }, "description": "Diese Stichwörter müssen vorkommen (alle, mit keywords_mode=any eines davon)" },
+        "keywords_mode": { "type": "string", "enum": ["all", "any"], "description": "keywords: all = alle (Standard), any = mindestens eines" },
+        "exclude_keywords": { "type": "array", "items": { "type": "string" }, "description": "Keines dieser Stichwörter darf vorkommen" },
+        "persons": { "type": "array", "items": { "type": "string" }, "description": "Diese Personen müssen erkannt oder als Stichwort vergeben sein (alle, mit persons_mode=any eine davon)" },
+        "persons_mode": { "type": "string", "enum": ["all", "any"], "description": "persons: all = alle (Standard), any = mindestens eine" },
+        "exclude_persons": { "type": "array", "items": { "type": "string" }, "description": "Keine dieser Personen darf auf dem Foto sein" },
         "min_stars": { "type": "integer", "minimum": 0, "maximum": 5 },
         "pick": { "type": "string", "enum": ["pick", "reject", "none"], "description": "Markierung: ausgewählt, abgelehnt oder ohne" },
         "to_delete": { "type": "boolean", "description": "Nur zum Löschen vorgemerkte" },
@@ -575,13 +591,14 @@ fn photo_schema_props() -> Value {
         "drive": { "type": "string", "description": "Nur auf diesem Laufwerk (Z:) bzw. dieser Netzwerkfreigabe" },
         "filters": {
             "type": "array",
-            "description": "Weitere Bedingungen auf Aufnahmedaten und Bildqualität (alle zugleich). Felder und Werte: list_filter_fields. Zahlenbereich: {field, min, max} (Grenzen einschließlich, auch \"1/250\" oder \"f/2.8\"), Auswahl: {field, values: [...]}, Ja/Nein: {field, is: true}. Beispiel: [{\"field\":\"aperture\",\"max\":2.8},{\"field\":\"iso\",\"min\":3200}]",
+            "description": "Weitere Bedingungen auf Aufnahmedaten und Bildqualität (alle zugleich). Felder und Werte: list_filter_fields. Zahlenbereich: {field, min, max} (Grenzen einschließlich, auch \"1/250\" oder \"f/2.8\"), Auswahl: {field, values: [...]}, Ja/Nein: {field, is: true}. Auswahl heißt „einer dieser Werte“ (z. B. zwei Objektive). not: true kehrt eine Bedingung um (z. B. nicht dieses Objektiv; Aufnahmen ohne Wert passen dann auch). Beispiel: [{\"field\":\"aperture\",\"max\":2.8},{\"field\":\"lens\",\"values\":[\"XF56mmF1.2 R\"],\"not\":true}]",
             "items": { "type": "object", "properties": {
                 "field": { "type": "string" },
                 "min": { "type": ["number", "string"] },
                 "max": { "type": ["number", "string"] },
                 "values": { "type": "array", "items": { "type": "string" } },
                 "is": { "type": "boolean" },
+                "not": { "type": "boolean" },
             }, "required": ["field"] },
         },
     })

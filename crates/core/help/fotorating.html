@@ -158,7 +158,7 @@ außerdem „Zu Album hinzufügen“, „Pfad kopieren“ und <b>Öffnen in</b>:
 <table>
   <tr><th>Feld</th><th>findet</th></tr>
   <tr><td>Textfeld</td><td>Text in Ordner, Dateiname oder Stichwort; mit KI-Bewertung auch Fotos, deren <a href="#ki-textsuche">Bildinhalt</a> passt („Hund am Strand“). Gesucht wird ab drei Zeichen, sobald du kurz mit dem Tippen innehältst, oder sofort mit <kbd>Enter</kbd> (dann auch bei kürzerem Text)</td></tr>
-  <tr><td>+ Stichwort</td><td>Fotos mit allen gewählten Stichwörtern</td></tr>
+  <tr><td>+ Stichwort</td><td>Fotos mit allen gewählten Stichwörtern oder, umgeschaltet, mit einem davon (siehe <a href="#und-oder">alle, eine davon, ohne</a>)</td></tr>
   <tr><td>+ Person</td><td>Fotos mit dieser Person (bestätigtes Gesicht oder Name als Stichwort). Die Liste zeigt jede Person mit ihrem Personenbild und der Zahl ihrer Fotos, die häufigsten zuerst; Tippen grenzt sie ein</td></tr>
   <tr><td>Datum von … bis …</td><td>Ein Klick auf „von …“ bzw. „bis …“ öffnet die Datumsauswahl: mit <b>&lt;</b>/<b>&gt;</b> das Jahr wechseln, dann „ganzes Jahr“, einen Monat oder darunter einen Tag wählen. Alles gilt einschließlich: „bis 2025“ heißt bis Silvester. Eintippen geht dort auch (<code>2025</code>, <code>2025-12</code>, <code>2025-12-24</code>), „Leeren“ entfernt das Datum. <b>Zeitstrahl</b> daneben (öffnet sich auch beim Wählen eines Datums) zeigt die Fotos der Library je Monat als Balken: Klick auf einen Balken filtert diesen Monat, Ziehen mit der Maus einen Zeitraum; der gewählte Zeitraum ist hervorgehoben, „Zeitraum entfernen“ leert den Datumsfilter. <kbd>Strg</kbd>+Mausrad über dem Zeitstrahl zoomt um die Mausposition hinein und wieder heraus: Ist ein Monat breit genug, zeigt er <b>Wochen</b> (Klick filtert dann eine Woche, Montag bis Sonntag), dazu die Monatsnamen; das Mausrad oder der Scrollbalken darunter verschiebt den Ausschnitt</td></tr>
   <tr><td>Kamera, Objektiv</td><td>Auswahl aus allen Kameras und Objektiven der Library</td></tr>
@@ -170,6 +170,13 @@ außerdem „Zu Album hinzufügen“, „Pfad kopieren“ und <b>Öffnen in</b>:
 <p id="stichwort-vorschlag-entfernen"><b>Vorschläge entfernen:</b> Das <b>×</b> neben einem Vorschlag (in „+ Stichwort“ und bei den Vorschlägen beim Vergeben von Stichwörtern) nimmt das Stichwort aus allen Vorschlagslisten, z. B. einen Tippfehler oder ein altes Stichwort aus einem anderen Programm. Die Fotos behalten das Stichwort, und du kannst es weiter eintippen. Vergibst du es wieder bewusst, wird es auch wieder vorgeschlagen. „Entfernte Vorschläge zurückholen“ unten im Menü „+ Stichwort“ zeigt alle wieder.</p>
 <figure><img src="img/rating-stichwort.jpg" alt="Menü + Stichwort">
 <figcaption>Zuletzt verwendete und häufigste Stichwörter im Menü „+ Stichwort“.</figcaption></figure>
+<p id="und-oder"><b>Alle, eine davon, ohne:</b></p>
+<ul>
+  <li>Sind zwei oder mehr <b>Personen</b> gewählt, steht hinter ihnen ein Umschalter: <b>alle</b> findet nur Fotos, auf denen alle zusammen zu sehen sind, <b>eine davon</b> Fotos mit mindestens einer, z. B. Erika oder Otto. Bei <b>Stichwörtern</b> genauso.</li>
+  <li><b>Rechtsklick</b> auf eine Person oder ein Stichwort → <b>Ausschließen</b> macht daraus „ohne …“ (orange): Fotos mit dieser Person bzw. diesem Stichwort fallen weg, z. B. „👤 Erika · ohne 👤 Otto“. Rechtsklick auf „ohne …“ schließt wieder ein, Klick entfernt.</li>
+  <li>Bei <b>Kamera, Objektiv</b> und den anderen Auswahlfeldern unter <a href="#bilddaten">+ Aufnahmedaten</a> heißen mehrere Haken schon „eines davon“. Jede dieser Bedingungen lässt sich <b>umkehren</b>: Rechtsklick auf den Chip oder im Dialog „Umkehren“, z. B. „nicht Objektiv: …“ oder „nicht ISO ab 3200“.</li>
+  <li>Verschiedene Bedingungen gelten immer zusammen, also „Erika oder Otto“ <b>und</b> „mit Blitz“.</li>
+</ul>
 <p>Über das Ordnermenü „In diesem Ordner suchen …“ bleibt die Suche auf einen Ordner beschränkt. „In ganzer Bibliothek“ hebt das wieder auf, „Zurücksetzen“ leert alles.</p>
 
 <h3 id="bilddaten">Nach Aufnahmedaten und Bildqualität filtern</h3>
@@ -177,6 +184,7 @@ außerdem „Zu Album hinzufügen“, „Pfad kopieren“ und <b>Öffnen in</b>:
 <ul>
   <li><b>Zahlenbereiche</b> (Blende, Zeit, ISO, mm, EV): Schalter „ab“ und „bis“ wählen die Seiten, der Regler fährt durch die vorhandenen Werte. Du kannst den Wert auch eintippen, z. B. <code>1/250</code>, <code>f/2.8</code>, <code>2,8</code>, <code>+0,7</code> oder <code>35</code>. Die Grenzen zählen mit.</li>
   <li><b>Auswahl</b> (Kamera, Objektiv, Programm): Werte ankreuzen, die Zahl in Klammern nennt die Dateien. Bei mehreren Haken reicht einer davon.</li>
+  <li><b>Umkehren</b> (Haken im Dialog oder Rechtsklick auf den Chip): Fotos, auf die die Bedingung nicht zutrifft, z. B. alle außer mit einem Objektiv. Fotos ohne diesen Wert (etwa ohne Objektivdaten, Videos) passen dann auch.</li>
   <li><b>Ja/Nein</b> (Blitz): ausgelöst oder nicht ausgelöst.</li>
 </ul>
 <p>Der Dialog zeigt gleich, wie viele Fotos mit den übrigen Filtern passen. Gezählt wird im Hintergrund, sobald der Regler kurz stillsteht; währenddessen steht „wird neu gezählt“ neben der letzten Zahl, das Fenster bleibt flüssig. Jede Bedingung erscheint danach als <b>Chip</b> in der Suchleiste: Ein Klick darauf ändert sie, <b>×</b> entfernt sie. Alle Bedingungen gelten zusammen. Mit „Als dynamisches Album …“ speicherst du sie auch als Album.</p>
