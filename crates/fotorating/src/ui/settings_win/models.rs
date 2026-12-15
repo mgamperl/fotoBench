@@ -143,6 +143,10 @@ impl ModelsUi {
                             // Eine neue Modellkennung (und damit Neurechnen) bringt nur der Ersatz einer veralteten Fassung
                             let was_old = matches!(before.get(i), Some(Some(Status::Outdated)));
                             let ai = models::QUALITY.iter().any(|q| q.name == m.name);
+                            if models::TEXT.iter().any(|q| q.name == m.name) {
+                                // Textteil: gilt ab dem nächsten Start, nichts neu zu rechnen
+                                continue;
+                            }
                             match (ai, was_old) {
                                 (true, true) => ai_new = true,
                                 (true, false) => ai_same = true,

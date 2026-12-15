@@ -265,6 +265,8 @@ impl Library {
         lib.migrate()?;
         // Tabellen der Filterfelder (Aufnahmedaten, Qualitätswerte …), siehe `filter`
         crate::filter::ensure_tables(&lib.conn)?;
+        // SQL-Funktion der Freitextsuche (Bildinhalt), siehe `semantic`
+        crate::semantic::register(&lib.conn)?;
         // Tabellen-Statistiken für den Abfrageplaner auffrischen (nur wo nötig, begrenzt):
         // ohne sie wählt SQLite z. B. für „Gesichter einer Aufnahme“ den Index über `state`
         // statt über (folder, stem) – tausendfach langsamer

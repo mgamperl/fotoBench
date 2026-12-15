@@ -304,12 +304,13 @@ impl App {
         if ui
             .checkbox(&mut self.settings.ai_quality, tr!("KI-Bewertung (Qualität, Schärfe)"))
             .on_hover_text(
-                tr!("Bewertet alle Fotos im Hintergrund mit einem KI-Modell (SigLIP): Gesamteindruck und Schärfe, filterbar und Teil des Qualitätswerts. Lädt einmalig 372 MB, rechnet mit niedriger Priorität (Grafikkarte, falls möglich) und pausiert während eines Backups. Aus = keine Rechenlast."),
+                tr!("Bewertet alle Fotos im Hintergrund mit einem KI-Modell (SigLIP): Gesamteindruck und Schärfe, filterbar und Teil des Qualitätswerts, dazu die Suche nach dem Bildinhalt im Suchfeld. Lädt einmalig 372 MB (für die Suche beim ersten Suchtext weitere 223 MB), rechnet mit niedriger Priorität (Grafikkarte, falls möglich) und pausiert während eines Backups. Aus = keine Rechenlast."),
             )
             .changed()
         {
             self.settings.save();
             self.ai.enabled.store(self.settings.ai_quality, Ordering::Relaxed);
+            fotocore::semantic::set_enabled(self.settings.ai_quality);
         }
 
         section(ui, tr!("Hilfe"));

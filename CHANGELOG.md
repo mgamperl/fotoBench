@@ -6,6 +6,9 @@ written for users.
 
 ## [Unreleased]
 
+### New
+- fotoLib **search by image content**: the text field of the search bar now also finds photos whose content matches the text, e.g. “dog on the beach” or “sunset” (English works best). Uses the stored AI embeddings; the text part of the model (223 MB) is downloaded with the first search. Text that is exactly a keyword or a person searches only for that. Also in the MCP tool `search_photos`.
+
 ## [0.1.10] - 2026-12-15
 
 ### New

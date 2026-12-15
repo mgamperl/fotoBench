@@ -20,6 +20,7 @@
 //! * [`hidden`] – ausgeblendete Ordner, Alben und Personen (werden nirgends angezeigt)
 //! * [`nsfw`] – NSFW-Markierung (Stichwort `nsfw`) und „NSFW ausblenden“ (unabhängig von `hidden`)
 //! * [`dups`] – doppelte Fotos finden (Prüfsummen-Cache) und Behandlung vorschlagen
+//! * [`semantic`] – Freitextsuche über den Bildinhalt (Suchtext → SigLIP-Textvektor, Ähnlichkeit zu den Bildvektoren; Textmodell in `fotofaces::text`)
 //! * [`similar`] – Fingerabdruck des Bildinhalts (gleiches Bild, andere Datei)
 //! * [`quality`] – Bildqualität aus mehreren Faktoren (Schärfe, Belichtung, Rauschen, Verwacklung) und Serien
 //! * [`motif`] – Filter „Motiv“ aus der Gesichtererkennung (Porträt, Personen, ohne Personen, Kopfdrehung)
@@ -52,6 +53,7 @@ pub mod export;
 pub mod event_keywords;
 pub mod exif_values;
 pub mod filter;
+pub mod semantic;
 pub mod similar;
 pub mod faces;
 pub mod focus;

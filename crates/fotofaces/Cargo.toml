@@ -15,8 +15,13 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-native", "copy-dylibs", "api-24"] }
 ureq = { version = "3.6.0", default-features = false, features = ["native-tls"] }
 sha2 = "0.10.9"
+# Tokenizer des SigLIP-Textteils (SentencePiece/Unigram aus tokenizer.json) für die Freitextsuche
+tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
 
 # DirectML (GPU) gibt es nur unter Windows; für macOS/Linux liefert pyke keine Laufzeit
 # mit diesem Merkmal, dort rechnet ONNX Runtime auf der CPU.
 [target.'cfg(windows)'.dependencies]
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["directml"] }
+
+[dev-dependencies]
+rusqlite = "0.39"

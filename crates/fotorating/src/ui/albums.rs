@@ -246,13 +246,29 @@ impl App {
             ui.spacing_mut().item_spacing = egui::vec2(space::S, space::XS);
             ui.label(RichText::new(tr!("Suche")).font(st::semibold(font::BODY)).color(st::TEXT));
 
+            let ai = fotocore::semantic::available();
             let r = ui.add(
                 fotocore::ui_kit::text_field(&mut self.query.text)
-                    .hint_text(tr!("🔍 Text in Ordner, Datei, Stichwort"))
+                    .hint_text(if ai { tr!("🔍 Ordner, Datei, Stichwort, Bildinhalt") } else { tr!("🔍 Text in Ordner, Datei, Stichwort") })
                     .desired_width(210.0),
             );
+            let r = if ai {
+                r.on_hover_text(tr!(
+                    "Findet den Text in Ordnern, Dateinamen und Stichwörtern – und Fotos, deren Bildinhalt passt (KI), z. B. „Hund am Strand“ oder „sunset“. Englische Begriffe treffen am besten. Ist der Text genau ein Stichwort oder eine Person, wird nur danach gesucht."
+                ))
+            } else {
+                r
+            };
             if r.changed() {
                 edited = true;
+            }
+            if ai && fotocore::semantic::applies(&self.query.text) {
+                if fotocore::semantic::busy() {
+                    ui.add(egui::Spinner::new().size(font::BODY)).on_hover_text(tr!("Suche nach dem Bildinhalt wird vorbereitet (beim ersten Mal wird das Textmodell geladen) …"));
+                    ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+                } else if let Some(e) = fotocore::semantic::last_error() {
+                    ui.label(RichText::new("⚠").color(st::WARNING)).on_hover_text(tr!("Suche nach dem Bildinhalt nicht möglich: {e}", e));
+                }
             }
 
             // Stichwörter

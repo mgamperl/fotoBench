@@ -35,7 +35,7 @@
 //! in `quality_ai`: beste Klasse (`scene`, Schlüssel), deren Anteil (`scene_conf`) und je Klasse
 //! der Anteil (`scene_<schlüssel>`, 0–1, Summe 1) für Bereichsfilter wie „Landschaft ≥ 50 %“.
 //!
-//! **Merkmalsvektor** (für eine spätere freie Textsuche): Tabelle `ai_embedding`, je Aufnahme
+//! **Merkmalsvektor** (für die Suche nach dem Bildinhalt, [`crate::semantic`]): Tabelle `ai_embedding`, je Aufnahme
 //! der normierte Bildvektor des ganzen Bilds (SigLIP base/16, 768 Werte) als BLOB aus 768
 //! IEEE-754-Halbgenauigkeitszahlen (f16, little-endian, 1536 Bytes, [`encode_f16`]) samt
 //! Modellkennung. Eigene Tabelle, damit Abfragen auf `quality_ai` klein bleiben.
@@ -220,7 +220,8 @@ fn f32_to_f16(x: f32) -> u16 {
     sign | r as u16
 }
 
-fn f16_to_f32(h: u16) -> f32 {
+/// Halbgenauigkeitszahl (IEEE 754, Bits) als f32.
+pub fn f16_to_f32(h: u16) -> f32 {
     let sign = ((h & 0x8000) as u32) << 16;
     let exp = ((h >> 10) & 0x1f) as u32;
     let man = (h & 0x3ff) as u32;

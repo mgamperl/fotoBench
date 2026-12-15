@@ -7,6 +7,8 @@
 //! | `face_recognition_sface_2021dec.onnx` (37 MB) | 128-dim. Merkmalsvektor | Apache-2.0 | OpenCV Zoo |
 //!
 //! | `siglip_base_patch16_224_vision.onnx` (372 MB) | KI-Bewertung (Qualität, Schärfe, Szene) | Apache-2.0 | Google SigLIP, ONNX von Xenova (Hugging Face) |
+//! | `siglip_base_patch16_224_text_fp16.onnx` (221 MB) | Freitextsuche (Suchtext → Vektor) | Apache-2.0 | wie oben |
+//! | `siglip_base_patch16_224_tokenizer.json` (2,4 MB) | Freitextsuche (Text → Token) | Apache-2.0 | wie oben |
 //!
 //! Gesichter: dieselbe Kombination verwenden digiKam (ab 8.0) und LightCraft.
 //! KI-Bewertung: siehe [`crate::quality`] (Lizenzprüfung dort).
@@ -83,12 +85,35 @@ pub const SIGLIP_VISION: ModelFile = ModelFile {
     purpose: tk!("KI-Bewertung: Qualität, Schärfe, Szene"),
 };
 
+/// Textteil von SigLIP base/16, fp16 (für die Freitextsuche, siehe [`crate::text`]). Gleiche
+/// Vektoren wie fp32 bei halber Größe; int8 wich merklich ab (Kosinus nur 0,97).
+pub const SIGLIP_TEXT: ModelFile = ModelFile {
+    name: "siglip_base_patch16_224_text_fp16.onnx",
+    url: "https://huggingface.co/Xenova/siglip-base-patch16-224/resolve/main/onnx/text_model_fp16.onnx",
+    sha256: "ebffbfd71ae11b3f9df5233095815953f44b02ca241c317722edd8c49a9de0f6",
+    size: 220_867_426,
+    title: tk!("SigLIP base/16 (Textteil)"),
+    purpose: tk!("Freitextsuche im Suchfeld"),
+};
+
+/// SentencePiece-Tokenizer von SigLIP (zerlegt den Suchtext für [`SIGLIP_TEXT`]).
+pub const SIGLIP_TOKENIZER: ModelFile = ModelFile {
+    name: "siglip_base_patch16_224_tokenizer.json",
+    url: "https://huggingface.co/Xenova/siglip-base-patch16-224/resolve/main/tokenizer.json",
+    sha256: "4a17c975210be5ab4c36b47d8dae4eefb866dbfb1e676e394aad85dc30a3ae08",
+    size: 2_398_744,
+    title: tk!("SigLIP base/16 (Tokenizer)"),
+    purpose: tk!("Freitextsuche im Suchfeld"),
+};
+
 /// Modelle der Gesichtserkennung.
 pub const ALL: [&ModelFile; 2] = [&YUNET, &SFACE];
 /// Modelle der KI-Bewertung.
 pub const QUALITY: [&ModelFile; 1] = [&SIGLIP_VISION];
+/// Modelle der Freitextsuche.
+pub const TEXT: [&ModelFile; 2] = [&SIGLIP_TEXT, &SIGLIP_TOKENIZER];
 /// Alle Modelle, die diese Programmversion benutzt.
-pub const KNOWN: [&ModelFile; 3] = [&YUNET, &SFACE, &SIGLIP_VISION];
+pub const KNOWN: [&ModelFile; 5] = [&YUNET, &SFACE, &SIGLIP_VISION, &SIGLIP_TEXT, &SIGLIP_TOKENIZER];
 
 /// Eine frühere Modellfassung.
 pub struct Retired {

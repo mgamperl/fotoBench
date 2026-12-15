@@ -217,12 +217,25 @@ impl Query {
         }
         let text = self.text.trim();
         if !text.is_empty() {
+            // Ist der Suchtext übersetzt (Textmodell geladen), passt auch der Bildinhalt – außer
+            // der Text ist genau eine Person oder ein Stichwort (dann ist das gemeint)
+            let ai = if crate::semantic::lookup(text).is_some() {
+                "\n                  OR (NOT EXISTS (SELECT 1 FROM persons WHERE name = ? COLLATE NOCASE)
+                      AND NOT EXISTS (SELECT 1 FROM keywords WHERE keyword = ? COLLATE NOCASE)
+                      AND ai_text_hit(f.folder, f.stem, ?))"
+                    .to_string()
+            } else {
+                String::new()
+            };
             conds.push(format!(
                 "(f.folder LIKE ? ESCAPE '\\' OR f.stem LIKE ? ESCAPE '\\'
-                  OR EXISTS (SELECT 1 FROM keywords x WHERE {SAME} AND x.keyword LIKE ? ESCAPE '\\' AND {kv}))"
+                  OR EXISTS (SELECT 1 FROM keywords x WHERE {SAME} AND x.keyword LIKE ? ESCAPE '\\' AND {kv}){ai})"
             ));
             let pat = like_pattern(text);
             args.extend([pat.clone(), pat.clone(), pat]);
+            if !ai.is_empty() {
+                args.extend([text.to_string(), text.to_string(), text.to_string()]);
+            }
         }
         let from = self.date_from.trim();
         if !from.is_empty() {
@@ -472,6 +485,44 @@ mod tests {
         }
         let names = person_names(&lib.conn).unwrap();
         assert_eq!(names, [("bert".to_string(), 2), ("Anna".to_string(), 1), ("Carla".to_string(), 0)]);
+    }
+
+    #[test]
+    fn text_search_includes_image_content() {
+        let dir = std::env::temp_dir().join(format!("fotocore-album-ai-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let lib = Library::open(std::path::Path::new(":memory:")).unwrap();
+        for n in ["A.JPG", "B.JPG", "C.JPG"] {
+            let p = dir.join(n);
+            std::fs::write(&p, b"x").unwrap();
+            lib.upsert_file(&p, &Meta::default(), n, None).unwrap();
+        }
+        let folder = dir.to_string_lossy().to_string();
+        crate::keywords::store(&lib.conn, &folder, "C", &["Hanna".into()], 1).unwrap();
+        // A zeigt „Sonnenuntergang“ (Vektor in Richtung 0), B etwas anderes, C hat keinen Vektor
+        let mut sun = vec![0.0f32; crate::quality_ai::EMBED_DIM];
+        sun[0] = 1.0;
+        let mut other = vec![0.0f32; crate::quality_ai::EMBED_DIM];
+        other[1] = 1.0;
+        for (stem, v) in [("A", &sun), ("B", &other)] {
+            lib.conn
+                .execute("INSERT INTO ai_embedding (folder, stem, model, vec) VALUES (?1, ?2, 'test', ?3)", rusqlite::params![folder, stem, crate::quality_ai::encode_f16(v)])
+                .unwrap();
+        }
+        crate::semantic::set_embedder(|_| anyhow::bail!("im Test nicht gebraucht"));
+        crate::semantic::insert_for_test("Sonnenuntergang am See", &[(&folder, "A")]);
+        crate::semantic::insert_for_test("hanna", &[(&folder, "A")]);
+        let stems = |text: &str| -> Vec<String> {
+            let (cond, args) = Query { text: text.into(), ..Query::default() }.sql(true);
+            let sql = format!("SELECT DISTINCT f.stem FROM files f LEFT JOIN labels l ON l.folder = f.folder AND l.stem = f.stem WHERE {cond} ORDER BY f.stem");
+            let mut st = lib.conn.prepare(&sql).unwrap();
+            st.query_map(rusqlite::params_from_iter(args), |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
+        };
+        assert_eq!(stems("sonnenuntergang  am see"), ["A"]);
+        // genau ein Stichwort: nur das Stichwort, kein Bildinhalt
+        assert_eq!(stems("Hanna"), ["C"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

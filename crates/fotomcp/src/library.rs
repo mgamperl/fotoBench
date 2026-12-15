@@ -208,11 +208,15 @@ pub fn query_from(a: &Value, extra: &mut Vec<String>) -> Result<Query> {
     {
         extra.push(format!("IFNULL(l.rating,0) >= {n}"));
     }
+    let text = arg_str(a, "text").unwrap_or("").to_string();
+    // Freitextsuche über den Bildinhalt: Suchtext jetzt übersetzen (nur wo ein Textmodell
+    // angemeldet ist, also im MCP von fotoLib), damit `Query::sql` den Bildinhalt mitnimmt
+    fotocore::semantic::prepare_blocking(&text);
     Ok(Query {
         labels,
         keywords: arg_strings(a, "keywords"),
         persons: arg_strings(a, "persons"),
-        text: arg_str(a, "text").unwrap_or("").to_string(),
+        text,
         date_from: arg_str(a, "date_from").unwrap_or("").to_string(),
         date_to: arg_str(a, "date_to").unwrap_or("").to_string(),
         camera: arg_str(a, "camera").unwrap_or("").to_string(),
@@ -553,7 +557,7 @@ pub fn set_exif(lib: &Library, a: &Value) -> Result<Value> {
 
 fn photo_schema_props() -> Value {
     json!({
-        "text": { "type": "string", "description": "Text in Ordnername, Dateiname oder Stichwort" },
+        "text": { "type": "string", "description": "Text in Ordnername, Dateiname oder Stichwort; in fotoLib (mit KI-Bewertung) zusätzlich Fotos, deren Bildinhalt zum Text passt, z. B. „dog on the beach“ (englisch trifft am besten). Ist der Text genau ein Stichwort oder eine Person, zählt nur das." },
         "keywords": { "type": "array", "items": { "type": "string" }, "description": "Alle diese Stichwörter müssen vorkommen" },
         "persons": { "type": "array", "items": { "type": "string" }, "description": "Alle diese Personen müssen erkannt oder als Stichwort vergeben sein" },
         "min_stars": { "type": "integer", "minimum": 0, "maximum": 5 },

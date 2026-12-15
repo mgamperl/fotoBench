@@ -437,6 +437,8 @@ struct App {
     field_edit: Option<filters::FieldEdit>,
     /// Filter geändert, wird nach kurzer Pause angewendet
     query_dirty: Option<Instant>,
+    /// Ein Suchtext ist fertig übersetzt (Freitextsuche, `fotocore::semantic`): Suche neu laden
+    semantic_ready: std::sync::Arc<std::sync::atomic::AtomicBool>,
     albums: Vec<fotocore::album::Album>,
     /// Anzahl Aufnahmen dynamischer Alben
     album_counts: HashMap<i64, i64>,
@@ -619,6 +621,7 @@ impl App {
             timeline_months: None,
             field_edit: None,
             query_dirty: None,
+            semantic_ready: Default::default(),
             albums: Vec::new(),
             album_counts: HashMap::new(),
             all_keywords: Vec::new(),
@@ -670,6 +673,18 @@ impl App {
         let shot_run = std::env::vars_os().any(|(k, _)| k.to_string_lossy().starts_with("FOTORATING_") && k.to_string_lossy().contains("SHOT"));
         if !shot_run || std::env::var_os("FOTORATING_AI").is_some() || std::env::var_os("FOTORATING_AI_SHOTS").is_some() {
             fotofaces::quality::spawn_background(app.ai.clone(), || fotocore::backup_state::read_live().is_some_and(|l| l.running));
+        }
+        // Freitextsuche über den Bildinhalt (Suchfeld): Textmodell anmelden, geladen wird es erst
+        // beim ersten Suchtext; an- und aus mit der KI-Bewertung
+        fotocore::semantic::set_enabled(app.settings.ai_quality);
+        if !shot_run || std::env::var_os("FOTORATING_AI").is_some() {
+            fotofaces::text::register();
+            let ready = app.semantic_ready.clone();
+            let c = ctx.clone();
+            fotocore::semantic::set_notify(move || {
+                ready.store(true, std::sync::atomic::Ordering::Relaxed);
+                c.request_repaint();
+            });
         }
         // Kopfdrehung für ältere Gesichter einmalig nachtragen (endet, wenn alles erledigt
         // ist) – nicht bei Bildschirmfoto-Läufen, außer FOTORATING_LANDMARKS=1

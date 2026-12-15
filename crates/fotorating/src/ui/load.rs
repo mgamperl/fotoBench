@@ -500,6 +500,10 @@ impl App {
         }
         self.was_focused = focused;
         self.pump_indexer();
+        // Suchtext fertig übersetzt: Suche mit Bildinhalt neu laden
+        if self.semantic_ready.swap(false, std::sync::atomic::Ordering::Relaxed) && !self.query.text.trim().is_empty() {
+            self.apply_query();
+        }
         if self.query_dirty.is_some_and(|t| t.elapsed() > Duration::from_millis(350)) {
             self.query_dirty = None;
             self.apply_query();
