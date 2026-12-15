@@ -11,6 +11,7 @@ written for users.
 
 ### Changed
 - fotoLib search field: the search starts from three characters after a short typing pause, or immediately with Enter, instead of after every keystroke.
+- fotoLib single view: **Esc leaves it right away**, even when zoomed (it used to reset the zoom first).
 
 ## [0.1.10] - 2026-12-15
 

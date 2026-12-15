@@ -149,9 +149,10 @@ impl App {
                     self.set_status(if self.linked { tr!("Vergleich: Zoom/Schwenken synchron") } else { tr!("Vergleich: unabhängig") }, false);
                 }
                 Key::G => self.mode = Mode::Grid,
-                // Aus „Personen“ geöffnetes Einzelbild: Enter und Esc führen dorthin zurück
-                Key::Enter | Key::Escape if self.mode == Mode::Loupe && self.loupe_from_persons && (k == Key::Enter || self.loupe_view.scale.is_none()) => {
+                // Aus „Personen“ geöffnetes Einzelbild: Enter und Esc führen dorthin zurück (auch gezoomt)
+                Key::Enter | Key::Escape if self.mode == Mode::Loupe && self.loupe_from_persons => {
                     self.loupe_from_persons = false;
+                    self.loupe_view = View::default();
                     self.mode = Mode::Persons;
                 }
                 Key::Enter => {
@@ -168,7 +169,11 @@ impl App {
                 }
                 Key::Escape => match self.mode {
                     Mode::Compare => self.leave_compare(),
-                    Mode::Loupe if self.loupe_view.scale.is_some() => self.loupe_view = View::default(),
+                    // Esc verlässt das Einzelbild sofort, auch gezoomt (Zoom zurück: Leertaste oder Doppelklick)
+                    Mode::Loupe => {
+                        self.loupe_view = View::default();
+                        self.mode = Mode::Grid;
+                    }
                     _ => self.mode = Mode::Grid,
                 },
                 Key::F1 => self.toggle_help(fotocore::help_window::Tab::Shortcuts),
