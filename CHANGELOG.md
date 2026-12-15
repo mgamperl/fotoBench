@@ -6,6 +6,8 @@ written for users.
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-15
+
 ### New
 - fotoLib person **Best of**: clicking an empty month opens the gallery with all photos from that month; right-click on a month photo offers the same.
 - fotoLib folder menu: **Turn off face recognition …** for a folder and its subfolders. Its faces disappear from the People view and the library as if it had never been scanned; already named faces can be kept in the sidecars or deleted from them. **Turn on face recognition** brings the folder back.
