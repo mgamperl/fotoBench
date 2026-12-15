@@ -81,7 +81,7 @@ Größe ändern (Strg+R)	Resize (Ctrl+R)
 Zuschneiden	Crop
 {p} %	{p}%
 Einpassen {p} %	Fit {p}%
-Einpassen (Strg+0) / 100 % (Strg+1), Zoom: Strg+Mausrad oder +/−	Fit (Ctrl+0) / 100% (Ctrl+1), zoom: Ctrl+mouse wheel or +/−
+Einpassen (Strg+0) / 100 % (Strg+1), Zoom: Mausrad oder +/−, Bild wechseln: Strg+Mausrad	Fit (Ctrl+0) / 100% (Ctrl+1), zoom: mouse wheel or +/−, switch image: Ctrl+mouse wheel
 Einzelbild	Single view
 {n} Video	{n} video
 {n} Videos	{n} videos
@@ -165,3 +165,6 @@ Datei öffnen	Open file
 Aufnahme in den Papierkorb	move shot to recycle bin
 Entf	Del
 nur diese Datei in den Papierkorb	move only this file to recycle bin
+Galerie: Miniaturgröße	Gallery: thumbnail size
+nächstes / vorheriges Bild	next / previous image
+zoomen	zoom

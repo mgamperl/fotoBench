@@ -116,7 +116,7 @@ impl App {
             self.video_menu_items(ui, &cur);
             self.common_menu_items(ui, &cur);
         });
-        self.wheel_navigation(&ctx, &resp);
+        self.wheel_navigation(&ctx, &resp, false);
 
         // Info oben links
         if self.show_info {

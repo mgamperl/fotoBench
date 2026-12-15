@@ -25,14 +25,15 @@ Die EXIF-Orientierung wird immer berücksichtigt.
 
 | Taste | Einzelbild | Galerie |
 |---|---|---|
-| → ↓ Bild↓ Leertaste, Mausrad runter | nächstes Bild | Auswahl bewegen |
-| ← ↑ Bild↑ Rücktaste, Mausrad hoch | vorheriges Bild | Auswahl bewegen |
+| → ↓ Bild↓ Leertaste, Strg+Mausrad runter | nächstes Bild | Auswahl bewegen |
+| ← ↑ Bild↑ Rücktaste, Strg+Mausrad hoch | vorheriges Bild | Auswahl bewegen |
 | Pos1 / Ende | erstes / letztes Bild | erstes / letztes Bild |
 | Tab (Umschalt+Tab), R | JPG ↔ RAF ↔ HIF umschalten | – |
 | Esc | Vollbild verlassen, sonst Galerie | Programm schließen |
 | Enter, G | Galerie | Bild öffnen (auch Doppelklick) |
 | F11, F | Vollbild | Vollbild (F11) |
-| Strg+Mausrad, + / − | Zoom | Miniaturgröße |
+| Mausrad, + / − | Zoom | – |
+| Strg+Mausrad | nächstes / vorheriges Bild | Miniaturgröße |
 | 0 / 1, Doppelklick | Einpassen / 100 % | – |
 | Ziehen | Ausschnitt verschieben | – |
 | C | Zuschneiden | – |

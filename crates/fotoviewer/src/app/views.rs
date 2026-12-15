@@ -88,7 +88,7 @@ impl App {
                     }
                     _ => String::new(),
                 };
-                if ui.button(zoom_text).on_hover_text(tr!("Einpassen (Strg+0) / 100 % (Strg+1), Zoom: Strg+Mausrad oder +/−")).clicked() {
+                if ui.button(zoom_text).on_hover_text(tr!("Einpassen (Strg+0) / 100 % (Strg+1), Zoom: Mausrad oder +/−, Bild wechseln: Strg+Mausrad")).clicked() {
                     if self.zoom.is_some() {
                         self.zoom = None;
                         self.pan = Vec2::ZERO;
@@ -314,17 +314,22 @@ impl App {
                 egui::Spinner::new().size(32.0).paint_at(ui, Rect::from_center_size(view.center(), vec2(32.0, 32.0)));
                 ctx.request_repaint_after(Duration::from_millis(50));
             }
-            self.wheel_navigation(&ctx, &resp);
+            self.wheel_navigation(&ctx, &resp, true);
             self.edge_buttons(ui, view);
             return;
         };
 
-        // Zoom (Strg+Mausrad / Touchpad)
+        // Zoom: Mausrad (stufenlos) und Touchpad-Geste; Strg+Mausrad blättert stattdessen
+        // (egui meldet Strg+Rad auch als Zoom – das hier nicht mitzählen)
         if self.crop.is_none() {
-            let zd = ctx.input(|i| i.zoom_delta());
-            if zd != 1.0 && resp.hovered() {
+            let (scroll, zd, ctrl_wheel) = ctx.input(|i| {
+                let ctrl_wheel = i.events.iter().any(|e| matches!(e, egui::Event::MouseWheel { modifiers, .. } if modifiers.ctrl || modifiers.command));
+                (i.smooth_scroll_delta.y, i.zoom_delta(), ctrl_wheel)
+            });
+            let factor = (scroll * 0.0025).exp() * if ctrl_wheel { 1.0 } else { zd };
+            if (factor - 1.0).abs() > 1e-4 && resp.hovered() {
                 let at = ctx.input(|i| i.pointer.hover_pos());
-                self.zoom_by(&ctx, zd, at);
+                self.zoom_by(&ctx, factor, at);
             }
             if resp.double_clicked() {
                 if self.zoom.is_some() {
@@ -341,7 +346,7 @@ impl App {
             if self.zoom.is_some() && resp.dragged() {
                 self.pan += resp.drag_delta();
             }
-            self.wheel_navigation(&ctx, &resp);
+            self.wheel_navigation(&ctx, &resp, true);
         }
 
         // Vorschau (Originalgröße unbekannt): immer einpassen, damit es beim
@@ -389,7 +394,9 @@ impl App {
         }
     }
 
-    pub(super) fn wheel_navigation(&mut self, ctx: &egui::Context, resp: &egui::Response) {
+    /// Mausrad blättert: mit `ctrl_only` nur Strg+Mausrad (Bilder: das Rad allein zoomt),
+    /// sonst jedes Rad (Videos).
+    pub(super) fn wheel_navigation(&mut self, ctx: &egui::Context, resp: &egui::Response, ctrl_only: bool) {
         if !resp.hovered() || self.crop.is_some() {
             return;
         }
@@ -397,7 +404,7 @@ impl App {
         ctx.input(|i| {
             for e in &i.events {
                 if let egui::Event::MouseWheel { unit, delta, modifiers, .. } = e {
-                    if modifiers.ctrl || modifiers.command {
+                    if ctrl_only && !(modifiers.ctrl || modifiers.command) {
                         continue;
                     }
                     let d = match unit {
@@ -780,6 +787,7 @@ impl App {
                 &[
                     (&["→", "↓", tr!("Leertaste")], tr!("nächstes Bild")),
                     (&["←", "↑", tr!("Rücktaste")], tr!("vorheriges Bild")),
+                    (&[tr!("Strg"), tr!("Rad")], tr!("nächstes / vorheriges Bild")),
                     (&[tr!("Pos1"), tr!("Ende")], tr!("erstes / letztes Bild")),
                     (&[tr!("Enter"), "G"], tr!("Galerie ↔ Einzelbild")),
                     (&["Esc"], tr!("Vollbild verlassen, sonst Galerie")),
@@ -791,7 +799,8 @@ impl App {
             (
                 tr!("Zoom"),
                 &[
-                    (&[tr!("Strg"), tr!("Rad")], tr!("zoomen (Galerie: Miniaturgröße)")),
+                    (&[tr!("Rad")], tr!("zoomen")),
+                    (&[tr!("Strg"), tr!("Rad")], tr!("Galerie: Miniaturgröße")),
                     (&["+", "−"], tr!("zoomen (Galerie: Miniaturgröße)")),
                     (&[tr!("Strg"), "0"], tr!("Einpassen")),
                     (&[tr!("Strg"), "1"], "100 %"),
