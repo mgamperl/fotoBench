@@ -6,6 +6,8 @@ written for users.
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-15
+
 ### New
 - fotoLib **search by image content**: the text field of the search bar now also finds photos whose content matches the text, e.g. “dog on the beach” or “sunset” (English works best). Uses the stored AI embeddings; the text part of the model (223 MB) is downloaded with the first search. Text that is exactly a keyword or a person searches only for that. Also in the MCP tool `search_photos`.
 - fotoLib search: with two or more people or keywords, a switch chooses **all** or **any of them** (e.g. Erika or Otto). Right-click a person or keyword to **exclude** it (“without …”), right-click a shooting-data condition such as camera or lens to **invert** it (“not …”). Also in the MCP tool `search_photos` (`persons_mode`, `exclude_persons`, `keywords_mode`, `exclude_keywords`, `not` in `filters`).

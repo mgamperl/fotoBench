@@ -1183,7 +1183,7 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
 name = "fotocore"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "anyhow",
  "blake3",
@@ -1213,7 +1213,7 @@ dependencies = [
 
 [[package]]
 name = "fotofaces"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "anyhow",
  "fotocore",
@@ -1228,7 +1228,7 @@ dependencies = [
 
 [[package]]
 name = "fotomcp"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "anyhow",
  "fotocore",
@@ -1240,7 +1240,7 @@ dependencies = [
 
 [[package]]
 name = "fotorating"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1263,7 +1263,7 @@ dependencies = [
 
 [[package]]
 name = "fotosync"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "anyhow",
  "blake3",
@@ -1287,7 +1287,7 @@ dependencies = [
 
 [[package]]
 name = "fotovideo"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "anyhow",
  "egui",
@@ -1298,7 +1298,7 @@ dependencies = [
 
 [[package]]
 name = "fotoviewer"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "anyhow",
  "eframe",
