@@ -74,6 +74,11 @@ impl App {
                     self.open(Source::Person(id));
                     self.mode = Mode::Grid;
                 }
+                crate::faces::Action::ShowMonth(month) => {
+                    // wie ein Klick im Zeitstrahl der Statistik: ganze Library, Datumsfilter
+                    let query = fotocore::album::Query { date_from: month.clone(), date_to: month, ..Default::default() };
+                    self.jump_to_search(super::stats::Jump { query, labels: fotocore::album::LabelFilter::All });
+                }
             }
         }
     }

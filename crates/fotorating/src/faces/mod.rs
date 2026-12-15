@@ -79,6 +79,8 @@ pub enum Action {
     OpenPhoto(PathBuf),
     /// Alle Fotos einer Person als Quelle öffnen
     ShowPerson(i64),
+    /// Galerie mit allen Fotos eines Monats (`JJJJ-MM`) öffnen
+    ShowMonth(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1827,10 +1829,21 @@ impl FacesUi {
                         let key = format!("{year}-{m:02}");
                         let (rect, resp) = ui.allocate_exact_size(Vec2::splat(cell), Sense::click());
                         let Some(b) = best.iter().find(|b| b.month == key) else {
-                            // leerer Monat: nur das Monatskürzel
+                            // leerer Monat: nur das Monatskürzel; Klick zeigt alle Fotos des Monats
                             let p = ui.painter_at(rect);
-                            p.rect_stroke(rect.shrink(1.0), radius::MEDIUM, Stroke::new(1.0, st::FAINT.gamma_multiply(0.4)), StrokeKind::Inside);
-                            p.text(rect.center(), Align2::CENTER_CENTER, month_short(m), FontId::proportional(font::SMALL), st::FAINT);
+                            let hot = resp.hovered();
+                            if hot {
+                                p.rect_filled(rect.shrink(1.0), radius::MEDIUM, st::SURFACE_HOVER);
+                                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                            }
+                            p.rect_stroke(rect.shrink(1.0), radius::MEDIUM, Stroke::new(1.0, if hot { st::MUTED } else { st::FAINT.gamma_multiply(0.4) }), StrokeKind::Inside);
+                            p.text(rect.center(), Align2::CENTER_CENTER, month_short(m), FontId::proportional(font::SMALL), if hot { st::TEXT } else { st::FAINT });
+                            if resp
+                                .on_hover_text(tr!("{month} {year}: kein Foto dieser Person\nKlick zeigt alle Fotos aus diesem Monat", month = month_short(m), year = *year))
+                                .clicked()
+                            {
+                                actions.push(Action::ShowMonth(key));
+                            }
                             continue;
                         };
                         let f = &b.face;
@@ -1863,6 +1876,10 @@ impl FacesUi {
                             }
                             if ui.button(tr!("Foto öffnen")).clicked() {
                                 actions.push(Action::OpenPhoto(b.face.path.clone()));
+                                ui.close();
+                            }
+                            if ui.button(tr!("Alle Fotos aus diesem Monat")).on_hover_text(tr!("Galerie mit allen Fotos dieses Monats, nicht nur denen der Person")).clicked() {
+                                actions.push(Action::ShowMonth(key.clone()));
                                 ui.close();
                             }
                         });

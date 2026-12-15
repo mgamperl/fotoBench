@@ -728,3 +728,6 @@ In diesem Ordner und seinen Unterordnern keine Gesichter mehr suchen und anzeige
 Namen und Gesichtsrahmen stehen auch in den Sidecars (XMP) der Fotos. Sollen sie dort bleiben?	Names and face frames are also stored in the photos’ sidecars (XMP). Should they stay there?
 fotoLib sucht in diesem Ordner und seinen Unterordnern keine Gesichter mehr. In der Personenansicht und der Library erscheinen seine Gesichter nicht mehr – als wäre er nie untersucht worden.	fotoLib no longer searches for faces in this folder and its subfolders. Its faces no longer appear in the People view or the library – as if it had never been scanned.
 {n} davon mit Namen.	{n} of them named.
+Alle Fotos aus diesem Monat	All photos from this month
+Galerie mit allen Fotos dieses Monats, nicht nur denen der Person	Gallery with all photos from this month, not only those of the person
+{month} {year}: kein Foto dieser Person\nKlick zeigt alle Fotos aus diesem Monat	{month} {year}: no photo of this person\nClick shows all photos from this month
