@@ -38,6 +38,21 @@ impl App {
         self.video_status();
     }
 
+    /// Punkt-Taste: ein Bild weiter (hält an).
+    pub(super) fn next_frame(&mut self) {
+        let Some(cur) = self.current().map(Path::to_path_buf) else { return };
+        self.video.next_frame(&cur);
+    }
+
+    /// Umschalt+S: aktuelles Bild als JPEG neben dem Video speichern (Ergebnis in `video_view`).
+    pub(super) fn save_frame(&mut self) {
+        let Some(cur) = self.current().map(Path::to_path_buf) else { return };
+        match self.video.save_frame(&cur) {
+            Ok(()) => self.status(tr!("Bild wird gespeichert …"), false),
+            Err(e) => self.status(tr!("Bild speichern nicht möglich: {e}", e), true),
+        }
+    }
+
     pub(super) fn set_repeat(&mut self, on: bool) {
         self.video.repeat = on;
         save_repeat(on);
@@ -95,6 +110,14 @@ impl App {
             let on = self.video.repeat;
             self.set_repeat(on);
         }
+        match &out.saved {
+            Some(Ok(p)) => {
+                let name = p.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
+                self.status(tr!("Bild gespeichert: {name}", name), false);
+            }
+            Some(Err(e)) => self.status(tr!("Bild speichern nicht möglich: {e}", e = e.clone()), true),
+            None => {}
+        }
         let resp = out.area;
         let area = resp.rect;
         if resp.double_clicked() {
@@ -107,6 +130,18 @@ impl App {
                 self.play_toggle(&ctx);
                 ui.close();
             }
+            if ui.button(tr!("Ein Bild weiter (.)")).clicked() {
+                self.next_frame();
+                ui.close();
+            }
+            if ui.button(tr!("Bild als JPEG speichern (Umschalt+S)")).clicked() {
+                self.save_frame();
+                ui.close();
+            }
+            if self.video.zoomed() && ui.button(tr!("Zoom zurücksetzen (Strg+0)")).clicked() {
+                self.video.reset_zoom();
+                ui.close();
+            }
             let mut rep = self.video.repeat;
             if ui.checkbox(&mut rep, tr!("Wiederholen (L)")).clicked() {
                 self.set_repeat(rep);
@@ -116,7 +151,8 @@ impl App {
             self.video_menu_items(ui, &cur);
             self.common_menu_items(ui, &cur);
         });
-        self.wheel_navigation(&ctx, &resp, false);
+        // Mausrad zoomt (in fotovideo), Strg+Rad blättert
+        self.wheel_navigation(&ctx, &resp, true);
 
         // Info oben links
         if self.show_info {

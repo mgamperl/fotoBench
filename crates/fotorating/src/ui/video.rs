@@ -75,7 +75,7 @@ impl App {
         self.set_status(if on { tr!("Wiederholen an (L)") } else { tr!("Wiederholen aus (L)") }, false);
     }
 
-    /// Tasten in der Einzelansicht eines Videos (Leertaste, M, L). `true` = verarbeitet.
+    /// Tasten in der Einzelansicht eines Videos (Leertaste, M, L, Punkt). `true` = verarbeitet.
     pub(super) fn video_key(&mut self, ctx: &egui::Context, k: Key) -> bool {
         if self.mode != Mode::Loupe {
             return false;
@@ -91,6 +91,7 @@ impl App {
                 self.save_video_settings();
             }
             Key::L => self.set_video_repeat(!self.video.repeat),
+            Key::Period => self.video.next_frame(&path),
             _ => return false,
         }
         true
@@ -126,10 +127,28 @@ impl App {
         if out.audio_changed {
             self.save_video_settings();
         }
+        match &out.saved {
+            Some(Ok(p)) => {
+                let name = p.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
+                self.set_status(tr!("Bild gespeichert: {name}", name), false);
+            }
+            Some(Err(e)) => self.set_status(tr!("Bild speichern nicht möglich: {e}", e = e.clone()), true),
+            None => {}
+        }
         let p = path.to_path_buf();
         out.area.context_menu(|ui| {
             if ui.button(if out.playing { tr!("Pause (Leertaste)") } else { tr!("Abspielen (Leertaste)") }).clicked() {
                 self.video.toggle(&ctx, &p);
+                ui.close();
+            }
+            if ui.button(tr!("Ein Bild weiter (.)")).clicked() {
+                self.video.next_frame(&p);
+                ui.close();
+            }
+            if ui.button(tr!("Bild als JPEG speichern")).clicked() {
+                if let Err(e) = self.video.save_frame(&p) {
+                    self.set_status(tr!("Bild speichern nicht möglich: {e}", e), true);
+                }
                 ui.close();
             }
             let mut rep = self.video.repeat;

@@ -4,12 +4,15 @@
 //! * [`VideoPane`] – Videoansicht: Standbild, Wiedergabe, Bedienleiste (Abspielen/Pause,
 //!   Zeitleiste, Wiederholen, Ton). Kontextmenü, Doppelklick, Tasten und das Speichern der
 //!   Einstellungen bleiben beim Programm; es bekommt dafür die Bildfläche zurück ([`Output`]).
+//!   Dazu Einzelbild vorwärts, das aktuelle Bild als JPEG speichern ([`VideoPane::save_frame`])
+//!   und – wenn das Programm es einschaltet ([`VideoPane::zoomable`]) – Zoom mit dem Mausrad.
 //!
 //! Vorschaubild und Dauer über die Windows-Shell liegen in [`fotocore::video`].
 
 pub mod vlc;
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
 use std::time::Duration;
 
 use egui::{pos2, vec2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, TextureId, Vec2};
@@ -55,7 +58,12 @@ pub struct Output {
     pub repeat_changed: bool,
     /// Lautstärke/Stumm wurden geändert
     pub audio_changed: bool,
+    /// Gespeichertes Einzelbild (Datei) bzw. Fehler – für die Statuszeile
+    pub saved: Option<Result<PathBuf, String>>,
 }
+
+/// Größte Vergrößerung über „eingepasst“ hinaus.
+const MAX_ZOOM: f32 = 16.0;
 
 /// Zustand der Videoansicht eines Fensters (höchstens ein Video läuft).
 pub struct VideoPane {
@@ -72,11 +80,33 @@ pub struct VideoPane {
     pub muted: bool,
     /// Am Ende von vorn beginnen
     pub repeat: bool,
+    /// Mausrad zoomt ins Video, Ziehen verschiebt (fotoViewer); sonst bleibt das Rad beim Programm
+    pub zoomable: bool,
+    /// Vergrößerung gegenüber „eingepasst“ (1 = ganzes Bild) und Verschiebung, je Video
+    zoom: f32,
+    pan: Vec2,
+    zoom_path: Option<PathBuf>,
+    /// Einzelbild wird im Hintergrund als JPEG geschrieben
+    saving: Option<mpsc::Receiver<Result<PathBuf, String>>>,
 }
 
 impl VideoPane {
     pub fn new(volume: u32, muted: bool, repeat: bool) -> VideoPane {
-        VideoPane { player: None, error: None, new_error: None, autoplay: None, edge: None, volume: volume.min(100), muted, repeat }
+        VideoPane {
+            player: None,
+            error: None,
+            new_error: None,
+            autoplay: None,
+            edge: None,
+            volume: volume.min(100),
+            muted,
+            repeat,
+            zoomable: false,
+            zoom: 1.0,
+            pan: Vec2::ZERO,
+            zoom_path: None,
+            saving: None,
+        }
     }
 
     /// Pro Frame aufrufen mit dem gerade sichtbaren Video (`None`: keins sichtbar). Beendet
@@ -166,6 +196,89 @@ impl VideoPane {
         }
     }
 
+    /// Ein Bild weiter (hält dabei an). Nur vorwärts – VLC kann nicht einzeln zurück.
+    pub fn next_frame(&mut self, path: &Path) {
+        if let Some(p) = self.player.as_mut().filter(|p| p.path == path) {
+            p.next_frame();
+        }
+    }
+
+    /// Ist ins Video gezoomt?
+    pub fn zoomed(&self) -> bool {
+        self.zoom > 1.0
+    }
+
+    /// Zoom zurück auf „eingepasst“.
+    pub fn reset_zoom(&mut self) {
+        self.zoom = 1.0;
+        self.pan = Vec2::ZERO;
+    }
+
+    /// Zoom um einen Faktor um die Bildmitte (Tasten + / −).
+    pub fn zoom_by(&mut self, factor: f32) {
+        let new = (self.zoom * factor).clamp(1.0, MAX_ZOOM);
+        self.pan *= new / self.zoom;
+        self.zoom = new;
+        if !self.zoomed() {
+            self.pan = Vec2::ZERO;
+        }
+    }
+
+    /// Speichert das gerade gezeigte Bild in Originalgröße als JPEG neben das Video
+    /// (`<name>_frame_MM-SS-mmm.jpg`, nie überschreibend), mit Aufnahmezeit = Videozeit
+    /// plus Position im XMP. VLC liefert das Bild sofort als PNG, das Umwandeln läuft im
+    /// Hintergrund; das Ergebnis kommt über [`Output::saved`].
+    pub fn save_frame(&mut self, path: &Path) -> Result<(), String> {
+        if self.saving.is_some() {
+            return Err(tr!("Das vorige Bild wird noch gespeichert.").to_string());
+        }
+        let Some(p) = self.player.as_ref().filter(|p| p.path == path) else {
+            return Err(tr!("Das Video läuft nicht – erst abspielen oder anhalten.").to_string());
+        };
+        let at = p.time();
+        let png = std::env::temp_dir().join(format!("fotovideo-frame-{}.png", std::process::id()));
+        let _ = std::fs::remove_file(&png);
+        p.snapshot(&png)?;
+        let (tx, rx) = mpsc::channel();
+        let video = path.to_path_buf();
+        std::thread::spawn(move || {
+            let r = write_frame(&video, &png, at).map_err(|e| format!("{e:#}"));
+            let _ = std::fs::remove_file(&png);
+            let _ = tx.send(r);
+        });
+        self.saving = Some(rx);
+        Ok(())
+    }
+
+    /// Mausrad (Zoom um den Mauszeiger) und Ziehen (verschieben) auf der Bildfläche.
+    fn zoom_input(&mut self, ctx: &egui::Context, resp: &egui::Response) {
+        if !resp.hovered() && !resp.dragged() {
+            return;
+        }
+        // Strg+Rad bleibt beim Programm (blättern); egui meldet es auch als Zoom
+        let (scroll, zd, ctrl_wheel) = ctx.input(|i| {
+            let ctrl_wheel = i.events.iter().any(|e| matches!(e, egui::Event::MouseWheel { modifiers, .. } if modifiers.ctrl || modifiers.command));
+            (i.smooth_scroll_delta.y, i.zoom_delta(), ctrl_wheel)
+        });
+        let factor = (scroll * 0.0025).exp() * if ctrl_wheel { 1.0 } else { zd };
+        if (factor - 1.0).abs() > 1e-4 && resp.hovered() {
+            let old = self.zoom;
+            let new = (old * factor).clamp(1.0, MAX_ZOOM);
+            if let Some(at) = ctx.input(|i| i.pointer.hover_pos()) {
+                // Punkt unter dem Mauszeiger bleibt stehen
+                let c = resp.rect.center() + self.pan;
+                self.pan = at - (at - c) * (new / old) - resp.rect.center();
+            }
+            self.zoom = new;
+        }
+        if self.zoomed() && resp.dragged() {
+            self.pan += resp.drag_delta();
+        }
+        if !self.zoomed() {
+            self.pan = Vec2::ZERO;
+        }
+    }
+
     /// Gibt eine Datei sofort frei, falls sie gerade abgespielt wird (vor Löschen/Umbenennen).
     pub fn release(&mut self, files: &[PathBuf]) {
         if self.player.as_ref().is_some_and(|p| files.contains(&p.path)) {
@@ -203,16 +316,36 @@ impl VideoPane {
         }
         let bar = Rect::from_min_max(pos2(rect.left(), rect.bottom() - BAR_H), rect.max);
         let area = Rect::from_min_max(rect.min, pos2(rect.right(), bar.top()));
-        let resp = ui.allocate_rect(area, Sense::click());
+        let resp = ui.allocate_rect(area, if self.zoomable { Sense::click_and_drag() } else { Sense::click() });
         let painter = ui.painter_at(area);
+        if self.zoom_path.as_deref() != Some(cur) {
+            self.zoom_path = Some(cur.to_path_buf());
+            self.reset_zoom();
+        }
+        if self.zoomable {
+            self.zoom_input(&ctx, &resp);
+        }
 
         let player = self.player.as_ref().filter(|p| p.path == cur);
         let state = player.map(Player::state);
         let frame = player.and_then(|p| p.texture()).map(|t| (t.id(), t.resolution_vec2()));
         if let Some((id, s)) = frame.or(show.poster) {
-            // Videos werden immer eingepasst (auch vergrößert)
-            let f = (area.width() / s.x).min(area.height() / s.y);
-            painter.image(id, Rect::from_center_size(area.center(), s * f), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+            // Videos werden eingepasst (auch vergrößert), darüber hinaus der eigene Zoom
+            let size = s * (area.width() / s.x).min(area.height() / s.y) * self.zoom;
+            // nicht über den Rand hinausschieben
+            let room = ((size - area.size()) / 2.0).max(Vec2::ZERO);
+            self.pan = self.pan.clamp(-room, room);
+            painter.image(id, Rect::from_center_size(area.center() + self.pan, size), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+            if self.zoomed() {
+                if resp.hovered() {
+                    ctx.set_cursor_icon(if resp.dragged() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
+                }
+                let text = format!("{:.0} %", self.zoom * 100.0);
+                let galley = painter.layout_no_wrap(text, FontId::proportional(13.0), Color32::from_gray(230));
+                let pos = pos2(area.right() - galley.size().x - 14.0, area.top() + 10.0);
+                painter.rect_filled(Rect::from_min_size(pos, galley.size()).expand(5.0), 4.0, Color32::from_black_alpha(150));
+                painter.galley(pos, galley, Color32::WHITE);
+            }
         } else if show.loading {
             egui::Spinner::new().size(32.0).paint_at(ui, Rect::from_center_size(area.center(), vec2(32.0, 32.0)));
             ctx.request_repaint_after(Duration::from_millis(50));
@@ -242,12 +375,27 @@ impl VideoPane {
         if resp.clicked() && error.is_none() {
             self.toggle(&ctx, cur);
         }
-        let (repeat_changed, audio_changed) = self.bar(ui, bar, cur, playing, show.duration, colors);
-        Output { area: resp, playing, open_default, repeat_changed, audio_changed }
+        let (repeat_changed, audio_changed, save) = self.bar(ui, bar, cur, playing, show.duration, colors);
+        let mut saved = None;
+        if save && let Err(e) = self.save_frame(cur) {
+            saved = Some(Err(e));
+        }
+        if let Some(rx) = &self.saving {
+            match rx.try_recv() {
+                Ok(r) => {
+                    saved = Some(r);
+                    self.saving = None;
+                }
+                Err(mpsc::TryRecvError::Disconnected) => self.saving = None,
+                Err(mpsc::TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(100)),
+            }
+        }
+        Output { area: resp, playing, open_default, repeat_changed, audio_changed, saved }
     }
 
-    /// Bedienleiste: Abspielen/Pause, Zeit, Zeitleiste, Wiederholen, Ton.
-    fn bar(&mut self, ui: &mut egui::Ui, bar: Rect, cur: &Path, playing: bool, duration: Option<f64>, colors: Colors) -> (bool, bool) {
+    /// Bedienleiste: Abspielen/Pause, Einzelbild, Zeit, Zeitleiste, Bild speichern,
+    /// Wiederholen, Ton. Gibt (Wiederholen geändert, Ton geändert, Bild speichern) zurück.
+    fn bar(&mut self, ui: &mut egui::Ui, bar: Rect, cur: &Path, playing: bool, duration: Option<f64>, colors: Colors) -> (bool, bool, bool) {
         let ctx = ui.ctx().clone();
         let accent = colors.accent;
         ui.painter().rect_filled(bar, 0.0, colors.bar);
@@ -257,6 +405,9 @@ impl VideoPane {
         let mut seek_to = None;
         let mut toggle = false;
         let mut repeat_toggle = false;
+        let (mut step, mut save) = (false, false);
+        let has_player = player.is_some();
+        let saving = self.saving.is_some();
         let (mut volume, mut muted) = (self.volume, self.muted);
         let repeat = self.repeat;
 
@@ -273,12 +424,19 @@ impl VideoPane {
             if resp.on_hover_text(if playing { tr!("Pause (Leertaste)") } else { tr!("Abspielen (Leertaste)") }).clicked() {
                 toggle = true;
             }
+            // Einzelbild vorwärts
+            let (r, resp) = ui.allocate_exact_size(vec2(26.0, 30.0), Sense::click());
+            let col = if !has_player { Color32::from_gray(90) } else if resp.hovered() { accent } else { Color32::WHITE };
+            paint_step(ui.painter(), r.center(), 6.0, col);
+            if resp.on_hover_text(tr!("Ein Bild weiter (Punkt-Taste) – hält an")).clicked() && has_player {
+                step = true;
+            }
             let total = length.map(fmt_duration).unwrap_or_else(|| "–:––".into());
             ui.label(RichText::new(format!("{} / {total}", fmt_duration(time))).monospace().size(13.5));
             ui.add_space(6.0);
 
             // Zeitleiste
-            let right = 26.0 + 30.0 + 100.0 + 26.0;
+            let right = 26.0 + 26.0 + 30.0 + 100.0 + 26.0;
             let w = (ui.available_width() - right).max(60.0);
             let (r, resp) = ui.allocate_exact_size(vec2(w, 22.0), Sense::click_and_drag());
             let track = Rect::from_center_size(r.center(), vec2(r.width(), 4.0));
@@ -300,6 +458,14 @@ impl VideoPane {
                 ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
             }
             ui.add_space(6.0);
+
+            // Bild speichern
+            let (r, resp) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::click());
+            let col = if !has_player || saving { Color32::from_gray(90) } else if resp.hovered() { accent } else { Color32::WHITE };
+            paint_camera(ui.painter(), r, col);
+            if resp.on_hover_text(tr!("Aktuelles Bild als JPEG neben dem Video speichern (Umschalt+S)")).clicked() && has_player && !saving {
+                save = true;
+            }
 
             // Wiederholen
             let (r, resp) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::click());
@@ -324,6 +490,9 @@ impl VideoPane {
         if toggle {
             self.toggle(&ctx, cur);
         }
+        if step {
+            self.next_frame(cur);
+        }
         if repeat_toggle {
             self.repeat = !self.repeat;
         }
@@ -334,7 +503,7 @@ impl VideoPane {
         if audio_changed {
             self.set_audio(volume, muted);
         }
-        (repeat_toggle, audio_changed)
+        (repeat_toggle, audio_changed, save)
     }
 }
 
@@ -349,6 +518,21 @@ pub fn open_in_vlc(path: &Path) -> anyhow::Result<()> {
 pub fn paint_play(p: &egui::Painter, c: Pos2, r: f32, color: Color32) {
     let pts = vec![c + vec2(-r * 0.75, -r), c + vec2(-r * 0.75, r), c + vec2(r, 0.0)];
     p.add(egui::Shape::convex_polygon(pts, color, Stroke::NONE));
+}
+
+/// Einzelbild vorwärts: Dreieck mit Strich.
+fn paint_step(p: &egui::Painter, c: Pos2, r: f32, color: Color32) {
+    paint_play(p, c + vec2(-r * 0.35, 0.0), r, color);
+    p.rect_filled(Rect::from_center_size(c + vec2(r * 0.95, 0.0), vec2(2.5, r * 2.0)), 0.0, color);
+}
+
+/// Kamera (Bild speichern).
+fn paint_camera(p: &egui::Painter, r: Rect, color: Color32) {
+    let c = r.center();
+    let body = Rect::from_center_size(c + vec2(0.0, 1.0), vec2(16.0, 11.0));
+    p.rect_stroke(body, 2.0, Stroke::new(1.6, color), egui::StrokeKind::Middle);
+    p.rect_filled(Rect::from_center_size(pos2(c.x - 2.0, body.top() - 1.5), vec2(6.0, 3.0)), 1.0, color);
+    p.circle_stroke(body.center(), 3.2, Stroke::new(1.6, color));
 }
 
 fn paint_pause(p: &egui::Painter, c: Pos2, r: f32, color: Color32) {
@@ -411,6 +595,49 @@ pub fn paint_video_badge(p: &egui::Painter, thumb: Rect, duration: Option<f64>) 
     p.galley(pos2(r.left() + 16.0, r.center().y - galley.size().y / 2.0), galley, Color32::WHITE);
 }
 
+/// Dateiname für ein gespeichertes Einzelbild: `<name>_frame_MM-SS-mmm.jpg` (Stunden davor,
+/// wenn nötig).
+fn frame_name(stem: &str, secs: f64) -> String {
+    let ms = (secs.max(0.0) * 1000.0).round() as u64;
+    let (h, m, s, f) = (ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000);
+    if h > 0 { format!("{stem}_frame_{h}-{m:02}-{s:02}-{f:03}.jpg") } else { format!("{stem}_frame_{m:02}-{s:02}-{f:03}.jpg") }
+}
+
+/// PNG von VLC → JPEG neben dem Video (Qualität 95), Aufnahmezeit im eingebetteten XMP.
+fn write_frame(video: &Path, png: &Path, at: f64) -> anyhow::Result<PathBuf> {
+    use anyhow::Context;
+    use std::io::Write;
+    let img = image::open(png).context("Bild von VLC lesen")?.to_rgb8();
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 95).encode_image(&img).context("JPEG erzeugen")?;
+    let meta = fotocore::meta::read(video, true);
+    if meta.source == "Video"
+        && let Some(t) = meta.taken
+        && let Some(t) = t.checked_add_signed(chrono::Duration::milliseconds((at * 1000.0) as i64))
+    {
+        let extra = fotocore::xmp::Extra { taken: Some(t.format("%Y-%m-%dT%H:%M:%S").to_string()), ..Default::default() };
+        jpeg = fotocore::xmp::embed_in_jpeg_with(&jpeg, &fotocore::xmp::Labels::default(), &extra, &fotocore::xmp::now_string()).context("Aufnahmezeit eintragen")?;
+    }
+    let dir = video.parent().context("Ordner des Videos")?;
+    let stem = video.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let base = frame_name(&stem, at);
+    // nie überschreiben: bei gleichem Namen _2, _3 …
+    for n in 1..1000 {
+        let name = if n == 1 { base.clone() } else { base.replace(".jpg", &format!("_{n}.jpg")) };
+        let target = dir.join(name);
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&target) {
+            Ok(mut f) => {
+                f.write_all(&jpeg).with_context(|| format!("{} schreiben", target.display()))?;
+                return Ok(target);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e).with_context(|| format!("{} anlegen", target.display())),
+        }
+    }
+    anyhow::bail!("Kein freier Dateiname für {base}")
+}
+
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -435,5 +662,66 @@ mod tests {
         // Wegblättern beendet nichts Falsches
         pane.sync(&ctx, None);
         assert!(pane.player().is_none());
+    }
+}
+
+#[cfg(test)]
+mod frame_tests {
+    use super::*;
+
+    #[test]
+    fn frame_names() {
+        assert_eq!(frame_name("VID_0001", 12.3456), "VID_0001_frame_00-12-346.jpg");
+        assert_eq!(frame_name("Urlaub", 3725.0), "Urlaub_frame_1-02-05-000.jpg");
+        assert_eq!(frame_name("x", -1.0), "x_frame_00-00-000.jpg");
+    }
+
+    #[test]
+    fn frame_written_next_to_video_without_overwriting() {
+        let dir = std::env::temp_dir().join(format!("fotovideo-frame-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let video = dir.join("Clip.MP4");
+        std::fs::write(&video, b"kein echtes Video").unwrap();
+        let png = dir.join("in.png");
+        image::RgbImage::from_pixel(64, 36, image::Rgb([200, 100, 50])).save(&png).unwrap();
+        let a = write_frame(&video, &png, 2.5).unwrap();
+        let b = write_frame(&video, &png, 2.5).unwrap();
+        assert_eq!(a.file_name().unwrap(), "Clip_frame_00-02-500.jpg");
+        assert_eq!(b.file_name().unwrap(), "Clip_frame_00-02-500_2.jpg");
+        let img = image::open(&a).unwrap();
+        assert_eq!((img.width(), img.height()), (64, 36));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Ganzer Weg mit VLC: Video (Kopie) abspielen, ein Bild weiter, Bild speichern:
+    /// `FOTOVIEWER_TEST_VIDEO=<datei.mp4> cargo test -p fotovideo save_frame_with_vlc -- --ignored`
+    #[test]
+    #[ignore]
+    fn save_frame_with_vlc() {
+        let Some(src) = std::env::var_os("FOTOVIEWER_TEST_VIDEO") else { return };
+        let dir = std::env::temp_dir().join(format!("fotovideo-save-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let video = dir.join("Clip.mp4");
+        std::fs::copy(&src, &video).unwrap();
+        let ctx = egui::Context::default();
+        let mut pane = VideoPane::new(0, true, false);
+        pane.start(&ctx, &video, None);
+        std::thread::sleep(Duration::from_secs(2));
+        pane.pause();
+        std::thread::sleep(Duration::from_millis(300));
+        pane.next_frame(&video);
+        std::thread::sleep(Duration::from_millis(300));
+        pane.save_frame(&video).expect("speichern");
+        assert!(pane.save_frame(&video).is_err(), "zweites Speichern wartet");
+        let saved = pane.saving.take().unwrap().recv_timeout(Duration::from_secs(20)).unwrap().expect("JPEG");
+        println!("{}", saved.display());
+        assert!(saved.file_name().unwrap().to_string_lossy().starts_with("Clip_frame_00-0"));
+        assert_eq!(image::ImageFormat::from_path(&saved).unwrap(), image::ImageFormat::Jpeg);
+        let img = image::open(&saved).unwrap();
+        assert_eq!((img.width(), img.height()), (1920, 1080));
+        pane.stop();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

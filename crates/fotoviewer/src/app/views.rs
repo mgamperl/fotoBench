@@ -781,7 +781,7 @@ impl App {
                 _ => {}
             }
         }
-        let groups: [(&str, &[(&[&str], &str)]); 4] = [
+        let groups: [(&str, &[(&[&str], &str)]); 5] = [
             (
                 tr!("Blättern"),
                 &[
@@ -805,6 +805,16 @@ impl App {
                     (&[tr!("Strg"), "0"], tr!("Einpassen")),
                     (&[tr!("Strg"), "1"], "100 %"),
                     (&[tr!("Doppelklick")], tr!("100 % ↔ Einpassen")),
+                ],
+            ),
+            (
+                tr!("Video"),
+                &[
+                    (&[tr!("Leertaste")], tr!("Abspielen / Pause")),
+                    (&["."], tr!("ein Bild weiter")),
+                    (&["⇧", "S"], tr!("Bild als JPEG speichern")),
+                    (&[tr!("Rad"), "+", "−"], tr!("ins Video zoomen")),
+                    (&["L", "M"], tr!("Wiederholen · Ton an/aus")),
                 ],
             ),
             (

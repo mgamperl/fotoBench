@@ -39,6 +39,8 @@ struct Api {
     mp_get_time: unsafe extern "C" fn(Ptr) -> i64,
     mp_set_time: unsafe extern "C" fn(Ptr, i64),
     mp_get_length: unsafe extern "C" fn(Ptr) -> i64,
+    mp_next_frame: unsafe extern "C" fn(Ptr),
+    take_snapshot: unsafe extern "C" fn(Ptr, c_uint, *const c_char, c_uint, c_uint) -> c_int,
     audio_get_volume: unsafe extern "C" fn(Ptr) -> c_int,
     audio_set_volume: unsafe extern "C" fn(Ptr, c_int) -> c_int,
     audio_get_mute: unsafe extern "C" fn(Ptr) -> c_int,
@@ -160,6 +162,8 @@ fn load() -> Result<Vlc> {
         mp_get_time: sym!("libvlc_media_player_get_time"),
         mp_set_time: sym!("libvlc_media_player_set_time"),
         mp_get_length: sym!("libvlc_media_player_get_length"),
+        mp_next_frame: sym!("libvlc_media_player_next_frame"),
+        take_snapshot: sym!("libvlc_video_take_snapshot"),
         audio_get_volume: sym!("libvlc_audio_get_volume"),
         audio_set_volume: sym!("libvlc_audio_set_volume"),
         audio_get_mute: sym!("libvlc_audio_get_mute"),
@@ -175,7 +179,7 @@ fn load() -> Result<Vlc> {
     if !version.starts_with('3') {
         bail!("VLC {version} wird nicht unterstützt (benötigt VLC 3.x).");
     }
-    let args: Vec<CString> = ["--quiet", "--no-video-title-show", "--no-osd", "--no-snapshot-preview", "--swscale-mode=0"]
+    let args: Vec<CString> = ["--quiet", "--no-video-title-show", "--no-osd", "--no-snapshot-preview", "--snapshot-format=jpg", "--swscale-mode=0"]
         .iter()
         .map(|a| CString::new(*a).unwrap())
         .collect();
@@ -426,6 +430,27 @@ impl Player {
         }
     }
 
+    /// Ein Bild weiter (hält an; VLC kann nur vorwärts in Einzelbildern).
+    pub fn next_frame(&mut self) {
+        if matches!(self.state(), State::Playing | State::Paused) {
+            unsafe { (self.api().mp_next_frame)(self.mp) };
+        }
+    }
+
+    /// Speichert das aktuelle Bild in Originalgröße nach `target` – über libvlc immer als PNG,
+    /// gleich welche Endung (VLC nimmt dafür das Originalbild, nicht das verkleinerte).
+    pub fn snapshot(&self, target: &Path) -> Result<(), String> {
+        if !matches!(self.state(), State::Playing | State::Paused) {
+            return Err(fotocore::tr!("Das Video läuft nicht – erst abspielen oder anhalten.").to_string());
+        }
+        let c = CString::new(target.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+        let rc = unsafe { (self.api().take_snapshot)(self.mp, 0, c.as_ptr(), 0, 0) };
+        if rc != 0 || !target.is_file() {
+            return Err(fotocore::tr!("VLC konnte das Bild nicht speichern.").to_string());
+        }
+        Ok(())
+    }
+
     pub fn set_volume(&mut self, volume: u32, muted: bool) {
         self.volume = volume.min(100) as c_int;
         self.muted = muted;
@@ -541,5 +566,35 @@ mod tests {
         player.toggle();
         std::thread::sleep(std::time::Duration::from_millis(500));
         assert_eq!(player.state(), State::Paused);
+        // Einzelbild weiter und Schnappschuss in Originalgröße
+        // In der Pause zeigt VLC dasselbe Bild immer wieder an: am Inhalt prüfen
+        let shown = |p: &Player| -> u64 {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            p.shared().frame.lock().unwrap().as_ref().map(|i| i.pixels().iter().map(|c| c.to_array()).collect::<Vec<_>>()).hash(&mut h);
+            h.finish()
+        };
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let still = shown(&player);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert_eq!(shown(&player), still, "Pause: Bild bleibt");
+        let mut seen = vec![still];
+        for _ in 0..3 {
+            player.next_frame();
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            let h = shown(&player);
+            assert!(!seen.contains(&h), "Einzelbild zeigt ein neues Bild");
+            seen.push(h);
+            assert_eq!(player.state(), State::Paused);
+        }
+        assert_eq!(player.state(), State::Paused);
+        // VLC schreibt über libvlc immer PNG, in Originalgröße (nicht die verkleinerte Anzeige)
+        let shot = std::env::temp_dir().join("fotovideo-snapshot-test.png");
+        let _ = std::fs::remove_file(&shot);
+        player.snapshot(&shot).expect("Schnappschuss");
+        let (w, h) = image::image_dimensions(&shot).expect("PNG");
+        println!("Schnappschuss {w} × {h}");
+        assert!(w.max(h) > 1280, "Originalgröße");
+        let _ = std::fs::remove_file(&shot);
     }
 }

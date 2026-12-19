@@ -204,7 +204,12 @@ impl App {
             started,
             first_image_logged: false,
             view_rect: None,
-            video: fotovideo::VideoPane::new(80, std::env::var_os("FOTOVIEWER_SCREENSHOT").is_some(), video_view::load_repeat()),
+            video: {
+                let mut v = fotovideo::VideoPane::new(80, std::env::var_os("FOTOVIEWER_SCREENSHOT").is_some(), video_view::load_repeat());
+                // Mausrad zoomt wie bei Fotos, Strg+Rad blättert
+                v.zoomable = true;
+                v
+            },
             video_info: HashMap::new(),
             video_info_requested: HashSet::new(),
             ratings: HashMap::new(),
@@ -793,6 +798,12 @@ impl App {
             if k(none, Key::L) {
                 self.set_repeat(!self.video.repeat);
             }
+            if k(none, Key::Period) {
+                self.next_frame();
+            }
+            if k(shift, Key::S) {
+                self.save_frame();
+            }
         }
         if k(none, Key::ArrowRight) || k(none, Key::ArrowDown) || k(none, Key::PageDown) || k(none, Key::Space) {
             if self.index + 1 < n {
@@ -856,6 +867,18 @@ impl App {
             self.show_info = !self.show_info;
         }
         self.rating_keys(ctx);
+        if self.current_is_video() {
+            if k(ctrl, Key::Num0) {
+                self.video.reset_zoom();
+            }
+            if k(none, Key::Plus) || k(none, Key::Equals) {
+                self.video.zoom_by(1.25);
+            }
+            if k(none, Key::Minus) {
+                self.video.zoom_by(0.8);
+            }
+            return;
+        }
         if k(ctrl, Key::Num0) {
             self.zoom = None;
             self.pan = Vec2::ZERO;

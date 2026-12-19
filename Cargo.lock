@@ -1290,8 +1290,10 @@ name = "fotovideo"
 version = "0.1.11"
 dependencies = [
  "anyhow",
+ "chrono",
  "egui",
  "fotocore",
+ "image",
  "libloading 0.8.9",
  "winreg",
 ]
