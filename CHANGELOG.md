@@ -11,7 +11,7 @@ written for users.
 - fotoLib single view: with people hidden (`N`), hovering a face still shows its frame, and a face **without a name** can be clicked and assigned right away.
 
 ### New
-- fotoLib and fotoViewer: **Repair damaged image** (right-click › Edit). Fixes photos where the rest of the image is shifted sideways with a colour cast from some point on (missing bytes after data recovery or a failing disk). JPEGs are repaired losslessly in the image data, other files on their pixels. Several breaks per photo are found, and the garbled stripe left at each break is smoothed away.
+- fotoLib and fotoViewer: **Repair damaged image** (right-click › Edit). Fixes photos where the rest of the image is shifted sideways with a colour cast from some point on (missing bytes after data recovery or a failing disk). JPEGs are repaired losslessly in the image data, other files on their pixels. Several breaks per photo are found, also in photos with large plain areas such as a wall or a sofa, and the garbled stripe left at each break is smoothed away.
 - fotoLib and fotoViewer: repairing opens a **repair window** with the result. *Standard* shows the automatic repair, *Advanced* lets you adjust each break by hand (shift with arrow keys, start, row, colour cast via sliders or by clicking a spot above and below the break; add or remove breaks). Several photos: all get the standard repair and you step through them one by one.
 - fotoLib: repairs show up in the **Activity** tab and can be undone (the old version is kept for 90 days).
 - fotoLib: **Recompute image quality** also re-reads the files and rebuilds their thumbnails.

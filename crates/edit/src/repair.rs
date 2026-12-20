@@ -308,12 +308,38 @@ pub fn find_row(img: &Grid, from: u32) -> Option<u32> {
 /// und davon die besser passende Hälfte – beginnt der Bruch mitten in der Zeile oder sind
 /// Teile beim Dekodieren ganz dunkel geworden, passt der Rest zu keinem Versatz.
 fn find_shift(img: &Grid, y: u32, unit: u32) -> (i32, [i32; 3]) {
+    shift_at(img, y, unit, Fit::Loose)
+}
+
+/// Wie streng [`shift_at`] die Naht vergleicht.
+#[derive(Clone, Copy, PartialEq)]
+enum Fit {
+    /// nur Spalten mit Sprung, davon die besser passende Hälfte (verträgt Brüche mitten in
+    /// der Zeile und dunkel gewordene Teile)
+    Loose,
+    /// alle Spalten, davon 85 %: in großen gleichförmigen Flächen (Wand, Sofa) passt bei
+    /// `Loose` jeder Versatz, dann entscheiden die wenigen Kanten
+    Strict,
+}
+
+/// Beide Schätzungen für den Versatz an Zeile `y` (ohne doppelte); [`detect`] nimmt die,
+/// nach der die Naht am glattesten ist.
+fn shift_candidates(img: &Grid, y: u32, unit: u32) -> Vec<(i32, [i32; 3])> {
+    let mut out = vec![shift_at(img, y, unit, Fit::Loose)];
+    let strict = shift_at(img, y, unit, Fit::Strict);
+    if strict.0 != out[0].0 {
+        out.push(strict);
+    }
+    out
+}
+
+fn shift_at(img: &Grid, y: u32, unit: u32, fit: Fit) -> (i32, [i32; 3]) {
     let w = img.width() as i32;
     let step = (w / 2048).max(1);
     let above: Vec<[i32; 3]> = (0..w).map(|x| px(img, x as u32, y - 1)).collect();
     let below: Vec<[i32; 3]> = (0..w).map(|x| px(img, x as u32, y)).collect();
     let jump = |x: usize| (0..3).map(|c| (above[x][c] - below[x][c]).abs()).sum::<i32>() > 30;
-    let mut cols: Vec<i32> = (0..w).step_by(step as usize).filter(|&x| jump(x as usize)).collect();
+    let mut cols: Vec<i32> = (0..w).step_by(step as usize).filter(|&x| fit == Fit::Strict || jump(x as usize)).collect();
     if (cols.len() as i32) < w / step / 8 {
         cols = (0..w).step_by(step as usize).collect();
     }
@@ -343,7 +369,10 @@ fn find_shift(img: &Grid, y: u32, unit: u32) -> (i32, [i32; 3]) {
         let off = [mode(&d[0]), mode(&d[1]), mode(&d[2])];
         errs.clear();
         errs.extend((0..n).map(|i| (0..3).map(|c| (d[c][i] - off[c]).abs()).sum::<i32>()));
-        let keep = n.div_ceil(2);
+        let keep = match fit {
+            Fit::Loose => n.div_ceil(2),
+            Fit::Strict => (n * 17).div_ceil(20),
+        };
         errs.select_nth_unstable(keep - 1);
         let e = errs[..keep].iter().map(|&v| v as f64).sum::<f64>() / keep as f64;
         // kleine Verschiebungen leicht bevorzugen (gleich gute Treffer bei Wiederholungen)
@@ -547,44 +576,51 @@ pub fn detect(img: &Grid, from: u32, opts: Opts) -> Option<Damage> {
         if y < 2 || y + 2 >= h {
             continue;
         }
-        let (shift, offset) = find_shift(img, y, opts.unit);
-        // Blockhöhe: aus dem Dateikopf bzw. geschätzt bevorzugt; verkleinerte oder neu
-        // gespeicherte Kopien haben andere Blockzeilen, deshalb auch die übrigen Höhen prüfen.
-        let preferred = band.unwrap_or_else(|| guess_band(img, y, shift, offset));
-        let mut bands = vec![preferred];
-        if !opts.exact {
-            bands.extend((4..=32).filter(|&b| b != preferred));
-        }
-        // Beginnt der Fehler mitten in einer Blockzeile, ist nur ein Teil der Naht kaputt:
-        // Bruch in dieser oder der Blockzeile darüber, Spalte nach den Kosten beider Nähte.
-        let mut best: Option<(Damage, f64)> = None;
-        for band in bands {
-            for row in [y.checked_sub(band), Some(y)].into_iter().flatten() {
-                if row < 1 || row + band >= h {
-                    continue;
-                }
-                let Some((col, cost)) = best_col(img, Damage { row, col: 0, shift, band, offset }, opts.unit) else { continue };
-                let cost = if band == preferred { cost as f64 * 0.97 } else { cost as f64 };
-                if best.is_none_or(|b| cost < b.1) {
-                    best = Some((Damage { row, col, shift, band, offset }, cost));
+        // beide Schätzungen probieren, die mit der glattesten Naht gewinnt
+        let mut chosen: Option<(Damage, f64)> = None;
+        for (shift, offset) in shift_candidates(img, y, opts.unit) {
+            // Blockhöhe: aus dem Dateikopf bzw. geschätzt bevorzugt; verkleinerte oder neu
+            // gespeicherte Kopien haben andere Blockzeilen, deshalb auch die übrigen Höhen prüfen.
+            let preferred = band.unwrap_or_else(|| guess_band(img, y, shift, offset));
+            let mut bands = vec![preferred];
+            if !opts.exact {
+                bands.extend((4..=32).filter(|&b| b != preferred));
+            }
+            // Beginnt der Fehler mitten in einer Blockzeile, ist nur ein Teil der Naht kaputt:
+            // Bruch in dieser oder der Blockzeile darüber, Spalte nach den Kosten beider Nähte.
+            let mut best: Option<(Damage, f64)> = None;
+            for band in bands {
+                for row in [y.checked_sub(band), Some(y)].into_iter().flatten() {
+                    if row < 1 || row + band >= h {
+                        continue;
+                    }
+                    let Some((col, cost)) = best_col(img, Damage { row, col: 0, shift, band, offset }, opts.unit) else { continue };
+                    let cost = if band == preferred { cost as f64 * 0.97 } else { cost as f64 };
+                    if best.is_none_or(|b| cost < b.1) {
+                        best = Some((Damage { row, col, shift, band, offset }, cost));
+                    }
                 }
             }
+            let band = best.map_or(preferred, |b| b.0.band);
+            let Some((mut dmg, _)) = best else { continue };
+            // Bruch ganz am Ende einer Blockzeile = Anfang der nächsten
+            if !opts.exact && dmg.col + 8 >= w && dmg.row + band < h {
+                dmg = Damage { row: dmg.row + band, col: 0, ..dmg };
+            }
+            // Nur annehmen, wenn die Nähte danach deutlich glatter sind.
+            // (die untere Naht kann nach dem Verlegen an den Zeilenanfang unter dem Bildrand liegen)
+            let seams: Vec<u32> = [dmg.row, dmg.row + band].into_iter().filter(|&r| r < h).collect();
+            let before: f64 = seams.iter().map(|&r| seam_error(img, r, |x| Some(px(img, x, r)))).sum();
+            let after: f64 = seams
+                .iter()
+                .map(|&r| seam_error_fixed(img, &dmg, r))
+                .sum();
+            log::debug!("Reparatur: {dmg:?}, Nähte {before:.1} → {after:.1}");
+            if after < 0.6 * before && before - after > 12.0 && chosen.is_none_or(|c: (Damage, f64)| after < c.1) {
+                chosen = Some((dmg, after));
+            }
         }
-        let band = best.map_or(preferred, |b| b.0.band);
-        let Some((mut dmg, _)) = best else { continue };
-        // Bruch ganz am Ende einer Blockzeile = Anfang der nächsten
-        if !opts.exact && dmg.col + 8 >= w && dmg.row + band < h {
-            dmg = Damage { row: dmg.row + band, col: 0, ..dmg };
-        }
-        // Nur annehmen, wenn die Nähte danach deutlich glatter sind.
-        let seams = [dmg.row, dmg.row + band];
-        let before: f64 = seams.iter().map(|&r| seam_error(img, r, |x| Some(px(img, x, r)))).sum();
-        let after: f64 = seams
-            .iter()
-            .map(|&r| seam_error_fixed(img, &dmg, r))
-            .sum();
-        log::debug!("Reparatur: {dmg:?}, Nähte {before:.1} → {after:.1}");
-        if after < 0.6 * before && before - after > 12.0 {
+        if let Some((dmg, _)) = chosen {
             return Some(dmg);
         }
     }
@@ -724,6 +760,41 @@ mod tests {
         sum as f64 / n as f64
     }
 
+    /// Großteils gleichförmige Fläche (wie Wand oder Sofa) mit einem kleinen Motiv: Dort passt
+    /// beim lockeren Nahtvergleich fast jeder Versatz, die strenge Schätzung muss greifen.
+    #[test]
+    fn repairs_shift_on_plain_background() {
+        let (w, h) = (320, 240);
+        let orig = RgbImage::from_fn(w, h, |x, y| {
+            // leichtes Rauschen auf grauer Fläche, Motiv nur zwischen x = 140 und 190
+            let n = ((x.wrapping_mul(7919) ^ y.wrapping_mul(104_729)) % 5) as u8;
+            if (140..190).contains(&x) {
+                let v = if (x / 6 + y / 9) % 2 == 0 { 40 } else { 220 };
+                image::Rgb([v, v / 2 + 30, 255 - v])
+            } else {
+                image::Rgb([120 + n, 125 + n, 130 + n])
+            }
+        });
+        let broken = damage(&orig, 96, 0, 40, 16, [-30, 10, 20]);
+        let (fixed, found) = repair(&DynamicImage::ImageRgb8(broken), Some(16)).expect("Bruch gefunden");
+        assert_eq!((found[0].row, found[0].shift), (96, 40), "{found:?}");
+        let fixed = fixed.to_rgb8();
+        let e = mean_error(&orig, &fixed, 96..h - 32);
+        assert!(e < 8.0, "Restfehler {e:.1}");
+    }
+
+    /// Stark verrauschte Fläche: Die Suche darf Nähte unter dem Bildrand nicht ansehen
+    /// (stürzte früher mit einem Index außerhalb des Bildes ab).
+    #[test]
+    fn noisy_plain_image_does_not_panic() {
+        let orig = RgbImage::from_fn(320, 240, |x, y| {
+            let n = ((x.wrapping_mul(7919) ^ y.wrapping_mul(104_729)) % 31) as u8;
+            image::Rgb([120 + n, 125 + n, 130 + n])
+        });
+        let broken = damage(&orig, 96, 0, 40, 16, [-30, 10, 20]);
+        let _ = repair(&DynamicImage::ImageRgb8(broken), Some(16));
+    }
+
     #[test]
     fn repairs_shift_and_color() {
         let orig = scene(320, 240);
@@ -782,4 +853,5 @@ mod tests {
         assert_eq!(jpeg_band(b"kein jpeg"), None);
     }
 }
+
 
