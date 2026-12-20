@@ -135,11 +135,21 @@ impl App {
                 // Chip und Knöpfe bleiben beim Umbrechen zusammen (kein `horizontal`: das bricht
                 // nie um, viele Stichwörter zögen die Info-Spalte über den Fensterrand)
                 let bw = |t: &str| fotocore::ui_kit::small_button_width(ui, t) + 1.0;
-                let estimate = bw(&label) + bw("×") + if partial { bw("+") } else { 0.0 };
+                let buttons = bw("×") + if partial { bw("+") } else { 0.0 };
+                let estimate = bw(&label) + buttons;
+                // Bei mehreren Fotos ist der Chip länger („#… (3/12)“) und hat noch „+“: Passt
+                // er nicht in die Spalte, wird er gekürzt statt die Info-Spalte zu verbreitern
+                let room = (ui.max_rect().width() - buttons).max(40.0);
                 let (edit, plus, minus) = fotocore::ui_kit::keep_together(ui, k.as_str(), estimate, |ui| {
                         ui.spacing_mut().item_spacing.x = 1.0;
-                        let r = ui.add(egui::Button::new(RichText::new(label).color(color)).small());
+                        let r = ui
+                            .scope(|ui| {
+                                ui.set_max_width(room);
+                                ui.add(egui::Button::new(RichText::new(label.as_str()).color(color)).small().truncate())
+                            })
+                            .inner;
                         let tip = if partial { tr!("bei {cnt} von {n} Fotos – Klick: umbenennen", cnt, n) } else { tr!("Klick: umbenennen").to_string() };
+                        let tip = format!("{label}\n{tip}");
                         let edit = r.on_hover_text(tip).clicked();
                         let plus = partial && ui.small_button("+").on_hover_text(tr!("„{k}“ allen {n} Fotos geben", k, n)).clicked();
                         let minus = ui
@@ -219,8 +229,10 @@ impl App {
                             let w = (ui.available_width() - x_w).max(0.0);
                             let r = ui.add_sized(
                                 [w, ui.spacing().interact_size.y],
-                                egui::Button::selectable(sel == Some(j), text).right_text(RichText::new(c.to_string()).font(st::body(font::CAPTION)).color(st::MUTED)),
-                            );
+                                // lange Stichwörter gekürzt, sonst würde die Liste die Spalte verbreitern
+                                egui::Button::selectable(sel == Some(j), text).right_text(RichText::new(c.to_string()).font(st::body(font::CAPTION)).color(st::MUTED)).truncate(),
+                            )
+                            .on_hover_text(s.as_str());
                             if ui.small_button("×").on_hover_text(tr!("Aus den Vorschlägen entfernen (die Fotos behalten das Stichwort)")).clicked() {
                                 hide = Some(s.clone());
                             }

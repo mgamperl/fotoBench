@@ -19,6 +19,9 @@ written for users.
 - fotoLib: **Edit in the gallery** (right-click › Edit in grid view): rotate, flip and repair all selected photos at once – replace the originals (old versions to the recycle bin) or save copies, with progress and cancel.
 - fotoLib: new **Activity** tab with the history of all changes – ratings, colors, keywords, face assignments, persons, albums and moved shots – with thumbnails (click opens the photo or album), time and an **Undo** button per entry. **Ctrl+Z** undoes the last change. Changes made by an AI assistant are listed too (MCP tool `list_activity`).
 
+### Fixed
+- fotoLib info panel: with several photos selected, long keyword chips (e.g. “#… (3/12)”) and long suggestions no longer widen the panel and shift the layout; they are shortened instead (full name in the tooltip).
+
 ## [0.1.12] - 2026-12-20
 
 ### Changed
