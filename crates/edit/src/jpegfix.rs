@@ -434,6 +434,79 @@ impl Jpeg {
         }
         // nach dem Verschieben stammen die MCUs bis `valid + k` aus echten Daten
         self.valid = (self.valid as i64 + k).clamp(0, total as i64) as usize;
+        self.clean_garbage(start);
+    }
+
+    /// Datenmüll an der Bruchstelle: Bis der Decoder wieder im Takt ist, liest er ein paar
+    /// Blöcke falsch, dazu kommen die wirklich fehlenden – zusammen ein schmaler Streifen in
+    /// der Blockzeile des Bruchs. Der Rest dieser Blockzeile wird deshalb immer aus der Zeile
+    /// darüber und darunter überblendet (Mittel der Koeffizienten = Mittel der Pixel). In der
+    /// Blockzeile davor und danach werden nur MCUs ersetzt, die nicht zwischen oben und unten
+    /// passen (`is_garbage`).
+    fn clean_garbage(&mut self, start: usize) {
+        let w = self.mcux;
+        let total = self.mcus.len();
+        let blend = |a: &Vec<Block>, c: &Vec<Block>| -> Vec<Block> {
+            a.iter().zip(c).map(|(x, y)| std::array::from_fn(|i| ((x[i] as i32 + y[i] as i32) / 2) as i16)).collect()
+        };
+        let row_end = ((start / w + 1) * w).min(total);
+        for j in start..row_end {
+            if j >= w && j + w < total {
+                self.mcus[j] = blend(&self.mcus[j - w], &self.mcus[j + w]);
+            }
+        }
+        // Davor: der Decoder hat schon vor der erkannten Stelle Müll gelesen (Datenverlust
+        // liegt früher, als die Bilder wieder zusammenpassen). Eine Bildbreite zurück jede
+        // MCU einzeln prüfen; der Müll hat Lücken, deshalb nicht beim ersten Treffer aufhören.
+        for j in start.saturating_sub(w).max(w)..start {
+            if j + w < total && self.is_garbage(j) {
+                self.mcus[j] = blend(&self.mcus[j - w], &self.mcus[j + w]);
+            }
+        }
+        // in der nächsten Blockzeile nur einzelne Ausreißer
+        for j in row_end..(row_end + w).min(total) {
+            if j >= w && j + w < total && self.is_garbage(j) {
+                self.mcus[j] = blend(&self.mcus[j - w], &self.mcus[j + w]);
+            }
+        }
+    }
+
+    /// Passt eine MCU nicht zwischen die MCU darüber und darunter? Gleichanteil (Farbe,
+    /// in Pixelstufen) und Wechselanteile (Muster) getrennt, jeweils gegen den Abstand
+    /// oben–unten: in unruhigen Gegenden darf mehr abweichen.
+    fn is_garbage(&self, j: usize) -> bool {
+        let w = self.mcux;
+        let (a, m, c) = (&self.mcus[j - w], &self.mcus[j], &self.mcus[j + w]);
+        let mut off = 0i64;
+        let mut spread = 0i64;
+        let mut bi = 0;
+        let mut dc_bad = false;
+        for (ci, comp) in self.comps.iter().enumerate() {
+            let q = self.q0[ci.min(2)] as i64;
+            let n = (comp.h * comp.v) as i64;
+            let (mut d_off, mut d_spread) = (0i64, 0i64);
+            for _ in 0..n {
+                let (x, y, z) = (&a[bi], &m[bi], &c[bi]);
+                bi += 1;
+                let mid = (x[0] as i64 + z[0] as i64) / 2;
+                d_off += (y[0] as i64 - mid) * q / 8;
+                d_spread += (x[0] as i64 - z[0] as i64).abs() * q / 8;
+                for i in 1..64 {
+                    let mid = (x[i] as i64 + z[i] as i64) / 2;
+                    off += (y[i] as i64 - mid).abs();
+                    spread += (x[i] as i64 - z[i] as i64).abs();
+                }
+            }
+            // mittlere Farbabweichung dieser Komponente in Pixelstufen
+            let (d_off, d_spread) = (d_off.abs() / n, d_spread / n);
+            // schon wenige Stufen fallen als Fleck auf; natürliche Übergänge haben oben und
+            // unten einen ähnlich großen Abstand
+            if d_off > 3 && d_off > d_spread + 2 {
+                dc_bad = true;
+            }
+        }
+        // Ein Block, der wirklich dazwischen liegt, weicht höchstens um den halben Abstand ab
+        dc_bad || off > spread * 3 / 4 + 30 * a.len() as i64
     }
 
     /// Schreibt die Datei neu: alle Segmente wie vorher, neue Huffman-Tabellen, keine
@@ -873,6 +946,16 @@ mod scan_tests {
                         image::imageops::replace(&mut c, &a, 0, 0);
                         image::imageops::replace(&mut c, &b, (a.width() + 10) as i64, 0);
                         c.save(out.join(format!("cmp_{name}"))).unwrap();
+                    }
+                    // Ausschnitt in voller Größe um jede Bruchstelle
+                    if let Ok(full) = image::load_from_memory(&f.bytes) {
+                        let full = full.to_rgb8();
+                        for (i, d) in f.found.iter().enumerate() {
+                            let y = (d.row * 8).saturating_sub(48).min(full.height().saturating_sub(96));
+                            let x = (d.col * 8).saturating_sub(300).min(full.width().saturating_sub(600));
+                            let c = image::imageops::crop_imm(&full, x, y, 600, 96).to_image();
+                            c.save(out.join(format!("seam{i}_{name}"))).unwrap();
+                        }
                     }
                     std::fs::write(out.join(&name), f.bytes).unwrap();
                 }
