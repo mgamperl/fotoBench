@@ -206,7 +206,8 @@ impl App {
         let mut view = self.loupe_view;
         let change = self.draw_image(ui, rect, gi, &mut view, 0, ui.scope_id().with("loupe"), true);
         self.loupe_view = view;
-        // Personen aus: Rahmen nur beim Darüberfahren (Klicks bleiben beim Bild: Zoom, Rahmen ziehen)
+        // Personen aus: Rahmen nur beim Darüberfahren; Klicks bleiben beim Bild (Zoom, Rahmen
+        // ziehen), außer auf noch nicht benannten Gesichtern (Klick ordnet zu)
         self.loupe_faces(ui, rect, gi, !self.settings.show_faces);
         let g = self.groups[gi].clone();
         let raw_label = g.raw_label();
@@ -265,9 +266,12 @@ impl App {
             }
             // Gesicht einer ausgeblendeten Person: nur als erkannt markiert, ohne Namen
             let anon = f.state == fotocore::faces::STATE_HIDDEN;
-            let sense = if hover_only { Sense::hover() } else { Sense::click() };
+            // Personen aus: benannte Gesichter nur zeigen; unbenannte lassen sich beim
+            // Darüberfahren trotzdem anklicken und zuordnen
+            let named = f.state == STATE_CONFIRMED;
+            let sense = if hover_only && named { Sense::hover() } else { Sense::click() };
             let resp = ui.interact(r.intersect(clip), ui.scope_id().with(("loupe-face", f.id)), sense);
-            if hover_only {
+            if hover_only && named {
                 if resp.hovered() {
                     let color = if anon { Color32::from_white_alpha(140) } else { Color32::from_white_alpha(210) };
                     painter.rect_stroke(r, 3.0, Stroke::new(2.0, color), StrokeKind::Outside);
@@ -284,7 +288,9 @@ impl App {
             };
             let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
             let width = if resp.hovered() || open { 3.0 } else { 1.5 };
-            if anon {
+            if hover_only && !(resp.hovered() || open) {
+                // unsichtbar, bis die Maus darüber ist
+            } else if anon {
                 painter.rect_stroke(r, 3.0, Stroke::new(width, Color32::from_white_alpha(140)), StrokeKind::Outside);
             } else {
                 painter.rect_stroke(r, 3.0, Stroke::new(width, color), StrokeKind::Outside);

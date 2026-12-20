@@ -123,7 +123,7 @@ impl App {
                 if ui.checkbox(&mut self.settings.show_focus, tr!("Fokusquadrat")).on_hover_text(tr!("Taste F")).changed() {
                     self.settings.save();
                 }
-                if ui.checkbox(&mut self.settings.show_faces, tr!("Personen (Gesichter mit Namen)")).on_hover_text(tr!("Taste N – im Einzelbild; Klick auf ein Gesicht ordnet zu. Aus: Rahmen erscheint beim Darüberfahren")).changed() {
+                if ui.checkbox(&mut self.settings.show_faces, tr!("Personen (Gesichter mit Namen)")).on_hover_text(tr!("Taste N – im Einzelbild; Klick auf ein Gesicht ordnet zu. Aus: Rahmen erscheint beim Darüberfahren, unbenannte Gesichter lassen sich trotzdem zuordnen")).changed() {
                     self.settings.save();
                 }
                 if ui.checkbox(&mut self.settings.show_info, tr!("Info (Aufnahmedaten)")).on_hover_text(tr!("Taste I – Kamera, Objektiv, Brennweite, Blende, Verschlusszeit, ISO …")).changed() {

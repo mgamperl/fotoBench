@@ -6,6 +6,9 @@ written for users.
 
 ## [Unreleased]
 
+### Changed
+- fotoLib single view: with people hidden (`N`), hovering a face still shows its frame, and a face **without a name** can be clicked and assigned right away.
+
 ### New
 - fotoLib: new **Activity** tab with the history of all changes – ratings, colors, keywords, face assignments, persons, albums and moved shots – with thumbnails (click opens the photo or album), time and an **Undo** button per entry. **Ctrl+Z** undoes the last change. Changes made by an AI assistant are listed too (MCP tool `list_activity`).
 
