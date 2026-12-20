@@ -15,6 +15,7 @@ fotocore = { path = "../core", features = ["ui"] }
 fotomcp = { path = "../fotomcp" }
 fotofaces = { path = "../fotofaces" }
 fotovideo = { path = "../video" }
+fotoedit = { path = "../edit" }
 anyhow.workspace = true
 chrono.workspace = true
 log.workspace = true

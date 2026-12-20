@@ -53,6 +53,10 @@ impl App {
             }
             return;
         }
+        // Bearbeitung im Einzelbild (K, beim Zuschneiden Enter/Esc/H/[ ]/X, Strg+S)
+        if self.photo_edit_keys(ctx) {
+            return;
+        }
         const KEYS: [Key; 39] = [
             Key::Num0, Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::X, Key::P, Key::Z, Key::U, Key::D, Key::Space,
             Key::C, Key::R, Key::A, Key::F, Key::N, Key::G, Key::L, Key::Enter, Key::Escape, Key::ArrowLeft, Key::ArrowRight, Key::ArrowUp,

@@ -1212,6 +1212,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "fotoedit"
+version = "0.1.11"
+dependencies = [
+ "anyhow",
+ "egui",
+ "fotocore",
+ "image",
+ "windows",
+]
+
+[[package]]
 name = "fotofaces"
 version = "0.1.11"
 dependencies = [
@@ -1246,6 +1257,7 @@ dependencies = [
  "chrono",
  "eframe",
  "fotocore",
+ "fotoedit",
  "fotofaces",
  "fotomcp",
  "fotovideo",
@@ -1307,6 +1319,7 @@ dependencies = [
  "eframe",
  "embed-resource",
  "fotocore",
+ "fotoedit",
  "fotomcp",
  "fotovideo",
  "image",

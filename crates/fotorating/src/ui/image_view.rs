@@ -199,6 +199,10 @@ impl App {
             self.rating_overlay(ui, rect, gi, None);
             return;
         }
+        if self.editing_here() {
+            self.edit_loupe(ui, rect);
+            return;
+        }
         let mut view = self.loupe_view;
         let change = self.draw_image(ui, rect, gi, &mut view, 0, ui.scope_id().with("loupe"), true);
         self.loupe_view = view;

@@ -730,3 +730,11 @@ fotoLib sucht in diesem Ordner und seinen Unterordnern keine Gesichter mehr. In 
 Alle Fotos aus diesem Monat	All photos from this month
 Galerie mit allen Fotos dieses Monats, nicht nur denen der Person	Gallery with all photos from this month, not only those of the person
 {month} {year}: kein Foto dieser Person\nKlick zeigt alle Fotos aus diesem Monat	{month} {year}: no photo of this person\nClick shows all photos from this month
+Bearbeiten	Edit
+Zuschneiden und ausrichten	Crop and straighten
+Horizont gerade richten	Straighten the horizon
+90° links drehen	Rotate 90° left
+90° rechts drehen	Rotate 90° right
+Gespeichert wird als Kopie …_bearbeitet, das Original bleibt.	Saved as a copy …_bearbeitet; the original stays as it is.
+„{name}“ wurde bearbeitet. Die Kopie kommt als …_bearbeitet neben das Original; das Original bleibt unverändert.	“{name}” has been edited. The copy is saved as …_bearbeitet next to the original; the original stays unchanged.
+Einzelbild: zuschneiden, Horizont ausrichten, drehen, spiegeln	Single view: crop, straighten the horizon, rotate, flip

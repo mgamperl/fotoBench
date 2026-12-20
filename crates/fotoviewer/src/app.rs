@@ -3,7 +3,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{
@@ -12,9 +11,8 @@ use eframe::egui::{
 };
 use fotocore::group::{ext_label, Group};
 use fotocore::tr;
-use image::DynamicImage;
 
-use crate::edit::{self, Op};
+use fotoedit::ops::Op;
 use crate::loader::{Job, Loader, Msg};
 use crate::shell;
 
@@ -50,42 +48,6 @@ struct Tex {
     full: bool,
     /// Größe des Originals (die Vorschau kann kleiner sein).
     orig: [usize; 2],
-}
-
-struct EditState {
-    source: PathBuf,
-    image: Option<Arc<DynamicImage>>,
-    tex: Option<TextureHandle>,
-    busy: bool,
-    steps: Vec<String>,
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum Handle {
-    Move,
-    New,
-    N,
-    S,
-    E,
-    W,
-    NE,
-    NW,
-    SE,
-    SW,
-}
-
-struct Crop {
-    /// normiert 0..1
-    r: Rect,
-    /// Seitenverhältnis Breite/Höhe in Pixeln, `None` = frei
-    aspect: Option<f32>,
-    drag: Option<(Handle, Rect, Pos2)>,
-    /// Ausrichten: Drehung in Grad (positiv = im Uhrzeigersinn), ±45°
-    angle: f32,
-    /// Horizont-Werkzeug aktiv: Linie ziehen statt Rahmen
-    leveling: bool,
-    /// gerade gezogene Horizontlinie (Bildschirmkoordinaten)
-    level_line: Option<(Pos2, Pos2)>,
 }
 
 struct ResizeDlg {
@@ -124,9 +86,9 @@ pub struct App {
     pan: Vec2,
     fullscreen: bool,
     wheel_acc: f32,
-    crop: Option<Crop>,
     resize: Option<ResizeDlg>,
-    edit: Option<EditState>,
+    /// Zuschneiden, Ausrichten, Drehen, Spiegeln, Größe – Stand und Rahmen
+    editor: fotoedit::Editor,
     save_dialog: Option<After>,
     status: Option<(String, Instant, bool)>,
     show_info: bool,
@@ -193,9 +155,8 @@ impl App {
             pan: Vec2::ZERO,
             fullscreen: false,
             wheel_acc: 0.0,
-            crop: None,
             resize: None,
-            edit: None,
+            editor: fotoedit::Editor::new(),
             save_dialog: None,
             status: None,
             show_info: true,
@@ -248,7 +209,7 @@ impl App {
         self.folder_loaded = false;
         self.mode = Mode::Single;
         self.reset_view();
-        self.edit = None;
+        self.editor.discard();
         self.thumbs.clear();
         self.thumb_requested.clear();
         self.loader.clear_thumbs();
@@ -270,7 +231,7 @@ impl App {
     fn reset_view(&mut self) {
         self.zoom = None;
         self.pan = Vec2::ZERO;
-        self.crop = None;
+        self.editor.cancel_crop();
     }
 
     fn status(&mut self, text: impl Into<String>, error: bool) {
@@ -278,7 +239,34 @@ impl App {
     }
 
     fn has_edit(&self) -> bool {
-        self.edit.as_ref().is_some_and(|e| e.image.is_some() || e.busy)
+        self.editor.has_changes()
+    }
+
+    /// Ergebnisse der Bearbeitung abholen (fertige Schritte, Speichern).
+    fn poll_editor(&mut self, ctx: &egui::Context) {
+        for ev in self.editor.poll(ctx) {
+            match ev {
+                fotoedit::Event::Edited => {
+                    self.zoom = None;
+                    self.pan = Vec2::ZERO;
+                }
+                fotoedit::Event::Saved { dest, overwritten } => {
+                    let name = dest.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                    if overwritten {
+                        self.textures.remove(&dest);
+                        self.forget_thumbs(&dest);
+                        self.status(tr!("Gespeichert: {name}", name), false);
+                    } else {
+                        self.status(tr!("Kopie gespeichert: {name}", name), false);
+                        if let Some(d) = &self.dir {
+                            self.loader.scan_folder(d.clone());
+                        }
+                    }
+                    self.info.remove(&dest);
+                }
+                fotoedit::Event::Error(e) => self.status(e, true),
+            }
+        }
     }
 
     /// Navigation mit Rückfrage bei ungespeicherten Änderungen.
@@ -296,28 +284,27 @@ impl App {
             After::Go(i) => {
                 if !self.groups.is_empty() {
                     let i = i.min(self.groups.len() - 1);
-                    if i != self.index || self.edit.is_some() {
+                    if i != self.index || self.editor.edited() {
                         self.index = i;
                         self.variant = 0;
-                        self.edit = None;
+                        self.editor.discard();
                         self.reset_view();
                     }
                 }
             }
             After::Variant(v) => {
                 self.variant = v;
-                self.edit = None;
+                self.editor.discard();
                 self.reset_view();
             }
             After::Gallery => {
-                self.edit = None;
-                self.crop = None;
+                self.editor.discard();
                 self.mode = Mode::Gallery;
                 self.gallery_sel = self.index;
                 self.gallery_scroll_to = true;
             }
             After::Quit => {
-                self.edit = None;
+                self.editor.discard();
                 self.save_dialog = None;
                 // erneutes Schließen ohne Rückfrage
                 std::process::exit(0);
@@ -397,44 +384,6 @@ impl App {
                     let tex = image.map(|i| ctx.load_texture(format!("t:{}", path.display()), i, tex_options()));
                     self.thumbs.insert(path, tex);
                 }
-                Msg::Edited { result } => match result {
-                    Ok((img, color)) => {
-                        if let Some(e) = &mut self.edit {
-                            e.tex = Some(ctx.load_texture("edit", color, tex_options()));
-                            e.image = Some(img);
-                            e.busy = false;
-                            self.zoom = None;
-                            self.pan = Vec2::ZERO;
-                        }
-                    }
-                    Err(err) => {
-                        if let Some(e) = &mut self.edit {
-                            e.busy = false;
-                            e.steps.pop();
-                            if e.image.is_none() {
-                                self.edit = None;
-                            }
-                        }
-                        self.status(tr!("Bearbeiten fehlgeschlagen: {err}", err), true);
-                    }
-                },
-                Msg::Saved { result, overwritten } => match result {
-                    Ok(dest) => {
-                        let name = dest.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                        if overwritten {
-                            self.textures.remove(&dest);
-                            self.forget_thumbs(&dest);
-                            self.status(tr!("Gespeichert: {name}", name), false);
-                        } else {
-                            self.status(tr!("Kopie gespeichert: {name}", name), false);
-                            if let Some(d) = &self.dir {
-                                self.loader.scan_folder(d.clone());
-                            }
-                        }
-                        self.info.remove(&dest);
-                    }
-                    Err(e) => self.status(tr!("Speichern fehlgeschlagen: {e}", e), true),
-                },
                 Msg::Status { text, error } => {
                     self.status(text, error);
                     if error {
@@ -534,7 +483,7 @@ impl App {
             self.forget_thumbs(f);
             self.textures.remove(f);
         }
-        self.edit = None;
+        self.editor.discard();
         if remaining.is_empty() {
             self.groups.remove(idx);
             if self.index > idx || self.index >= self.groups.len() {
@@ -590,51 +539,13 @@ impl App {
 
     fn start_edit(&mut self, op: Op, label: String) {
         let Some(cur) = self.current().map(Path::to_path_buf) else { return };
-        if self.edit.as_ref().is_some_and(|e| e.busy) {
-            return;
-        }
-        let e = self.edit.get_or_insert_with(|| EditState { source: cur.clone(), image: None, tex: None, busy: false, steps: Vec::new() });
-        e.busy = true;
-        e.steps.push(label);
-        let base = e.image.clone();
-        let source = e.source.clone();
-        let loader = self.loader.clone();
-        std::thread::spawn(move || {
-            let result = (|| -> anyhow::Result<_> {
-                let base = match base {
-                    Some(b) => b,
-                    None => Arc::new(crate::decode::decode(&source)?),
-                };
-                let out = edit::apply(&base, op);
-                let max = crate::loader::MAX_TEXTURE;
-                let shown = if out.width().max(out.height()) > max { out.thumbnail(max, max) } else { out.clone() };
-                Ok((Arc::new(out), Arc::new(crate::loader::to_color_image(&shown))))
-            })()
-            .map_err(|e| format!("{e:#}"));
-            loader.send(Msg::Edited { result });
-        });
+        self.editor.start_op(&cur, op, label);
     }
 
     fn save(&mut self, overwrite: bool) {
-        let Some(e) = self.edit.as_ref() else { return };
-        let Some(img) = e.image.clone() else { return };
-        if e.busy {
-            return;
+        if let Err(e) = self.editor.save(overwrite) {
+            self.status(e, true);
         }
-        if overwrite && !edit::can_overwrite(&e.source) {
-            self.status(tr!("Dieses Format kann nicht überschrieben werden – bitte als Kopie speichern."), true);
-            return;
-        }
-        let src = e.source.clone();
-        self.edit = None;
-        let dest = if overwrite { src.clone() } else { edit::copy_path(&src) };
-        let loader = self.loader.clone();
-        std::thread::spawn(move || {
-            let jpeg = matches!(fotocore::group::kind_of(&dest), Some(fotocore::group::Kind::Jpeg));
-            let meta = if jpeg { crate::decode::read_meta(&src) } else { Default::default() };
-            let result = edit::save(&img, &dest, meta).map(|_| dest).map_err(|e| format!("{e:#}"));
-            loader.send(Msg::Saved { result, overwritten: overwrite });
-        });
     }
 
     fn open_dialog(&mut self) {
@@ -655,10 +566,8 @@ impl App {
         if self.current_is_video() {
             return None;
         }
-        if let Some(e) = &self.edit {
-            if let Some(t) = &e.tex {
-                return Some((t, t.resolution()));
-            }
+        if let Some(t) = self.editor.texture() {
+            return Some(t);
         }
         let cur = self.current()?;
         self.textures.get(cur).map(|t| (&t.handle, t.orig))
@@ -666,7 +575,7 @@ impl App {
 
     /// Ist das angezeigte Bild die volle Auflösung (nicht nur Vorschau)?
     fn displayed_full(&self) -> bool {
-        if self.edit.as_ref().is_some_and(|e| e.tex.is_some()) {
+        if self.editor.texture().is_some() {
             return true;
         }
         self.current().and_then(|c| self.textures.get(c)).is_some_and(|t| t.full)
@@ -758,33 +667,11 @@ impl App {
         }
 
         // Einzelbild
-        if let Some(crop) = &mut self.crop {
-            if k(none, Key::Enter) {
-                self.apply_crop();
-            } else if k(none, Key::Escape) {
-                if crop.leveling {
-                    crop.leveling = false;
-                    crop.level_line = None;
-                } else {
-                    self.crop = None;
-                }
-            } else if k(shift, Key::H) {
-                self.flip(true);
-            } else if k(shift, Key::V) {
-                self.flip(false);
-            } else if k(none, Key::H) {
-                crop.leveling = !crop.leveling;
-                crop.level_line = None;
-            } else if k(none, Key::OpenBracket) {
-                self.rotate90(3);
-            } else if k(none, Key::CloseBracket) {
-                self.rotate90(1);
-            } else if k(none, Key::X) {
-                if let Some(a) = &mut crop.aspect {
-                    *a = 1.0 / *a;
-                    let a = *a;
-                    self.set_crop_aspect(Some(a));
-                }
+        if self.editor.cropping() {
+            if let (Some(cur), Some(size)) = (self.current().map(Path::to_path_buf), self.displayed().map(|(_, s)| s)) {
+                self.editor.keys(ctx, &cur, size);
+            } else {
+                self.editor.cancel_crop();
             }
             return;
         }
@@ -854,7 +741,7 @@ impl App {
         if k(ctrl, Key::P) {
             self.print();
         }
-        if k(ctrl, Key::S) && self.edit.as_ref().is_some_and(|e| e.image.is_some()) {
+        if k(ctrl, Key::S) && self.editor.has_changes() {
             self.save_dialog = Some(After::Nothing);
         }
         if k(ctrl, Key::R) {
@@ -909,110 +796,34 @@ impl App {
         }
         if let Some((_, size)) = self.displayed() {
             let orig = [size[0] as u32, size[1] as u32];
-            self.crop = None;
+            self.editor.cancel_crop();
             self.resize = Some(ResizeDlg { orig, w: orig[0], h: orig[1], keep: true });
         }
     }
 
     fn start_crop(&mut self) {
-        if self.displayed().is_some() && !self.edit.as_ref().is_some_and(|e| e.busy) {
+        if self.displayed().is_some() && !self.editor.busy() {
             self.zoom = None;
             self.pan = Vec2::ZERO;
-            self.crop = Some(Crop {
-                r: Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-                aspect: None,
-                drag: None,
-                angle: 0.0,
-                leveling: false,
-                level_line: None,
-            });
+            self.editor.start_crop();
         }
     }
 
-    fn set_crop_aspect(&mut self, aspect: Option<f32>) {
-        let Some((_, size)) = self.displayed() else { return };
-        let (w, h) = (size[0] as f32, size[1] as f32);
-        let Some(crop) = &mut self.crop else { return };
-        crop.aspect = aspect;
-        if crop.angle.abs() > 0.001 {
-            let a = aspect.unwrap_or(w / h);
-            let (nw, nh) = edit::inscribed(crop.angle, w, h, a);
-            crop.r = Rect::from_center_size(pos2(0.5, 0.5), vec2(nw, nh));
-        } else if let Some(a) = aspect {
-            // größtes zentriertes Rechteck mit diesem Seitenverhältnis
-            let (mut cw, mut ch) = (w, w / a);
-            if ch > h {
-                ch = h;
-                cw = h * a;
-            }
-            let (nw, nh) = (cw / w, ch / h);
-            crop.r = Rect::from_center_size(pos2(0.5, 0.5), vec2(nw, nh));
+    /// Ausrichtungswinkel setzen (Testhaken).
+    fn set_crop_angle(&mut self, angle: f32) {
+        if let Some((_, size)) = self.displayed() {
+            self.editor.set_angle(angle, size);
         }
     }
 
-    /// Ausrichtungswinkel setzen; der Rahmen wird auf den größten Ausschnitt ohne leere Ecken gesetzt.
-    pub(super) fn set_crop_angle(&mut self, angle: f32) {
-        let Some(c) = &mut self.crop else { return };
-        c.angle = (angle * 10.0).round() / 10.0;
-        c.angle = c.angle.clamp(-45.0, 45.0);
-        let aspect = c.aspect;
-        self.set_crop_aspect(aspect);
-        if let Some(c) = &mut self.crop
-            && c.angle.abs() < 0.001
-            && aspect.is_none()
-        {
-            c.r = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-        }
-    }
-
-    /// Um 90° drehen (1 = rechts, 3 = links). Im Zuschneiden bleibt der Modus aktiv.
-    pub(super) fn rotate90(&mut self, quarters: u8) {
-        if self.displayed().is_none() || self.edit.as_ref().is_some_and(|e| e.busy) {
-            return;
-        }
-        let label = if quarters == 1 { tr!("90° rechts gedreht") } else { tr!("90° links gedreht") };
-        self.start_edit(Op::Rotate90 { quarters }, label.into());
-        if let Some(c) = &mut self.crop {
-            c.r = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-            c.aspect = c.aspect.map(|a| 1.0 / a);
-            c.angle = 0.0;
-            c.level_line = None;
-        }
-    }
-
-    /// Spiegeln (horizontal = links/rechts). Im Zuschneiden bleibt der Modus aktiv.
+    /// Spiegeln (horizontal = links/rechts).
     pub(super) fn flip(&mut self, horizontal: bool) {
-        if self.displayed().is_none() || self.edit.as_ref().is_some_and(|e| e.busy) {
+        if self.displayed().is_none() {
             return;
         }
-        let label = if horizontal { tr!("Horizontal gespiegelt") } else { tr!("Vertikal gespiegelt") };
-        self.start_edit(Op::Flip { horizontal }, label.into());
-        if let Some(c) = &mut self.crop {
-            c.r = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-            c.angle = 0.0;
-            c.level_line = None;
+        if let Some(cur) = self.current().map(Path::to_path_buf) {
+            self.editor.flip(&cur, horizontal);
         }
-    }
-
-    fn apply_crop(&mut self) {
-        let Some(c) = self.crop.take() else { return };
-        let r = c.r;
-        if c.angle.abs() > 0.001 {
-            let px = self.displayed().map(|(_, s)| ((r.width() * s[0] as f32).round(), (r.height() * s[1] as f32).round()));
-            // Vorzeichen immer zeigen, Dezimaltrenner je Sprache
-            let sign = if c.angle >= 0.0 { "+" } else { "" };
-            let angle = format!("{sign}{}", fotocore::i18n::decimal(c.angle as f64, 1));
-            let size = px.map(|(w, h)| format!(" · {w}×{h}")).unwrap_or_default();
-            let label = tr!("Ausgerichtet {angle}°{size}", angle, size);
-            self.start_edit(Op::Straighten { angle: c.angle, x: r.min.x, y: r.min.y, w: r.width(), h: r.height() }, label);
-            return;
-        }
-        if r.width() > 0.999 && r.height() > 0.999 {
-            return;
-        }
-        let px = self.displayed().map(|(_, s)| ((r.width() * s[0] as f32).round(), (r.height() * s[1] as f32).round()));
-        let label = px.map(|(w, h)| tr!("Zuschnitt {w}×{h}", w, h)).unwrap_or_else(|| tr!("Zuschnitt").into());
-        self.start_edit(Op::Crop { x: r.min.x, y: r.min.y, w: r.width(), h: r.height() }, label);
     }
 
     fn zoom_by(&mut self, ctx: &egui::Context, factor: f32, at: Option<Pos2>) {
@@ -1138,6 +949,7 @@ impl eframe::App for App {
             self.keys(&ctx);
         }
         self.schedule_images();
+        self.poll_editor(&ctx);
         if self.test_crop.is_some() && self.displayed().is_some() && self.started.elapsed() > Duration::from_secs(2) {
             let a = self.test_crop.take().unwrap_or(0.0);
             self.start_crop();
@@ -1172,7 +984,7 @@ impl eframe::App for App {
                 ui.add_space(2.0);
             });
         }
-        if self.mode == Mode::Single && (self.edit.is_some() || self.crop.is_some()) {
+        if self.mode == Mode::Single && (self.editor.edited() || self.editor.cropping()) {
             egui::Panel::top("editbar").frame(crate::theme::bar_frame()).show_separator_line(false).show(ui, |ui| {
                 ui.add_space(2.0);
                 self.edit_bar(ui);
@@ -1197,8 +1009,5 @@ impl eframe::App for App {
         self.help_window(&ctx);
         self.take_screenshots(&ctx);
 
-        if self.edit.as_ref().is_some_and(|e| e.busy) {
-            ctx.request_repaint_after(Duration::from_millis(100));
-        }
     }
 }

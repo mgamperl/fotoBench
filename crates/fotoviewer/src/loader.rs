@@ -13,7 +13,7 @@ use fotocore::group::Group;
 use image::DynamicImage;
 
 /// Größte Texturkante (OpenGL-Limit üblicher Grafikkarten).
-pub const MAX_TEXTURE: u32 = 16384;
+pub use fotoedit::{to_color_image, MAX_TEXTURE};
 
 pub enum Msg {
     Folder { dir: PathBuf, groups: Vec<Group> },
@@ -22,8 +22,6 @@ pub enum Msg {
     ImageError { path: PathBuf, error: String },
     Thumb { path: PathBuf, image: Option<Arc<ColorImage>> },
     VideoInfo { path: PathBuf, info: fotocore::video::VideoInfo },
-    Edited { result: Result<(Arc<DynamicImage>, Arc<ColorImage>), String> },
-    Saved { result: Result<PathBuf, String>, overwritten: bool },
     Status { text: String, error: bool },
 }
 
@@ -146,7 +144,7 @@ impl Loader {
                     };
                     let big_jpeg = matches!(fotocore::group::kind_of(path), Some(fotocore::group::Kind::Jpeg))
                         && std::fs::metadata(path).map(|m| m.len() > 4_000_000).unwrap_or(false);
-                    let img = read().or_else(|| big_jpeg.then(|| crate::decode::embedded_preview(path)).flatten()).or_else(|| {
+                    let img = read().or_else(|| big_jpeg.then(|| fotoedit::decode::embedded_preview(path)).flatten()).or_else(|| {
                         let made = !fotocore::group::is_video(path)
                             && matches!(fotocore::preview::generate_screen(path), Ok(fotocore::preview::Outcome::Created));
                         if made { read() } else { None }
@@ -155,7 +153,7 @@ impl Loader {
                         self.send(Msg::Image { path: path.clone(), image: Arc::new(to_color_image(&img)), full: false, orig_size: orig });
                     }
                 }
-                Job::Full(path) => match crate::decode::decode(path) {
+                Job::Full(path) => match fotoedit::decode::decode(path) {
                     Ok(img) => {
                         let orig = [img.width() as usize, img.height() as usize];
                         let img = if img.width().max(img.height()) > MAX_TEXTURE { img.thumbnail(MAX_TEXTURE, MAX_TEXTURE) } else { img };
@@ -209,7 +207,7 @@ pub fn thumbnail(path: &Path) -> Option<DynamicImage> {
         }
     }
     // andere Formate (PNG, HEIF, RAWs über WIC …), Videos über die Shell
-    let img = if video { fotocore::video::thumbnail(path, fotocore::preview::SCREEN_SIZE).ok()? } else { crate::decode::decode(path).ok()? };
+    let img = if video { fotocore::video::thumbnail(path, fotocore::preview::SCREEN_SIZE).ok()? } else { fotoedit::decode::decode(path).ok()? };
     let screen_img = if img.width().max(img.height()) > fotocore::preview::SCREEN_SIZE {
         img.thumbnail(fotocore::preview::SCREEN_SIZE, fotocore::preview::SCREEN_SIZE)
     } else {
@@ -234,12 +232,3 @@ fn write_cache_jpeg(img: &DynamicImage, path: &Path, quality: u8) -> anyhow::Res
     Ok(())
 }
 
-pub fn to_color_image(img: &DynamicImage) -> ColorImage {
-    let size = [img.width() as usize, img.height() as usize];
-    match img {
-        DynamicImage::ImageRgb8(rgb) => ColorImage::from_rgb(size, rgb.as_raw()),
-        DynamicImage::ImageRgba8(rgba) => ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()),
-        other if !other.color().has_alpha() => ColorImage::from_rgb(size, other.to_rgb8().as_raw()),
-        other => ColorImage::from_rgba_unmultiplied(size, other.to_rgba8().as_raw()),
-    }
-}

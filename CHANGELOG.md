@@ -10,6 +10,7 @@ written for users.
 - Marking a shot **to delete** (`D`) now always **rejects** it too; a **pick** (or removing the reject) clears the delete mark again. Removing only the delete mark keeps the reject. Applies in fotoLib, fotoViewer and the MCP tools.
 
 ### New
+- fotoLib: **crop, straighten the horizon, rotate and flip** in the single view (`K` or right-click › Edit), the same tools as in fotoViewer. The result is saved as a copy `<name>_bearbeitet` next to the original, which stays unchanged.
 - fotoViewer videos: the **mouse wheel zooms into the video** (around the pointer, also `+`/`−`, drag to pan, `Ctrl+0` to fit), `Ctrl`+wheel browses like for photos.
 - fotoLib videos: the mouse wheel and `+`/`−` **zoom into the video** too.
 - Video frames: **Save frame to …** (context menu, right-click on the camera button) asks for the target folder.

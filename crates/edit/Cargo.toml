@@ -1,0 +1,21 @@
+[package]
+name = "fotoedit"
+description = "Kleine Bildbearbeitung (Zuschneiden, Geraderichten, Drehen, Spiegeln, Größe, Speichern) – gemeinsam für fotoViewer und fotoLib"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+fotocore = { path = "../core", features = ["ui"] }
+anyhow.workspace = true
+egui = "0.38.0"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp", "tiff", "ico"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Imaging",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+] }

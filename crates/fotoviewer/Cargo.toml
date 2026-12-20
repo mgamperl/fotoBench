@@ -9,6 +9,7 @@ license.workspace = true
 fotocore = { path = "../core", features = ["ui"] }
 fotomcp = { path = "../fotomcp" }
 fotovideo = { path = "../video" }
+fotoedit = { path = "../edit" }
 serde_json = "1.0.156"
 anyhow.workspace = true
 eframe = { version = "0.38.0", default-features = false, features = ["default_fonts", "glow"] }

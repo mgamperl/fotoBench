@@ -157,6 +157,9 @@ impl App {
                 ui.close();
             }
         }
+        if n == 1 && self.mode == Mode::Loupe {
+            self.edit_menu(ui);
+        }
         ui.separator();
         self.album_menu(ui, &targets);
         let text = if n > 1 { tr!("Bildqualität von {n} Fotos neu berechnen", n) } else { tr!("Bildqualität neu berechnen").into() };

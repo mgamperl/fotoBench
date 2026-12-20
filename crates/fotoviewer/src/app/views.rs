@@ -1,7 +1,7 @@
 //! Zeichnen der Ansichten und Dialoge.
 
 use super::*;
-use fotocore::{i18n, tk, trn};
+use fotocore::trn;
 
 impl App {
     pub(super) fn top_bar_single(&mut self, ui: &mut egui::Ui) {
@@ -144,112 +144,10 @@ impl App {
     }
 
     pub(super) fn edit_bar(&mut self, ui: &mut egui::Ui) {
-        if self.crop.is_some() {
-            let size = self.displayed().map(|(_, s)| s);
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(tr!("Zuschneiden")).strong());
-                let cur = self.crop.as_ref().and_then(|c| c.aspect);
-                let natural = size.map(|s| s[0] as f32 / s[1] as f32).unwrap_or(1.5);
-                // Schlüssel bleiben deutsch (Vergleich unten), übersetzt wird nur die Anzeige
-                let options: [(&str, Option<f32>); 6] = [
-                    (tk!("Frei"), None),
-                    (tk!("Original"), Some(natural)),
-                    ("3:2", Some(if natural >= 1.0 { 1.5 } else { 2.0 / 3.0 })),
-                    ("4:3", Some(if natural >= 1.0 { 4.0 / 3.0 } else { 0.75 })),
-                    ("16:9", Some(if natural >= 1.0 { 16.0 / 9.0 } else { 9.0 / 16.0 })),
-                    ("1:1", Some(1.0)),
-                ];
-                for (label, a) in options {
-                    let sel = match (cur, a) {
-                        (None, None) => true,
-                        (Some(x), Some(y)) => (x - y).abs() < 1e-3 || (x - 1.0 / y).abs() < 1e-3 && label != "Original",
-                        _ => false,
-                    };
-                    if ui.selectable_label(sel, i18n::t(label)).clicked() {
-                        self.set_crop_aspect(a);
-                    }
-                }
-                if cur.is_some() && ui.button(tr!("Hoch/Quer")).on_hover_text("X").clicked() {
-                    let a = cur.unwrap();
-                    self.set_crop_aspect(Some(1.0 / a));
-                }
-                ui.separator();
-                if ui.button(tr!("90° links")).on_hover_text(tr!("Links drehen ( [ )")).clicked() {
-                    self.rotate90(3);
-                }
-                if ui.button(tr!("90° rechts")).on_hover_text(tr!("Rechts drehen ( ] )")).clicked() {
-                    self.rotate90(1);
-                }
-                if ui.button(tr!("Spiegeln H")).on_hover_text(tr!("Horizontal spiegeln – links und rechts tauschen (Umschalt+H)")).clicked() {
-                    self.flip(true);
-                }
-                if ui.button(tr!("Spiegeln V")).on_hover_text(tr!("Vertikal spiegeln – oben und unten tauschen (Umschalt+V)")).clicked() {
-                    self.flip(false);
-                }
-                let leveling = self.crop.as_ref().is_some_and(|c| c.leveling);
-                if ui.selectable_label(leveling, tr!("Horizont")).on_hover_text(tr!("Linie entlang des Horizonts ziehen – das Bild wird danach gerade gerichtet (H)")).clicked()
-                    && let Some(c) = &mut self.crop
-                {
-                    c.leveling = !c.leveling;
-                    c.level_line = None;
-                }
-                let mut angle = self.crop.as_ref().map_or(0.0, |c| c.angle);
-                let r = ui.add(egui::Slider::new(&mut angle, -45.0..=45.0).step_by(0.1).fixed_decimals(1).suffix("°").show_value(true))
-                    .on_hover_text(tr!("Feinausrichten (Doppelklick: 0°)"));
-                if r.changed() {
-                    self.set_crop_angle(angle);
-                }
-                if r.double_clicked() {
-                    self.set_crop_angle(0.0);
-                }
-                if let (Some(c), Some(s)) = (&self.crop, size) {
-                    ui.label(RichText::new(format!("{:.0} × {:.0} px", c.r.width() * s[0] as f32, c.r.height() * s[1] as f32)).weak());
-                }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button(tr!("Abbrechen")).on_hover_text("Esc").clicked() {
-                        self.crop = None;
-                    }
-                    if ui.button(RichText::new(tr!("Übernehmen")).strong()).on_hover_text("Enter").clicked() {
-                        self.apply_crop();
-                    }
-                });
-            });
-            return;
-        }
-        let Some(e) = &self.edit else { return };
-        let busy = e.busy;
-        let ready = e.image.is_some() && !busy;
-        let overwrite_ok = edit::can_overwrite(&e.source);
-        let steps = e.steps.join(", ");
-        let size = e.image.as_ref().map(|i| format!("{} × {} px", i.width(), i.height()));
-        let mut act = None;
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(tr!("Bearbeitet:")).strong().color(ACCENT));
-            ui.label(steps);
-            if let Some(s) = size {
-                ui.label(RichText::new(s).weak());
-            }
-            if busy {
-                ui.spinner();
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add_enabled(!busy, egui::Button::new(tr!("Verwerfen"))).clicked() {
-                    act = Some(0);
-                }
-                if ui.add_enabled(ready, egui::Button::new(tr!("Als Kopie speichern"))).on_hover_text(tr!("Neue Datei …_bearbeitet, Original bleibt")).clicked() {
-                    act = Some(2);
-                }
-                let tip = if overwrite_ok { tr!("Original überschreiben") } else { tr!("Dieses Format kann nicht überschrieben werden") };
-                if ui.add_enabled(ready && overwrite_ok, egui::Button::new(RichText::new(tr!("Speichern")).strong())).on_hover_text(tip).clicked() {
-                    act = Some(1);
-                }
-            });
-        });
-        match act {
-            Some(0) => self.edit = None,
-            Some(1) => self.save(true),
-            Some(2) => self.save(false),
-            _ => {}
+        let (Some(cur), Some(size)) = (self.current().map(Path::to_path_buf), self.displayed().map(|(_, s)| s)) else { return };
+        let colors = fotoedit::Colors { accent: ACCENT, line: crate::theme::GOLD };
+        if let Err(e) = self.editor.bar(ui, &cur, size, true, colors) {
+            self.status(e, true);
         }
     }
 
@@ -321,7 +219,7 @@ impl App {
 
         // Zoom: Mausrad (stufenlos) und Touchpad-Geste; Strg+Mausrad blättert stattdessen
         // (egui meldet Strg+Rad auch als Zoom – das hier nicht mitzählen)
-        if self.crop.is_none() {
+        if !self.editor.cropping() {
             let (scroll, zd, ctrl_wheel) = ctx.input(|i| {
                 let ctrl_wheel = i.events.iter().any(|e| matches!(e, egui::Event::MouseWheel { modifiers, .. } if modifiers.ctrl || modifiers.command));
                 (i.smooth_scroll_delta.y, i.zoom_delta(), ctrl_wheel)
@@ -363,20 +261,20 @@ impl App {
             pos2((img_rect.min.x * ppp).round() / ppp, (img_rect.min.y * ppp).round() / ppp),
             img_rect.size(),
         );
-        let angle = self.crop.as_ref().map_or(0.0, |c| c.angle);
-        paint_image_rotated(&painter, tex_id, img_rect, angle);
+        fotoedit::paint_image_rotated(&painter, tex_id, img_rect, self.editor.angle());
         if self.zoom.is_some() && resp.hovered() {
             ctx.set_cursor_icon(if resp.dragged() { egui::CursorIcon::Grabbing } else { egui::CursorIcon::Grab });
         }
 
-        if self.crop.is_some() {
-            self.crop_overlay(ui, &resp, img_rect, size);
+        if self.editor.cropping() {
+            let colors = fotoedit::Colors { accent: ACCENT, line: crate::theme::GOLD };
+            self.editor.overlay(ui, &resp, img_rect, size, colors);
         } else if let Some(cur) = self.current().map(Path::to_path_buf) {
             resp.context_menu(|ui| self.common_menu_items(ui, &cur));
             self.edge_buttons(ui, view);
         }
 
-        if self.show_info && self.crop.is_none() {
+        if self.show_info && !self.editor.cropping() {
             if let Some(cur) = self.current().map(Path::to_path_buf) {
                 let mut line = self.info_for(&cur).line.clone();
                 let dims = format!("{} × {}", size[0], size[1]);
@@ -397,7 +295,7 @@ impl App {
     /// Mausrad blättert: mit `ctrl_only` nur Strg+Mausrad (Bilder: das Rad allein zoomt),
     /// sonst jedes Rad (Videos).
     pub(super) fn wheel_navigation(&mut self, ctx: &egui::Context, resp: &egui::Response, ctrl_only: bool) {
-        if !resp.hovered() || self.crop.is_some() {
+        if !resp.hovered() || self.editor.cropping() {
             return;
         }
         let mut steps = 0i32;
@@ -429,148 +327,6 @@ impl App {
             if target != self.index {
                 self.request(After::Go(target));
             }
-        }
-    }
-
-    fn crop_overlay(&mut self, ui: &mut egui::Ui, resp: &egui::Response, img: Rect, size: [usize; 2]) {
-        let view = ui.max_rect();
-        let painter = ui.painter_at(view);
-        let Some(crop) = &mut self.crop else { return };
-        let (iw, ih) = (size[0] as f32, size[1] as f32);
-
-        // Horizont-Werkzeug: Linie ziehen, danach wird so gedreht, dass sie waagrecht (bzw. senkrecht) ist
-        if crop.leveling {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
-            if resp.drag_started()
-                && let Some(p) = ui.ctx().input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos())
-            {
-                crop.level_line = Some((p, p));
-            }
-            if resp.dragged()
-                && let (Some((a, _)), Some(p)) = (crop.level_line, resp.interact_pointer_pos())
-            {
-                crop.level_line = Some((a, p));
-            }
-            let hint = tr!("Linie entlang des Horizonts (oder einer senkrechten Kante) ziehen – Esc beendet");
-            let g = painter.layout_no_wrap(hint.into(), FontId::proportional(14.0), Color32::WHITE);
-            let pos = pos2(view.center().x - g.size().x / 2.0, view.top() + 16.0);
-            painter.rect_filled(Rect::from_min_size(pos, g.size()).expand(8.0), 6.0, Color32::from_black_alpha(190));
-            painter.galley(pos, g, Color32::WHITE);
-            if let Some((a, b)) = crop.level_line {
-                painter.line_segment([a, b], Stroke::new(4.0, Color32::from_black_alpha(140)));
-                painter.line_segment([a, b], Stroke::new(2.0, crate::theme::GOLD));
-                painter.circle_filled(a, 4.0, crate::theme::GOLD);
-                painter.circle_filled(b, 4.0, crate::theme::GOLD);
-            }
-            if resp.drag_stopped()
-                && let Some((a, b)) = crop.level_line.take()
-            {
-                let d = b - a;
-                if d.length() > 12.0 {
-                    let mut phi = d.y.atan2(d.x).to_degrees();
-                    if phi > 90.0 {
-                        phi -= 180.0;
-                    } else if phi <= -90.0 {
-                        phi += 180.0;
-                    }
-                    let delta = if phi.abs() <= 45.0 { -phi } else { phi.signum() * 90.0 - phi };
-                    let new = crop.angle + delta;
-                    crop.leveling = false;
-                    self.set_crop_angle(new);
-                }
-            }
-            return;
-        }
-        let rotated = crop.angle.abs() > 0.001;
-        let angle = crop.angle;
-        let to_screen = |p: Pos2| img.min + p.to_vec2() * img.size();
-        let to_norm = |p: Pos2| {
-            let v = (p - img.min) / img.size();
-            pos2(v.x.clamp(0.0, 1.0), v.y.clamp(0.0, 1.0))
-        };
-        let sr = Rect::from_min_max(to_screen(crop.r.min), to_screen(crop.r.max));
-        let full = crop.r.width() > 0.999 && crop.r.height() > 0.999;
-
-        let hit = |p: Pos2| -> Handle {
-            let near = |a: f32, b: f32| (a - b).abs() < 12.0;
-            let inside_x = p.x > sr.left() - 12.0 && p.x < sr.right() + 12.0;
-            let inside_y = p.y > sr.top() - 12.0 && p.y < sr.bottom() + 12.0;
-            let (l, r, t, b) = (near(p.x, sr.left()), near(p.x, sr.right()), near(p.y, sr.top()), near(p.y, sr.bottom()));
-            match (l, r, t, b) {
-                (true, _, true, _) => Handle::NW,
-                (_, true, true, _) => Handle::NE,
-                (true, _, _, true) => Handle::SW,
-                (_, true, _, true) => Handle::SE,
-                (true, _, _, _) if inside_y => Handle::W,
-                (_, true, _, _) if inside_y => Handle::E,
-                (_, _, true, _) if inside_x => Handle::N,
-                (_, _, _, true) if inside_x => Handle::S,
-                // ganzes Bild ausgewählt: im Inneren neuen Rahmen aufziehen
-                _ if sr.contains(p) && !full => Handle::Move,
-                _ => Handle::New,
-            }
-        };
-
-        if let Some(p) = resp.hover_pos() {
-            let icon = match crop.drag.map(|d| d.0).unwrap_or_else(|| hit(p)) {
-                Handle::Move => egui::CursorIcon::Move,
-                Handle::N | Handle::S => egui::CursorIcon::ResizeVertical,
-                Handle::E | Handle::W => egui::CursorIcon::ResizeHorizontal,
-                Handle::NE | Handle::SW => egui::CursorIcon::ResizeNeSw,
-                Handle::NW | Handle::SE => egui::CursorIcon::ResizeNwSe,
-                Handle::New => egui::CursorIcon::Crosshair,
-            };
-            ui.ctx().set_cursor_icon(icon);
-        }
-        if resp.drag_started() {
-            if let Some(p) = ui.ctx().input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos()) {
-                crop.drag = Some((hit(p), crop.r, to_norm(p)));
-            }
-        }
-        if resp.drag_stopped() {
-            crop.drag = None;
-        }
-        if let (Some((handle, start, p0)), Some(p)) = (crop.drag, resp.interact_pointer_pos()) {
-            if resp.dragged() {
-                let p = to_norm(p);
-                // Seitenverhältnis in normierten Koordinaten
-                let an = crop.aspect.map(|a| a * size[1] as f32 / size[0] as f32);
-                let r = drag_rect(handle, start, p0, p, an);
-                // gedreht: Rahmen darf nicht über das Bild hinaus (leere Ecken)
-                let ok = !rotated || [r.left_top(), r.right_top(), r.left_bottom(), r.right_bottom()].iter().all(|c| edit::inside_rotated(c.x, c.y, angle, iw, ih));
-                if ok {
-                    crop.r = r;
-                }
-            }
-        }
-
-        // Abdunkeln außerhalb, Rahmen, Drittel-Linien, Griffe
-        let shade = Color32::from_black_alpha(160);
-        let sr = Rect::from_min_max(to_screen(crop.r.min), to_screen(crop.r.max));
-        let outer = view;
-        painter.rect_filled(Rect::from_min_max(outer.min, pos2(outer.max.x, sr.min.y)), 0.0, shade);
-        painter.rect_filled(Rect::from_min_max(pos2(outer.min.x, sr.max.y), outer.max), 0.0, shade);
-        painter.rect_filled(Rect::from_min_max(pos2(outer.min.x, sr.min.y), pos2(sr.min.x, sr.max.y)), 0.0, shade);
-        painter.rect_filled(Rect::from_min_max(pos2(sr.max.x, sr.min.y), pos2(outer.max.x, sr.max.y)), 0.0, shade);
-        let thin = Stroke::new(1.0, Color32::from_white_alpha(90));
-        if rotated {
-            // feines Raster zum Ausrichten
-            let fine = Stroke::new(1.0, Color32::from_white_alpha(35));
-            for k in 1..12 {
-                let f = k as f32 / 12.0;
-                painter.line_segment([pos2(sr.min.x + sr.width() * f, sr.min.y), pos2(sr.min.x + sr.width() * f, sr.max.y)], fine);
-                painter.line_segment([pos2(sr.min.x, sr.min.y + sr.height() * f), pos2(sr.max.x, sr.min.y + sr.height() * f)], fine);
-            }
-        }
-        for f in [1.0 / 3.0, 2.0 / 3.0] {
-            let x = sr.min.x + sr.width() * f;
-            let y = sr.min.y + sr.height() * f;
-            painter.line_segment([pos2(x, sr.min.y), pos2(x, sr.max.y)], thin);
-            painter.line_segment([pos2(sr.min.x, y), pos2(sr.max.x, y)], thin);
-        }
-        painter.rect_stroke(sr, 0.0, Stroke::new(1.5, Color32::WHITE), egui::StrokeKind::Middle);
-        for c in [sr.left_top(), sr.right_top(), sr.left_bottom(), sr.right_bottom()] {
-            painter.rect_filled(Rect::from_center_size(c, vec2(10.0, 10.0)), 1.0, Color32::WHITE);
         }
     }
 
@@ -877,8 +633,8 @@ impl App {
 
     pub(super) fn dialogs(&mut self, ctx: &egui::Context) {
         if let Some(after) = self.save_dialog {
-            let can_overwrite = self.edit.as_ref().is_some_and(|e| edit::can_overwrite(&e.source));
-            let ready = self.edit.as_ref().is_some_and(|e| e.image.is_some() && !e.busy);
+            let can_overwrite = self.editor.can_overwrite();
+            let ready = self.editor.ready();
             let mut choice = None;
             fotocore::ui_kit::dialog(ctx, "save", 380.0, false, |ui| {
                 ui.heading(tr!("Änderungen speichern?"));
@@ -912,9 +668,9 @@ impl App {
                     match c {
                         1 => self.save(true),
                         2 => self.save(false),
-                        _ => self.edit = None,
+                        _ => self.editor.discard(),
                     }
-                    if self.edit.is_none() {
+                    if !self.editor.edited() {
                         self.perform(after);
                     }
                 }
@@ -996,96 +752,9 @@ impl App {
 /// Neues Zuschnitt-Rechteck beim Ziehen (normierte Koordinaten).
 /// `an` = Seitenverhältnis in normierten Einheiten (Breite/Höhe).
 /// Bild um `angle` Grad (im Uhrzeigersinn) um die Mitte von `rect` gedreht zeichnen.
-fn paint_image_rotated(painter: &egui::Painter, tex: egui::TextureId, rect: Rect, angle: f32) {
-    let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-    if angle.abs() < 0.001 {
-        painter.image(tex, rect, uv, Color32::WHITE);
-        return;
-    }
-    let c = rect.center();
-    let (s, co) = angle.to_radians().sin_cos();
-    let mut mesh = egui::Mesh::with_texture(tex);
-    mesh.add_rect_with_uv(rect, uv, Color32::WHITE);
-    for v in &mut mesh.vertices {
-        let d = v.pos - c;
-        v.pos = pos2(c.x + co * d.x - s * d.y, c.y + s * d.x + co * d.y);
-    }
-    painter.add(mesh);
-}
-
-fn drag_rect(handle: Handle, start: Rect, p0: Pos2, p: Pos2, an: Option<f32>) -> Rect {
-    let unit = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-    const MIN: f32 = 0.01;
-    if handle == Handle::Move {
-        let d = p - p0;
-        let d = vec2(d.x.clamp(-start.min.x, 1.0 - start.max.x), d.y.clamp(-start.min.y, 1.0 - start.max.y));
-        return start.translate(d);
-    }
-    // Ankerpunkt (gegenüberliegende Ecke/Kante) bestimmen
-    let (anchor, handle) = match handle {
-        Handle::New => (p0, Handle::SE),
-        Handle::NW => (start.right_bottom(), handle),
-        Handle::NE => (start.left_bottom(), handle),
-        Handle::SW => (start.right_top(), handle),
-        Handle::SE => (start.left_top(), handle),
-        _ => (start.min, handle),
-    };
-    let Some(a) = an else {
-        let mut r = start;
-        match handle {
-            Handle::New => r = Rect::from_two_pos(p0, p),
-            Handle::N => r.min.y = p.y,
-            Handle::S => r.max.y = p.y,
-            Handle::W => r.min.x = p.x,
-            Handle::E => r.max.x = p.x,
-            _ => r = Rect::from_two_pos(anchor, p),
-        }
-        let r = Rect::from_two_pos(r.min, r.max).intersect(unit);
-        return if r.width() < MIN || r.height() < MIN { start } else { r };
-    };
-    // mit festem Seitenverhältnis: Kanten wie die benachbarte Ecke behandeln
-    let (anchor, sx, sy) = match handle {
-        Handle::N | Handle::W => (start.right_bottom(), -1.0, -1.0),
-        Handle::S | Handle::E => (start.left_top(), 1.0, 1.0),
-        _ => {
-            let d = p - anchor;
-            (anchor, if d.x < 0.0 { -1.0 } else { 1.0 }, if d.y < 0.0 { -1.0 } else { 1.0 })
-        }
-    };
-    let d = p - anchor;
-    let mut w = d.x.abs().max(d.y.abs() * a);
-    if matches!(handle, Handle::N | Handle::S) {
-        w = d.y.abs() * a;
-    } else if matches!(handle, Handle::E | Handle::W) {
-        w = d.x.abs();
-    }
-    // Platz bis zum Bildrand
-    let room_x = if sx > 0.0 { 1.0 - anchor.x } else { anchor.x };
-    let room_y = if sy > 0.0 { 1.0 - anchor.y } else { anchor.y };
-    w = w.min(room_x).min(room_y * a);
-    let h = w / a;
-    if w < MIN || h < MIN {
-        return start;
-    }
-    let other = anchor + vec2(w * sx, h * sy);
-    Rect::from_two_pos(anchor, other)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn crop_drag_keeps_aspect_and_bounds() {
-        let start = Rect::from_min_max(pos2(0.1, 0.1), pos2(0.5, 0.5));
-        let r = drag_rect(Handle::SE, start, pos2(0.5, 0.5), pos2(2.0, 0.6), Some(1.0));
-        assert!(r.max.x <= 1.0 && r.max.y <= 1.0);
-        assert!((r.width() - r.height()).abs() < 1e-5);
-        let m = drag_rect(Handle::Move, start, pos2(0.3, 0.3), pos2(0.9, 0.3), None);
-        assert!((m.max.x - 1.0).abs() < 1e-5 && (m.width() - 0.4).abs() < 1e-5);
-        let f = drag_rect(Handle::E, start, pos2(0.5, 0.3), pos2(0.8, 0.3), None);
-        assert!((f.max.x - 0.8).abs() < 1e-5 && f.min == start.min);
-    }
 
     #[test]
     fn labels_from_sidecar() {

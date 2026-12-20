@@ -1,4 +1,5 @@
-//! Zuschneiden, Größe ändern und Speichern (überschreiben oder als Kopie).
+//! Bearbeitungsschritte (Zuschneiden, Geraderichten, Drehen, Spiegeln, Größe) und Speichern
+//! (überschreiben oder als Kopie) – ohne Oberfläche.
 
 use std::path::{Path, PathBuf};
 

@@ -8,8 +8,6 @@
 //! * `--fresh` – Testmodus wie beim ersten Start (siehe `fotocore::testmode`)
 
 mod app;
-mod decode;
-mod edit;
 mod loader;
 #[cfg(windows)]
 mod shell;

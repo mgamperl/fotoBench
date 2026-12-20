@@ -89,6 +89,7 @@ mod frame_log;
 mod help;
 mod update_shot;
 mod intro;
+mod photo_edit;
 use albums::{AlbumDialog, Indexer, PathHints};
 
 const GOLD: Color32 = st::RATING;
@@ -336,6 +337,14 @@ struct App {
 
     tex: TexCache,
     infos: HashMap<PathBuf, Info>,
+    /// Bearbeitung im Einzelbild (Zuschneiden, Ausrichten, Drehen, Spiegeln)
+    editor: fotoedit::Editor,
+    /// Datei, die gerade bearbeitet wird
+    edit_path: Option<PathBuf>,
+    /// Offene Rückfrage „Änderungen speichern?“
+    edit_ask: Option<photo_edit::EditAsk>,
+    /// Nach dem Speichern der Kopie fotoLib schließen
+    edit_quit: bool,
     /// Aufnahmedaten fürs Info-Panel je Datei (einmal gelesen)
     shooting: HashMap<PathBuf, Option<fotocore::meta::Shooting>>,
     /// Gesichtersuche je Ordner samt Unterordnern: Schlüssel wie `folder_tree::key`
@@ -570,6 +579,10 @@ impl App {
             linked: true,
             tex: TexCache::default(),
             infos: HashMap::new(),
+            editor: fotoedit::Editor::new(),
+            edit_path: None,
+            edit_ask: None,
+            edit_quit: false,
             shooting: HashMap::new(),
             face_scan: HashMap::new(),
             face_scan_rx: None,
@@ -875,6 +888,7 @@ impl eframe::App for App {
         self.track_loupe_session();
         self.run_select_shots(&ctx);
         self.handle_keys(&ctx);
+        self.edit_guard(&ctx);
         self.sync_compare_cur();
         self.ui_faces(&ctx);
         self.frame_log.mark("tasten");
@@ -889,6 +903,11 @@ impl eframe::App for App {
             egui::Panel::top("filterbar")
                 .frame(bar(Margin::symmetric(space::M as i8, space::XS as i8)))
                 .show(ui, |ui| self.ui_filter_bar(ui));
+        }
+        if self.mode == Mode::Loupe && self.editing_here() {
+            egui::Panel::top("editbar")
+                .frame(bar(Margin::symmetric(space::M as i8, space::XS as i8)))
+                .show(ui, |ui| self.ui_edit_bar(ui));
         }
         egui::Panel::bottom("status")
             .exact_size(size::STATUSBAR)
@@ -933,6 +952,8 @@ impl eframe::App for App {
         self.ui_intro(&ctx);
         self.ui_intro_shots(&ctx);
         self.ui_event_dialog(&ctx);
+        self.ui_edit_ask(&ctx);
+        self.run_edit_shots(&ctx);
         self.ui_exif_dialog(&ctx);
         self.ui_folder_dialog(&ctx);
         self.ui_face_off(&ctx);
