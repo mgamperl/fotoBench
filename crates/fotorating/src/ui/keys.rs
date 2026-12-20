@@ -9,6 +9,15 @@ use super::{App, Mode, View};
 
 impl App {
     pub(super) fn handle_keys(&mut self, ctx: &egui::Context) {
+        // Strg+Z: letzte Änderung rückgängig (überall, nur nicht beim Tippen oder Bearbeiten)
+        if !ctx.egui_wants_keyboard_input()
+            && self.edit_ask.is_none()
+            && !egui::Popup::is_any_open(ctx)
+            && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Z))
+        {
+            self.undo_last();
+            return;
+        }
         if self.mode.is_tab() {
             // Die Reiter „Personen“ und „Duplikate“ haben eigene Tasten; nur G führt zur Galerie
             // (nicht beim Tippen in ein Feld oder mit offenem Menü/Fenster)
@@ -169,6 +178,7 @@ impl App {
                         }
                         Mode::Persons => Mode::Persons,
                         Mode::Duplicates => Mode::Duplicates,
+                        Mode::Activity => Mode::Activity,
                     }
                 }
                 Key::Escape => match self.mode {

@@ -856,6 +856,9 @@ pub struct Report {
     pub errors: Vec<String>,
     /// Ordner, in die einsortiert wurde (zum Einlesen in die Library)
     pub dest_folders: Vec<PathBuf>,
+    /// Von [`move_shots`] verschobene Aufnahmen: (alter Ordner, Stamm, Dateinamen der
+    /// Bild-/Videodateien) – zum Zurückverschieben (Aktivitäten)
+    pub moved_shots: Vec<(PathBuf, String, Vec<String>)>,
     pub log_file: Option<PathBuf>,
 }
 
@@ -1059,6 +1062,7 @@ pub fn move_shots(shots: &[SrcGroup], dest: &Path, lib: Option<&Library>, mut pr
             continue;
         }
         rep.moved += 1;
+        rep.moved_shots.push((g.folder.clone(), g.stem.clone(), g.media.iter().filter_map(|m| m.file_name()).map(|n| n.to_string_lossy().to_string()).collect()));
         if let Some(idx) = dirs.get_mut(dest) {
             idx.insert(g.stem.to_lowercase(), moved.iter().map(|m| m.1.clone()).collect());
         }

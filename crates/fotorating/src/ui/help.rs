@@ -68,6 +68,7 @@ impl App {
                     (&["B"], tr!("Filmstreifen (vorige / nächste Bilder) ein/aus")),
                     (&["R"], tr!("JPG ↔ RAF (eingebettetes JPEG)")),
                     (&["K"], tr!("Einzelbild: zuschneiden, Horizont ausrichten, drehen, spiegeln")),
+                    (&[tr!("Strg"), "Z"], tr!("letzte Änderung rückgängig (Reiter „Aktivität“)")),
                     (&["+", "−"], tr!("Miniaturen größer / kleiner")),
                     (&["?", "F1"], tr!("diese Hilfe")),
                 ],

@@ -382,6 +382,16 @@ When you are done, the top bar shows <b>🗑 Delete marked (n)</b>.</p>
   <li>The confirmation states the <b>disk space that will be freed</b>. This also applies when deleting duplicates. For files in the Recycle Bin, the space is only freed once you empty the Recycle Bin. After deleting, the status bar shows the space actually freed.</li>
 </ul>
 
+<h2 id="aktivitaet">Activity and undo</h2>
+<p>The <b>Activity</b> tab lists all changes in order, newest first: ratings (stars, pick/reject, “to delete”), colors, keywords, face assignments and persons (rename, merge, delete, keywords, picture), albums (created, photos added or removed) and moved shots. Changes made through an AI assistant appear here as well.</p>
+<ul>
+  <li>Each entry shows time, kind and action and <b>thumbnails</b> of the photos concerned. Clicking a thumbnail opens the photo in the single view, clicking the album name opens the album. You can filter by kind at the top.</li>
+  <li><b>Undo</b> on an entry restores the state before this change – in the sidecars and in the library. Moved shots go back to their old folders, a created album is deleted again (the photos stay), newly created persons disappear again.</li>
+  <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the <b>last</b> change anywhere. Hovering over “Undo last” in the tab shows which one that is.</li>
+  <li>Undoing an older change discards later changes to the same photos. Undo does not bring back deleted photos – they are in the recycle bin.</li>
+  <li>fotoLib keeps the last 5000 changes.</li>
+</ul>
+
 <h2 id="entfernen">Removing a folder from the library</h2>
 <p>“Remove from library …” (folder menu or library folders) takes a folder including its subfolders out of fotoLib.
 <b>The files on disk stay unchanged</b>, and the folder is skipped when scanning in the future.</p>
@@ -504,6 +514,7 @@ When you are done, the top bar shows <b>🗑 Delete marked (n)</b>.</p>
   <tr><td><kbd>F</kbd> · <kbd>N</kbd> · <kbd>R</kbd></td><td>focus square · people · JPG ↔ RAW or video ↔ PNG</td></tr>
   <tr><td><kbd>K</kbd></td><td>Single view: <a href="#bearbeiten">crop, straighten the horizon, rotate, flip</a>; save as a copy with <kbd>Ctrl</kbd>+<kbd>S</kbd></td></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>search</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td><a href="#aktivitaet">undo</a> the last change</td></tr>
   <tr><td><kbd>?</kbd> <kbd>F1</kbd></td><td>keyboard shortcuts</td></tr>
   <tr><th>Compare</th><th></th></tr>
   <tr><td><kbd>Ctrl</kbd>/<kbd>⇧</kbd>+<kbd>→</kbd> / <kbd>Ctrl</kbd>/<kbd>⇧</kbd>+<kbd>←</kbd></td><td>add image / remove last one (2–9 images)</td></tr>

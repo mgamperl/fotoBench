@@ -1339,6 +1339,170 @@ pub fn delete_person(lib: &Library, id: i64) -> Result<Vec<(PathBuf, String)>> {
     Ok(groups)
 }
 
+/// Stand von Gesichtern und Personen vor einer Änderung – zum Rückgängigmachen
+/// (Aktivitäten, [`crate::activity`]). Enthält die angegebenen Gesichter, alle Gesichter, die
+/// auf die angegebenen Personen verweisen (bestätigt oder vorgeschlagen), die vollständigen
+/// Personenzeilen und die Ablehnungen dieser Gesichter bzw. Personen.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Snapshot {
+    /// Personen: Spalte → Wert (alle Spalten, damit auch spätere Spalten mitkommen)
+    pub persons: Vec<Vec<(String, serde_json::Value)>>,
+    /// (Gesicht, Person, Zustand, Vorschlag, Vorschlagswert)
+    pub faces: Vec<(i64, Option<i64>, String, Option<i64>, Option<f64>)>,
+    /// Ablehnungen (Gesicht, Person)
+    pub rejections: Vec<(i64, i64)>,
+    pub person_ids: Vec<i64>,
+    /// Personen, die erst durch die Änderung entstanden sind (beim Rückgängigmachen löschen,
+    /// sofern ihnen dann kein Gesicht mehr gehört)
+    #[serde(default)]
+    pub created: Vec<i64>,
+}
+
+fn sql_to_json(v: rusqlite::types::Value) -> serde_json::Value {
+    use rusqlite::types::Value;
+    match v {
+        Value::Null | Value::Blob(_) => serde_json::Value::Null,
+        Value::Integer(i) => i.into(),
+        Value::Real(f) => serde_json::Number::from_f64(f).map(serde_json::Value::Number).unwrap_or(serde_json::Value::Null),
+        Value::Text(t) => t.into(),
+    }
+}
+
+fn json_to_sql(v: &serde_json::Value) -> rusqlite::types::Value {
+    use rusqlite::types::Value;
+    match v {
+        serde_json::Value::Null => Value::Null,
+        serde_json::Value::Bool(b) => Value::Integer(*b as i64),
+        serde_json::Value::Number(n) => n.as_i64().map(Value::Integer).or_else(|| n.as_f64().map(Value::Real)).unwrap_or(Value::Null),
+        serde_json::Value::String(t) => Value::Text(t.clone()),
+        other => Value::Text(other.to_string()),
+    }
+}
+
+/// Stand der Gesichter `face_ids` und Personen `person_ids` festhalten (vor einer Änderung).
+pub fn snapshot(lib: &Library, face_ids: &[i64], person_ids: &[i64]) -> Result<Snapshot> {
+    let mut snap = Snapshot { person_ids: person_ids.to_vec(), ..Default::default() };
+    {
+        let mut st = lib.conn.prepare("SELECT * FROM persons WHERE id = ?1")?;
+        let cols: Vec<String> = st.column_names().iter().map(|c| c.to_string()).collect();
+        for pid in person_ids {
+            let row = st
+                .query_row([pid], |r| (0..cols.len()).map(|i| Ok((cols[i].clone(), sql_to_json(r.get::<_, rusqlite::types::Value>(i)?)))).collect::<rusqlite::Result<Vec<_>>>())
+                .optional()?;
+            if let Some(row) = row {
+                snap.persons.push(row);
+            }
+        }
+    }
+    let mut ids: Vec<i64> = face_ids.to_vec();
+    {
+        let mut st = lib.conn.prepare("SELECT id FROM faces WHERE person_id = ?1 OR suggested_id = ?1")?;
+        for pid in person_ids {
+            for id in st.query_map([pid], |r| r.get::<_, i64>(0))? {
+                ids.push(id?);
+            }
+        }
+    }
+    ids.sort_unstable();
+    ids.dedup();
+    {
+        let mut st = lib.conn.prepare("SELECT person_id, state, suggested_id, suggested_score FROM faces WHERE id = ?1")?;
+        let mut rej = lib.conn.prepare("SELECT person_id FROM face_rejections WHERE face_id = ?1")?;
+        for id in &ids {
+            if let Some((p, state, sid, sc)) = st.query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional()? {
+                snap.faces.push((*id, p, state, sid, sc));
+            }
+            for p in rej.query_map([id], |r| r.get::<_, i64>(0))? {
+                snap.rejections.push((*id, p?));
+            }
+        }
+    }
+    {
+        let mut st = lib.conn.prepare("SELECT face_id FROM face_rejections WHERE person_id = ?1")?;
+        for pid in person_ids {
+            for f in st.query_map([pid], |r| r.get::<_, i64>(0))? {
+                snap.rejections.push((f?, *pid));
+            }
+        }
+    }
+    snap.rejections.sort_unstable();
+    snap.rejections.dedup();
+    Ok(snap)
+}
+
+/// Stellt einen [`Snapshot`] wieder her (eine Transaktion). Gelöschte Personen entstehen mit
+/// derselben ID neu, Gesichter bekommen Person und Zustand zurück, Ablehnungen wie vorher.
+/// Gibt die Aufnahmen zurück, deren Sidecars neu zu schreiben sind, und die Stichwörter der
+/// Personen vor dem Wiederherstellen (beim Schreiben entfernen; die alten kommen neu dazu).
+pub fn restore(lib: &Library, snap: &Snapshot) -> Result<(Vec<(PathBuf, String)>, Vec<String>)> {
+    let face_ids: Vec<i64> = snap.faces.iter().map(|f| f.0).collect();
+    // Aufnahmen vorher und nachher: auch dort, wo eine Person jetzt (noch) steht
+    let mut groups = groups_of_faces(lib, &face_ids)?;
+    let mut remove: Vec<String> = Vec::new();
+    for pid in snap.person_ids.iter().chain(&snap.created) {
+        for g in groups_of_person(lib, *pid)? {
+            if !groups.iter().any(|(f, s)| f == &g.0 && s.eq_ignore_ascii_case(&g.1)) {
+                groups.push(g);
+            }
+        }
+        if let Some(kw) = lib.conn.query_row("SELECT keywords FROM persons WHERE id = ?1", [pid], |r| r.get::<_, String>(0)).optional()? {
+            remove.extend(split_keywords(&kw));
+        }
+    }
+    let tx = lib.conn.unchecked_transaction()?;
+    for row in &snap.persons {
+        let Some(id) = row.iter().find(|(c, _)| c == "id").and_then(|(_, v)| v.as_i64()) else { continue };
+        let exists: bool = tx.query_row("SELECT COUNT(*) FROM persons WHERE id = ?1", [id], |r| r.get::<_, i64>(0))? > 0;
+        let cols: Vec<&str> = row.iter().map(|(c, _)| c.as_str()).collect();
+        let vals: Vec<rusqlite::types::Value> = row.iter().map(|(_, v)| json_to_sql(v)).collect();
+        // Spaltennamen kommen aus der eigenen Tabelle; trotzdem nur einfache Namen zulassen
+        if cols.iter().any(|c| !c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_')) {
+            bail!("Ungültiger Spaltenname im Schnappschuss");
+        }
+        if exists {
+            let set: Vec<String> = cols.iter().enumerate().filter(|(_, c)| **c != "id").map(|(i, c)| format!("{c} = ?{}", i + 1)).collect();
+            let id_pos = cols.iter().position(|c| *c == "id").unwrap_or(0) + 1;
+            tx.execute(&format!("UPDATE persons SET {} WHERE id = ?{id_pos}", set.join(", ")), rusqlite::params_from_iter(vals.iter()))?;
+        } else {
+            let marks: Vec<String> = (1..=cols.len()).map(|i| format!("?{i}")).collect();
+            tx.execute(&format!("INSERT INTO persons ({}) VALUES ({})", cols.join(", "), marks.join(", ")), rusqlite::params_from_iter(vals.iter()))?;
+        }
+    }
+    for (id, p, state, sid, sc) in &snap.faces {
+        tx.execute(
+            "UPDATE faces SET person_id = ?2, state = ?3, suggested_id = ?4, suggested_score = ?5 WHERE id = ?1",
+            params![id, p, state, sid, sc],
+        )?;
+    }
+    for id in &face_ids {
+        tx.execute("DELETE FROM face_rejections WHERE face_id = ?1", [id])?;
+    }
+    for pid in &snap.person_ids {
+        tx.execute("DELETE FROM face_rejections WHERE person_id = ?1", [pid])?;
+    }
+    for (f, p) in &snap.rejections {
+        tx.execute("INSERT OR IGNORE INTO face_rejections (face_id, person_id) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM faces WHERE id = ?1) AND EXISTS (SELECT 1 FROM persons WHERE id = ?2)", params![f, p])?;
+    }
+    for pid in &snap.created {
+        if snap.person_ids.contains(pid) {
+            continue;
+        }
+        let used: i64 = tx.query_row("SELECT COUNT(*) FROM faces WHERE person_id = ?1", [pid], |r| r.get(0))?;
+        if used == 0 {
+            tx.execute("DELETE FROM persons WHERE id = ?1", [pid])?;
+        }
+    }
+    tx.commit()?;
+    for g in groups_of_faces(lib, &face_ids)? {
+        if !groups.iter().any(|(f, s)| f == &g.0 && s.eq_ignore_ascii_case(&g.1)) {
+            groups.push(g);
+        }
+    }
+    remove.sort();
+    remove.dedup();
+    Ok((groups, remove))
+}
+
 /// Berechnet die Vorschläge für alle nicht zugeordneten Gesichter neu.
 /// Gibt die Anzahl der Vorschläge zurück.
 pub fn refresh_suggestions(lib: &Library, p: &SuggestParams) -> Result<usize> {
@@ -2121,6 +2285,66 @@ mod tests {
         let b = FaceBox { x: 0.25, y: 0.0, w: 0.5, h: 0.5 };
         assert!((a.iou(&b) - 1.0 / 3.0).abs() < 1e-5);
         assert_eq!(a.iou(&FaceBox { x: 0.6, y: 0.6, w: 0.1, h: 0.1 }), 0.0);
+    }
+
+    #[test]
+    fn snapshot_restores_assign_merge_and_delete() {
+        let lib = Library::open(Path::new(":memory:")).unwrap();
+        let erika = get_or_create_person(&lib, "Erika").unwrap();
+        let otto = get_or_create_person(&lib, "Otto").unwrap();
+        set_person_keywords(&lib, otto, &["Familie".into()]).unwrap();
+        let mut ids = Vec::new();
+        for stem in ["a", "b", "c"] {
+            lib.conn
+                .execute(
+                    "INSERT INTO faces (path, folder, stem, x, y, w, h, score, state) VALUES (?1, 'C:\\Fotos', ?2, 0.1, 0.1, 0.2, 0.2, 0.9, 'new')",
+                    params![format!("C:\\Fotos\\{stem}.jpg"), stem],
+                )
+                .unwrap();
+            ids.push(lib.conn.last_insert_rowid());
+        }
+        assign(&lib, &ids[..1], otto).unwrap();
+        reject_suggestions(&lib, &ids[2..]).unwrap();
+        lib.conn.execute("INSERT INTO face_rejections (face_id, person_id) VALUES (?1, ?2)", params![ids[1], otto]).unwrap();
+        let state = |lib: &Library| {
+            let f: Vec<(Option<i64>, String)> = ids.iter().map(|id| lib.conn.query_row("SELECT person_id, state FROM faces WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap()).collect();
+            let p: Vec<(i64, String, String)> = {
+                let mut st = lib.conn.prepare("SELECT id, name, keywords FROM persons ORDER BY id").unwrap();
+                st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().map(|r| r.unwrap()).collect()
+            };
+            let mut st = lib.conn.prepare("SELECT face_id, person_id FROM face_rejections ORDER BY 1, 2").unwrap();
+            let r: Vec<(i64, i64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect();
+            (f, p, r)
+        };
+        let start = state(&lib);
+
+        // Zuordnen zu einer neuen Person
+        let snap0 = snapshot(&lib, &ids[1..2], &[]).unwrap();
+        let hanna = get_or_create_person(&lib, "Hanna").unwrap();
+        assign(&lib, &ids[1..2], hanna).unwrap();
+        let mut snap0 = snap0;
+        snap0.created.push(hanna);
+        let (groups, _) = restore(&lib, &snap0).unwrap();
+        assert_eq!(groups.len(), 1);
+        assert_eq!(state(&lib), start, "Zuordnen rückgängig, neue Person wieder weg");
+
+        // Zusammenführen
+        let snap = snapshot(&lib, &[], &[otto, erika]).unwrap();
+        merge_persons(&lib, otto, erika).unwrap();
+        assert_ne!(state(&lib), start);
+        let (_, remove) = restore(&lib, &snap).unwrap();
+        assert!(remove.iter().any(|k| k == "Familie"));
+        assert_eq!(state(&lib), start, "Zusammenführen rückgängig");
+
+        // Löschen
+        let snap = snapshot(&lib, &[], &[otto]).unwrap();
+        delete_person(&lib, otto).unwrap();
+        restore(&lib, &snap).unwrap();
+        assert_eq!(state(&lib), start, "Löschen rückgängig");
+
+        // Als JSON speicherbar
+        let json = serde_json::to_string(&snap).unwrap();
+        assert_eq!(serde_json::from_str::<Snapshot>(&json).unwrap(), snap);
     }
 
     #[test]

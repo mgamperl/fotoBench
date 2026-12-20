@@ -255,7 +255,7 @@ impl App {
                 self.mode = Mode::Loupe;
                 self.toggle_zoom();
             }
-            Mode::Persons | Mode::Duplicates => {}
+            Mode::Persons | Mode::Duplicates | Mode::Activity => {}
         }
     }
 

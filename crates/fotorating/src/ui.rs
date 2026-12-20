@@ -37,6 +37,7 @@ use crate::loader::{Info, Job, Level, Loader};
 use crate::style as st;
 use crate::writer::Writer;
 
+mod activity;
 mod albums;
 mod filters;
 mod backup;
@@ -132,12 +133,14 @@ enum Mode {
     Persons,
     /// Tab „Duplikate“ (doppelte Fotos der ganzen Library)
     Duplicates,
+    /// Tab „Aktivität“ (Verlauf der Änderungen, Rückgängig)
+    Activity,
 }
 
 impl Mode {
     /// Eigener Reiter über die ganze Breite (ohne Ordnerliste, Infos und Filterleiste)
     fn is_tab(self) -> bool {
-        matches!(self, Mode::Persons | Mode::Duplicates)
+        matches!(self, Mode::Persons | Mode::Duplicates | Mode::Activity)
     }
 }
 
@@ -490,6 +493,8 @@ struct App {
     ai: std::sync::Arc<fotofaces::quality::Shared>,
     /// Wünsche aus dem Tab „Personen“ (im nächsten Frame ausgeführt)
     face_actions: Vec<crate::faces::Action>,
+    /// Reiter „Aktivität“ und Rückgängig
+    activity: activity::ActivityUi,
     /// Gesichter je Aufnahme (Ordner, Stamm) für das Einzelbild
     face_cache: HashMap<(PathBuf, String), Vec<LoupeFace>>,
     /// Videowiedergabe in der Einzelansicht (gemeinsam mit fotoViewer, siehe `ui/video.rs`)
@@ -672,6 +677,7 @@ impl App {
                 f
             },
             face_actions: Vec::new(),
+            activity: Default::default(),
             face_cache: HashMap::new(),
             last_img_rect: Rect::NOTHING,
             force_overlays: false,
@@ -946,6 +952,7 @@ impl eframe::App for App {
                 self.face_actions.extend(a);
             }
             Mode::Duplicates => self.ui_dups(ui),
+            Mode::Activity => self.ui_activity(ui),
         });
         self.frame_log.mark("mitte");
         self.ui_help(&ctx);
@@ -977,6 +984,8 @@ impl eframe::App for App {
         self.ui_backup(&ctx);
         self.ui_resort(&ctx);
         self.poll_dups(&ctx);
+        self.poll_activity(&ctx);
+        self.run_activity_shot(&ctx);
         self.run_shots(&ctx);
         self.run_video_shots(&ctx);
         self.run_compare_shots(&ctx);

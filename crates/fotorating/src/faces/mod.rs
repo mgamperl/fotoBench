@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Align2, Color32, FontId, Key, Modifiers, Rect, RichText, Sense, Stroke, StrokeKind, TextureHandle, Vec2};
+use fotocore::activity;
 use fotocore::faces::{self, Face, Person, PersonExamples, PersonFolder, Scope};
 use fotocore::library::Library;
 use fotocore::theme::{font, radius, space};
@@ -745,12 +746,17 @@ impl FacesUi {
                 by_person.entry(p).or_default().push(f.id);
             }
         }
+        let label = trn!(ids.len(), "{n} Vorschlag übernommen", "{n} Vorschläge übernommen");
+        let all: Vec<i64> = by_person.values().flatten().copied().collect();
+        let persons: Vec<i64> = by_person.keys().copied().collect();
         self.apply(tk!("Übernehmen"), Box::new(move |lib| {
-            let mut groups = Vec::new();
-            for (pid, ids) in by_person {
-                groups.extend(faces::assign(lib, &ids, pid)?);
-            }
-            Ok(groups)
+            activity::faces_change(lib, activity::FOTOLIB, activity::Kind::Faces, &label, &all, &persons, |lib| {
+                let mut groups = Vec::new();
+                for (pid, ids) in by_person {
+                    groups.extend(faces::assign(lib, &ids, pid)?);
+                }
+                Ok((groups, Vec::new()))
+            })
         }));
         self.remove_faces(ids);
         self.refresh_soon();
@@ -759,7 +765,11 @@ impl FacesUi {
 
     fn reject(&mut self, ids: &[i64]) {
         let v = ids.to_vec();
-        self.apply(tk!("Ablehnen"), Box::new(move |lib| faces::reject_suggestions(lib, &v).map(|_| Vec::new())));
+        let label = trn!(ids.len(), "{n} Vorschlag abgelehnt", "{n} Vorschläge abgelehnt");
+        let persons: Vec<i64> = self.suggestions.iter().filter(|f| ids.contains(&f.id)).filter_map(|f| f.suggested_id).collect();
+        self.apply(tk!("Ablehnen"), Box::new(move |lib| {
+            activity::faces_change(lib, activity::FOTOLIB, activity::Kind::Faces, &label, &v, &persons, |lib| faces::reject_suggestions(lib, &v).map(|_| (Vec::new(), Vec::new())))
+        }));
         self.remove_faces(ids);
         self.refresh_soon();
         self.set_status(tr!("{n} abgelehnt", n = ids.len()), false);
@@ -767,7 +777,10 @@ impl FacesUi {
 
     fn ignore(&mut self, ids: &[i64]) {
         let v = ids.to_vec();
-        self.apply(tk!("Ignorieren"), Box::new(move |lib| faces::ignore_faces(lib, &v)));
+        let label = trn!(ids.len(), "{n} Gesicht ignoriert", "{n} Gesichter ignoriert");
+        self.apply(tk!("Ignorieren"), Box::new(move |lib| {
+            activity::faces_change(lib, activity::FOTOLIB, activity::Kind::Faces, &label, &v, &[], |lib| faces::ignore_faces(lib, &v).map(|g| (g, Vec::new())))
+        }));
         // ändert keine anderen Vorschläge: nicht neu berechnen
         self.remove_faces(ids);
         self.set_status(tr!("{n} ignoriert", n = ids.len()), false);
@@ -806,7 +819,12 @@ impl FacesUi {
 
     fn unassign(&mut self, ids: &[i64]) {
         let v = ids.to_vec();
-        self.apply(tk!("Entfernen"), Box::new(move |lib| faces::unassign(lib, &v)));
+        let name = self.sel_person.and_then(|p| self.names.get(&p).cloned()).unwrap_or_default();
+        let label = trn!(ids.len(), "{n} Gesicht von {name} entfernt", "{n} Gesichter von {name} entfernt", name);
+        let persons: Vec<i64> = self.sel_person.into_iter().collect();
+        self.apply(tk!("Entfernen"), Box::new(move |lib| {
+            activity::faces_change(lib, activity::FOTOLIB, activity::Kind::Faces, &label, &v, &persons, |lib| faces::unassign(lib, &v).map(|g| (g, Vec::new())))
+        }));
         self.person_faces.retain(|f| !ids.contains(&f.id));
         self.selected.retain(|id| !ids.contains(id));
         self.examples = None;
@@ -820,14 +838,30 @@ impl FacesUi {
         if ids.is_empty() {
             return;
         }
+        let name = match &pick {
+            Pick::Existing(id) => self.names.get(id).cloned().unwrap_or_default(),
+            Pick::New(n) => n.trim().to_string(),
+        };
+        let label = trn!(ids.len(), "{n} Gesicht → {name}", "{n} Gesichter → {name}", name);
         let Some(lib) = self.lib() else { return };
-        let res = (|| -> anyhow::Result<_> {
-            let pid = match &pick {
-                Pick::Existing(id) => *id,
-                Pick::New(n) => faces::get_or_create_person(lib, n)?,
+        let mut pid = 0;
+        let persons: Vec<i64> = match &pick {
+            Pick::Existing(id) => vec![*id],
+            Pick::New(_) => Vec::new(),
+        };
+        let res = activity::faces_change(lib, activity::FOTOLIB, activity::Kind::Faces, &label, ids, &persons, |lib| {
+            let (p, created) = match &pick {
+                Pick::Existing(id) => (*id, Vec::new()),
+                Pick::New(n) => {
+                    let had = faces::person_by_name_any(lib, n)?;
+                    let p = faces::get_or_create_person(lib, n)?;
+                    (p, if had.is_some() { Vec::new() } else { vec![p] })
+                }
             };
-            Ok((pid, faces::assign(lib, ids, pid)?))
-        })();
+            pid = p;
+            Ok((faces::assign(lib, ids, p)?, created))
+        })
+        .map(|g| (pid, g));
         match res {
             Ok((pid, g)) => {
                 self.write(g, Vec::new());
@@ -1002,8 +1036,13 @@ impl FacesUi {
 
     fn rename_person(&mut self, id: i64) {
         let name = self.rename.trim().to_string();
+        let old = self.names.get(&id).cloned().unwrap_or_default();
+        let label = tr!("Person umbenannt: {old} → {name}", old, name);
         let Some(lib) = self.lib() else { return };
-        let res = faces::rename_person(lib, id, &name).and_then(|_| faces::groups_of_person(lib, id));
+        let res = activity::faces_change(lib, activity::FOTOLIB, activity::Kind::Person, &label, &[], &[id], |lib| {
+            faces::rename_person(lib, id, &name)?;
+            Ok((faces::groups_of_person(lib, id)?, Vec::new()))
+        });
         match res {
             Ok(g) => {
                 self.write(g, Vec::new());
@@ -1017,8 +1056,12 @@ impl FacesUi {
     fn save_keywords(&mut self, id: i64) {
         let old: Vec<String> = self.persons.iter().find(|p| p.id == id).map(|p| p.keywords.clone()).unwrap_or_default();
         let new = faces::split_keywords(&self.keywords);
+        let label = tr!("Stichwörter von {name} geändert", name = self.names.get(&id).cloned().unwrap_or_default());
         let Some(lib) = self.lib() else { return };
-        let res = faces::set_person_keywords(lib, id, &new).and_then(|_| faces::groups_of_person(lib, id));
+        let res = activity::faces_change(lib, activity::FOTOLIB, activity::Kind::Person, &label, &[], &[id], |lib| {
+            faces::set_person_keywords(lib, id, &new)?;
+            Ok((faces::groups_of_person(lib, id)?, Vec::new()))
+        });
         match res {
             Ok(g) => {
                 let n = g.len();
@@ -1032,8 +1075,12 @@ impl FacesUi {
 
     fn set_ignored(&mut self, id: i64, ignored: bool) {
         self.changed = true;
+        let name = self.names.get(&id).cloned().unwrap_or_default();
+        let label = if ignored { tr!("{name} ignoriert", name) } else { tr!("{name} nicht mehr ignoriert", name) };
         let Some(lib) = self.lib() else { return };
-        if let Err(e) = faces::set_person_ignored(lib, id, ignored) {
+        if let Err(e) = activity::faces_change(lib, activity::FOTOLIB, activity::Kind::Person, &label, &[], &[id], |lib| {
+            faces::set_person_ignored(lib, id, ignored).map(|_| (Vec::new(), Vec::new()))
+        }) {
             self.set_status(format!("{e:#}"), true);
             return;
         }
@@ -1043,8 +1090,13 @@ impl FacesUi {
     }
 
     fn merge(&mut self, from: i64, into: i64) {
+        let label = tr!(
+            "{from} mit {into} zusammengeführt",
+            from = self.names.get(&from).cloned().unwrap_or_default(),
+            into = self.names.get(&into).cloned().unwrap_or_default()
+        );
         let Some(lib) = self.lib() else { return };
-        match faces::merge_persons(lib, from, into) {
+        match activity::faces_change(lib, activity::FOTOLIB, activity::Kind::Person, &label, &[], &[from, into], |lib| faces::merge_persons(lib, from, into).map(|g| (g, Vec::new()))) {
             Ok(g) => {
                 self.write(g, Vec::new());
                 self.sel_person = Some(into);
@@ -1060,8 +1112,9 @@ impl FacesUi {
 
     fn delete_person(&mut self, id: i64) {
         let kws: Vec<String> = self.persons.iter().find(|p| p.id == id).map(|p| p.keywords.clone()).unwrap_or_default();
+        let label = tr!("Person {name} gelöscht", name = self.names.get(&id).cloned().unwrap_or_default());
         let Some(lib) = self.lib() else { return };
-        match faces::delete_person(lib, id) {
+        match activity::faces_change(lib, activity::FOTOLIB, activity::Kind::Person, &label, &[], &[id], |lib| faces::delete_person(lib, id).map(|g| (g, Vec::new()))) {
             Ok(g) => {
                 self.write(g, kws);
                 self.sel_person = None;
@@ -1107,6 +1160,11 @@ impl FacesUi {
     }
 
     /// Wurden Gesichter oder Personen geändert? (setzt zurück)
+    /// Schreibt der Worker noch Änderungen (Zuordnungen, Sidecars)?
+    pub fn busy(&self) -> bool {
+        self.worker.as_ref().is_some_and(|w| w.pending > 0)
+    }
+
     pub fn take_changed(&mut self) -> bool {
         std::mem::take(&mut self.changed)
     }
@@ -1193,9 +1251,12 @@ impl FacesUi {
 
     /// Personenbild festlegen (`None` = automatisch).
     fn set_cover(&mut self, person: i64, face: Option<i64>) {
+        let label = tr!("Personenbild von {name} geändert", name = self.names.get(&person).cloned().unwrap_or_default());
         let Some(lib) = self.lib() else { return };
-        match faces::set_person_cover(lib, person, face) {
-            Ok(()) => {
+        match activity::faces_change(lib, activity::FOTOLIB, activity::Kind::Person, &label, &[], &[person], |lib| {
+            faces::set_person_cover(lib, person, face).map(|_| (Vec::new(), Vec::new()))
+        }) {
+            Ok(_) => {
                 self.reload_persons_only();
                 self.changed = true;
                 self.set_status(if face.is_some() { tr!("Personenbild festgelegt") } else { tr!("Personenbild wieder automatisch") }, false);

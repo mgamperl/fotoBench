@@ -187,7 +187,7 @@ impl App {
                 Ok(json!({
                     "source": source,
                     "title": self.title,
-                    "mode": match self.mode { Mode::Grid => "gallery", Mode::Loupe => "single", Mode::Compare => "compare", Mode::Persons => "persons", Mode::Duplicates => "duplicates" },
+                    "mode": match self.mode { Mode::Grid => "gallery", Mode::Loupe => "single", Mode::Compare => "compare", Mode::Persons => "persons", Mode::Duplicates => "duplicates", Mode::Activity => "activity" },
                     "photos_in_view": self.view.len(),
                     "position": if self.view.is_empty() { 0 } else { self.cur + 1 },
                     "rating_filter": self.filter.label(),

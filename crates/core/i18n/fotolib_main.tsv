@@ -738,3 +738,49 @@ Horizont gerade richten	Straighten the horizon
 Gespeichert wird als Kopie …_bearbeitet, das Original bleibt.	Saved as a copy …_bearbeitet; the original stays as it is.
 „{name}“ wurde bearbeitet. Die Kopie kommt als …_bearbeitet neben das Original; das Original bleibt unverändert.	“{name}” has been edited. The copy is saved as …_bearbeitet next to the original; the original stays unchanged.
 Einzelbild: zuschneiden, Horizont ausrichten, drehen, spiegeln	Single view: crop, straighten the horizon, rotate, flip
+Person umbenannt: {old} → {name}	Person renamed: {old} → {name}
+Stichwörter von {name} geändert	Keywords of {name} changed
+{name} ignoriert	{name} ignored
+{name} nicht mehr ignoriert	{name} no longer ignored
+{from} mit {into} zusammengeführt	{from} merged into {into}
+Person {name} gelöscht	Person {name} deleted
+Personenbild von {name} geändert	Picture of {name} changed
+{n} Vorschlag übernommen	{n} suggestion accepted
+{n} Vorschläge übernommen	{n} suggestions accepted
+{n} Vorschlag abgelehnt	{n} suggestion rejected
+{n} Vorschläge abgelehnt	{n} suggestions rejected
+{n} Gesicht ignoriert	{n} face ignored
+{n} Gesichter ignoriert	{n} faces ignored
+{n} Gesicht von {name} entfernt	{n} face removed from {name}
+{n} Gesichter von {name} entfernt	{n} faces removed from {name}
+Rückgängig läuft noch …	Undo is still running …
+Mache rückgängig: {what} …	Undoing: {what} …
+Nichts zum Rückgängigmachen	Nothing to undo
+Rückgängig gemacht: {what}	Undone: {what}
+Rückgängig gemacht, {n} Hinweis: {e}	Undone, {n} note: {e}
+Rückgängig gemacht, {n} Hinweise, z. B.: {e}	Undone, {n} notes, e.g.: {e}
+Rückgängig fehlgeschlagen: {e}	Undo failed: {e}
+Strg+Z: „{what}“ rückgängig machen	Ctrl+Z: undo “{what}”
+Strg+Z: letzte Änderung rückgängig machen	Ctrl+Z: undo the last change
+Aktivitäten lesen: {e}	Reading activities: {e}
+{shot} ist nicht mehr in der Library	{shot} is no longer in the library
+Aktivität	Activity
+Neu laden	Reload
+Letzte rückgängig	Undo last
+Änderungen an Bewertungen, Farben, Stichwörtern, Gesichtern, Personen und Alben sowie verschobene Fotos. „Rückgängig“ stellt den Stand davor wieder her – spätere Änderungen an denselben Fotos werden dabei überschrieben.	Changes to ratings, colors, keywords, faces, persons and albums, and moved photos. “Undo” restores the state before – later changes to the same photos are overwritten.
+Noch keine Aktivitäten. Ab jetzt erscheint hier jede Änderung.	No activity yet. From now on every change appears here.
+(Album gelöscht)	(album deleted)
+Album öffnen	Open album
+{shot} – im Einzelbild öffnen\n{dir}	{shot} – open in single view\n{dir}
+rückgängig gemacht	undone
+Rückgängig	Undo
+Stand vor dieser Änderung wiederherstellen. Spätere Änderungen an denselben Fotos gehen dabei verloren.	Restore the state before this change. Later changes to the same photos are lost.
+Ältere laden	Load older
+Alben	Albums
+{n} Foto zu „{name}“ hinzugefügt	{n} photo added to “{name}”
+{n} Fotos zu „{name}“ hinzugefügt	{n} photos added to “{name}”
+{n} Foto aus „{name}“ entfernt	{n} photo removed from “{name}”
+{n} Fotos aus „{name}“ entfernt	{n} photos removed from “{name}”
+Album umbenannt in „{name}“	Album renamed to “{name}”
+Verlauf aller Änderungen – mit Rückgängig (Strg+Z)	History of all changes – with undo (Ctrl+Z)
+letzte Änderung rückgängig (Reiter „Aktivität“)	undo the last change (Activity tab)

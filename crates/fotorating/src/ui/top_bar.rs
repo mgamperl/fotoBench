@@ -36,6 +36,7 @@ impl App {
                 (tr!("Vergleich"), "C"),
                 (tr!("Personen"), tr!("Gesichter erkennen und Personen zuordnen")),
                 (tr!("Duplikate"), tr!("Doppelte Fotos in der ganzen Library finden")),
+                (tr!("Aktivität"), tr!("Verlauf aller Änderungen – mit Rückgängig (Strg+Z)")),
             ];
             let cur = match self.mode {
                 Mode::Grid => 0,
@@ -43,8 +44,15 @@ impl App {
                 Mode::Compare => 2,
                 Mode::Persons => 3,
                 Mode::Duplicates => 4,
+                Mode::Activity => 5,
             };
             match st::segmented(ui, &modes, cur) {
+                Some(5) => {
+                    if self.mode == Mode::Compare {
+                        self.leave_compare();
+                    }
+                    self.mode = Mode::Activity;
+                }
                 Some(4) => {
                     if self.mode == Mode::Compare {
                         self.leave_compare();

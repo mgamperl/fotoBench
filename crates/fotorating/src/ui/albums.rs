@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use eframe::egui::{self, Key, RichText};
+use fotocore::activity;
 use fotocore::album::{self, AlbumKind, Query};
 use fotocore::library::Library;
 use fotocore::theme::{font, space};
@@ -759,6 +760,21 @@ impl App {
         self.targets().iter().filter_map(|&i| self.groups.get(i)).map(|g| (g.folder.to_string_lossy().to_string(), g.stem.clone())).collect()
     }
 
+    /// Album-Änderung protokollieren (Aktivität mit Rückgängig).
+    fn log_album(&mut self, kind: activity::Kind, label: String, album_id: i64, items: &[(String, String)], undo: Option<activity::Undo>) {
+        let mut rec = activity::Record::new(activity::FOTOLIB, kind, label);
+        rec.album = Some(album_id);
+        rec.items = items.iter().map(|(f, s)| self.item_of(Path::new(f), s)).collect();
+        rec.undo = undo;
+        self.log_record(rec);
+    }
+
+    /// Welche der Aufnahmen stehen noch nicht im Album?
+    fn not_in_album(&self, id: i64, items: &[(String, String)]) -> Vec<(String, String)> {
+        let Ok(mut st) = self.lib.conn.prepare("SELECT 1 FROM album_items WHERE album_id = ?1 AND folder = ?2 AND stem = ?3") else { return items.to_vec() };
+        items.iter().filter(|(f, s)| !st.exists(rusqlite::params![id, f, s]).unwrap_or(false)).cloned().collect()
+    }
+
     /// Einträge im Kontextmenü eines Fotos.
     pub(super) fn album_menu(&mut self, ui: &mut egui::Ui, targets: &[usize]) {
         let items: Vec<(String, String)> =
@@ -769,8 +785,13 @@ impl App {
             let statics: Vec<(i64, String)> = self.albums.iter().filter(|a| a.kind == AlbumKind::Static).map(|a| (a.id, a.name.clone())).collect();
             for (id, name) in statics {
                 if ui.button(&name).clicked() {
+                    let fresh = self.not_in_album(id, &items);
                     match album::add_items(&self.lib.conn, id, &items) {
                         Ok(k) => {
+                            if !fresh.is_empty() {
+                                let label = trn!(fresh.len(), "{n} Foto zu „{name}“ hinzugefügt", "{n} Fotos zu „{name}“ hinzugefügt", name = name.clone());
+                                self.log_album(activity::Kind::AlbumAdd, label, id, &fresh, Some(activity::Undo::AlbumAdded { album: id, items: fresh.clone() }));
+                            }
                             let more = if k < n { tr!(" ({n} waren schon drin)", n = n - k) } else { String::new() };
                             self.set_status(tr!("{k} zu „{name}“ hinzugefügt{more}", k, name, more), false)
                         }
@@ -794,8 +815,15 @@ impl App {
             && let Some(a) = self.albums.iter().find(|a| a.id == id && a.kind == AlbumKind::Static).cloned()
             && ui.button(tr!("Aus Album „{name}“ entfernen", name = a.name)).on_hover_text(tr!("Nur aus dem Album – das Foto bleibt erhalten")).clicked()
         {
+            let present: Vec<(String, String)> = items.iter().filter(|it| self.not_in_album(id, std::slice::from_ref(*it)).is_empty()).cloned().collect();
             match album::remove_items(&self.lib.conn, id, &items) {
-                Ok(k) => self.set_status(tr!("{k} aus „{name}“ entfernt", k, name = a.name), false),
+                Ok(k) => {
+                    if !present.is_empty() {
+                        let label = trn!(present.len(), "{n} Foto aus „{name}“ entfernt", "{n} Fotos aus „{name}“ entfernt", name = a.name.clone());
+                        self.log_album(activity::Kind::AlbumRemove, label, id, &present, Some(activity::Undo::AlbumRemoved { album: id, items: present.clone() }));
+                    }
+                    self.set_status(tr!("{k} aus „{name}“ entfernt", k, name = a.name), false)
+                }
                 Err(e) => self.set_status(tr!("Album: {e}", e = format!("{e:#}")), true),
             }
             self.reload_albums();
@@ -902,6 +930,18 @@ impl App {
         };
         match res {
             Ok(new) => {
+                match (&d.kind, new) {
+                    (AlbumDialogKind::New { items, .. }, Some(id)) => {
+                        let label = tr!("Album „{name}“ angelegt", name = d.name.trim());
+                        let items = items.clone();
+                        self.log_album(activity::Kind::AlbumCreate, label, id, &items, Some(activity::Undo::AlbumCreated { album: id }));
+                    }
+                    (AlbumDialogKind::Rename(id), _) => {
+                        let label = tr!("Album umbenannt in „{name}“", name = d.name.trim());
+                        self.log_album(activity::Kind::AlbumCreate, label, *id, &[], None);
+                    }
+                    _ => {}
+                }
                 self.reload_albums();
                 if let AlbumDialogKind::Delete(id) = d.kind {
                     self.set_status(tr!("Album „{name}“ gelöscht (Fotos unverändert)", name = d.name), false);

@@ -382,6 +382,16 @@ Wenn du fertig bist, zeigt die obere Leiste <b>🗑 Vorgemerkte löschen (n)</b>
   <li>Die Rückfrage nennt den <b>Speicherplatz, der frei wird</b>. Das gilt auch beim Löschen von Duplikaten. Bei Dateien im Papierkorb wird er erst frei, wenn du den Papierkorb leerst. Nach dem Löschen steht die tatsächlich frei gewordene Größe in der Statuszeile.</li>
 </ul>
 
+<h2 id="aktivitaet">Aktivität und Rückgängig</h2>
+<p>Der Reiter <b>Aktivität</b> zeigt alle Änderungen der Reihe nach, die neueste oben: Bewertungen (Sterne, Pick/Reject, „zu löschen“), Farben, Stichwörter, Gesichter-Zuordnungen und Personen (umbenennen, zusammenführen, löschen, Stichwörter, Personenbild), Alben (angelegt, Fotos hinzugefügt oder entfernt) und verschobene Aufnahmen. Auch Änderungen über einen KI-Assistenten erscheinen hier.</p>
+<ul>
+  <li>Jeder Eintrag nennt Zeit, Art und Aktion und zeigt <b>Vorschaubilder</b> der betroffenen Fotos. Ein Klick auf ein Vorschaubild öffnet das Foto im Einzelbild, ein Klick auf den Albumnamen das Album. Oben lässt sich nach Art filtern.</li>
+  <li><b>Rückgängig</b> am Eintrag stellt den Stand vor dieser Änderung wieder her – in den Sidecars und in der Library. Verschobene Aufnahmen wandern in ihre alten Ordner zurück, ein angelegtes Album wird wieder gelöscht (die Fotos bleiben), neu angelegte Personen verschwinden wieder.</li>
+  <li><kbd>Strg</kbd>+<kbd>Z</kbd> macht überall die <b>letzte</b> Änderung rückgängig. Der Knopf „Letzte rückgängig“ im Reiter zeigt beim Darüberfahren, welche das ist.</li>
+  <li>Machst du eine ältere Änderung rückgängig, gehen spätere Änderungen an denselben Fotos verloren. Gelöschte Fotos holt „Rückgängig“ nicht zurück – die liegen im Papierkorb.</li>
+  <li>fotoLib merkt sich die letzten 5000 Änderungen.</li>
+</ul>
+
 <h2 id="entfernen">Ordner aus der Library entfernen</h2>
 <p>„Aus Library entfernen …“ (Ordnermenü oder Library-Ordner) nimmt einen Ordner samt Unterordnern aus fotoLib heraus.
 <b>Die Dateien auf der Platte bleiben unverändert</b>, und beim Einlesen wird der Ordner künftig übersprungen.</p>
@@ -504,6 +514,7 @@ Wenn du fertig bist, zeigt die obere Leiste <b>🗑 Vorgemerkte löschen (n)</b>
   <tr><td><kbd>F</kbd> · <kbd>N</kbd> · <kbd>R</kbd></td><td>Fokusquadrat · Personen · JPG ↔ RAW bzw. Video ↔ PNG</td></tr>
   <tr><td><kbd>K</kbd></td><td>Einzelbild: <a href="#bearbeiten">zuschneiden, Horizont ausrichten, drehen, spiegeln</a>; als Kopie speichern mit <kbd>Strg</kbd>+<kbd>S</kbd></td></tr>
   <tr><td><kbd>Strg</kbd>+<kbd>F</kbd></td><td>Suche</td></tr>
+  <tr><td><kbd>Strg</kbd>+<kbd>Z</kbd></td><td>letzte Änderung <a href="#aktivitaet">rückgängig machen</a></td></tr>
   <tr><td><kbd>?</kbd> <kbd>F1</kbd></td><td>Tastenkürzel</td></tr>
   <tr><th>Vergleich</th><th></th></tr>
   <tr><td><kbd>Strg</kbd>/<kbd>⇧</kbd>+<kbd>→</kbd> / <kbd>Strg</kbd>/<kbd>⇧</kbd>+<kbd>←</kbd></td><td>Bild dazunehmen / letztes wegnehmen (2–9 Bilder)</td></tr>

@@ -6,6 +6,7 @@
 //! * [`preview`] – Vorschau-Cache (Miniatur + Bildschirmgröße)
 //! * [`raw`] – Kamera-RAWs (NEF, CR2/CR3, ARW, ORF, RW2, DNG …): eingebettetes JPEG und EXIF
 //! * [`album`] – Filter (Suche) und Alben, [`keywords`] – Stichwort-Index
+//! * [`activity`] – Aktivitäten: Protokoll der Änderungen (Bewertung, Stichwörter, Gesichter, Alben, Verschieben) und Rückgängigmachen
 //! * [`export`] – Album in einen Ordner exportieren (nur kopieren, BLAKE3-geprüft, ohne Namenskonflikte)
 //! * [`filter`] – Filtergerüst: Felder (Aufnahmedaten, Qualität …) und kombinierbare Bedingungen
 //! * [`exif_values`] – Aufnahmedaten als Zahlen (Blende, Zeit, ISO …) für Filter, Nachtragen im Hintergrund
@@ -42,6 +43,7 @@
 //! * [`help_doc`] – Hilfeseiten als Blöcke zum Anzeigen im Programm, [`help_window`] – gemeinsames Hilfefenster (Tastenkürzel, Handbuch, Versionen)
 //! * [`i18n`] – Sprache der Oberfläche (Deutsch/Englisch): `tr!`, `trn!`, `tk!`, Tabellen in `i18n/*.tsv`
 
+pub mod activity;
 pub mod album;
 pub mod appicon;
 #[cfg(test)]

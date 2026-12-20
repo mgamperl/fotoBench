@@ -409,6 +409,10 @@ pub fn set_labels(lib: &Library, a: &Value) -> Result<Value> {
     let embed = fotocore::rating::embed_jpeg_setting();
     let mut done = Vec::new();
     let mut seen = std::collections::HashSet::new();
+    // Für die Aktivitäten (fotoLib, Reiter „Aktivität“): Stand davor je Aufnahme
+    let mut states: Vec<fotocore::activity::PhotoState> = Vec::new();
+    let mut items: Vec<fotocore::activity::Item> = Vec::new();
+    let mut first: Option<(Labels, Labels)> = None;
     for p in &paths {
         let (folder, stem) = group_of(lib, p)?;
         if !seen.insert((folder.to_lowercase(), stem.to_lowercase())) {
@@ -432,13 +436,38 @@ pub fn set_labels(lib: &Library, a: &Value) -> Result<Value> {
         }
         let l = Labels::coupled(before, l);
         let extra = Extra { color, keywords: kw_ops.clone(), ..Default::default() };
+        let color_before = fotocore::rating::read_color(&dir, &stem, &exts);
+        let kw_before = fotocore::keywords::of_group_with(&lib.conn, &folder, &stem, true)?;
         fotocore::rating::write_with(&dir, &stem, &exts, &jpegs, &l, &extra, embed, Some(lib))?;
-        let c = color.unwrap_or_else(|| fotocore::rating::read_color(&dir, &stem, &exts));
+        let c = color.unwrap_or(color_before);
+        let kw_after = fotocore::keywords::of_group_with(&lib.conn, &folder, &stem, true)?;
+        if let Some(st) = fotocore::activity::PhotoState::diff(&dir, &stem, &exts, &jpegs, (before, l), (color_before, c), (&kw_before, &kw_after)) {
+            first.get_or_insert((before, l));
+            let shown = files.iter().find(|f| f.1 != "video").or(files.first()).map(|f| f.0.as_path());
+            items.push(fotocore::activity::Item::new(&dir, &stem, shown));
+            states.push(st);
+        }
         let mut entry = json!({ "folder": folder, "name": stem, "rating": l.rating, "pick": pick_name(l.pick), "to_delete": l.to_delete, "color": c.key() });
         if !kw_ops.is_empty() {
             entry["keywords"] = json!(fotocore::keywords::of_group_with(&lib.conn, &folder, &stem, false)?);
         }
         done.push(entry);
+    }
+    if !states.is_empty() {
+        use fotocore::activity::{self, Kind, Record, Undo};
+        let n = states.len();
+        let (kind, label) = match first {
+            Some((b, a)) if b != a => (Kind::Rating, activity::describe_labels(b, a, n)),
+            _ if !kw_ops.is_empty() => {
+                let what = kw_ops.iter().map(|(k, add)| format!("{}{k}", if *add { "+" } else { "−" })).collect::<Vec<_>>().join(", ");
+                (Kind::Keywords, activity::with_count(&what, n))
+            }
+            _ => (Kind::Color, activity::with_count(&format!("Farbe {}", color.map(|c| c.name_de()).unwrap_or_default()), n)),
+        };
+        let mut rec = Record::new(activity::ASSISTANT, kind, label);
+        rec.items = items;
+        rec.undo = Some(Undo::Photos { photos: states });
+        activity::record_or_log(lib, &rec);
     }
     Ok(json!({ "updated": done.len(), "photos": done }))
 }
@@ -825,6 +854,35 @@ pub fn tools(lib_path: PathBuf, changed: OnChange) -> Vec<Tool> {
         },
     ));
 
+    let lp = p.clone();
+    v.push(Tool::new(
+        "list_activity",
+        "Letzte Änderungen an der Library (Bewertungen, Farben, Stichwörter, Gesichter, Personen, Alben, Verschieben), neueste zuerst – wie der Reiter „Aktivität“ in fotoLib. Nur lesen; Rückgängigmachen geht in fotoLib.",
+        json!({ "type": "object", "properties": {
+            "limit": { "type": "integer", "description": "Höchstens so viele Einträge (Standard 20, maximal 200)" },
+            "kind": { "type": "string", "enum": ["rating", "color", "keywords", "faces", "person", "album_add", "album_remove", "album_create", "move"], "description": "Nur diese Art" }
+        } }),
+        true,
+        move |a| {
+            let lib = open(&lp)?;
+            let limit = arg_i64(a, "limit").unwrap_or(20).clamp(1, 200) as usize;
+            let kind = match arg_str(a, "kind") {
+                None => None,
+                Some(k) => Some(fotocore::activity::Kind::parse(k).ok_or_else(|| anyhow::anyhow!("kind: unbekannte Art „{k}“"))?),
+            };
+            let out: Vec<Value> = fotocore::activity::list(&lib, limit, kind, None)?
+                .into_iter()
+                .map(|e| {
+                    json!({
+                        "id": e.id, "at": e.at, "program": e.program, "kind": e.kind.map(|k| k.as_str()), "action": e.label,
+                        "photos": e.items.iter().map(|i| if i.path.is_empty() { format!("{}\\{}", i.folder, i.stem) } else { i.path.clone() }).collect::<Vec<_>>(),
+                        "photo_count": e.item_count, "album": e.album.map(|(_, n)| n), "can_undo": e.can_undo && e.undone.is_none(), "undone_at": e.undone,
+                    })
+                })
+                .collect();
+            Ok(json!({ "entries": out }))
+        },
+    ));
     let lp = p.clone();
     v.push(Tool::new(
         "list_albums",

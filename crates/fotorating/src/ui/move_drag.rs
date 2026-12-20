@@ -216,6 +216,19 @@ impl App {
     }
 
     fn after_move(&mut self, dest: &Path, report: &Report) {
+        if !report.moved_shots.is_empty() {
+            use fotocore::activity;
+            let n = report.moved_shots.len();
+            let label = trn!(n, "{n} Aufnahme nach {dir} verschoben", "{n} Aufnahmen nach {dir} verschoben", dir = short_path(dest, 2));
+            let mut rec = activity::Record::new(activity::FOTOLIB, activity::Kind::Move, label);
+            rec.items = report
+                .moved_shots
+                .iter()
+                .map(|(_, stem, names)| activity::Item::new(dest, stem, names.iter().find(|f| !fotocore::group::is_video(Path::new(f))).or(names.first()).map(|f| dest.join(f)).as_deref()))
+                .collect();
+            rec.undo = Some(activity::Undo::Moved { dest: dest.to_path_buf(), shots: report.moved_shots.clone() });
+            self.log_record(rec);
+        }
         if report.moved > 0 {
             self.set_status(
                 trn!(report.moved, "{n} Aufnahme nach {dir} verschoben", "{n} Aufnahmen nach {dir} verschoben", dir = short_path(dest, 2)),

@@ -83,13 +83,20 @@ impl App {
         }
         let all = c != ColorLabel::None && targets.iter().all(|&i| self.groups[i].color == c);
         let new = if all { ColorLabel::None } else { c };
+        let mut states = Vec::new();
         for &i in &targets {
             if self.groups[i].color == new {
                 continue;
             }
+            let old = self.groups[i].color;
             self.groups[i].color = new;
+            let g = &self.groups[i];
+            states.extend(self.photo_state(i, g.labels, old, &g.keywords));
             self.send_extra(i, Extra { color: Some(new), keywords: Vec::new(), ..Default::default() });
         }
+        let what = if new == ColorLabel::None { tr!("Farbe entfernt").to_string() } else { tr!("Farbe {color}", color = new.name_de()) };
+        let n = states.len();
+        self.log_photos(fotocore::activity::Kind::Color, fotocore::activity::with_count(&what, n), states);
         if self.query.color.is_some() {
             self.refresh_view(None);
         }
@@ -129,6 +136,7 @@ impl App {
             return;
         }
         let mut nsfw_added = false;
+        let mut states = Vec::new();
         for &i in targets {
             let g = &mut self.groups[i];
             let before = g.keywords.clone();
@@ -157,8 +165,13 @@ impl App {
                     }
                 }
             }
+            let g = &self.groups[i];
+            states.extend(self.photo_state(i, g.labels, g.color, &before));
             self.send_extra(i, Extra { color: None, keywords: ops.clone(), ..Default::default() });
         }
+        let what = ops.iter().map(|(k, add)| format!("{}{k}", if *add { "+" } else { "−" })).collect::<Vec<_>>().join(", ");
+        let n = states.len();
+        self.log_photos(fotocore::activity::Kind::Keywords, fotocore::activity::with_count(&what, n), states);
         // Vorschläge der Autovervollständigung und des Filters „+ Stichwort“ aktuell halten –
         // beide werden sonst nur beim Neuladen der Seitenleiste aus der Library gelesen, ein
         // eben zum ersten Mal vergebenes Stichwort fehlte dort

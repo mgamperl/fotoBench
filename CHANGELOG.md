@@ -6,6 +6,9 @@ written for users.
 
 ## [Unreleased]
 
+### New
+- fotoLib: new **Activity** tab with the history of all changes – ratings, colors, keywords, face assignments, persons, albums and moved shots – with thumbnails (click opens the photo or album), time and an **Undo** button per entry. **Ctrl+Z** undoes the last change. Changes made by an AI assistant are listed too (MCP tool `list_activity`).
+
 ## [0.1.12] - 2026-12-20
 
 ### Changed

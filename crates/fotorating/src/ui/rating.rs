@@ -39,6 +39,8 @@ impl App {
         }
         let before: Vec<Labels> = targets.iter().map(|&i| self.groups[i].labels).collect();
         let change = f(&before);
+        let mut states = Vec::new();
+        let mut first: Option<(Labels, Labels)> = None;
         for &i in &targets {
             let g = &mut self.groups[i];
             let old = g.labels;
@@ -47,6 +49,10 @@ impl App {
             if g.labels == old {
                 continue;
             }
+            first.get_or_insert((old, g.labels));
+            let g = &self.groups[i];
+            states.extend(self.photo_state(i, old, g.color, &g.keywords));
+            let g = &self.groups[i];
             self.writer.send(writer::Request {
                 folder: g.folder.clone(),
                 stem: g.stem.clone(),
@@ -56,6 +62,10 @@ impl App {
                 extra: Default::default(),
                 embed_jpeg: self.settings.embed_jpeg,
             });
+        }
+        if let Some((old, new)) = first {
+            let label = fotocore::activity::describe_labels(old, new, states.len());
+            self.log_photos(fotocore::activity::Kind::Rating, label, states);
         }
         // Bewerten direkt auf einer Kachel blättert nicht weiter
         let advance = self.rate_only.is_none() && self.settings.auto_advance && (!stars || self.settings.advance_on_stars);
