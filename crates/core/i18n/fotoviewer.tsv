@@ -247,3 +247,5 @@ Speichert …	Saving …
 Versatz und Farbstich ab einer kaputten Stelle beheben (z. B. nach einer Datenrettung); JPEGs verlustfrei. Öffnet ein Fenster mit dem Ergebnis, dort lässt es sich auch von Hand nachstellen.	Fix the shift and colour cast from a broken spot on (e.g. after data recovery); JPEGs losslessly. Opens a window with the result, where it can also be adjusted by hand.
 Repariert als Kopie: {name}	Repaired as copy: {name}
 Repariert: {name}	Repaired: {name}
+Neu setzen	Set again
+Danach im Bild auf die richtige Stelle für den gewählten Bruch klicken; Versatz und Farbe bleiben	Then click the right spot for the selected break in the image; shift and colour stay

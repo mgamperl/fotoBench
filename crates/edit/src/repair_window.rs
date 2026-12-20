@@ -68,6 +68,8 @@ enum Pick {
     None,
     /// neue Bruchstelle an der angeklickten Stelle
     AddBreak,
+    /// gewählte Bruchstelle an die angeklickte Stelle legen (Versatz und Farbe bleiben)
+    MoveBreak,
     /// „Farbe angleichen“: erst die Stelle oberhalb …
     ColorAbove,
     /// … dann unterhalb (Farbe oben gemerkt)
@@ -517,6 +519,14 @@ impl RepairWindow {
                 self.sel = breaks.len() - 1;
                 self.pick = Pick::None;
             }
+            Pick::MoveBreak => {
+                let at = units.damage_at(x, y);
+                if let Some(d) = self.items[self.cur].breaks.get_mut(self.sel) {
+                    d.row = at.row;
+                    d.col = at.col;
+                }
+                self.pick = Pick::None;
+            }
             Pick::ColorAbove => {
                 if let Some(rgb) = self.sample(x, y) {
                     self.pick = Pick::ColorBelow(rgb);
@@ -641,12 +651,20 @@ impl RepairWindow {
             if ui.selectable_label(adding, tr!("+ Hinzufügen")).on_hover_text(tr!("Danach im Bild auf den Beginn der kaputten Stelle klicken")).clicked() {
                 self.pick = if adding { Pick::None } else { Pick::AddBreak };
             }
+            let moving = self.pick == Pick::MoveBreak;
+            if ui
+                .add_enabled(n > 0, egui::Button::selectable(moving, tr!("Neu setzen")))
+                .on_hover_text(tr!("Danach im Bild auf die richtige Stelle für den gewählten Bruch klicken; Versatz und Farbe bleiben"))
+                .clicked()
+            {
+                self.pick = if moving { Pick::None } else { Pick::MoveBreak };
+            }
             if ui.add_enabled(n > 0, egui::Button::new(tr!("Entfernen"))).clicked() {
                 self.items[self.cur].breaks.remove(self.sel);
                 self.sel = self.sel.saturating_sub(1);
             }
         });
-        if self.pick == Pick::AddBreak {
+        if matches!(self.pick, Pick::AddBreak | Pick::MoveBreak) {
             ui.label(RichText::new(tr!("Klicke im Bild auf die Stelle, ab der das Bild verrutscht ist.")).color(c(fotocore::theme::signal::INFO)));
         }
         if n == 0 {
@@ -663,37 +681,24 @@ impl RepairWindow {
         let d = &mut self.items[self.cur].breaks[self.sel];
         egui::Grid::new(egui::Id::unique("fotoedit-repair-grid")).num_columns(2).spacing([space::S, space::S]).show(ui, |ui| {
             ui.label(tr!("Versatz")).on_hover_text(tr!("Wie weit der Rest des Bildes zurückgeschoben wird. Pfeiltasten ← →, mit Umschalt in großen Schritten."));
-            ui.horizontal(|ui| {
-                if ui.small_button("◀").clicked() {
-                    d.shift -= step;
-                }
-                ui.label(format!("{} px", d.shift * px));
-                if ui.small_button("▶").clicked() {
-                    d.shift += step;
-                }
-            });
+            // Werte in Bildpixeln anzeigen und eintippen, intern im Raster der Bruchstellen
+            let mut v = d.shift * px;
+            if stepper(ui, &mut v, -(w as i32) * px..=(w as i32) * px, step * px, ["◀", "▶"]) {
+                d.shift = (v / px / step) * step;
+            }
             ui.end_row();
             ui.label(tr!("Beginn")).on_hover_text(tr!("Spalte, ab der die Zeile kaputt ist"));
-            ui.horizontal(|ui| {
-                if ui.small_button("◀").clicked() {
-                    d.col = d.col.saturating_sub(step as u32);
-                }
-                ui.label(format!("{} px", d.col * px as u32));
-                if ui.small_button("▶").clicked() {
-                    d.col = (d.col + step as u32).min(w.saturating_sub(1));
-                }
-            });
+            let mut v = (d.col as i32) * px;
+            if stepper(ui, &mut v, 0..=(w.saturating_sub(1) as i32) * px, step * px, ["◀", "▶"]) {
+                d.col = ((v / px / step) * step).max(0) as u32;
+            }
             ui.end_row();
             ui.label(tr!("Zeile")).on_hover_text(tr!("Bildzeile, an der der Bruch liegt (Pfeiltasten ↑ ↓)"));
-            ui.horizontal(|ui| {
-                if ui.small_button("▲").clicked() {
-                    d.row = d.row.saturating_sub(d.band.max(1));
-                }
-                ui.label(format!("{} px", d.row * px as u32));
-                if ui.small_button("▼").clicked() {
-                    d.row = (d.row + d.band.max(1)).min(h.saturating_sub(1));
-                }
-            });
+            let band = d.band.max(1) as i32;
+            let mut v = (d.row as i32) * px;
+            if stepper(ui, &mut v, 0..=(h.saturating_sub(1) as i32) * px, band * px, ["▲", "▼"]) {
+                d.row = ((v / px / band) * band).max(0) as u32;
+            }
             ui.end_row();
             let names = if lossless { [tr!("Helligkeit"), tr!("Blau–Gelb"), tr!("Rot–Grün")] } else { [tr!("Rot"), tr!("Grün"), tr!("Blau")] };
             for (k, name) in names.into_iter().enumerate() {
@@ -914,4 +919,22 @@ fn save_job(job: &SaveJob) -> anyhow::Result<(PathBuf, Option<PathBuf>)> {
     }
     log::info!("Reparatur gespeichert: {} ({} Bruchstelle(n))", dest.display(), job.breaks.len());
     Ok((dest, backup))
+}
+
+/// Schieberegler mit Zahlenfeld (zum Eintippen) und Knöpfen für einen Schritt zurück/vor.
+/// `true`, wenn sich der Wert geändert hat.
+fn stepper(ui: &mut egui::Ui, v: &mut i32, range: std::ops::RangeInclusive<i32>, step: i32, arrows: [&str; 2]) -> bool {
+    let before = *v;
+    let (lo, hi) = (*range.start(), *range.end());
+    ui.horizontal(|ui| {
+        if ui.small_button(arrows[0]).clicked() {
+            *v = (*v - step).max(lo);
+        }
+        ui.spacing_mut().slider_width = (ui.available_width() - 110.0).max(60.0);
+        ui.add(egui::Slider::new(v, range).step_by(step.max(1) as f64).suffix(" px").clamping(egui::SliderClamping::Always));
+        if ui.small_button(arrows[1]).clicked() {
+            *v = (*v + step).min(hi);
+        }
+    });
+    *v != before
 }
