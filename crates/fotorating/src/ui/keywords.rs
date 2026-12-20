@@ -132,9 +132,11 @@ impl App {
                 let partial = *cnt < n;
                 let label = if partial { format!("#{k} ({cnt}/{n})") } else { format!("#{k}") };
                 let color = if fotocore::nsfw::is_nsfw(std::slice::from_ref(k)) { super::marks::NSFW_COLOR } else { st::TEXT };
-                // Chip und Knöpfe bleiben beim Umbrechen zusammen
-                let (edit, plus, minus) = ui
-                    .horizontal(|ui| {
+                // Chip und Knöpfe bleiben beim Umbrechen zusammen (kein `horizontal`: das bricht
+                // nie um, viele Stichwörter zögen die Info-Spalte über den Fensterrand)
+                let bw = |t: &str| fotocore::ui_kit::small_button_width(ui, t) + 1.0;
+                let estimate = bw(&label) + bw("×") + if partial { bw("+") } else { 0.0 };
+                let (edit, plus, minus) = fotocore::ui_kit::keep_together(ui, k.as_str(), estimate, |ui| {
                         ui.spacing_mut().item_spacing.x = 1.0;
                         let r = ui.add(egui::Button::new(RichText::new(label).color(color)).small());
                         let tip = if partial { tr!("bei {cnt} von {n} Fotos – Klick: umbenennen", cnt, n) } else { tr!("Klick: umbenennen").to_string() };
@@ -145,8 +147,7 @@ impl App {
                             .on_hover_text(if n > 1 { tr!("„{k}“ bei allen {n} Fotos entfernen", k, n) } else { tr!("„{k}“ entfernen", k) })
                             .clicked();
                         (edit, plus, minus)
-                    })
-                    .inner;
+                    });
                 if edit {
                     self.kw_editor(w).edit = Some((k.clone(), k.clone()));
                 }

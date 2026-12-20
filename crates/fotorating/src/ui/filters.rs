@@ -114,7 +114,9 @@ impl FieldEdit {
 /// Bedingung um („nicht …“).
 fn cond_chip(ui: &mut egui::Ui, text: &str, tip: &str, not: bool) -> (bool, bool, bool) {
     let (mut edit, mut remove, mut flip) = (false, false, false);
-    egui::Frame::new()
+    // In der umbrechenden Suchleiste zusammenhalten: ein Frame allein bricht nie um
+    let estimate = fotocore::ui_kit::small_button_width(ui, text) + fotocore::ui_kit::small_button_width(ui, "×") + 2.0 * space::S + space::XS;
+    fotocore::ui_kit::keep_together(ui, text, estimate, |ui| egui::Frame::new()
         .fill(st::accent_alpha(46))
         .corner_radius(radius::PILL)
         .inner_margin(Margin::symmetric(space::S as i8, 1))
@@ -130,7 +132,7 @@ fn cond_chip(ui: &mut egui::Ui, text: &str, tip: &str, not: bool) -> (bool, bool
                 }
             });
             remove = ui.add(egui::Button::new(RichText::new("×").color(st::MUTED)).frame(false)).on_hover_text(tr!("Bedingung entfernen")).clicked();
-        });
+        }));
     (edit, remove, flip)
 }
 

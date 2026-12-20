@@ -301,6 +301,33 @@ pub fn text_field(text: &mut dyn egui::TextBuffer) -> egui::TextEdit<'_> {
     egui::TextEdit::singleline(text).margin(text_margin())
 }
 
+/// Breite eines kleinen Knopfs (`Button::small`) mit diesem Text.
+pub fn small_button_width(ui: &egui::Ui, text: &str) -> f32 {
+    let galley = egui::WidgetText::from(text).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Small);
+    galley.size().x + 2.0 * ui.spacing().button_padding.x
+}
+
+/// Hält mehrere Widgets (z. B. einen Stichwort-Chip mit „+“ und „×“) in einer umbrechenden
+/// Zeile (`horizontal_wrapped`) zusammen und bricht die Gruppe als Ganzes um. Ein
+/// verschachteltes `ui.horizontal` würde dort nie umbrechen: es beansprucht die ganze
+/// Restbreite, die Zeile läuft über den Rand und zieht Seitenleisten breiter als das Fenster.
+///
+/// Zum Umbrechen braucht egui die Breite vorher: `estimate` (z. B. aus
+/// [`small_button_width`]) gilt im ersten Frame, danach die gemessene Breite (je `key`).
+pub fn keep_together<R>(ui: &mut egui::Ui, key: impl std::hash::Hash + std::fmt::Debug, estimate: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let id = ui.scope_id().with(("keep_together", key));
+    let known = ui.ctx().data(|d| d.get_temp::<f32>(id));
+    let width = known.unwrap_or(estimate).min(ui.max_rect().width());
+    let h = ui.spacing().interact_size.y;
+    let r = ui.allocate_ui_with_layout(Vec2::new(width, h), egui::Layout::left_to_right(egui::Align::Center), add);
+    let used = r.response.rect.width();
+    if known.is_none_or(|k| (k - used).abs() > 0.5) {
+        ui.ctx().data_mut(|d| d.insert_temp(id, used));
+        ui.ctx().request_repaint();
+    }
+    r.inner
+}
+
 /// Mehrzeiliges Textfeld mit demselben Innenabstand wie [`text_field`].
 pub fn text_area(text: &mut dyn egui::TextBuffer) -> egui::TextEdit<'_> {
     egui::TextEdit::multiline(text).margin(text_margin())
@@ -575,6 +602,51 @@ pub fn hook_viewport(vb: egui::ViewportBuilder) -> egui::ViewportBuilder {
 mod tests {
     use super::*;
     use egui::{Event, PointerButton, Pos2, RawInput, Rect, pos2};
+
+    /// 20 Chips mit „×“ in einer 300 Punkte breiten umbrechenden Zeile: rechter Rand des
+    /// Inhalts und Höhe, je mit verschachteltem `horizontal` bzw. [`keep_together`].
+    fn chip_row(together: bool) -> (f32, f32) {
+        let ctx = egui::Context::default();
+        let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(1200.0, 800.0));
+        let mut got = (0.0, 0.0);
+        // ab dem zweiten Frame mit gemessener Breite
+        for _ in 0..3 {
+            let input = RawInput { screen_rect: Some(screen), ..Default::default() };
+            let mut o = ctx.run_ui(input, |ui| {
+                ui.allocate_ui(Vec2::new(300.0, 600.0), |ui| {
+                    let left = ui.max_rect().left();
+                    let r = ui.horizontal_wrapped(|ui| {
+                        for i in 0..20 {
+                            let label = format!("#Stichwort{i}");
+                            let chip = |ui: &mut egui::Ui| {
+                                ui.spacing_mut().item_spacing.x = 1.0;
+                                ui.add(egui::Button::new(label.as_str()).small());
+                                let _ = ui.small_button("×");
+                            };
+                            if together {
+                                let w = small_button_width(ui, &label) + 1.0 + small_button_width(ui, "×");
+                                keep_together(ui, i, w, chip);
+                            } else {
+                                ui.horizontal(chip);
+                            }
+                        }
+                    });
+                    got = (r.response.rect.right() - left, r.response.rect.height());
+                });
+            });
+            o.textures_delta.clear();
+        }
+        got
+    }
+
+    #[test]
+    fn chips_wrap_with_keep_together() {
+        let (right, _) = chip_row(false);
+        assert!(right > 600.0, "verschachteltes horizontal läuft über: {right}");
+        let (right, height) = chip_row(true);
+        assert!(right <= 300.5, "bleibt in der Breite: {right}");
+        assert!(height > 60.0, "mehrere Zeilen: {height}");
+    }
 
     /// Zeigt einen Dialog mit einem Kästchen und spielt Zeigerereignisse ab; gibt die Lage
     /// des Dialogs nach jedem Frame zurück.
