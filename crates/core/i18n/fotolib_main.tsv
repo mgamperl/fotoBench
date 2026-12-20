@@ -792,3 +792,33 @@ Ordner, Name und Format wählen	Choose folder, name and format
 Speichern unter …	Save as …
 Dieses Laufwerk hat keinen Papierkorb: „Speichern“ ersetzt das Original endgültig.	This drive has no recycle bin: “Save” replaces the original for good.
 „Speichern“ ersetzt das Original; die alte Fassung kommt in den Papierkorb.	“Save” replaces the original; the old version goes to the recycle bin.
+# Bearbeiten in der Galerie
+Keine Fotos zum Bearbeiten ausgewählt	No photos selected for editing
+Jedes Foto wird auf Bruchstellen geprüft; heile Fotos bleiben unverändert. JPEGs werden verlustfrei repariert.	Each photo is checked for breaks; intact photos stay unchanged. JPEGs are repaired losslessly.
+Original ersetzen (die alte Fassung kommt in den Papierkorb)	Replace original (the old version goes to the recycle bin)
+Als Kopie neben dem Original speichern (…_bearbeitet)	Save as a copy next to the original (…_bearbeitet)
+{n} Datei (RAW/HEIF) lässt sich nicht überschreiben und wird übersprungen.	{n} file (RAW/HEIF) cannot be overwritten and is skipped.
+{n} Dateien (RAW/HEIF) lassen sich nicht überschreiben und werden übersprungen.	{n} files (RAW/HEIF) cannot be overwritten and are skipped.
+Achtung: Das Laufwerk hat keinen Papierkorb – die alten Fassungen gehen endgültig verloren.	Warning: this drive has no recycle bin – the old versions are lost for good.
+Starten	Start
+Schon bearbeitete Fotos bleiben gespeichert, das gerade begonnene wird fertig	Photos already done stay saved, the current one is finished
+{n} Foto gespeichert (alte Fassung im Papierkorb).	{n} photo saved (old version in the recycle bin).
+{n} Fotos gespeichert (alte Fassungen im Papierkorb).	{n} photos saved (old versions in the recycle bin).
+{n} Kopie gespeichert.	{n} copy saved.
+{n} Kopien gespeichert.	{n} copies saved.
+{n} Foto ist heil und blieb unverändert.	{n} photo is intact and was left unchanged.
+{n} Fotos sind heil und blieben unverändert.	{n} photos are intact and were left unchanged.
+{n} Datei übersprungen (Format lässt sich nicht überschreiben).	{n} file skipped (format cannot be overwritten).
+{n} Dateien übersprungen (Format lässt sich nicht überschreiben).	{n} files skipped (format cannot be overwritten).
+{n} Foto 90° rechts drehen	Rotate {n} photo 90° right
+{n} Fotos 90° rechts drehen	Rotate {n} photos 90° right
+{n} Foto 90° links drehen	Rotate {n} photo 90° left
+{n} Fotos 90° links drehen	Rotate {n} photos 90° left
+{n} Foto horizontal spiegeln	Flip {n} photo horizontally
+{n} Fotos horizontal spiegeln	Flip {n} photos horizontally
+{n} Foto vertikal spiegeln	Flip {n} photo vertically
+{n} Fotos vertikal spiegeln	Flip {n} photos vertically
+{n} Foto auf Schäden prüfen und reparieren	Check {n} photo for damage and repair it
+{n} Fotos auf Schäden prüfen und reparieren	Check {n} photos for damage and repair them
+Beschädigte Bilder reparieren	Repair damaged images
+Versatz und Farbstich ab einer kaputten Stelle beheben (z. B. nach einer Datenrettung); JPEGs verlustfrei. Heile Fotos bleiben unverändert.	Fix the shift and colour cast from a broken spot on (e.g. after data recovery); JPEGs losslessly. Intact photos stay unchanged.

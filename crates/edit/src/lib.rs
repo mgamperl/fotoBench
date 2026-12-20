@@ -1,5 +1,6 @@
 //! Kleine Bildbearbeitung für fotoViewer und fotoLib.
 //!
+//! * [`batch`] – mehrere Dateien drehen, spiegeln oder reparieren und gleich speichern
 //! * [`decode`] – Bilddateien in voller Auflösung laden (JPEG/eingebettetes JPEG, gängige
 //!   Rasterformate, sonst Windows Imaging Component für HEIF und RAWs)
 //! * [`ops`] – Bearbeitungsschritte und Speichern, ohne Oberfläche
@@ -13,6 +14,7 @@
 //! Wo das Bild liegt, wie gezoomt wird und was nach dem Speichern passiert (Ordner neu
 //! einlesen, Rückfrage bei ungespeicherten Änderungen), bleibt beim Programm.
 
+pub mod batch;
 pub mod decode;
 mod editor;
 pub mod jpegfix;

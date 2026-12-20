@@ -43,6 +43,7 @@ mod filters;
 mod backup;
 mod delete_marked;
 mod dups;
+mod batch_edit;
 mod export;
 mod info;
 mod keywords;
@@ -434,6 +435,8 @@ struct App {
     recompute_ask: Option<recompute::RecomputeAsk>,
     /// Dialog „Album exportieren“
     export: Option<export::ExportDialog>,
+    /// Bearbeiten mehrerer Fotos aus der Galerie (Rückfrage, Fortschritt, Ergebnis)
+    batch_edit: Option<batch_edit::BatchEdit>,
     /// Auswahl wird gerade auf einen Ordner gezogen
     photo_drag: Option<move_drag::PhotoDrag>,
     /// Ordnerzeile unter dem Mauszeiger beim Ziehen (pro Frame neu)
@@ -639,6 +642,7 @@ impl App {
             recomputes: Vec::new(),
             recompute_ask: None,
             export: None,
+            batch_edit: None,
             photo_drag: None,
             drop_folder: None,
             move_dialog: None,
@@ -965,6 +969,7 @@ impl eframe::App for App {
         self.ui_intro_shots(&ctx);
         self.ui_event_dialog(&ctx);
         self.ui_edit_ask(&ctx);
+        self.ui_batch_edit(&ctx);
         self.run_edit_shots(&ctx);
         self.ui_exif_dialog(&ctx);
         self.ui_folder_dialog(&ctx);

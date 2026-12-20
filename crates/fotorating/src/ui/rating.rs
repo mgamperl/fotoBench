@@ -169,6 +169,8 @@ impl App {
         }
         if n == 1 && self.mode == Mode::Loupe {
             self.edit_menu(ui);
+        } else if self.mode == Mode::Grid {
+            self.batch_edit_menu(ui, &targets);
         }
         ui.separator();
         self.album_menu(ui, &targets);

@@ -12,6 +12,7 @@ written for users.
 
 ### New
 - fotoLib and fotoViewer: **Repair damaged image** (right-click › Edit). Fixes photos where the rest of the image is shifted sideways with a colour cast from some point on (missing bytes after data recovery or a failing disk). JPEGs are repaired losslessly in the image data, other files on their pixels. Several breaks per photo are found, and the garbled stripe left at each break is smoothed away.
+- fotoLib: **Edit in the gallery** (right-click › Edit in grid view): rotate, flip and repair all selected photos at once – replace the originals (old versions to the recycle bin) or save copies, with progress and cancel.
 - fotoLib: new **Activity** tab with the history of all changes – ratings, colors, keywords, face assignments, persons, albums and moved shots – with thumbnails (click opens the photo or album), time and an **Undo** button per entry. **Ctrl+Z** undoes the last change. Changes made by an AI assistant are listed too (MCP tool `list_activity`).
 
 ## [0.1.12] - 2026-12-20
