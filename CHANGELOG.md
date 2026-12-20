@@ -6,6 +6,8 @@ written for users.
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-20
+
 ### Changed
 - Marking a shot **to delete** (`D`) now always **rejects** it too; a **pick** (or removing the reject) clears the delete mark again. Removing only the delete mark keeps the reject. Applies in fotoLib, fotoViewer and the MCP tools.
 
