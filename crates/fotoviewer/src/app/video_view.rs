@@ -47,8 +47,18 @@ impl App {
     /// Umschalt+S: aktuelles Bild als JPEG neben dem Video speichern (Ergebnis in `video_view`).
     pub(super) fn save_frame(&mut self) {
         let Some(cur) = self.current().map(Path::to_path_buf) else { return };
-        match self.video.save_frame(&cur) {
+        match self.video.save_frame(&cur, None) {
             Ok(()) => self.status(tr!("Bild wird gespeichert …"), false),
+            Err(e) => self.status(tr!("Bild speichern nicht möglich: {e}", e), true),
+        }
+    }
+
+    /// „Bild speichern unter …“: Zielordner wählen.
+    pub(super) fn save_frame_as(&mut self) {
+        let Some(cur) = self.current().map(Path::to_path_buf) else { return };
+        match self.video.save_frame_as(&cur) {
+            Ok(true) => self.status(tr!("Bild wird gespeichert …"), false),
+            Ok(false) => {}
             Err(e) => self.status(tr!("Bild speichern nicht möglich: {e}", e), true),
         }
     }
@@ -137,6 +147,10 @@ impl App {
             if ui.button(tr!("Bild als JPEG speichern (Umschalt+S)")).clicked() {
                 self.save_frame();
                 ui.close();
+            }
+            if ui.button(tr!("Bild speichern unter …")).clicked() {
+                ui.close();
+                self.save_frame_as();
             }
             if self.video.zoomed() && ui.button(tr!("Zoom zurücksetzen (Strg+0)")).clicked() {
                 self.video.reset_zoom();

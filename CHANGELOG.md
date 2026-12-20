@@ -11,6 +11,8 @@ written for users.
 
 ### New
 - fotoViewer videos: the **mouse wheel zooms into the video** (around the pointer, also `+`/`−`, drag to pan, `Ctrl+0` to fit), `Ctrl`+wheel browses like for photos.
+- fotoLib videos: the mouse wheel and `+`/`−` **zoom into the video** too.
+- Video frames: **Save frame to …** (context menu, right-click on the camera button) asks for the target folder.
 - fotoViewer and fotoLib videos: **one frame forward** (`.` or the new button next to play) and **save the current frame as JPEG** (camera button, `Shift+S` in fotoViewer, right-click menu) at full resolution next to the video, with the video's capture time plus the position.
 
 ### Fixed

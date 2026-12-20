@@ -224,11 +224,11 @@ impl VideoPane {
         }
     }
 
-    /// Speichert das gerade gezeigte Bild in Originalgröße als JPEG neben das Video
-    /// (`<name>_frame_MM-SS-mmm.jpg`, nie überschreibend), mit Aufnahmezeit = Videozeit
-    /// plus Position im XMP. VLC liefert das Bild sofort als PNG, das Umwandeln läuft im
-    /// Hintergrund; das Ergebnis kommt über [`Output::saved`].
-    pub fn save_frame(&mut self, path: &Path) -> Result<(), String> {
+    /// Speichert das gerade gezeigte Bild in Originalgröße als JPEG neben das Video bzw. in
+    /// `dir` (`<name>_frame_MM-SS-mmm.jpg`, nie überschreibend), mit Aufnahmezeit =
+    /// Videozeit plus Position im XMP. VLC liefert das Bild sofort als PNG, das Umwandeln
+    /// läuft im Hintergrund; das Ergebnis kommt über [`Output::saved`].
+    pub fn save_frame(&mut self, path: &Path, dir: Option<PathBuf>) -> Result<(), String> {
         if self.saving.is_some() {
             return Err(tr!("Das vorige Bild wird noch gespeichert.").to_string());
         }
@@ -242,12 +242,24 @@ impl VideoPane {
         let (tx, rx) = mpsc::channel();
         let video = path.to_path_buf();
         std::thread::spawn(move || {
-            let r = write_frame(&video, &png, at).map_err(|e| format!("{e:#}"));
+            let r = write_frame(&video, &png, at, dir.as_deref()).map_err(|e| format!("{e:#}"));
             let _ = std::fs::remove_file(&png);
             let _ = tx.send(r);
         });
         self.saving = Some(rx);
         Ok(())
+    }
+
+    /// „Bild speichern unter …“: hält an, fragt nach dem Zielordner (Start: Ordner des
+    /// Videos) und speichert dorthin. `Ok(false)` = abgebrochen.
+    pub fn save_frame_as(&mut self, path: &Path) -> Result<bool, String> {
+        self.pause();
+        let mut dialog = rfd::FileDialog::new().set_title(tr!("Zielordner für das Bild"));
+        if let Some(dir) = path.parent() {
+            dialog = dialog.set_directory(dir);
+        }
+        let Some(dir) = dialog.pick_folder() else { return Ok(false) };
+        self.save_frame(path, Some(dir)).map(|()| true)
     }
 
     /// Mausrad (Zoom um den Mauszeiger) und Ziehen (verschieben) auf der Bildfläche.
@@ -375,9 +387,12 @@ impl VideoPane {
         if resp.clicked() && error.is_none() {
             self.toggle(&ctx, cur);
         }
-        let (repeat_changed, audio_changed, save) = self.bar(ui, bar, cur, playing, show.duration, colors);
+        let (repeat_changed, audio_changed, save, save_as) = self.bar(ui, bar, cur, playing, show.duration, colors);
         let mut saved = None;
-        if save && let Err(e) = self.save_frame(cur) {
+        if save && let Err(e) = self.save_frame(cur, None) {
+            saved = Some(Err(e));
+        }
+        if save_as && let Err(e) = self.save_frame_as(cur) {
             saved = Some(Err(e));
         }
         if let Some(rx) = &self.saving {
@@ -394,8 +409,9 @@ impl VideoPane {
     }
 
     /// Bedienleiste: Abspielen/Pause, Einzelbild, Zeit, Zeitleiste, Bild speichern,
-    /// Wiederholen, Ton. Gibt (Wiederholen geändert, Ton geändert, Bild speichern) zurück.
-    fn bar(&mut self, ui: &mut egui::Ui, bar: Rect, cur: &Path, playing: bool, duration: Option<f64>, colors: Colors) -> (bool, bool, bool) {
+    /// Wiederholen, Ton. Gibt (Wiederholen geändert, Ton geändert, Bild speichern, Bild
+    /// speichern unter) zurück.
+    fn bar(&mut self, ui: &mut egui::Ui, bar: Rect, cur: &Path, playing: bool, duration: Option<f64>, colors: Colors) -> (bool, bool, bool, bool) {
         let ctx = ui.ctx().clone();
         let accent = colors.accent;
         ui.painter().rect_filled(bar, 0.0, colors.bar);
@@ -405,7 +421,7 @@ impl VideoPane {
         let mut seek_to = None;
         let mut toggle = false;
         let mut repeat_toggle = false;
-        let (mut step, mut save) = (false, false);
+        let (mut step, mut save, mut save_as) = (false, false, false);
         let has_player = player.is_some();
         let saving = self.saving.is_some();
         let (mut volume, mut muted) = (self.volume, self.muted);
@@ -463,8 +479,17 @@ impl VideoPane {
             let (r, resp) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::click());
             let col = if !has_player || saving { Color32::from_gray(90) } else if resp.hovered() { accent } else { Color32::WHITE };
             paint_camera(ui.painter(), r, col);
-            if resp.on_hover_text(tr!("Aktuelles Bild als JPEG neben dem Video speichern (Umschalt+S)")).clicked() && has_player && !saving {
+            let resp = resp.on_hover_text(tr!("Aktuelles Bild als JPEG neben dem Video speichern (Umschalt+S) – Rechtsklick: Zielordner wählen"));
+            if resp.clicked() && has_player && !saving {
                 save = true;
+            }
+            if has_player && !saving {
+                resp.context_menu(|ui| {
+                    if ui.button(tr!("Bild speichern unter …")).clicked() {
+                        save_as = true;
+                        ui.close();
+                    }
+                });
             }
 
             // Wiederholen
@@ -503,7 +528,7 @@ impl VideoPane {
         if audio_changed {
             self.set_audio(volume, muted);
         }
-        (repeat_toggle, audio_changed, save)
+        (repeat_toggle, audio_changed, save, save_as)
     }
 }
 
@@ -603,8 +628,9 @@ fn frame_name(stem: &str, secs: f64) -> String {
     if h > 0 { format!("{stem}_frame_{h}-{m:02}-{s:02}-{f:03}.jpg") } else { format!("{stem}_frame_{m:02}-{s:02}-{f:03}.jpg") }
 }
 
-/// PNG von VLC → JPEG neben dem Video (Qualität 95), Aufnahmezeit im eingebetteten XMP.
-fn write_frame(video: &Path, png: &Path, at: f64) -> anyhow::Result<PathBuf> {
+/// PNG von VLC → JPEG neben dem Video bzw. in `dir` (Qualität 95), Aufnahmezeit im
+/// eingebetteten XMP.
+fn write_frame(video: &Path, png: &Path, at: f64, dir: Option<&Path>) -> anyhow::Result<PathBuf> {
     use anyhow::Context;
     use std::io::Write;
     let img = image::open(png).context("Bild von VLC lesen")?.to_rgb8();
@@ -618,7 +644,10 @@ fn write_frame(video: &Path, png: &Path, at: f64) -> anyhow::Result<PathBuf> {
         let extra = fotocore::xmp::Extra { taken: Some(t.format("%Y-%m-%dT%H:%M:%S").to_string()), ..Default::default() };
         jpeg = fotocore::xmp::embed_in_jpeg_with(&jpeg, &fotocore::xmp::Labels::default(), &extra, &fotocore::xmp::now_string()).context("Aufnahmezeit eintragen")?;
     }
-    let dir = video.parent().context("Ordner des Videos")?;
+    let dir = match dir {
+        Some(d) => d,
+        None => video.parent().context("Ordner des Videos")?,
+    };
     let stem = video.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let base = frame_name(&stem, at);
     // nie überschreiben: bei gleichem Namen _2, _3 …
@@ -685,8 +714,12 @@ mod frame_tests {
         std::fs::write(&video, b"kein echtes Video").unwrap();
         let png = dir.join("in.png");
         image::RgbImage::from_pixel(64, 36, image::Rgb([200, 100, 50])).save(&png).unwrap();
-        let a = write_frame(&video, &png, 2.5).unwrap();
-        let b = write_frame(&video, &png, 2.5).unwrap();
+        let a = write_frame(&video, &png, 2.5, None).unwrap();
+        let b = write_frame(&video, &png, 2.5, None).unwrap();
+        // eigener Zielordner
+        let other = dir.join("Ziel");
+        std::fs::create_dir_all(&other).unwrap();
+        assert_eq!(write_frame(&video, &png, 2.5, Some(&other)).unwrap(), other.join("Clip_frame_00-02-500.jpg"));
         assert_eq!(a.file_name().unwrap(), "Clip_frame_00-02-500.jpg");
         assert_eq!(b.file_name().unwrap(), "Clip_frame_00-02-500_2.jpg");
         let img = image::open(&a).unwrap();
@@ -713,8 +746,8 @@ mod frame_tests {
         std::thread::sleep(Duration::from_millis(300));
         pane.next_frame(&video);
         std::thread::sleep(Duration::from_millis(300));
-        pane.save_frame(&video).expect("speichern");
-        assert!(pane.save_frame(&video).is_err(), "zweites Speichern wartet");
+        pane.save_frame(&video, None).expect("speichern");
+        assert!(pane.save_frame(&video, None).is_err(), "zweites Speichern wartet");
         let saved = pane.saving.take().unwrap().recv_timeout(Duration::from_secs(20)).unwrap().expect("JPEG");
         println!("{}", saved.display());
         assert!(saved.file_name().unwrap().to_string_lossy().starts_with("Clip_frame_00-0"));

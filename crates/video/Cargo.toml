@@ -12,6 +12,7 @@ chrono.workspace = true
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 egui = "0.38.0"
 libloading = "0.8.9"
+rfd = "0.18.0"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"

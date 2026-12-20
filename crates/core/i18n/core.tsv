@@ -478,7 +478,6 @@ SigLIP base/16 (Tokenizer)	SigLIP base/16 (tokenizer)
 oder	or
 ohne {what}	without {what}
 nicht {what}	not {what}
-Aktuelles Bild als JPEG neben dem Video speichern (Umschalt+S)	Save the current frame as JPEG next to the video (Shift+S)
 Bild als JPEG speichern	Save frame as JPEG
 Bild gespeichert: {name}	Frame saved: {name}
 Bild speichern nicht möglich: {e}	Cannot save frame: {e}
@@ -487,3 +486,6 @@ Das vorige Bild wird noch gespeichert.	The previous frame is still being saved.
 Ein Bild weiter (.)	One frame forward (.)
 Ein Bild weiter (Punkt-Taste) – hält an	One frame forward (period key) – pauses
 VLC konnte das Bild nicht speichern.	VLC could not save the frame.
+Aktuelles Bild als JPEG neben dem Video speichern (Umschalt+S) – Rechtsklick: Zielordner wählen	Save the current frame as JPEG next to the video (Shift+S) – right-click: choose folder
+Bild speichern unter …	Save frame to …
+Zielordner für das Bild	Target folder for the frame

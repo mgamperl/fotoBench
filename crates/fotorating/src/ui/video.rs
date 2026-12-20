@@ -33,7 +33,10 @@ impl VideoShots {
 /// Neue Videoansicht mit den gespeicherten Einstellungen (bei Bildschirmfotos stumm).
 pub(super) fn new_pane(s: &Settings) -> fotovideo::VideoPane {
     let muted = s.video_muted || std::env::var_os("FOTORATING_VIDEO_SHOTS").is_some();
-    fotovideo::VideoPane::new(s.video_volume, muted, s.video_repeat)
+    let mut v = fotovideo::VideoPane::new(s.video_volume, muted, s.video_repeat);
+    // Mausrad zoomt ins Video, Ziehen verschiebt (wie im fotoViewer)
+    v.zoomable = true;
+    v
 }
 
 impl App {
@@ -75,7 +78,7 @@ impl App {
         self.set_status(if on { tr!("Wiederholen an (L)") } else { tr!("Wiederholen aus (L)") }, false);
     }
 
-    /// Tasten in der Einzelansicht eines Videos (Leertaste, M, L, Punkt). `true` = verarbeitet.
+    /// Tasten in der Einzelansicht eines Videos (Leertaste, M, L, Punkt, + / −). `true` = verarbeitet.
     pub(super) fn video_key(&mut self, ctx: &egui::Context, k: Key) -> bool {
         if self.mode != Mode::Loupe {
             return false;
@@ -92,6 +95,8 @@ impl App {
             }
             Key::L => self.set_video_repeat(!self.video.repeat),
             Key::Period => self.video.next_frame(&path),
+            Key::Plus | Key::Equals => self.video.zoom_by(1.25),
+            Key::Minus => self.video.zoom_by(0.8),
             _ => return false,
         }
         true
@@ -146,10 +151,16 @@ impl App {
                 ui.close();
             }
             if ui.button(tr!("Bild als JPEG speichern")).clicked() {
-                if let Err(e) = self.video.save_frame(&p) {
+                if let Err(e) = self.video.save_frame(&p, None) {
                     self.set_status(tr!("Bild speichern nicht möglich: {e}", e), true);
                 }
                 ui.close();
+            }
+            if ui.button(tr!("Bild speichern unter …")).clicked() {
+                ui.close();
+                if let Err(e) = self.video.save_frame_as(&p) {
+                    self.set_status(tr!("Bild speichern nicht möglich: {e}", e), true);
+                }
             }
             let mut rep = self.video.repeat;
             if ui.checkbox(&mut rep, tr!("Wiederholen (L)")).clicked() {

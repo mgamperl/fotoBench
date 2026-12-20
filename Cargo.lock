@@ -1295,6 +1295,7 @@ dependencies = [
  "fotocore",
  "image",
  "libloading 0.8.9",
+ "rfd",
  "winreg",
 ]
 
