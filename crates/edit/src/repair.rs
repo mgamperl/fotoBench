@@ -120,7 +120,9 @@ pub fn repair(img: &DynamicImage, band: Option<u32>) -> Option<(DynamicImage, Ve
     while found.len() < MAX_BREAKS {
         let Some(d) = detect(&rgb, from, Opts::pixels(band)) else { break };
         fix(&mut rgb, &d);
-        from = d.row + d.band.max(1);
+        // weiter oben kann noch ein schwächerer Bruch liegen: wieder von oben suchen
+        // (behobene Nähte sind jetzt glatt und werden nicht erneut gefunden)
+        from = 1;
         found.push(d);
         if from + 2 >= rgb.height() {
             break;
@@ -462,6 +464,35 @@ fn restore_clipped(img: &mut Grid, d: &Damage, clipped: &[(u32, u32, u8)]) {
     }
 }
 
+/// Blockzeilen, an denen ein Versatz die Naht deutlich glättet (stärkste zuerst).
+fn shift_rows(img: &Grid, from: u32, opts: Opts) -> Vec<u32> {
+    let band = opts.band.unwrap_or(1).max(1);
+    let h = img.height();
+    let mut found: Vec<(u32, f64)> = Vec::new();
+    let mut y = from.max(2).div_ceil(band) * band;
+    while y + 2 < h {
+        let raw = seam_error(img, y, |x| Some(px(img, x, y)));
+        let (s, off) = find_shift(img, y, opts.unit);
+        if s != 0 {
+            let w = img.width() as i32;
+            let shifted = seam_error(img, y, |x| {
+                let sx = x as i32 - s;
+                (0..w).contains(&sx).then(|| {
+                    let p = px(img, sx as u32, y);
+                    [0, 1, 2].map(|c| p[c] - off[c])
+                })
+            });
+            if shifted < 0.6 * raw && raw - shifted > 8.0 {
+                found.push((y, raw - shifted));
+            }
+        }
+        y += band;
+    }
+    found.sort_by(|a, b| b.1.total_cmp(&a.1));
+    found.truncate(6);
+    found.into_iter().map(|f| f.0).collect()
+}
+
 /// Mittlerer Farbunterschied zwischen Zeile `y - 1` und der (gedachten) Zeile `y`, die
 /// `pixel` liefert; nur Spalten, für die `pixel` etwas hat.
 fn seam_error(img: &Grid, y: u32, pixel: impl Fn(u32) -> Option<[i32; 3]>) -> f64 {
@@ -491,7 +522,17 @@ fn fixed_px(img: &Grid, d: &Damage, x: u32, y: u32) -> Option<[i32; 3]> {
 pub fn detect(img: &Grid, from: u32, opts: Opts) -> Option<Damage> {
     let (w, h) = img.dimensions();
     let band = opts.band;
-    for (y, _) in find_rows(img, from, opts) {
+    let mut rows: Vec<u32> = find_rows(img, from, opts).into_iter().map(|r| r.0).collect();
+    if opts.exact {
+        // Im Block-Raster (klein) zusätzlich jede Blockzeile prüfen: Brüche mit reinem
+        // Versatz und kaum Farbsprung fallen beim Farbsprung-Kriterium durch.
+        for y in shift_rows(img, from, opts) {
+            if !rows.contains(&y) {
+                rows.push(y);
+            }
+        }
+    }
+    for y in rows {
         if y < 2 || y + 2 >= h {
             continue;
         }

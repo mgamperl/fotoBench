@@ -697,7 +697,8 @@ pub fn repair_jpeg(data: &[u8]) -> Result<Option<Fixed>> {
         let grid = jpeg.dc_grid();
         let Some(d) = crate::repair::detect(&grid, from, opts) else { break };
         jpeg.apply(&d);
-        from = d.row + d.band.max(1);
+        // weiter oben kann noch ein schwächerer Bruch liegen: wieder von oben suchen
+        from = 1;
         found.push(d);
         if from + 2 >= grid.h {
             break;
@@ -832,5 +833,53 @@ mod tests {
     #[test]
     fn rejects_non_jpeg() {
         assert!(Jpeg::parse(b"kein jpeg").is_err());
+    }
+}
+
+#[cfg(test)]
+mod scan_tests {
+    use super::*;
+
+    /// Ordner durchsuchen: `FOTOEDIT_SCAN=<ordner>` (nur von Hand); schreibt Reparaturen nach `<ordner>\fixed`.
+    #[test]
+    #[ignore]
+    fn scan_folder() {
+        let Ok(dir) = std::env::var("FOTOEDIT_SCAN") else { return };
+        let out = std::path::Path::new(&dir).join("fixed");
+        let _ = std::fs::create_dir_all(&out);
+        for e in std::fs::read_dir(&dir).unwrap().flatten() {
+            let p = e.path();
+            if !p.extension().is_some_and(|x| x.eq_ignore_ascii_case("jpg")) {
+                continue;
+            }
+            let data = std::fs::read(&p).unwrap();
+            let name = p.file_name().unwrap().to_string_lossy().to_string();
+            let j = match Jpeg::parse(&data) {
+                Ok(j) => j,
+                Err(e) => {
+                    eprintln!("{name}: {e:#}");
+                    continue;
+                }
+            };
+            let short = j.valid < j.mcus.len();
+            match repair_jpeg(&data) {
+                Ok(Some(f)) => {
+                    eprintln!("{name}: {} Bruch/Brüche {:?} (Daten zu kurz: {short})", f.found.len(), f.found);
+                    // Vorher/Nachher verkleinert nebeneinander
+                    let a = image::load_from_memory(&data).map(|i| i.thumbnail(700, 700).to_rgb8());
+                    let b = image::load_from_memory(&f.bytes).map(|i| i.thumbnail(700, 700).to_rgb8());
+                    if let (Ok(a), Ok(b)) = (a, b) {
+                        let mut c = image::RgbImage::new(a.width() + b.width() + 10, a.height().max(b.height()));
+                        image::imageops::replace(&mut c, &a, 0, 0);
+                        image::imageops::replace(&mut c, &b, (a.width() + 10) as i64, 0);
+                        c.save(out.join(format!("cmp_{name}"))).unwrap();
+                    }
+                    std::fs::write(out.join(&name), f.bytes).unwrap();
+                }
+                Ok(None) if short => eprintln!("{name}: Daten zu kurz, aber kein Bruch erkannt"),
+                Ok(None) => {}
+                Err(e) => eprintln!("{name}: {e:#}"),
+            }
+        }
     }
 }
