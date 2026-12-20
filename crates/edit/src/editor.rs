@@ -84,6 +84,8 @@ struct EditState {
     tex: Option<TextureHandle>,
     busy: bool,
     steps: Vec<String>,
+    /// je Schritt der Bearbeitungsschritt (`None` = Reparatur), parallel zu `steps`
+    ops: Vec<Option<Op>>,
     /// Ergebnis ist eine verlustfrei reparierte JPEG-Datei (nur „Reparieren“ als einziger
     /// Schritt): beim Speichern als JPEG diese Bytes schreiben statt neu zu komprimieren
     lossless: Option<Arc<Vec<u8>>>,
@@ -217,6 +219,28 @@ impl Editor {
         self.crop.as_ref().map_or(0.0, |c| c.angle)
     }
 
+    /// Die bisherigen Bearbeitungsschritte mit Beschriftung (ohne eine Reparatur).
+    pub fn steps(&self) -> Vec<(Op, String)> {
+        self.edit.as_ref().map(|e| e.ops.iter().zip(&e.steps).filter_map(|(o, s)| o.map(|o| (o, s.clone()))).collect()).unwrap_or_default()
+    }
+
+    /// Bearbeitung auf einem vorgegebenen Bild beginnen (z. B. dem reparierten Foto statt der
+    /// Datei `source`) und die Schritte `steps` darauf erneut anwenden – im Hintergrund.
+    pub fn start_from(&mut self, source: &Path, image: DynamicImage, steps: Vec<(Op, String)>) {
+        self.crop = None;
+        let (ops, labels): (Vec<Op>, Vec<String>) = steps.into_iter().unzip();
+        self.edit = Some(EditState { source: source.to_path_buf(), image: None, tex: None, busy: true, steps: labels, ops: ops.iter().copied().map(Some).collect(), lossless: None });
+        let tx = self.tx.clone();
+        let ctx = self.ctx.clone();
+        std::thread::spawn(move || {
+            let out = ops.iter().fold(image, |img, op| ops::apply(&img, *op));
+            let _ = tx.send(Msg::Edited(Ok(shown(out, None))));
+            if let Some(c) = ctx {
+                c.request_repaint();
+            }
+        });
+    }
+
     /// Alles verwerfen (Rahmen und Bearbeitung).
     pub fn discard(&mut self) {
         self.crop = None;
@@ -252,9 +276,10 @@ impl Editor {
         if self.edit.as_ref().is_some_and(|e| e.source != source) {
             self.edit = None;
         }
-        let e = self.edit.get_or_insert_with(|| EditState { source: source.to_path_buf(), image: None, tex: None, busy: false, steps: Vec::new(), lossless: None });
+        let e = self.edit.get_or_insert_with(|| EditState { source: source.to_path_buf(), image: None, tex: None, busy: false, steps: Vec::new(), ops: Vec::new(), lossless: None });
         e.busy = true;
         e.steps.push(label);
+        e.ops.push(Some(op));
         e.lossless = None;
         let base = e.image.clone();
         let source = e.source.clone();
@@ -287,9 +312,10 @@ impl Editor {
         if self.edit.as_ref().is_some_and(|e| e.source != source) {
             self.edit = None;
         }
-        let e = self.edit.get_or_insert_with(|| EditState { source: source.to_path_buf(), image: None, tex: None, busy: false, steps: Vec::new(), lossless: None });
+        let e = self.edit.get_or_insert_with(|| EditState { source: source.to_path_buf(), image: None, tex: None, busy: false, steps: Vec::new(), ops: Vec::new(), lossless: None });
         e.busy = true;
         e.steps.push(tr!("Repariert").to_string());
+        e.ops.push(None);
         let base = e.image.clone();
         let source = e.source.clone();
         let tx = self.tx.clone();
@@ -471,6 +497,7 @@ impl Editor {
                     if let Some(e) = &mut self.edit {
                         e.busy = false;
                         e.steps.pop();
+                        e.ops.pop();
                         if e.image.is_none() {
                             self.edit = None;
                         }

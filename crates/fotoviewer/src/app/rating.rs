@@ -49,7 +49,11 @@ impl App {
 
     /// Ändert die Bewertung der Zielgruppe und schreibt sie sofort.
     pub(super) fn rate(&mut self, f: impl FnOnce(&mut Labels)) {
-        let i = self.target_index();
+        self.rate_at(self.target_index(), f);
+    }
+
+    /// Ändert die Bewertung der Gruppe `i` und schreibt sie sofort.
+    pub(super) fn rate_at(&mut self, i: usize, f: impl FnOnce(&mut Labels)) {
         let Some(g) = self.groups.get(i).cloned() else { return };
         let primary = g.primary().to_path_buf();
         let Some(dir) = primary.parent().map(Path::to_path_buf) else { return };

@@ -139,7 +139,16 @@ pub fn with_orientation(jpeg: Vec<u8>, o: u16) -> Vec<u8> {
 /// wird. Bild- und Streifenangaben der RAW-Daten und die Herstellerdaten bleiben weg.
 /// Unverändert zurück, wenn es keine RAW-EXIF-Daten gibt oder sie nicht in ein Segment passen.
 pub fn with_raw_exif(jpeg: Vec<u8>, raw: &Path) -> Vec<u8> {
-    let Some(e) = exif(raw) else { return jpeg };
+    match raw_exif_tiff(raw) {
+        Some(tiff) => replace_exif(&jpeg, &tiff).unwrap_or(jpeg),
+        None => jpeg,
+    }
+}
+
+/// Die EXIF-Daten einer RAW-Datei wie bei [`with_raw_exif`] als TIFF-Block (für ein neu
+/// kodiertes Bild, z. B. nach dem Zuschneiden). `None` ohne RAW-EXIF-Daten.
+pub fn raw_exif_tiff(raw: &Path) -> Option<Vec<u8>> {
+    let e = exif(raw)?;
     // aus IFD0 nur beschreibende Felder; Exif- und GPS-IFD ohne Zeiger und Herstellerdaten
     const TIFF_KEEP: [u16; 9] = [0x010E, 0x010F, 0x0110, 0x0112, 0x011A, 0x011B, 0x0128, 0x0131, 0x0132];
     let fields: Vec<&exif::Field> = e
@@ -153,7 +162,7 @@ pub fn with_raw_exif(jpeg: Vec<u8>, raw: &Path) -> Vec<u8> {
         })
         .collect();
     if fields.is_empty() {
-        return jpeg;
+        return None;
     }
     let mut w = exif::experimental::Writer::new();
     for f in &fields {
@@ -162,9 +171,9 @@ pub fn with_raw_exif(jpeg: Vec<u8>, raw: &Path) -> Vec<u8> {
     let mut buf = Cursor::new(Vec::new());
     if let Err(err) = w.write(&mut buf, true) {
         log::info!("EXIF aus {} übernehmen: {err}", raw.display());
-        return jpeg;
+        return None;
     }
-    replace_exif(&jpeg, &buf.into_inner()).unwrap_or(jpeg)
+    Some(buf.into_inner())
 }
 
 /// Ersetzt die EXIF-Segmente von `jpeg` durch eines mit dem TIFF-Block `tiff` (direkt hinter

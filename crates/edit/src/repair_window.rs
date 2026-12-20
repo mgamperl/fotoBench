@@ -7,6 +7,12 @@
 //! angleichen“: erst oben, dann unten auf eine Stelle klicken, die gleich aussehen soll),
 //! Bruchstellen hinzufügen und entfernen. Jede Änderung rechnet im Hintergrund neu.
 //!
+//! Reiter **Drehen & Zuschneiden**: das reparierte Foto drehen, gerade richten und zuschneiden
+//! (mit dem Zuschnitt-Werkzeug aus [`crate::Editor`]), etwa um einen nicht ganz reparierbaren
+//! Rand wegzuschneiden. Die Schritte gelten je Foto und werden beim Speichern nach der
+//! Reparatur angewendet (dann neu kodiert). Daneben Sterne und Markierung (Pick, Abgelehnt,
+//! zu löschen); die schreibt das Programm über [`RepairEvent::Labels`] sofort.
+//!
 //! Mehrere Fotos: Alle bekommen die Standard-Reparatur, man geht eines nach dem anderen durch
 //! („Speichern und weiter“, „Überspringen“); heile Fotos werden übersprungen. Gespeichert wird
 //! über das Original (alte Fassung in den Papierkorb) oder als Kopie `…_bearbeitet`;
@@ -18,10 +24,12 @@ use std::sync::{mpsc, Arc};
 
 use egui::{Color32, ColorImage, Key, Modifiers, Rect, RichText, Sense, Stroke, TextureHandle, TextureOptions, Vec2, pos2, vec2};
 use fotocore::theme::{font, space};
+use fotocore::xmp::{Labels, Pick as Flag};
 use fotocore::{tr, trn};
-use image::RgbImage;
+use image::{DynamicImage, RgbImage};
 
-use crate::editor::Colors;
+use crate::editor::{Colors, Editor};
+use crate::ops::Op;
 use crate::repair::Damage;
 use crate::repair_source::{Source, Units};
 
@@ -30,12 +38,17 @@ pub enum RepairEvent {
     /// Datei gespeichert (`overwritten`: Original ersetzt). `backup` = Sicherung der alten
     /// Fassung für Rückgängig (siehe `fotocore::activity::Undo::FileEdited`).
     Saved { dest: PathBuf, overwritten: bool, backup: Option<PathBuf> },
+    /// Sterne/Markierung von `path` geändert (nur mit [`RepairWindow::with_labels`]); das
+    /// Programm schreibt sie wie seine eigene Bewertung.
+    Labels { path: PathBuf, labels: Labels },
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tab {
     Standard,
     Advanced,
+    /// Drehen, gerade richten, zuschneiden
+    Crop,
 }
 
 #[derive(Clone, PartialEq)]
@@ -60,6 +73,10 @@ struct Item {
     breaks: Vec<Damage>,
     lossless: bool,
     band: u32,
+    /// Drehen/Zuschneiden nach der Reparatur (mit Beschriftung)
+    steps: Vec<(Op, String)>,
+    /// Sterne und Markierung (`None`: das Programm bietet kein Bewerten an)
+    labels: Option<Labels>,
 }
 
 /// Was ein Klick ins Bild gerade bewirkt.
@@ -113,6 +130,7 @@ struct SaveJob {
     breaks: Vec<Damage>,
     lossless: bool,
     band: u32,
+    steps: Vec<Op>,
     overwrite: bool,
 }
 
@@ -134,6 +152,10 @@ pub struct RepairWindow {
     events: Vec<RepairEvent>,
     ctx: egui::Context,
     open: bool,
+    /// Drehen/Zuschneiden auf dem reparierten Foto
+    editor: Editor,
+    /// für dieses Foto und diese Bruchstellen ist `editor` vorbereitet
+    editor_for: Option<(usize, Vec<Damage>)>,
 }
 
 const fn c(rgb: [u8; 3]) -> Color32 {
@@ -148,7 +170,7 @@ impl RepairWindow {
         let (tx, rx) = mpsc::channel();
         let items: Vec<Item> = files
             .iter()
-            .map(|p| Item { path: p.clone(), state: State::Waiting, standard: Vec::new(), breaks: Vec::new(), lossless: false, band: 8 })
+            .map(|p| Item { path: p.clone(), state: State::Waiting, standard: Vec::new(), breaks: Vec::new(), lossless: false, band: 8, steps: Vec::new(), labels: None })
             .collect();
         // Suche: nacheinander, damit das erste Foto schnell da ist
         {
@@ -196,12 +218,33 @@ impl RepairWindow {
             events: Vec::new(),
             ctx: ctx.clone(),
             open: true,
+            editor: Editor::new(),
+            editor_for: None,
         }
+    }
+
+    /// Sterne und Markierung der Fotos (gleiche Reihenfolge wie beim Öffnen): Das Fenster
+    /// zeigt sie zum Ändern an und meldet Änderungen als [`RepairEvent::Labels`].
+    pub fn with_labels(mut self, labels: Vec<Labels>) -> RepairWindow {
+        for (item, l) in self.items.iter_mut().zip(labels) {
+            item.labels = Some(l);
+        }
+        self
     }
 
     /// Nur für Screenshot-Hooks: Reiter „Erweitert“ zeigen.
     pub fn shot_advanced(&mut self) {
         self.tab = Tab::Advanced;
+    }
+
+    /// Nur für Screenshot-Hooks: Reiter „Drehen & Zuschneiden“ mit offenem Rahmen.
+    pub fn shot_crop(&mut self) {
+        self.tab = Tab::Crop;
+    }
+
+    /// Nur für Screenshot-Hooks: Zuschneiden beginnen (sobald das Bild bereit ist).
+    pub fn shot_start_crop(&mut self) {
+        self.editor.start_crop();
     }
 
     /// Ist das Fenster noch offen?
@@ -338,6 +381,7 @@ impl RepairWindow {
             self.pan = Vec2::ZERO;
             self.sel = 0;
             self.pick = Pick::None;
+            self.editor.cancel_crop();
         }
     }
 
@@ -347,6 +391,13 @@ impl RepairWindow {
         if let Some(i) = (0..n).map(|k| (from + k) % n).find(|&i| !Self::settled(&self.items[i].state) && self.items[i].state != State::Saving) {
             self.go_to(i);
         }
+    }
+
+    /// Lässt sich das Foto `idx` speichern (etwas repariert oder bearbeitet, nichts rechnet)?
+    fn can_save(&self, idx: usize) -> bool {
+        let Some(i) = self.items.get(idx) else { return false };
+        let editing = self.editor_for.as_ref().is_some_and(|(e, _)| *e == idx) && (self.editor.busy() || self.editor.cropping());
+        i.state == State::Ready && (!i.breaks.is_empty() || !i.steps.is_empty()) && !editing
     }
 
     fn save_current(&mut self) {
@@ -360,8 +411,12 @@ impl RepairWindow {
         if item.state != State::Ready {
             return;
         }
+        if item.breaks.is_empty() && item.steps.is_empty() {
+            return;
+        }
         item.state = State::Saving;
-        let job = SaveJob { idx, path: item.path.clone(), source, breaks: item.breaks.clone(), lossless: item.lossless, band: item.band, overwrite: self.overwrite };
+        let steps = item.steps.iter().map(|(op, _)| *op).collect();
+        let job = SaveJob { idx, path: item.path.clone(), source, breaks: item.breaks.clone(), lossless: item.lossless, band: item.band, steps, overwrite: self.overwrite };
         let _ = self.save_tx.send(job);
     }
 
@@ -374,6 +429,7 @@ impl RepairWindow {
             self.next_open(next);
         }
         self.drive();
+        self.sync_editor(ctx);
         if self.view.rendering || self.view.loading || self.items.iter().any(|i| matches!(i.state, State::Waiting | State::Saving)) {
             ctx.request_repaint_after(std::time::Duration::from_millis(150));
         }
@@ -385,18 +441,35 @@ impl RepairWindow {
                 self.summary(ui);
                 return;
             }
+            // Leiste des Zuschnitt-Werkzeugs (Seitenverhältnis, Drehen, Feinausrichten)
+            if self.tab == Tab::Crop
+                && self.editor.cropping()
+                && let Some(size) = self.editor.texture().map(|(_, s)| s)
+            {
+                let path = self.items[self.cur].path.clone();
+                let _ = self.editor.bar(ui, &path, size, colors);
+                ui.add_space(space::XS);
+            }
             let footer = 78.0;
             let main_h = (ui.available_height() - footer).max(200.0);
             ui.horizontal_top(|ui| {
                 let img_w = (ui.available_width() - SIDE - space::M).max(200.0);
                 let (rect, resp) = ui.allocate_exact_size(vec2(img_w, main_h), Sense::click_and_drag());
-                self.image_area(ui, rect, &resp, colors);
+                if self.tab == Tab::Crop {
+                    self.crop_area(ui, rect, &resp, colors);
+                } else {
+                    self.image_area(ui, rect, &resp, colors);
+                }
                 ui.add_space(space::M);
                 ui.vertical(|ui| {
                     ui.set_width(SIDE);
-                    egui::ScrollArea::vertical().id_salt("fotoedit-repair-side").max_height(main_h).show(ui, |ui| match self.tab {
-                        Tab::Standard => self.side_standard(ui),
-                        Tab::Advanced => self.side_advanced(ui),
+                    egui::ScrollArea::vertical().id_salt("fotoedit-repair-side").max_height(main_h).show(ui, |ui| {
+                        self.rating_row(ui, colors);
+                        match self.tab {
+                            Tab::Standard => self.side_standard(ui),
+                            Tab::Advanced => self.side_advanced(ui),
+                            Tab::Crop => self.side_crop(ui),
+                        }
                     });
                 });
             });
@@ -413,6 +486,8 @@ impl RepairWindow {
             if !(self.multi() && self.finished()) {
                 ui.selectable_value(&mut self.tab, Tab::Standard, tr!("Standard")).on_hover_text(tr!("Automatische Reparatur, so weit sie geht"));
                 ui.selectable_value(&mut self.tab, Tab::Advanced, tr!("Erweitert")).on_hover_text(tr!("Bruchstellen selbst nachstellen: Versatz, Lage und Farbe"));
+                ui.selectable_value(&mut self.tab, Tab::Crop, tr!("Drehen & Zuschneiden"))
+                    .on_hover_text(tr!("Das reparierte Foto drehen, gerade richten oder zuschneiden – etwa einen Rand, der sich nicht reparieren ließ"));
             }
         });
         let item = &self.items[self.cur];
@@ -586,6 +661,12 @@ impl RepairWindow {
             State::Skipped => {
                 ui.label(tr!("Übersprungen"));
             }
+            State::Ready | State::Saving if item.standard.is_empty() && item.breaks.is_empty() => {
+                ui.label(tr!("Keine beschädigte Stelle gefunden – das Foto sieht heil aus."));
+                if !item.steps.is_empty() {
+                    ui.label(RichText::new(tr!("Gedreht bzw. zugeschnitten – „Speichern“ übernimmt es.")).color(muted));
+                }
+            }
             State::Ready | State::Saving => {
                 let n = item.standard.len();
                 ui.label(RichText::new(trn!(n, "{n} Bruchstelle gefunden und behoben", "{n} Bruchstellen gefunden und behoben")).strong());
@@ -741,9 +822,192 @@ impl RepairWindow {
         self.view_options(ui);
     }
 
+    /// Zuschnitt-Werkzeug mit dem angezeigten Foto abgleichen: fertige Schritte ins Foto
+    /// übernehmen; im Reiter „Drehen & Zuschneiden“ mit dem reparierten Bild vorbereiten
+    /// (neu, wenn sich Foto oder Bruchstellen geändert haben – die Schritte bleiben).
+    fn sync_editor(&mut self, ctx: &egui::Context) {
+        for ev in self.editor.poll(ctx) {
+            if let crate::Event::Error(e) = ev {
+                self.view.error = Some(e);
+            }
+        }
+        let idx = self.view.idx;
+        let Some(item) = self.items.get(idx) else { return };
+        let current = self.editor_for.as_ref().is_some_and(|(i, b)| *i == idx && *b == item.breaks);
+        if current {
+            if !self.editor.busy() {
+                let item = &mut self.items[idx];
+                item.steps = self.editor.steps();
+                // heiles Foto, aber gedreht/zugeschnitten: dann lässt es sich speichern
+                if item.state == State::Intact && !item.steps.is_empty() {
+                    item.state = State::Ready;
+                }
+            }
+            return;
+        }
+        if self.tab != Tab::Crop || self.editor.busy() || self.view.shown_breaks.as_ref() != Some(&item.breaks) {
+            return;
+        }
+        let (Some(img), Some(src)) = (self.view.shown.clone(), self.view.source.clone()) else { return };
+        let image = src.oriented(DynamicImage::ImageRgb8((*img).clone()));
+        self.editor.start_from(&item.path, image, item.steps.clone());
+        self.editor_for = Some((idx, item.breaks.clone()));
+    }
+
+    /// Bildfläche im Reiter „Drehen & Zuschneiden“: das bearbeitete Foto, beim Zuschneiden
+    /// mit Rahmen bzw. Horizont-Linie.
+    fn crop_area(&mut self, ui: &mut egui::Ui, area: Rect, resp: &egui::Response, colors: Colors) {
+        let painter = ui.painter_at(area);
+        painter.rect_filled(area, 4.0, c(fotocore::theme::color::IMAGE_BG));
+        let ready = self.editor_for.as_ref().is_some_and(|(i, _)| *i == self.view.idx);
+        let Some((tex, size)) = self.editor.texture().filter(|_| ready).map(|(t, s)| (t.id(), s)) else {
+            let text = self.view.error.clone().unwrap_or_else(|| tr!("lädt …").to_string());
+            painter.text(area.center(), egui::Align2::CENTER_CENTER, text, egui::FontId::proportional(font::HEADING), c(fotocore::theme::color::TEXT_MUTED));
+            if self.view.error.is_none() {
+                egui::Spinner::new().size(28.0).paint_at(ui, Rect::from_center_size(area.center() + vec2(0.0, 36.0), Vec2::splat(28.0)));
+            }
+            return;
+        };
+        // etwas Rand, damit die Griffe des Rahmens greifbar bleiben
+        let inner = area.shrink(space::L);
+        let fit = (inner.width() / size[0] as f32).min(inner.height() / size[1] as f32).max(1e-4);
+        let img_rect = Rect::from_center_size(area.center(), vec2(size[0] as f32 * fit, size[1] as f32 * fit));
+        crate::editor::paint_image_rotated(&painter, tex, img_rect, self.editor.angle());
+        if self.editor.cropping() {
+            self.editor.overlay(ui, resp, img_rect, size, colors);
+        }
+        if self.editor.busy() {
+            egui::Spinner::new().size(22.0).paint_at(ui, Rect::from_min_size(area.right_top() + vec2(-32.0, 10.0), Vec2::splat(22.0)));
+        }
+    }
+
+    fn side_crop(&mut self, ui: &mut egui::Ui) {
+        let muted = c(fotocore::theme::color::TEXT_MUTED);
+        if !matches!(self.items[self.cur].state, State::Ready | State::Intact) {
+            self.side_standard(ui);
+            return;
+        }
+        let path = self.items[self.cur].path.clone();
+        let ready = self.editor_for.as_ref().is_some_and(|(i, _)| *i == self.cur) && !self.editor.busy();
+        let cropping = self.editor.cropping();
+        ui.label(RichText::new(tr!("Wirkt auf das reparierte Foto. Ließ sich ein Teil nicht reparieren, kannst du ihn hier wegschneiden.")).color(muted));
+        ui.add_space(space::S);
+        ui.horizontal_wrapped(|ui| {
+            if ui.add_enabled(ready, egui::Button::new(tr!("90° links"))).on_hover_text(tr!("Links drehen ( [ )")).clicked() {
+                self.editor.rotate90(&path, 3);
+            }
+            if ui.add_enabled(ready, egui::Button::new(tr!("90° rechts"))).on_hover_text(tr!("Rechts drehen ( ] )")).clicked() {
+                self.editor.rotate90(&path, 1);
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add_enabled(ready && !cropping, egui::Button::new(tr!("Zuschneiden …")))
+                .on_hover_text(tr!("Rahmen im Bild ziehen; Enter übernimmt, Esc bricht ab (C)"))
+                .clicked()
+            {
+                self.editor.start_crop();
+            }
+            if ui
+                .add_enabled(ready && !cropping, egui::Button::new(tr!("Gerade richten …")))
+                .on_hover_text(tr!("Linie entlang des Horizonts ziehen – das Bild wird danach gerade gerichtet"))
+                .clicked()
+            {
+                self.editor.start_leveling();
+            }
+        });
+        if cropping {
+            ui.add_space(space::XS);
+            ui.label(RichText::new(tr!("Rahmen im Bild ziehen, oben Seitenverhältnis und Feinausrichtung wählen. „Übernehmen“ (Enter) schneidet zu.")).color(c(fotocore::theme::signal::INFO)));
+        }
+        let steps = &self.items[self.cur].steps;
+        if !steps.is_empty() {
+            ui.add_space(space::S);
+            let list = steps.iter().map(|(_, l)| l.as_str()).collect::<Vec<_>>().join(", ");
+            ui.label(RichText::new(tr!("Bearbeitet: {list}", list)).strong());
+            ui.label(RichText::new(tr!("Beim Speichern wird das Foto neu kodiert; EXIF-Daten bleiben erhalten.")).color(muted));
+            if ui.add_enabled(ready && !cropping, egui::Button::new(tr!("Drehen und Zuschneiden zurücksetzen"))).clicked() {
+                self.items[self.cur].steps.clear();
+                self.editor_for = None;
+                self.editor.discard();
+            }
+        }
+    }
+
+    /// Sterne und Markierung des angezeigten Fotos (nur, wenn das Programm sie mitgibt).
+    fn rating_row(&mut self, ui: &mut egui::Ui, colors: Colors) {
+        let Some(l) = self.items[self.cur].labels else { return };
+        let mut change: Option<Labels> = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            for n in 1..=5u8 {
+                let on = n <= l.rating;
+                let star = RichText::new("★").size(font::HEADING).color(if on { colors.line } else { c(fotocore::theme::color::TEXT_MUTED) });
+                let r = ui.add(egui::Button::new(star).frame(false)).on_hover_text(tr!("Sterne vergeben (Tasten 0–5) – nochmal auf denselben Stern: keine"));
+                if r.clicked() {
+                    change = Some(Labels { rating: if l.rating == n { 0 } else { n }, ..l });
+                }
+            }
+            ui.add_space(space::S);
+            let flag = |ui: &mut egui::Ui, on: bool, text: &str, tip: &str| ui.add(egui::Button::selectable(on, text)).on_hover_text(tip).clicked();
+            if flag(ui, l.pick == Flag::Accepted, tr!("Pick"), tr!("Pick (P)")) {
+                change = Some(Labels { pick: if l.pick == Flag::Accepted { Flag::None } else { Flag::Accepted }, ..l });
+            }
+            if flag(ui, l.pick == Flag::Rejected, tr!("Ablehnen"), tr!("Ablehnen (X)")) {
+                change = Some(Labels { pick: if l.pick == Flag::Rejected { Flag::None } else { Flag::Rejected }, ..l });
+            }
+            if flag(ui, l.to_delete, tr!("zu löschen"), tr!("Zum Löschen vormerken (D) – gelöscht wird erst in der Galerie, in den Papierkorb")) {
+                change = Some(Labels { to_delete: !l.to_delete, ..l });
+            }
+        });
+        if let Some(new) = change {
+            self.set_labels(new);
+        }
+        ui.add_space(space::S);
+        ui.separator();
+    }
+
+    /// Tasten zum Bewerten wie in fotoLib und fotoViewer: 0–5, P, X, U, D.
+    fn rating_keys(&mut self, ctx: &egui::Context) {
+        let Some(l) = self.items[self.cur].labels else { return };
+        let k = |key: Key| ctx.input_mut(|i| i.consume_key(Modifiers::NONE, key));
+        let mut new = l;
+        for (n, key) in [Key::Num0, Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5].into_iter().enumerate() {
+            if k(key) {
+                new.rating = n as u8;
+            }
+        }
+        if k(Key::P) {
+            new.pick = if l.pick == Flag::Accepted { Flag::None } else { Flag::Accepted };
+        }
+        if k(Key::X) {
+            new.pick = if l.pick == Flag::Rejected { Flag::None } else { Flag::Rejected };
+        }
+        if k(Key::U) {
+            new.pick = Flag::None;
+            new.to_delete = false;
+        }
+        if k(Key::D) {
+            new.to_delete = !l.to_delete;
+        }
+        self.set_labels(new);
+    }
+
+    /// Neue Sterne/Markierung für das angezeigte Foto (an Reject gekoppelt wie überall).
+    fn set_labels(&mut self, new: Labels) {
+        let item = &mut self.items[self.cur];
+        let Some(before) = item.labels else { return };
+        let new = Labels::coupled(before, new);
+        if new == before {
+            return;
+        }
+        item.labels = Some(new);
+        self.events.push(RepairEvent::Labels { path: item.path.clone(), labels: new });
+    }
+
     fn footer(&mut self, ui: &mut egui::Ui) {
+        let ready = self.can_save(self.cur);
         let item = &self.items[self.cur];
-        let ready = item.state == State::Ready && !item.breaks.is_empty();
         let writable = crate::ops::can_overwrite(&item.path);
         ui.horizontal(|ui| {
             ui.radio_value(&mut self.overwrite, true, tr!("Original ersetzen (alte Fassung in den Papierkorb)"));
@@ -837,6 +1101,28 @@ impl RepairWindow {
         if ctx.egui_wants_keyboard_input() {
             return;
         }
+        // Zuschneiden offen: Tasten gehören dem Zuschnitt-Werkzeug (Enter, Esc, H, [ ], X …)
+        if self.tab == Tab::Crop
+            && self.editor.cropping()
+            && let Some(size) = self.editor.texture().map(|(_, s)| s)
+        {
+            let path = self.items[self.cur].path.clone();
+            self.editor.keys(ctx, &path, size);
+            return;
+        }
+        self.rating_keys(ctx);
+        // Drehen & Zuschneiden: C beginnt den Zuschnitt, [ ] drehen
+        if self.tab == Tab::Crop && self.editor_for.as_ref().is_some_and(|(i, _)| *i == self.cur) && !self.editor.busy() {
+            let path = self.items[self.cur].path.clone();
+            let (crop, left, right) = ctx.input_mut(|i| (i.consume_key(Modifiers::NONE, Key::C), i.consume_key(Modifiers::NONE, Key::OpenBracket), i.consume_key(Modifiers::NONE, Key::CloseBracket)));
+            if crop {
+                self.editor.start_crop();
+            } else if left {
+                self.editor.rotate90(&path, 3);
+            } else if right {
+                self.editor.rotate90(&path, 1);
+            }
+        }
         let (esc, enter, v) = ctx.input_mut(|i| (i.consume_key(Modifiers::NONE, Key::Escape), i.consume_key(Modifiers::NONE, Key::Enter), i.consume_key(Modifiers::NONE, Key::V)));
         if v {
             self.show_before = !self.show_before;
@@ -849,8 +1135,7 @@ impl RepairWindow {
             }
             return;
         }
-        let ready = self.items[self.cur].state == State::Ready && !self.items[self.cur].breaks.is_empty();
-        if enter && ready {
+        if enter && self.can_save(self.cur) {
             self.save_current();
             if self.multi() {
                 let next = self.cur + 1;
@@ -914,13 +1199,13 @@ fn save_job(job: &SaveJob) -> anyhow::Result<(PathBuf, Option<PathBuf>)> {
     let dest = if overwrite { job.path.clone() } else { crate::ops::copy_path(&job.path) };
     // vor dem Ersetzen sichern, damit sich die Reparatur rückgängig machen lässt
     let backup = if overwrite { Some(fotocore::activity::backup_before_edit(&job.path)?) } else { None };
-    if let Err(e) = source.save(&job.breaks, &dest) {
+    if let Err(e) = source.save_edited(&job.breaks, &job.steps, &dest) {
         if let Some(b) = &backup {
             let _ = std::fs::remove_file(b);
         }
         return Err(e);
     }
-    log::info!("Reparatur gespeichert: {} ({} Bruchstelle(n))", dest.display(), job.breaks.len());
+    log::info!("Reparatur gespeichert: {} ({} Bruchstelle(n), {} Bearbeitungsschritt(e))", dest.display(), job.breaks.len(), job.steps.len());
     Ok((dest, backup))
 }
 

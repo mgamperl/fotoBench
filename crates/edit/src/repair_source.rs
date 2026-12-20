@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use image::DynamicImage;
+use image::metadata::Orientation;
 
 use crate::jpegfix::Jpeg;
 use crate::repair::Damage;
@@ -66,7 +67,8 @@ enum Kind {
 pub struct Source {
     pub path: PathBuf,
     kind: Kind,
-    turned: bool,
+    /// EXIF-Ausrichtung der JPEG-Daten (die Bruchstellen liegen im ungedrehten Raster)
+    orientation: Orientation,
     /// JPEG-Daten stammen aus einer RAW-Datei (beim Speichern deren EXIF übernehmen)
     raw: bool,
 }
@@ -107,7 +109,7 @@ impl Source {
                 Ok(j) => {
                     let found = j.detect_all();
                     if !found.is_empty() {
-                        return Ok((Source { path: path.to_path_buf(), kind: Kind::Jpeg(Box::new(j)), turned: turned(&jpeg), raw }, found));
+                        return Ok((Source { path: path.to_path_buf(), kind: Kind::Jpeg(Box::new(j)), orientation: orientation(&jpeg), raw }, found));
                     }
                 }
                 Err(e) => log::info!("Reparatur: {} nicht verlustfrei ({e:#}), versuche die Pixel", path.display()),
@@ -117,7 +119,7 @@ impl Source {
         let band = crate::repair::jpeg_band(&data);
         let found = crate::repair::detect_all(&image, band);
         let band = band.or_else(|| found.first().map(|d| d.band)).unwrap_or(8).max(1);
-        Ok((Source { path: path.to_path_buf(), kind: Kind::Pixels { image, band }, turned: false, raw: false }, found))
+        Ok((Source { path: path.to_path_buf(), kind: Kind::Pixels { image, band }, orientation: Orientation::NoTransforms, raw: false }, found))
     }
 
     /// Lädt `path` so wie bei der Suche (`lossless` = in den JPEG-Daten), ohne neu zu suchen.
@@ -125,16 +127,16 @@ impl Source {
         if lossless {
             let data = std::fs::read(path).with_context(|| format!("{} lesen", path.display()))?;
             let (jpeg, raw) = jpeg_data(path, &data).context("keine JPEG-Daten")?;
-            return Ok(Source { path: path.to_path_buf(), kind: Kind::Jpeg(Box::new(Jpeg::parse(&jpeg)?)), turned: turned(&jpeg), raw });
+            return Ok(Source { path: path.to_path_buf(), kind: Kind::Jpeg(Box::new(Jpeg::parse(&jpeg)?)), orientation: orientation(&jpeg), raw });
         }
-        Ok(Source { path: path.to_path_buf(), kind: Kind::Pixels { image: crate::decode::decode(path)?, band: band.max(1) }, turned: false, raw: false })
+        Ok(Source { path: path.to_path_buf(), kind: Kind::Pixels { image: crate::decode::decode(path)?, band: band.max(1) }, orientation: Orientation::NoTransforms, raw: false })
     }
 
     pub fn units(&self) -> Units {
         match &self.kind {
             Kind::Jpeg(j) => {
                 let (band, step) = j.steps();
-                Units { scale: 8, step, band, size: j.grid_size(), lossless: true, turned: self.turned }
+                Units { scale: 8, step, band, size: j.grid_size(), lossless: true, turned: self.orientation != Orientation::NoTransforms }
             }
             Kind::Pixels { image, band } => Units { scale: 1, step: 1, band: *band, size: (image.width(), image.height()), lossless: false, turned: false },
         }
@@ -151,6 +153,32 @@ impl Source {
             }
             Kind::Pixels { image, .. } => Ok(Rendered { image: crate::repair::apply_all(image, breaks), jpeg: None }),
         }
+    }
+
+    /// Ein Ergebnis von [`Source::render`] so gedreht, wie das Foto angezeigt wird.
+    pub fn oriented(&self, mut image: DynamicImage) -> DynamicImage {
+        image.apply_orientation(self.orientation);
+        image
+    }
+
+    /// Wie [`Source::save`], danach noch Bearbeitungsschritte (Drehen, Zuschneiden) auf dem
+    /// richtig gedrehten Bild. Mit Schritten wird neu kodiert; EXIF bleibt erhalten
+    /// (Ausrichtung danach „normal“).
+    pub fn save_edited(&self, breaks: &[Damage], steps: &[crate::ops::Op], dest: &Path) -> Result<()> {
+        if steps.is_empty() {
+            return self.save(breaks, dest);
+        }
+        let mut image = self.oriented(self.render(breaks)?.image);
+        for op in steps {
+            image = crate::ops::apply(&image, *op);
+        }
+        let jpeg = matches!(fotocore::group::kind_of(dest), Some(fotocore::group::Kind::Jpeg));
+        let meta = match (jpeg, self.raw) {
+            (false, _) => Default::default(),
+            (true, true) => crate::decode::SourceMeta { exif: fotocore::raw::raw_exif_tiff(&self.path), icc: None },
+            (true, false) => crate::decode::read_meta(&self.path),
+        };
+        crate::ops::save(&image, dest, meta)
     }
 
     /// Speichert das Ergebnis für `breaks` nach `dest` (Original ersetzen: alte Fassung in den
@@ -170,13 +198,13 @@ impl Source {
     }
 }
 
-/// Steht das JPEG laut EXIF gedreht oder gespiegelt?
-fn turned(data: &[u8]) -> bool {
+/// EXIF-Ausrichtung eines JPEG (ohne Angabe: unverändert).
+fn orientation(data: &[u8]) -> Orientation {
     use image::ImageDecoder;
     image::codecs::jpeg::JpegDecoder::new(std::io::Cursor::new(data))
         .ok()
         .and_then(|mut d| d.orientation().ok())
-        .is_some_and(|o| o != image::metadata::Orientation::NoTransforms)
+        .unwrap_or(Orientation::NoTransforms)
 }
 
 #[cfg(test)]
@@ -213,6 +241,23 @@ mod tests {
         assert_eq!(r.image.to_rgb8(), image::open(&p).unwrap().to_rgb8());
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// Drehen und Zuschneiden nach der Reparatur landen in der gespeicherten Datei.
+    #[test]
+    fn save_edited_rotates_and_crops() {
+        let dir = std::env::temp_dir().join(format!("fotoedit_steps_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("urlaub.jpg");
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([(x * 3) as u8, (y * 5) as u8, 70])).save(&p).unwrap();
+        let (src, found) = Source::analyze(&p).unwrap();
+        assert!(found.is_empty());
+        let dest = dir.join("urlaub_bearbeitet.jpg");
+        let steps = [crate::ops::Op::Rotate90 { quarters: 1 }, crate::ops::Op::Crop { x: 0.0, y: 0.0, w: 1.0, h: 0.5 }];
+        src.save_edited(&[], &steps, &dest).unwrap();
+        let out = image::open(&dest).unwrap();
+        assert_eq!((out.width(), out.height()), (48, 32));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 #[cfg(test)]
@@ -227,7 +272,13 @@ mod raw_tests {
         let (src, dest) = v.split_once(';').unwrap();
         let (s, found) = Source::analyze(Path::new(src)).unwrap();
         eprintln!("verlustfrei {}, {} Bruchstelle(n), gedreht {}", s.units().lossless, found.len(), s.units().turned);
-        s.save(&found, Path::new(dest)).unwrap();
+        // optional `FOTOEDIT_STEPS=1`: danach rechts drehen und die obere Hälfte behalten
+        let steps = if std::env::var_os("FOTOEDIT_STEPS").is_some() {
+            vec![crate::ops::Op::Rotate90 { quarters: 1 }, crate::ops::Op::Crop { x: 0.0, y: 0.0, w: 1.0, h: 0.5 }]
+        } else {
+            Vec::new()
+        };
+        s.save_edited(&found, &steps, Path::new(dest)).unwrap();
         // optional Ausschnitt (`FOTOEDIT_CROP=x,y,b,h`) als `<ziel>.crop.png`
         if let Ok(c) = std::env::var("FOTOEDIT_CROP") {
             let v: Vec<u32> = c.split(',').map(|t| t.parse().unwrap()).collect();

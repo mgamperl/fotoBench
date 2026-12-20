@@ -3,8 +3,9 @@
 //! eingelesen und als Aktivität mit Rückgängig festgehalten.
 //!
 //! Screenshot-Hook: `FOTORATING_REPAIR_SHOT=<ordner>` öffnet das Fenster für die ersten
-//! Fotos der Ansicht und speichert `repair_standard.png` und `repair_advanced.png`
-//! (Reiter „Erweitert“); speichert nichts an den Fotos.
+//! Fotos der Ansicht und speichert `repair_standard.png`, `repair_advanced.png` (Reiter
+//! „Erweitert“) und `repair_crop.png` (Reiter „Drehen & Zuschneiden“ mit offenem Rahmen);
+//! speichert nichts an den Fotos.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -22,15 +23,15 @@ use crate::style as st;
 impl App {
     /// Reparaturfenster für die Aufnahmen `targets` öffnen (angezeigte Datei, keine Videos).
     pub(super) fn open_repair(&mut self, ctx: &egui::Context, targets: &[usize]) {
-        let files: Vec<PathBuf> = targets
+        let (files, labels): (Vec<PathBuf>, Vec<fotocore::xmp::Labels>) = targets
             .iter()
-            .filter_map(|&i| self.display_path(i))
-            .filter(|p| !matches!(fotocore::group::kind_of(p), Some(fotocore::group::Kind::Video)))
-            .collect();
+            .filter_map(|&i| Some((self.display_path(i)?, self.groups.get(i)?.labels)))
+            .filter(|(p, _)| !matches!(fotocore::group::kind_of(p), Some(fotocore::group::Kind::Video)))
+            .unzip();
         if files.is_empty() {
             return self.set_status(tr!("Keine Fotos zum Bearbeiten ausgewählt"), true);
         }
-        self.repair = Some(fotoedit::RepairWindow::open(ctx, files));
+        self.repair = Some(fotoedit::RepairWindow::open(ctx, files).with_labels(labels));
     }
 
     pub(super) fn ui_repair(&mut self, ctx: &egui::Context) {
@@ -43,7 +44,16 @@ impl App {
         }
         let mut changed = false;
         for ev in events {
-            let RepairEvent::Saved { dest, overwritten, backup } = ev;
+            let (dest, overwritten, backup) = match ev {
+                RepairEvent::Saved { dest, overwritten, backup } => (dest, overwritten, backup),
+                // Sterne/Markierung aus dem Fenster: wie eine Bewertung dieser Aufnahme
+                RepairEvent::Labels { path, labels } => {
+                    if let Some(gi) = (0..self.groups.len()).find(|&i| self.display_path(i).as_deref() == Some(path.as_path())) {
+                        self.rate_one(gi, |s| s.apply(false, move |_| Box::new(move |l: &mut fotocore::xmp::Labels| *l = labels)));
+                    }
+                    continue;
+                }
+            };
             changed = true;
             self.tex.forget(&dest);
             self.infos.remove(&dest);
@@ -101,7 +111,23 @@ impl App {
                 super::settings_win::shot(ctx, dir.join("repair_advanced.png"));
                 next();
             }
-            4 if t > 1.5 => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            4 if t > 1.0 => {
+                if let Some(w) = &mut self.repair {
+                    w.shot_crop();
+                }
+                next();
+            }
+            5 if t > 3.0 => {
+                if let Some(w) = &mut self.repair {
+                    w.shot_start_crop();
+                }
+                next();
+            }
+            6 if t > 1.0 => {
+                super::settings_win::shot(ctx, dir.join("repair_crop.png"));
+                next();
+            }
+            7 if t > 1.5 => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             _ => {}
         }
     }

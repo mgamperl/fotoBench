@@ -834,7 +834,8 @@ impl App {
     /// Öffnet das Fenster mit Standard- und erweiterter Reparatur.
     pub(super) fn repair(&mut self, ctx: &egui::Context) {
         if let Some(cur) = self.current().map(Path::to_path_buf) {
-            self.repair = Some(fotoedit::RepairWindow::open(ctx, vec![cur]));
+            let labels = self.labels_of(self.index).unwrap_or_default();
+            self.repair = Some(fotoedit::RepairWindow::open(ctx, vec![cur]).with_labels(vec![labels]));
         }
     }
 
@@ -847,7 +848,15 @@ impl App {
             self.repair = None;
         }
         for ev in events {
-            let fotoedit::RepairEvent::Saved { dest, overwritten, backup } = ev;
+            let (dest, overwritten, backup) = match ev {
+                fotoedit::RepairEvent::Saved { dest, overwritten, backup } => (dest, overwritten, backup),
+                fotoedit::RepairEvent::Labels { path, labels } => {
+                    if let Some(i) = self.groups.iter().position(|g| g.files.contains(&path)) {
+                        self.rate_at(i, |l| *l = labels);
+                    }
+                    continue;
+                }
+            };
             let name = dest.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
             self.textures.remove(&dest);
             self.forget_thumbs(&dest);

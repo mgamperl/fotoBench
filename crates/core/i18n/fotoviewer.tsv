@@ -249,3 +249,16 @@ Repariert als Kopie: {name}	Repaired as copy: {name}
 Repariert: {name}	Repaired: {name}
 Neu setzen	Set again
 Danach im Bild auf die richtige Stelle für den gewählten Bruch klicken; Versatz und Farbe bleiben	Then click the right spot for the selected break in the image; shift and colour stay
+Drehen & Zuschneiden	Rotate & crop
+Das reparierte Foto drehen, gerade richten oder zuschneiden – etwa einen Rand, der sich nicht reparieren ließ	Rotate, straighten or crop the repaired photo – for example an edge that could not be repaired
+Gedreht bzw. zugeschnitten – „Speichern“ übernimmt es.	Rotated or cropped – “Save” applies it.
+Wirkt auf das reparierte Foto. Ließ sich ein Teil nicht reparieren, kannst du ihn hier wegschneiden.	Works on the repaired photo. If part of it could not be repaired, you can cut it away here.
+Zuschneiden …	Crop …
+Rahmen im Bild ziehen; Enter übernimmt, Esc bricht ab (C)	Drag a frame in the image; Enter applies, Esc cancels (C)
+Gerade richten …	Straighten …
+Linie entlang des Horizonts ziehen – das Bild wird danach gerade gerichtet	Drag a line along the horizon – the image is then straightened
+Rahmen im Bild ziehen, oben Seitenverhältnis und Feinausrichtung wählen. „Übernehmen“ (Enter) schneidet zu.	Drag a frame in the image, choose aspect ratio and fine rotation above. “Apply” (Enter) crops.
+Bearbeitet: {list}	Edited: {list}
+Beim Speichern wird das Foto neu kodiert; EXIF-Daten bleiben erhalten.	Saving re-encodes the photo; EXIF data is kept.
+Drehen und Zuschneiden zurücksetzen	Reset rotation and crop
+Zum Löschen vormerken (D) – gelöscht wird erst in der Galerie, in den Papierkorb	Mark for deletion (D) – deleting happens later in the gallery, to the recycle bin
