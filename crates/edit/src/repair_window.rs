@@ -1,6 +1,7 @@
 //! Fenster „Bild reparieren“ für fotoLib und fotoViewer.
 //!
-//! Ablauf: Für jedes Foto sucht ein Hintergrund-Thread die Bruchstellen ([`Source::analyze`]);
+//! Ablauf: Mehrere Hintergrund-Threads suchen in allen Fotos die Bruchstellen ([`Source::analyze`]),
+//! der Reihe nach, während man das erste schon ansieht; das nächste offene Foto wird vorab gerechnet;
 //! das Fenster zeigt das reparierte Foto. Reiter **Standard**: die automatische Reparatur,
 //! so weit sie geht. Reiter **Erweitert**: dieselben Bruchstellen von Hand nachstellen –
 //! Versatz (Pfeiltasten), Beginn und Zeile des Bruchs, Farbstich (Regler oder „Farbe
@@ -141,6 +142,10 @@ pub struct RepairWindow {
     tab: Tab,
     overwrite: bool,
     view: View,
+    /// im Hintergrund vorbereitetes nächstes Foto (mehrere Fotos)
+    ahead: Option<View>,
+    /// geladene Fotos aus der Suche, nur das angezeigte und die nächsten (Speicher)
+    cache: std::collections::HashMap<usize, Arc<Source>>,
     sel: usize,
     pick: Pick,
     zoom: f32,
@@ -165,6 +170,9 @@ const fn c(rgb: [u8; 3]) -> Color32 {
 
 const SIDE: f32 = 300.0;
 
+/// So viele Fotos ab dem angezeigten hält das Fenster aus der Suche geladen.
+const AHEAD: usize = 3;
+
 impl RepairWindow {
     /// Fenster für `files` öffnen; die Suche beginnt sofort im Hintergrund.
     pub fn open(ctx: &egui::Context, files: Vec<PathBuf>) -> RepairWindow {
@@ -173,18 +181,27 @@ impl RepairWindow {
             .iter()
             .map(|p| Item { path: p.clone(), state: State::Waiting, standard: Vec::new(), breaks: Vec::new(), lossless: false, band: 8, steps: Vec::new(), labels: None })
             .collect();
-        // Suche: nacheinander, damit das erste Foto schnell da ist
+        // Suche: mehrere Threads holen sich die Fotos der Reihe nach (das erste kommt so zuerst
+        // dran, die übrigen laufen im Hintergrund, während man das erste ansieht). Wird das
+        // Fenster geschlossen, enden sie nach dem Foto, an dem sie gerade sind.
         {
-            let (tx, ctx) = (tx.clone(), ctx.clone());
-            std::thread::spawn(move || {
-                for (i, p) in files.iter().enumerate() {
-                    let r = Source::analyze(p).map(|(s, f)| (Arc::new(s), f)).map_err(|e| format!("{e:#}"));
-                    if tx.send(Msg::Analyzed(i, r)).is_err() {
-                        return;
+            let files = Arc::new(files.clone());
+            let next = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let threads = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 4)).min(files.len());
+            for _ in 0..threads {
+                let (tx, ctx, files, next) = (tx.clone(), ctx.clone(), files.clone(), next.clone());
+                std::thread::spawn(move || {
+                    loop {
+                        let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        let Some(p) = files.get(i) else { return };
+                        let r = Source::analyze(p).map(|(s, f)| (Arc::new(s), f)).map_err(|e| format!("{e:#}"));
+                        if tx.send(Msg::Analyzed(i, r)).is_err() {
+                            return;
+                        }
+                        ctx.request_repaint();
                     }
-                    ctx.request_repaint();
-                }
-            });
+                });
+            }
         }
         // Speichern: nacheinander in einem Thread
         let (save_tx, save_rx) = mpsc::channel::<SaveJob>();
@@ -207,6 +224,8 @@ impl RepairWindow {
             tab: Tab::Standard,
             overwrite: true,
             view: View::new(0),
+            ahead: None,
+            cache: std::collections::HashMap::new(),
             sel: 0,
             pick: Pick::None,
             zoom: 1.0,
@@ -289,43 +308,45 @@ impl RepairWindow {
                             item.state = if found.is_empty() { State::Intact } else { State::Ready };
                             item.standard = found.clone();
                             item.breaks = found;
-                            if i == self.view.idx && self.view.source.is_none() {
-                                self.view.source = Some(src);
-                                self.view.loading = false;
+                            if let Some(v) = self.view_mut(i)
+                                && v.source.is_none()
+                            {
+                                v.source = Some(src);
+                                v.loading = false;
+                            } else if i >= self.cur && i < self.cur + AHEAD {
+                                self.cache.insert(i, src);
                             }
                         }
                         Err(e) => item.state = State::Failed(e),
                     }
                 }
                 Msg::Loaded(i, r) => {
-                    if i != self.view.idx {
-                        continue;
-                    }
-                    self.view.loading = false;
+                    let Some(v) = self.view_mut(i) else { continue };
+                    v.loading = false;
                     match r {
-                        Ok(s) => self.view.source = Some(s),
-                        Err(e) => self.view.error = Some(e),
+                        Ok(s) => v.source = Some(s),
+                        Err(e) => v.error = Some(e),
                     }
                 }
                 Msg::Rendered { idx, breaks, result } => {
-                    if idx != self.view.idx {
-                        continue;
-                    }
+                    let ctx = self.ctx.clone();
+                    let current = self.items.get(idx).map(|i| i.breaks.clone());
+                    let Some(v) = self.view_mut(idx) else { continue };
                     match (breaks, result) {
-                        (None, Ok((img, _))) => self.view.before = Some(self.ctx.load_texture("fotoedit-repair-before", img, TextureOptions::LINEAR)),
+                        (None, Ok((img, _))) => v.before = Some(ctx.load_texture("fotoedit-repair-before", img, TextureOptions::LINEAR)),
                         (Some(b), Ok((img, rgb))) => {
-                            self.view.rendering = false;
-                            self.view.tex = Some(self.ctx.load_texture("fotoedit-repair", img, TextureOptions::LINEAR));
-                            self.view.shown = Some(rgb);
-                            self.view.shown_breaks = Some(b);
+                            v.rendering = false;
+                            v.tex = Some(ctx.load_texture("fotoedit-repair", img, TextureOptions::LINEAR));
+                            v.shown = Some(rgb);
+                            v.shown_breaks = Some(b);
                         }
                         (b, Err(e)) => {
                             if b.is_some() {
-                                self.view.rendering = false;
+                                v.rendering = false;
                                 // nicht endlos neu versuchen
-                                self.view.shown_breaks = self.items.get(idx).map(|i| i.breaks.clone());
+                                v.shown_breaks = current;
                             }
-                            self.view.error = Some(e);
+                            v.error = Some(e);
                         }
                     }
                 }
@@ -344,17 +365,46 @@ impl RepairWindow {
         }
     }
 
-    /// Laden und Rechnen für das angezeigte Foto anstoßen.
+    /// Ansicht des Fotos `idx`: die angezeigte oder die vorbereitete nächste.
+    fn view_mut(&mut self, idx: usize) -> Option<&mut View> {
+        if self.view.idx == idx {
+            return Some(&mut self.view);
+        }
+        self.ahead.as_mut().filter(|v| v.idx == idx)
+    }
+
+    /// Laden und Rechnen für das angezeigte Foto anstoßen; bei mehreren Fotos danach das
+    /// nächste offene schon vorbereiten, damit der Wechsel ohne Warten geht.
     fn drive(&mut self) {
-        let idx = self.view.idx;
-        let Some(item) = self.items.get(idx) else { return };
+        Self::drive_view(&self.tx, &self.ctx, &self.items, &mut self.view);
+        if !self.multi() || self.view.tex.is_none() || self.view.rendering {
+            return;
+        }
+        let next = (self.cur + 1..self.items.len()).find(|&i| !Self::settled(&self.items[i].state) && self.items[i].state != State::Saving);
+        let Some(next) = next else {
+            self.ahead = None;
+            return;
+        };
+        if self.ahead.as_ref().is_none_or(|v| v.idx != next) {
+            let mut v = View::new(next);
+            v.source = self.cache.get(&next).cloned();
+            self.ahead = Some(v);
+        }
+        if let Some(v) = &mut self.ahead {
+            Self::drive_view(&self.tx, &self.ctx, &self.items, v);
+        }
+    }
+
+    fn drive_view(tx: &mpsc::Sender<Msg>, ctx: &egui::Context, items: &[Item], view: &mut View) {
+        let idx = view.idx;
+        let Some(item) = items.get(idx) else { return };
         if !matches!(item.state, State::Ready | State::Intact | State::Saving) {
             return;
         }
-        let Some(src) = self.view.source.clone() else {
-            if !self.view.loading {
-                self.view.loading = true;
-                let (tx, ctx, path, lossless, band) = (self.tx.clone(), self.ctx.clone(), item.path.clone(), item.lossless, item.band);
+        let Some(src) = view.source.clone() else {
+            if !view.loading {
+                view.loading = true;
+                let (tx, ctx, path, lossless, band) = (tx.clone(), ctx.clone(), item.path.clone(), item.lossless, item.band);
                 std::thread::spawn(move || {
                     let r = Source::load(&path, lossless, band).map(Arc::new).map_err(|e| format!("{e:#}"));
                     let _ = tx.send(Msg::Loaded(idx, r));
@@ -363,13 +413,13 @@ impl RepairWindow {
             }
             return;
         };
-        if !self.view.before_requested {
-            self.view.before_requested = true;
-            spawn_render(&self.tx, &self.ctx, idx, src.clone(), None);
+        if !view.before_requested {
+            view.before_requested = true;
+            spawn_render(tx, ctx, idx, src.clone(), None);
         }
-        if !self.view.rendering && self.view.shown_breaks.as_ref() != Some(&item.breaks) {
-            self.view.rendering = true;
-            spawn_render(&self.tx, &self.ctx, idx, src, Some(item.breaks.clone()));
+        if !view.rendering && view.shown_breaks.as_ref() != Some(&item.breaks) {
+            view.rendering = true;
+            spawn_render(tx, ctx, idx, src, Some(item.breaks.clone()));
         }
     }
 
@@ -377,7 +427,17 @@ impl RepairWindow {
     fn go_to(&mut self, idx: usize) {
         self.cur = idx;
         if self.view.idx != idx {
-            self.view = View::new(idx);
+            // vorbereitet? Sonst neu, mit dem Foto aus der Suche, falls noch da
+            self.view = match self.ahead.take() {
+                Some(v) if v.idx == idx => v,
+                other => {
+                    self.ahead = other;
+                    let mut v = View::new(idx);
+                    v.source = self.cache.get(&idx).cloned();
+                    v
+                }
+            };
+            self.cache.retain(|&i, _| i > idx && i < idx + AHEAD);
             self.zoom = 1.0;
             self.pan = Vec2::ZERO;
             self.sel = 0;
@@ -403,7 +463,7 @@ impl RepairWindow {
 
     fn save_current(&mut self) {
         let idx = self.cur;
-        let source = (self.view.idx == idx).then(|| self.view.source.clone()).flatten();
+        let source = self.view_mut(idx).and_then(|v| v.source.clone());
         self.queue_save(idx, source);
     }
 
@@ -1073,7 +1133,7 @@ impl RepairWindow {
                 if let Some(overwrite) = all {
                     self.overwrite = overwrite;
                     for i in 0..self.items.len() {
-                        let src = (i == self.view.idx).then(|| self.view.source.clone()).flatten();
+                        let src = self.view_mut(i).and_then(|v| v.source.clone()).or_else(|| self.cache.get(&i).cloned());
                         self.queue_save(i, src);
                     }
                 }
