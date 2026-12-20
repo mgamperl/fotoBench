@@ -167,13 +167,13 @@ impl App {
                 stem: s.stem,
                 exts: s.exts,
                 jpegs: s.jpegs,
-                labels: Labels { to_delete: d.mark, ..s.labels },
+                labels: Labels::coupled(s.labels, Labels { to_delete: d.mark, ..s.labels }),
                 embed_jpeg: self.settings.embed_jpeg,
             });
         }
         // geladene Aufnahmen gleich anzeigen
         for g in self.groups.iter_mut().filter(|g| path_under(&g.folder, &d.folder)) {
-            g.labels.to_delete = d.mark;
+            g.labels = Labels::coupled(g.labels, Labels { to_delete: d.mark, ..g.labels });
         }
         log::info!("{} {n} Aufnahme(n) in {}", if d.mark { "Zum Löschen vorgemerkt:" } else { "Vormerkung aufgehoben:" }, d.folder.display());
         let what = trn!(n, "{n} Aufnahme", "{n} Aufnahmen");

@@ -43,6 +43,7 @@ impl App {
             let g = &mut self.groups[i];
             let old = g.labels;
             change(&mut g.labels);
+            g.labels = Labels::coupled(old, g.labels);
             if g.labels == old {
                 continue;
             }

@@ -56,6 +56,7 @@ impl App {
         let before = self.labels_of(i).unwrap_or_default();
         let mut l = before;
         f(&mut l);
+        let l = Labels::coupled(before, l);
         if l == before && self.ratings.get(&primary).is_some_and(|x| x.is_some()) {
             return;
         }

@@ -6,6 +6,9 @@ written for users.
 
 ## [Unreleased]
 
+### Changed
+- Marking a shot **to delete** (`D`) now always **rejects** it too; a **pick** (or removing the reject) clears the delete mark again. Removing only the delete mark keeps the reject. Applies in fotoLib, fotoViewer and the MCP tools.
+
 ### New
 - fotoViewer videos: the **mouse wheel zooms into the video** (around the pointer, also `+`/`−`, drag to pan, `Ctrl+0` to fit), `Ctrl`+wheel browses like for photos.
 - fotoViewer and fotoLib videos: **one frame forward** (`.` or the new button next to play) and **save the current frame as JPEG** (camera button, `Shift+S` in fotoViewer, right-click menu) at full resolution next to the video, with the video's capture time plus the position.

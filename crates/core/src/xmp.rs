@@ -325,6 +325,22 @@ pub struct Labels {
     pub to_delete: bool,
 }
 
+impl Labels {
+    /// Koppelt „zu löschen“ an Reject: Wer eine Aufnahme zum Löschen vormerkt, lehnt sie
+    /// damit auch ab (so sehen es auch Programme ohne „zu löschen“, z. B. Lightroom). Wird
+    /// sie danach gepickt oder das Reject aufgehoben, fällt die Vormerkung weg. Hebt man nur
+    /// die Vormerkung auf, bleibt das Reject stehen. `before` ist der Stand vor der Änderung.
+    pub fn coupled(before: Labels, mut after: Labels) -> Labels {
+        if after.to_delete && before.to_delete && after.pick != before.pick && after.pick != Pick::Rejected {
+            after.to_delete = false;
+        }
+        if after.to_delete {
+            after.pick = Pick::Rejected;
+        }
+        after
+    }
+}
+
 static SIDECAR_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Sperre für Schreibvorgänge an Sidecars innerhalb des Prozesses (Bewertungen und
@@ -1393,6 +1409,32 @@ pub fn embed_in_jpeg_file_with(path: &Path, labels: &Labels, extra: &Extra) -> R
     let data = std::fs::read(path).with_context(|| format!("{} lesen", path.display()))?;
     let out = embed_in_jpeg_with(&data, labels, extra, &now_string()).with_context(|| format!("{} einbetten", path.display()))?;
     atomic_write(path, &out)
+}
+
+#[cfg(test)]
+mod coupled_tests {
+    use super::*;
+
+    fn l(pick: Pick, to_delete: bool) -> Labels {
+        Labels { rating: 3, pick, to_delete }
+    }
+
+    #[test]
+    fn delete_means_reject() {
+        // vormerken lehnt ab, auch einen Pick
+        assert_eq!(Labels::coupled(l(Pick::None, false), l(Pick::None, true)), l(Pick::Rejected, true));
+        assert_eq!(Labels::coupled(l(Pick::Accepted, false), l(Pick::Accepted, true)), l(Pick::Rejected, true));
+        // Vormerkung aufheben: Reject bleibt
+        assert_eq!(Labels::coupled(l(Pick::Rejected, true), l(Pick::Rejected, false)), l(Pick::Rejected, false));
+        // Pick oder Reject aufheben: Vormerkung fällt weg
+        assert_eq!(Labels::coupled(l(Pick::Rejected, true), l(Pick::Accepted, true)), l(Pick::Accepted, false));
+        assert_eq!(Labels::coupled(l(Pick::Rejected, true), l(Pick::None, true)), l(Pick::None, false));
+        // Sterne ändern lässt beides stehen; alter Stand ohne Reject wird nachgezogen
+        assert_eq!(Labels::coupled(l(Pick::Rejected, true), Labels { rating: 1, ..l(Pick::Rejected, true) }), Labels { rating: 1, ..l(Pick::Rejected, true) });
+        assert_eq!(Labels::coupled(l(Pick::None, true), Labels { rating: 1, ..l(Pick::None, true) }), Labels { rating: 1, ..l(Pick::Rejected, true) });
+        // ohne Vormerkung keine Änderung
+        assert_eq!(Labels::coupled(l(Pick::None, false), l(Pick::Accepted, false)), l(Pick::Accepted, false));
+    }
 }
 
 #[cfg(test)]

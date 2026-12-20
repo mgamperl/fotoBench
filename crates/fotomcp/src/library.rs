@@ -419,7 +419,8 @@ pub fn set_labels(lib: &Library, a: &Value) -> Result<Value> {
         let exts = fotocore::rating::extensions(&files.iter().map(|f| f.0.clone()).collect::<Vec<_>>());
         let jpegs: Vec<PathBuf> = files.iter().filter(|f| f.1 == "jpeg").map(|f| f.0.clone()).collect();
         let dir = PathBuf::from(&folder);
-        let mut l: Labels = fotocore::rating::read(&dir, &stem, &exts).unwrap_or_default();
+        let before: Labels = fotocore::rating::read(&dir, &stem, &exts).unwrap_or_default();
+        let mut l = before;
         if let Some(s) = stars {
             l.rating = s as u8;
         }
@@ -429,6 +430,7 @@ pub fn set_labels(lib: &Library, a: &Value) -> Result<Value> {
         if let Some(d) = del {
             l.to_delete = d;
         }
+        let l = Labels::coupled(before, l);
         let extra = Extra { color, keywords: kw_ops.clone(), ..Default::default() };
         fotocore::rating::write_with(&dir, &stem, &exts, &jpegs, &l, &extra, embed, Some(lib))?;
         let c = color.unwrap_or_else(|| fotocore::rating::read_color(&dir, &stem, &exts));
@@ -655,7 +657,7 @@ pub fn tools(lib_path: PathBuf, changed: OnChange) -> Vec<Tool> {
             "paths": { "type": "array", "items": { "type": "string" }, "description": "Dateien der Aufnahmen (je eine reicht)" },
             "stars": { "type": "integer", "minimum": 0, "maximum": 5 },
             "pick": { "type": "string", "enum": ["pick", "reject", "none"] },
-            "to_delete": { "type": "boolean" },
+            "to_delete": { "type": "boolean", "description": "Zum Löschen vormerken (setzt auch Reject); ein Pick oder pick=none hebt die Vormerkung auf" },
             "color": { "type": "string", "enum": ["red", "yellow", "green", "blue", "purple", "none"], "description": "Farbmarkierung wie in Lightroom (xmp:Label); none entfernt sie" },
             "add_keywords": { "type": "array", "items": { "type": "string" }, "description": "Stichwörter hinzufügen (XMP dc:subject); list_keywords zeigt vorhandene" },
             "remove_keywords": { "type": "array", "items": { "type": "string" }, "description": "Stichwörter entfernen (vor add_keywords ausgeführt, so lässt sich umbenennen)" },
