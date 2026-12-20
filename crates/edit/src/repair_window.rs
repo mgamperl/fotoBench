@@ -14,8 +14,9 @@
 //! zu löschen); die schreibt das Programm über [`RepairEvent::Labels`] sofort.
 //!
 //! Mehrere Fotos: Alle bekommen die Standard-Reparatur, man geht eines nach dem anderen durch
-//! („Speichern und weiter“, „Überspringen“); heile Fotos werden übersprungen. Gespeichert wird
-//! über das Original (alte Fassung in den Papierkorb) oder als Kopie `…_bearbeitet`;
+//! („Ersetzen und weiter“, „Als Kopie und weiter“, „Überspringen“); heile Fotos werden
+//! übersprungen. Gespeichert wird über eigene Knöpfe über das Original (alte Fassung in den
+//! Papierkorb) oder als Kopie `…_bearbeitet` (Enter: die zuletzt gewählte Art);
 //! nacheinander in einem eigenen Thread. Das Programm bekommt jede gespeicherte Datei als
 //! [`RepairEvent`] und lädt sie neu.
 
@@ -1009,31 +1010,44 @@ impl RepairWindow {
         let ready = self.can_save(self.cur);
         let item = &self.items[self.cur];
         let writable = crate::ops::can_overwrite(&item.path);
-        ui.horizontal(|ui| {
-            ui.radio_value(&mut self.overwrite, true, tr!("Original ersetzen (alte Fassung in den Papierkorb)"));
-            ui.radio_value(&mut self.overwrite, false, tr!("Als Kopie speichern (…_bearbeitet)"));
-        });
-        if self.overwrite && !writable {
-            ui.label(RichText::new(tr!("Dieses Format lässt sich nicht überschreiben – es wird als Kopie gespeichert.")).color(c(fotocore::theme::signal::WARNING)));
-        } else if self.overwrite && crate::ops::overwrite_is_permanent(&item.path) {
-            ui.label(RichText::new(tr!("Achtung: Das Laufwerk hat keinen Papierkorb – die alte Fassung geht endgültig verloren.")).color(c(fotocore::theme::signal::REJECT)));
+        if !writable {
+            ui.label(RichText::new(tr!("Dieses Format lässt sich nicht überschreiben – nur als Kopie speichern.")).color(c(fotocore::theme::signal::WARNING)));
+        } else if crate::ops::overwrite_is_permanent(&item.path) {
+            ui.label(RichText::new(tr!("Achtung: Das Laufwerk hat keinen Papierkorb – beim Ersetzen geht die alte Fassung endgültig verloren.")).color(c(fotocore::theme::signal::REJECT)));
         }
+        // Speichern als eigene Knöpfe: Original ersetzen oder Kopie; Enter nimmt die zuletzt
+        // gewählte Art (anfangs „ersetzen“)
+        let multi = self.multi();
+        let enter_replace = self.overwrite && writable;
+        let mut save: Option<bool> = None;
         ui.horizontal(|ui| {
-            if self.multi() {
-                if ui.add_enabled(self.cur > 0, egui::Button::new(tr!("◀ Zurück"))).clicked() {
-                    let prev = (0..self.cur).rev().find(|&i| matches!(self.items[i].state, State::Ready | State::Skipped | State::Waiting));
-                    if let Some(p) = prev {
-                        if matches!(self.items[p].state, State::Skipped) {
-                            self.items[p].state = State::Ready;
-                        }
-                        self.go_to(p);
+            let replace_text = if multi { tr!("Ersetzen und weiter") } else { tr!("Original ersetzen") };
+            let copy_text = if multi { tr!("Als Kopie und weiter") } else { tr!("Als Kopie speichern") };
+            let replace_tip = if !writable {
+                tr!("Dieses Format lässt sich nicht überschreiben").to_string()
+            } else if enter_replace {
+                tr!("Die alte Fassung kommt in den Papierkorb (Enter)").to_string()
+            } else {
+                tr!("Die alte Fassung kommt in den Papierkorb").to_string()
+            };
+            let copy_tip = if enter_replace { tr!("Neue Datei …_bearbeitet, das Original bleibt").to_string() } else { tr!("Neue Datei …_bearbeitet, das Original bleibt (Enter)").to_string() };
+            if multi && ui.add_enabled(self.cur > 0, egui::Button::new(tr!("◀ Zurück"))).clicked() {
+                let prev = (0..self.cur).rev().find(|&i| matches!(self.items[i].state, State::Ready | State::Skipped | State::Waiting));
+                if let Some(p) = prev {
+                    if matches!(self.items[p].state, State::Skipped) {
+                        self.items[p].state = State::Ready;
                     }
+                    self.go_to(p);
                 }
-                if ui.add_enabled(ready, egui::Button::new(RichText::new(tr!("Speichern und weiter")).strong())).on_hover_text(tr!("Enter")).clicked() {
-                    self.save_current();
-                    let next = self.cur + 1;
-                    self.next_open(next);
-                }
+            }
+            let strong = |t: &str, on: bool| if on { RichText::new(t).strong() } else { RichText::new(t) };
+            if ui.add_enabled(ready && writable, egui::Button::new(strong(replace_text, enter_replace))).on_hover_text(replace_tip).on_disabled_hover_text(tr!("Dieses Format lässt sich nicht überschreiben")).clicked() {
+                save = Some(true);
+            }
+            if ui.add_enabled(ready, egui::Button::new(strong(copy_text, !enter_replace))).on_hover_text(copy_tip).clicked() {
+                save = Some(false);
+            }
+            if self.multi() {
                 if ui.add_enabled(!Self::settled(&self.items[self.cur].state), egui::Button::new(tr!("Überspringen"))).clicked() {
                     self.items[self.cur].state = State::Skipped;
                     let next = self.cur + 1;
@@ -1041,18 +1055,28 @@ impl RepairWindow {
                 }
                 let analyzing = self.items.iter().any(|i| i.state == State::Waiting);
                 let rest = self.items.iter().filter(|i| i.state == State::Ready).count();
-                if ui
-                    .add_enabled(!analyzing && rest > 0, egui::Button::new(tr!("Alle übrigen speichern ({n})", n = rest)))
-                    .on_hover_text(if analyzing { tr!("Die Suche läuft noch") } else { tr!("Alle noch offenen Fotos so speichern, wie sie gerade eingestellt sind (sonst Standard)") })
-                    .clicked()
-                {
+                let mut all: Option<bool> = None;
+                ui.add_enabled_ui(!analyzing && rest > 0, |ui| {
+                    ui.menu_button(tr!("Alle übrigen speichern ({n}) …", n = rest), |ui| {
+                        if ui.button(tr!("Originale ersetzen")).on_hover_text(tr!("Alte Fassungen in den Papierkorb; Formate, die sich nicht überschreiben lassen, als Kopie")).clicked() {
+                            all = Some(true);
+                            ui.close();
+                        }
+                        if ui.button(tr!("Als Kopien speichern")).on_hover_text(tr!("Neue Dateien …_bearbeitet, die Originale bleiben")).clicked() {
+                            all = Some(false);
+                            ui.close();
+                        }
+                    })
+                    .response
+                    .on_hover_text(if analyzing { tr!("Die Suche läuft noch") } else { tr!("Alle noch offenen Fotos so speichern, wie sie gerade eingestellt sind (sonst Standard)") });
+                });
+                if let Some(overwrite) = all {
+                    self.overwrite = overwrite;
                     for i in 0..self.items.len() {
                         let src = (i == self.view.idx).then(|| self.view.source.clone()).flatten();
                         self.queue_save(i, src);
                     }
                 }
-            } else if ui.add_enabled(ready, egui::Button::new(RichText::new(tr!("Speichern")).strong())).on_hover_text(tr!("Enter")).clicked() {
-                self.save_current();
             }
             let saving = self.saving();
             let close_text = if saving { tr!("Speichert …") } else { tr!("Schließen") };
@@ -1060,6 +1084,14 @@ impl RepairWindow {
                 self.open = false;
             }
         });
+        if let Some(overwrite) = save {
+            self.overwrite = overwrite;
+            self.save_current();
+            if multi {
+                let next = self.cur + 1;
+                self.next_open(next);
+            }
+        }
         // ein einzelnes Foto: nach dem Speichern schließen
         if !self.multi() && matches!(self.items[0].state, State::Saved(_)) {
             self.open = false;

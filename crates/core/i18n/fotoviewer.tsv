@@ -230,13 +230,8 @@ Klicke oberhalb des Bruchs auf eine Stelle mit der richtigen Farbe.	Click a spot
 Jetzt unterhalb des Bruchs auf eine Stelle klicken, die genauso aussehen soll.	Now click a spot below the break that should look the same.
 Alles auf Standard zurücksetzen	Reset everything to standard
 Die Bruchstellen werden von oben nach Nummer behoben; eine spätere bezieht sich auf das Bild nach den früheren.	Breaks are fixed in order of their number; a later one refers to the image after the earlier ones.
-Original ersetzen (alte Fassung in den Papierkorb)	Replace original (old version to the recycle bin)
-Als Kopie speichern (…_bearbeitet)	Save as copy (…_bearbeitet)
-Dieses Format lässt sich nicht überschreiben – es wird als Kopie gespeichert.	This format cannot be overwritten – it is saved as a copy.
 Achtung: Das Laufwerk hat keinen Papierkorb – die alte Fassung geht endgültig verloren.	Warning: this drive has no recycle bin – the old version is lost for good.
 ◀ Zurück	◀ Back
-Speichern und weiter	Save and next
-Alle übrigen speichern ({n})	Save all remaining ({n})
 Alle noch offenen Fotos so speichern, wie sie gerade eingestellt sind (sonst Standard)	Save all open photos as currently set (otherwise standard)
 Die Suche läuft noch	The search is still running
 Speichert …	Saving …
@@ -262,3 +257,18 @@ Bearbeitet: {list}	Edited: {list}
 Beim Speichern wird das Foto neu kodiert; EXIF-Daten bleiben erhalten.	Saving re-encodes the photo; EXIF data is kept.
 Drehen und Zuschneiden zurücksetzen	Reset rotation and crop
 Zum Löschen vormerken (D) – gelöscht wird erst in der Galerie, in den Papierkorb	Mark for deletion (D) – deleting happens later in the gallery, to the recycle bin
+Dieses Format lässt sich nicht überschreiben – nur als Kopie speichern.	This format cannot be overwritten – save as a copy only.
+Achtung: Das Laufwerk hat keinen Papierkorb – beim Ersetzen geht die alte Fassung endgültig verloren.	Warning: this drive has no recycle bin – replacing loses the old version for good.
+Ersetzen und weiter	Replace and next
+Original ersetzen	Replace original
+Als Kopie und weiter	Copy and next
+Dieses Format lässt sich nicht überschreiben	This format cannot be overwritten
+Die alte Fassung kommt in den Papierkorb (Enter)	The old version goes to the recycle bin (Enter)
+Die alte Fassung kommt in den Papierkorb	The old version goes to the recycle bin
+Neue Datei …_bearbeitet, das Original bleibt (Enter)	New file …_bearbeitet, the original stays (Enter)
+Neue Datei …_bearbeitet, das Original bleibt	New file …_bearbeitet, the original stays
+Alle übrigen speichern ({n}) …	Save all remaining ({n}) …
+Alte Fassungen in den Papierkorb; Formate, die sich nicht überschreiben lassen, als Kopie	Old versions to the recycle bin; formats that cannot be overwritten are saved as copies
+Originale ersetzen	Replace originals
+Als Kopien speichern	Save as copies
+Neue Dateien …_bearbeitet, die Originale bleiben	New files …_bearbeitet, the originals stay
