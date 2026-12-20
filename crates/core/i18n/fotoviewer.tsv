@@ -177,3 +177,12 @@ ein Bild weiter	one frame forward
 ins Video zoomen	zoom into the video
 Nichts zu speichern.	Nothing to save.
 Die Bearbeitung rechnet noch.	The edit is still being computed.
+Dieses Format kann nicht überschrieben werden – als Kopie oder unter neuem Namen speichern	This format cannot be overwritten – save as a copy or under a new name
+Original überschreiben – dieses Laufwerk hat keinen Papierkorb, die alte Fassung geht endgültig verloren	Overwrite the original – this drive has no recycle bin, the old version is lost for good
+Original überschreiben – die alte Fassung kommt in den Papierkorb	Overwrite the original – the old version goes to the recycle bin
+Bearbeitetes Bild speichern unter	Save edited image as
+Als .{ext} kann nicht gespeichert werden – bitte JPG, PNG, TIFF, WebP oder BMP wählen.	Cannot save as .{ext} – please choose JPG, PNG, TIFF, WebP or BMP.
+Ordner, Name und Format wählen	Choose folder, name and format
+Speichern unter …	Save as …
+Dieses Laufwerk hat keinen Papierkorb: „Speichern“ ersetzt das Original endgültig.	This drive has no recycle bin: “Save” replaces the original for good.
+„Speichern“ ersetzt das Original; die alte Fassung kommt in den Papierkorb.	“Save” replaces the original; the old version goes to the recycle bin.

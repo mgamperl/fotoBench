@@ -252,9 +252,10 @@ impl App {
                 }
                 fotoedit::Event::Saved { dest, overwritten } => {
                     let name = dest.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                    // auch bei „Speichern unter“ auf eine vorhandene Datei: alte Bilder vergessen
+                    self.textures.remove(&dest);
+                    self.forget_thumbs(&dest);
                     if overwritten {
-                        self.textures.remove(&dest);
-                        self.forget_thumbs(&dest);
                         self.status(tr!("Gespeichert: {name}", name), false);
                     } else {
                         self.status(tr!("Kopie gespeichert: {name}", name), false);

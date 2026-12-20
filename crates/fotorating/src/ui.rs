@@ -224,6 +224,11 @@ impl TexCache {
             }
         }
     }
+    /// Alle Stufen einer Datei vergessen (Datei wurde überschrieben).
+    fn forget(&mut self, path: &Path) {
+        self.map.retain(|(p, _), _| p != path);
+        self.failed.retain(|(p, _), _| p != path);
+    }
     /// Beste geladene Stufe bis einschließlich `max`.
     fn best(&mut self, path: &Path, max: Level) -> Option<(TextureHandle, Level)> {
         for l in [Level::Full, Level::Screen, Level::Thumb] {

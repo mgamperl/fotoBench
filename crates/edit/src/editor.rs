@@ -23,6 +23,17 @@ pub struct Colors {
     pub line: Color32,
 }
 
+/// Wohin gespeichert wird.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Target {
+    /// Original überschreiben (die alte Datei kommt in den Papierkorb)
+    Original,
+    /// Kopie `<name>_bearbeitet.<ext>` neben dem Original
+    Copy,
+    /// Frei gewählte Datei („Speichern unter …“)
+    As(PathBuf),
+}
+
 /// Rückmeldung an das Programm (aus [`Editor::poll`]).
 pub enum Event {
     /// Ein Schritt ist fertig gerechnet (Programm setzt z. B. den Zoom zurück).
@@ -135,6 +146,46 @@ impl Editor {
     /// Lässt sich die bearbeitete Datei im eigenen Format überschreiben?
     pub fn can_overwrite(&self) -> bool {
         self.edit.as_ref().is_some_and(|e| ops::can_overwrite(&e.source))
+    }
+
+    /// Ginge das Original beim Überschreiben endgültig verloren (kein Papierkorb)?
+    pub fn overwrite_is_permanent(&self) -> bool {
+        self.edit.as_ref().is_some_and(|e| ops::overwrite_is_permanent(&e.source))
+    }
+
+    /// Tooltip für „Speichern“ (Original überschreiben).
+    pub fn overwrite_hint(&self) -> &'static str {
+        if !self.can_overwrite() {
+            tr!("Dieses Format kann nicht überschrieben werden – als Kopie oder unter neuem Namen speichern")
+        } else if self.overwrite_is_permanent() {
+            tr!("Original überschreiben – dieses Laufwerk hat keinen Papierkorb, die alte Fassung geht endgültig verloren")
+        } else {
+            tr!("Original überschreiben – die alte Fassung kommt in den Papierkorb")
+        }
+    }
+
+    /// „Speichern unter …“: Dateiauswahl (Ordner des Originals, Name der Kopie) und speichern.
+    /// Abbrechen in der Auswahl ist kein Fehler.
+    pub fn save_as_dialog(&mut self) -> Result<(), String> {
+        let Some(src) = self.edit.as_ref().map(|e| e.source.clone()) else { return Err(tr!("Nichts zu speichern.").to_string()) };
+        let suggested = ops::copy_path(&src);
+        let mut dlg = rfd::FileDialog::new()
+            .set_title(tr!("Bearbeitetes Bild speichern unter"))
+            .add_filter("JPEG", &["jpg", "jpeg"])
+            .add_filter("PNG", &["png"])
+            .add_filter("TIFF", &["tif", "tiff"])
+            .add_filter("WebP", &["webp"])
+            .add_filter("BMP", &["bmp"]);
+        if let Some(dir) = src.parent() {
+            dlg = dlg.set_directory(dir);
+        }
+        if let Some(name) = suggested.file_name() {
+            dlg = dlg.set_file_name(name.to_string_lossy());
+        }
+        match dlg.save_file() {
+            Some(p) => self.save_to(Target::As(p)),
+            None => Ok(()),
+        }
     }
 
     /// Bearbeitetes Bild (Textur) und seine Größe in Pixeln – statt des Fotos anzeigen.
@@ -300,18 +351,34 @@ impl Editor {
     /// Bearbeitung ist danach beendet. `Err`, wenn nichts zu speichern ist oder das Format
     /// nicht überschrieben werden kann.
     pub fn save(&mut self, overwrite: bool) -> Result<(), String> {
+        self.save_to(if overwrite { Target::Original } else { Target::Copy })
+    }
+
+    /// Speichert das Ergebnis nach `target` (siehe [`Target`]); wie [`Editor::save`].
+    pub fn save_to(&mut self, target: Target) -> Result<(), String> {
         let Some(e) = self.edit.as_ref() else { return Err(tr!("Nichts zu speichern.").to_string()) };
         let Some(img) = e.image.clone() else { return Err(tr!("Nichts zu speichern.").to_string()) };
         if e.busy {
             return Err(tr!("Die Bearbeitung rechnet noch.").to_string());
         }
-        if overwrite && !ops::can_overwrite(&e.source) {
+        let src = e.source.clone();
+        let dest = match target {
+            Target::Original => src.clone(),
+            Target::Copy => ops::copy_path(&src),
+            Target::As(p) => {
+                if !ops::can_overwrite(&p) {
+                    let ext = p.extension().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+                    return Err(tr!("Als .{ext} kann nicht gespeichert werden – bitte JPG, PNG, TIFF, WebP oder BMP wählen.", ext));
+                }
+                p
+            }
+        };
+        let overwrite = fotocore::library::path_under(&dest, &src) && fotocore::library::path_under(&src, &dest);
+        if overwrite && !ops::can_overwrite(&src) {
             return Err(tr!("Dieses Format kann nicht überschrieben werden – bitte als Kopie speichern.").to_string());
         }
-        let src = e.source.clone();
         self.edit = None;
         self.crop = None;
-        let dest = if overwrite { src.clone() } else { ops::copy_path(&src) };
         let tx = self.tx.clone();
         let ctx = self.ctx.clone();
         std::thread::spawn(move || {
@@ -400,7 +467,7 @@ impl Editor {
     /// Feinausrichten; sonst „Bearbeitet: …“ mit Verwerfen / Als Kopie speichern / Speichern
     /// (`overwrite` = Speichern über dem Original anbieten). Fehler beim Speichern kommen
     /// als `Err` zurück.
-    pub fn bar(&mut self, ui: &mut egui::Ui, source: &Path, size: [usize; 2], overwrite: bool, colors: Colors) -> Result<(), String> {
+    pub fn bar(&mut self, ui: &mut egui::Ui, source: &Path, size: [usize; 2], colors: Colors) -> Result<(), String> {
         if self.crop.is_some() {
             self.crop_bar(ui, source, size);
             return Ok(());
@@ -409,6 +476,7 @@ impl Editor {
         let busy = e.busy;
         let ready = e.image.is_some() && !busy;
         let overwrite_ok = ops::can_overwrite(&e.source);
+        let overwrite_tip = self.overwrite_hint();
         let steps = e.steps.join(", ");
         let px = e.image.as_ref().map(|i| format!("{} × {} px", i.width(), i.height()));
         let mut act = None;
@@ -425,14 +493,14 @@ impl Editor {
                 if ui.add_enabled(!busy, egui::Button::new(tr!("Verwerfen"))).clicked() {
                     act = Some(0);
                 }
+                if ui.add_enabled(ready, egui::Button::new(tr!("Speichern unter …"))).on_hover_text(tr!("Ordner, Name und Format wählen")).clicked() {
+                    act = Some(3);
+                }
                 if ui.add_enabled(ready, egui::Button::new(tr!("Als Kopie speichern"))).on_hover_text(tr!("Neue Datei …_bearbeitet, Original bleibt")).clicked() {
                     act = Some(2);
                 }
-                if overwrite {
-                    let tip = if overwrite_ok { tr!("Original überschreiben") } else { tr!("Dieses Format kann nicht überschrieben werden") };
-                    if ui.add_enabled(ready && overwrite_ok, egui::Button::new(RichText::new(tr!("Speichern")).strong())).on_hover_text(tip).clicked() {
-                        act = Some(1);
-                    }
+                if ui.add_enabled(ready && overwrite_ok, egui::Button::new(RichText::new(tr!("Speichern")).strong())).on_hover_text(overwrite_tip).clicked() {
+                    act = Some(1);
                 }
             });
         });
@@ -443,6 +511,7 @@ impl Editor {
             }
             Some(1) => self.save(true),
             Some(2) => self.save(false),
+            Some(3) => self.save_as_dialog(),
             _ => Ok(()),
         }
     }
@@ -813,6 +882,19 @@ mod tests {
         assert_eq!(image::image_dimensions(dest).unwrap(), (20, 20));
         assert_eq!(std::fs::read(&src).unwrap(), before);
         assert!(!ed.edited());
+
+        // „Speichern unter“: nicht beschreibbares Format abgewiesen, Bearbeitung bleibt
+        ed.rotate90(&src, 1);
+        assert!(matches!(wait(&mut ed)[0], Event::Edited));
+        assert!(ed.save_to(Target::As(dir.join("neu.heic"))).is_err());
+        assert!(ed.edited());
+        ed.save_to(Target::As(dir.join("neu.jpg"))).unwrap();
+        let ev = wait(&mut ed);
+        let Event::Saved { dest, overwritten } = &ev[0] else { panic!("nicht gespeichert") };
+        assert!(!overwritten);
+        assert_eq!(dest, &dir.join("neu.jpg"));
+        assert_eq!(image::image_dimensions(dest).unwrap(), (20, 40));
+        assert_eq!(std::fs::read(&src).unwrap(), before);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

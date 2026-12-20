@@ -146,7 +146,7 @@ impl App {
     pub(super) fn edit_bar(&mut self, ui: &mut egui::Ui) {
         let (Some(cur), Some(size)) = (self.current().map(Path::to_path_buf), self.displayed().map(|(_, s)| s)) else { return };
         let colors = fotoedit::Colors { accent: ACCENT, line: crate::theme::GOLD };
-        if let Err(e) = self.editor.bar(ui, &cur, size, true, colors) {
+        if let Err(e) = self.editor.bar(ui, &cur, size, colors) {
             self.status(e, true);
         }
     }
@@ -634,6 +634,8 @@ impl App {
     pub(super) fn dialogs(&mut self, ctx: &egui::Context) {
         if let Some(after) = self.save_dialog {
             let can_overwrite = self.editor.can_overwrite();
+            let permanent = can_overwrite && self.editor.overwrite_is_permanent();
+            let overwrite_tip = self.editor.overwrite_hint();
             let ready = self.editor.ready();
             let mut choice = None;
             fotocore::ui_kit::dialog(ctx, "save", 380.0, false, |ui| {
@@ -641,14 +643,21 @@ impl App {
                 ui.add_space(4.0);
                 if !can_overwrite {
                     ui.label(tr!("Dieses Format kann nicht überschrieben werden; die Kopie wird als JPG gespeichert."));
+                } else if permanent {
+                    ui.colored_label(ui.visuals().warn_fg_color, tr!("Dieses Laufwerk hat keinen Papierkorb: „Speichern“ ersetzt das Original endgültig."));
+                } else {
+                    ui.label(tr!("„Speichern“ ersetzt das Original; die alte Fassung kommt in den Papierkorb."));
                 }
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(ready && can_overwrite, egui::Button::new(RichText::new(tr!("Speichern")).strong())).on_hover_text(tr!("Original überschreiben")).clicked() {
+                    if ui.add_enabled(ready && can_overwrite, egui::Button::new(RichText::new(tr!("Speichern")).strong())).on_hover_text(overwrite_tip).clicked() {
                         choice = Some(1);
                     }
-                    if ui.add_enabled(ready, egui::Button::new(tr!("Als Kopie speichern"))).clicked() {
+                    if ui.add_enabled(ready, egui::Button::new(tr!("Als Kopie speichern"))).on_hover_text(tr!("Neue Datei …_bearbeitet, Original bleibt")).clicked() {
                         choice = Some(2);
+                    }
+                    if ui.add_enabled(ready, egui::Button::new(tr!("Speichern unter …"))).on_hover_text(tr!("Ordner, Name und Format wählen")).clicked() {
+                        choice = Some(4);
                     }
                     if after != After::Nothing && ui.button(tr!("Verwerfen")).clicked() {
                         choice = Some(3);
@@ -668,6 +677,11 @@ impl App {
                     match c {
                         1 => self.save(true),
                         2 => self.save(false),
+                        4 => {
+                            if let Err(e) = self.editor.save_as_dialog() {
+                                self.status(e, true);
+                            }
+                        }
                         _ => self.editor.discard(),
                     }
                     if !self.editor.edited() {

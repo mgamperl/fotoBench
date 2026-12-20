@@ -3,8 +3,9 @@
 //!
 //! Ablauf: K bzw. das Kontextmenü „Bearbeiten“ beginnt die Bearbeitung des angezeigten
 //! Fotos. Solange sie läuft, zeigt die Lupe das Foto eingepasst mit Rahmen bzw. das
-//! Ergebnis, darüber die Bearbeitungsleiste. Gespeichert wird nur als Kopie
-//! `<name>_bearbeitet.<ext>` neben dem Original – das Original bleibt unverändert. Wer mit
+//! Ergebnis, darüber die Bearbeitungsleiste. Gespeichert wird wahlweise über das Original
+//! (die alte Fassung kommt in den Papierkorb), als Kopie `<name>_bearbeitet.<ext>` neben dem
+//! Original oder unter frei gewähltem Namen („Speichern unter …“). Wer mit
 //! ungespeicherten Änderungen wegblättert, die Ansicht wechselt oder fotoLib schließt,
 //! bekommt eine Rückfrage.
 //!
@@ -92,10 +93,17 @@ impl App {
         for ev in self.editor.poll(ctx) {
             match ev {
                 fotoedit::Event::Edited => {}
-                fotoedit::Event::Saved { dest, .. } => {
+                fotoedit::Event::Saved { dest, overwritten } => {
                     let name = dest.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                    self.set_status(tr!("Kopie gespeichert: {name}", name), false);
-                    // Die Kopie ist eine eigene Aufnahme: gleich in die Library aufnehmen
+                    if overwritten {
+                        self.set_status(tr!("Gespeichert: {name} (die alte Fassung liegt im Papierkorb)", name), false);
+                    } else {
+                        self.set_status(tr!("Gespeichert als {name}", name), false);
+                    }
+                    // Neue Datei bzw. geändertes Original: Bilder und Infos neu laden, in die
+                    // Library aufnehmen (Größe, Datum; eine Kopie ist eine eigene Aufnahme)
+                    self.tex.forget(&dest);
+                    self.infos.remove(&dest);
                     let meta = fotocore::meta::read(&dest, false);
                     match self.lib.upsert_file(&dest, &meta, &name, None) {
                         Ok(_) => self.reload_groups(None),
@@ -161,7 +169,7 @@ impl App {
     pub(super) fn ui_edit_bar(&mut self, ui: &mut egui::Ui) {
         let Some(path) = self.edit_path.clone() else { return };
         let Some(size) = self.edit_size(&path) else { return };
-        if let Err(e) = self.editor.bar(ui, &path, size, false, colors()) {
+        if let Err(e) = self.editor.bar(ui, &path, size, colors()) {
             self.set_status(e, true);
         }
     }
@@ -232,7 +240,7 @@ impl App {
                 act = Some(EditAction::Flip(false));
             }
             ui.separator();
-            ui.label(RichText::new(tr!("Gespeichert wird als Kopie …_bearbeitet, das Original bleibt.")).small().color(st::MUTED));
+            ui.label(RichText::new(tr!("Speichern: Original ersetzen, als Kopie oder unter neuem Namen")).small().color(st::MUTED));
             if let Some(a) = act {
                 self.photo_edit(a);
                 ui.close();
@@ -247,11 +255,21 @@ impl App {
         let ready = self.editor.ready();
         let busy = self.editor.busy();
         let here = self.editing_here();
+        let can_overwrite = self.editor.can_overwrite();
+        let permanent = can_overwrite && self.editor.overwrite_is_permanent();
+        let overwrite_tip = self.editor.overwrite_hint();
         let mut choice = None;
         fotocore::ui_kit::dialog(ctx, "fotoedit-save", 420.0, false, |ui| {
             ui.heading(tr!("Änderungen speichern?"));
             ui.add_space(space::XS);
-            ui.label(tr!("„{name}“ wurde bearbeitet. Die Kopie kommt als …_bearbeitet neben das Original; das Original bleibt unverändert.", name));
+            ui.label(tr!("„{name}“ wurde bearbeitet.", name));
+            if !can_overwrite {
+                ui.label(tr!("Dieses Format kann nicht überschrieben werden; die Kopie wird als JPG gespeichert."));
+            } else if permanent {
+                ui.colored_label(st::WARNING, tr!("Dieses Laufwerk hat keinen Papierkorb: „Speichern“ ersetzt das Original endgültig."));
+            } else {
+                ui.label(RichText::new(tr!("„Speichern“ ersetzt das Original; die alte Fassung kommt in den Papierkorb.")).color(st::MUTED));
+            }
             if busy {
                 ui.horizontal(|ui| {
                     ui.spinner();
@@ -260,8 +278,14 @@ impl App {
             }
             ui.add_space(space::S);
             ui.horizontal(|ui| {
-                if ui.add_enabled(ready, egui::Button::new(RichText::new(tr!("Als Kopie speichern")).strong())).clicked() {
+                if ui.add_enabled(ready && can_overwrite, egui::Button::new(RichText::new(tr!("Speichern")).strong())).on_hover_text(overwrite_tip).clicked() {
+                    choice = Some(3);
+                }
+                if ui.add_enabled(ready, egui::Button::new(tr!("Als Kopie speichern"))).on_hover_text(tr!("Neue Datei …_bearbeitet, Original bleibt")).clicked() {
                     choice = Some(1);
+                }
+                if ui.add_enabled(ready, egui::Button::new(tr!("Speichern unter …"))).on_hover_text(tr!("Ordner, Name und Format wählen")).clicked() {
+                    choice = Some(4);
                 }
                 if ui.button(tr!("Verwerfen")).clicked() {
                     choice = Some(2);
@@ -276,12 +300,20 @@ impl App {
         });
         match choice {
             Some(0) => self.edit_ask = None,
-            Some(1) => {
+            Some(c @ (1 | 3 | 4)) => {
+                let res = match c {
+                    1 => self.editor.save(false),
+                    3 => self.editor.save(true),
+                    _ => self.editor.save_as_dialog(),
+                };
+                // „Speichern unter“ abgebrochen: Bearbeitung und Rückfrage bleiben
+                if self.editor.edited() && res.is_ok() {
+                    return;
+                }
                 self.edit_ask = None;
                 self.edit_path = None;
-                self.edit_quit = ask.quit;
-                if let Err(e) = self.editor.save(false) {
-                    self.edit_quit = false;
+                self.edit_quit = ask.quit && res.is_ok();
+                if let Err(e) = res {
                     self.set_status(e, true);
                 }
             }

@@ -784,3 +784,11 @@ Alben	Albums
 Album umbenannt in „{name}“	Album renamed to “{name}”
 Verlauf aller Änderungen – mit Rückgängig (Strg+Z)	History of all changes – with undo (Ctrl+Z)
 letzte Änderung rückgängig (Reiter „Aktivität“)	undo the last change (Activity tab)
+Gespeichert als {name}	Saved as {name}
+Speichern: Original ersetzen, als Kopie oder unter neuem Namen	Save: replace the original, as a copy or under a new name
+„{name}“ wurde bearbeitet.	“{name}” has been edited.
+Gespeichert: {name} (die alte Fassung liegt im Papierkorb)	Saved: {name} (the old version is in the recycle bin)
+Ordner, Name und Format wählen	Choose folder, name and format
+Speichern unter …	Save as …
+Dieses Laufwerk hat keinen Papierkorb: „Speichern“ ersetzt das Original endgültig.	This drive has no recycle bin: “Save” replaces the original for good.
+„Speichern“ ersetzt das Original; die alte Fassung kommt in den Papierkorb.	“Save” replaces the original; the old version goes to the recycle bin.

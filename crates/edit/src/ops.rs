@@ -116,6 +116,11 @@ fn ext(path: &Path) -> String {
     path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
+/// Ginge die Datei beim Überschreiben endgültig verloren (Laufwerk ohne Papierkorb)?
+pub fn overwrite_is_permanent(path: &Path) -> bool {
+    path.exists() && !fotocore::os::has_trash(path)
+}
+
 /// Freier Name für die Kopie: `<name>_bearbeitet.<ext>`, `<name>_bearbeitet_2.<ext>` …
 /// Nicht beschreibbare Formate (RAF, HEIF …) werden als JPG gespeichert.
 pub fn copy_path(src: &Path) -> PathBuf {
@@ -138,7 +143,10 @@ pub fn copy_path(src: &Path) -> PathBuf {
 
 /// Speichert `img` nach `dest` (Format nach Endung). EXIF des Originals wird bei JPEG
 /// übernommen, Orientierung auf „normal“ und Bildgröße angepasst.
-/// Geschrieben wird erst in eine temporäre Datei, die dann das Ziel ersetzt.
+/// Geschrieben wird erst in eine temporäre Datei, die dann das Ziel ersetzt. Gibt es das
+/// Ziel schon (Original überschreiben, „Speichern unter“ auf eine vorhandene Datei), kommt
+/// die alte Datei vorher in den Papierkorb – auf Laufwerken ohne Papierkorb wird sie
+/// endgültig ersetzt (die Oberfläche warnt davor, siehe [`overwrite_is_permanent`]).
 pub fn save(img: &DynamicImage, dest: &Path, meta: crate::decode::SourceMeta) -> Result<()> {
     let tmp = dest.with_file_name(format!(
         "{}.fotoviewer.tmp",
@@ -149,7 +157,13 @@ pub fn save(img: &DynamicImage, dest: &Path, meta: crate::decode::SourceMeta) ->
         let _ = std::fs::remove_file(&tmp);
         return res;
     }
-    std::fs::rename(&tmp, dest).with_context(|| format!("{} ersetzen", dest.display()))?;
+    if dest.exists() && fotocore::os::has_trash(dest) {
+        if let Err(e) = fotocore::os::trash(&[dest], true) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e.context(format!("Alte Datei {} in den Papierkorb legen – nichts überschrieben", dest.display())));
+        }
+    }
+    std::fs::rename(&tmp, dest).with_context(|| format!("{} ersetzen (die alte Datei liegt im Papierkorb)", dest.display()))?;
     // veraltete Vorschauen aus dem gemeinsamen Cache entfernen
     let (t, s) = fotocore::preview::preview_paths(dest);
     let _ = std::fs::remove_file(t);
