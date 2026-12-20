@@ -667,6 +667,9 @@ impl RepairWindow {
         if matches!(self.pick, Pick::AddBreak | Pick::MoveBreak) {
             ui.label(RichText::new(tr!("Klicke im Bild auf die Stelle, ab der das Bild verrutscht ist.")).color(c(fotocore::theme::signal::INFO)));
         }
+        // nach „Entfernen“ neu zählen (sonst Zugriff auf eine entfernte Bruchstelle)
+        let n = self.items[self.cur].breaks.len();
+        self.sel = self.sel.min(n.saturating_sub(1));
         if n == 0 {
             self.view_options(ui);
             return;
@@ -703,7 +706,7 @@ impl RepairWindow {
             let names = if lossless { [tr!("Helligkeit"), tr!("Blau–Gelb"), tr!("Rot–Grün")] } else { [tr!("Rot"), tr!("Grün"), tr!("Blau")] };
             for (k, name) in names.into_iter().enumerate() {
                 ui.label(name).on_hover_text(tr!("Farbstich, der unterhalb des Bruchs abgezogen wird"));
-                ui.add(egui::DragValue::new(&mut d.offset[k]).range(-512..=512).speed(0.5));
+                ui.add(egui::DragValue::new(&mut d.offset[k]).range(-crate::repair::MAX_OFFSET..=crate::repair::MAX_OFFSET).speed(0.5));
                 ui.end_row();
             }
         });

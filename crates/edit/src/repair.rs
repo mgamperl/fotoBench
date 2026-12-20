@@ -105,6 +105,9 @@ impl Opts {
     }
 }
 
+/// Größter Farbstich je Kanal (in Pixelstufen), den die Suche annimmt.
+pub const MAX_OFFSET: i32 = 1024;
+
 /// Höchstens so viele Bruchstellen je Bild.
 const MAX_BREAKS: usize = 8;
 
@@ -264,15 +267,18 @@ fn row_jump(img: &Grid, y: u32) -> i32 {
 
 /// Häufigster Wert (über ±4 geglättet) – robust, wenn nur ein Teil der Werte passt.
 fn mode(v: &[i32]) -> i32 {
-    let mut hist = [0u32; 511];
+    // In den JPEG-Daten (ohne Abschneiden auf 0–255) kann der Farbstich größer als 255 sein
+    const R: i32 = MAX_OFFSET;
+    const N: usize = (2 * R + 1) as usize;
+    let mut hist = vec![0u32; N];
     for &d in v {
-        hist[(d.clamp(-255, 255) + 255) as usize] += 1;
+        hist[(d.clamp(-R, R) + R) as usize] += 1;
     }
     let mut best = (0, 0u32);
-    for i in 0..511usize {
-        let n: u32 = hist[i.saturating_sub(4)..(i + 5).min(511)].iter().sum();
+    for i in 0..N {
+        let n: u32 = hist[i.saturating_sub(4)..(i + 5).min(N)].iter().sum();
         if n > best.1 {
-            best = (i as i32 - 255, n);
+            best = (i as i32 - R, n);
         }
     }
     // genauer: Median der Werte in der Nähe des Gipfels
@@ -793,6 +799,15 @@ mod tests {
         });
         let broken = damage(&orig, 96, 0, 40, 16, [-30, 10, 20]);
         let _ = repair(&DynamicImage::ImageRgb8(broken), Some(16));
+    }
+
+    /// In den JPEG-Daten kann der Farbstich größer als 255 Stufen sein (nichts abgeschnitten).
+    #[test]
+    fn mode_finds_large_offsets() {
+        let v: Vec<i32> = (0..100).map(|i| -300 + i % 3).chain([5, 40, -7]).collect();
+        assert_eq!(mode(&v), -299);
+        // darüber: am Rand des Bereichs
+        assert!(mode(&[2000, 2000, 2000]) >= MAX_OFFSET - 8);
     }
 
     #[test]
