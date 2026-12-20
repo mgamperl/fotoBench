@@ -177,8 +177,9 @@ impl App {
                 self.flip(false);
                 ui.close();
             }
-            if ui.button(tr!("Beschädigtes Bild reparieren")).on_hover_text(tr!("Versatz und Farbstich ab einer kaputten Stelle beheben (z. B. nach einer Datenrettung); JPEGs verlustfrei. Danach speichern.")).clicked() {
-                self.repair();
+            if ui.button(tr!("Beschädigtes Bild reparieren")).on_hover_text(tr!("Versatz und Farbstich ab einer kaputten Stelle beheben (z. B. nach einer Datenrettung); JPEGs verlustfrei. Öffnet ein Fenster mit dem Ergebnis, dort lässt es sich auch von Hand nachstellen.")).clicked() {
+                let ctx = ui.ctx().clone();
+                self.repair(&ctx);
                 ui.close();
             }
             ui.separator();

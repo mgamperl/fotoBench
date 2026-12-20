@@ -111,28 +111,40 @@ const MAX_BREAKS: usize = 8;
 /// Repariert alle gefundenen Bruchstellen. `band` = Höhe einer Blockzeile, wenn bekannt
 /// (JPEG: 8 oder 16, siehe [`jpeg_band`]). `None`, wenn nichts gefunden wurde.
 pub fn repair(img: &DynamicImage, band: Option<u32>) -> Option<(DynamicImage, Vec<Damage>)> {
-    let mut rgb = Grid::from_rgb(&img.to_rgb8());
-    if rgb.width() < 16 || rgb.height() < 16 {
-        return None;
-    }
-    let mut found = Vec::new();
-    let mut from = 1;
-    while found.len() < MAX_BREAKS {
-        let Some(d) = detect(&rgb, from, Opts::pixels(band)) else { break };
-        fix(&mut rgb, &d);
-        // weiter oben kann noch ein schwächerer Bruch liegen: wieder von oben suchen
-        // (behobene Nähte sind jetzt glatt und werden nicht erneut gefunden)
-        from = 1;
-        found.push(d);
-        if from + 2 >= rgb.height() {
-            break;
-        }
-    }
+    let found = detect_all(img, band);
     if found.is_empty() {
         return None;
     }
+    Some((apply_all(img, &found), found))
+}
+
+/// Alle Bruchstellen auf den Pixeln suchen (in der Reihenfolge, in der sie behoben werden).
+pub fn detect_all(img: &DynamicImage, band: Option<u32>) -> Vec<Damage> {
+    let mut rgb = Grid::from_rgb(&img.to_rgb8());
+    let mut found = Vec::new();
+    if rgb.width() < 16 || rgb.height() < 16 {
+        return found;
+    }
+    while found.len() < MAX_BREAKS {
+        // weiter oben kann noch ein schwächerer Bruch liegen: immer wieder von oben suchen
+        // (behobene Nähte sind jetzt glatt und werden nicht erneut gefunden)
+        let Some(d) = detect(&rgb, 1, Opts::pixels(band)) else { break };
+        fix(&mut rgb, &d);
+        found.push(d);
+    }
+    found
+}
+
+/// Behebt die Bruchstellen `breaks` nacheinander auf den Pixeln (Transparenz bleibt).
+pub fn apply_all(img: &DynamicImage, breaks: &[Damage]) -> DynamicImage {
+    let mut rgb = Grid::from_rgb(&img.to_rgb8());
+    for d in breaks {
+        if d.row < rgb.height() {
+            fix(&mut rgb, d);
+        }
+    }
     let rgb = rgb.to_rgb();
-    let out = if img.color().has_alpha() {
+    if img.color().has_alpha() {
         let mut rgba = DynamicImage::ImageRgb8(rgb).to_rgba8();
         // Transparenz des Originals behalten
         if let DynamicImage::ImageRgba8(src) = img {
@@ -143,8 +155,7 @@ pub fn repair(img: &DynamicImage, band: Option<u32>) -> Option<(DynamicImage, Ve
         DynamicImage::ImageRgba8(rgba)
     } else {
         DynamicImage::ImageRgb8(rgb)
-    };
-    Some((out, found))
+    }
 }
 
 /// Ergebnis von [`repair_path`].

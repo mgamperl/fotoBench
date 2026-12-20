@@ -44,6 +44,8 @@ impl App {
             || self.move_dialog.is_some()
             || self.purge_job.is_some()
             || self.purge_report.is_some()
+            || self.batch_edit.is_some()
+            || self.repair.is_some()
         {
             return;
         }

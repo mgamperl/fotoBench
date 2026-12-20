@@ -6,7 +6,9 @@
 //! in den Papierkorb – oder als Kopie), dann Arbeit im Hintergrund mit Fortschritt und
 //! Abbrechen, am Ende das Ergebnis. Die Logik steckt in `fotoedit::batch`.
 //!
-//! Screenshot-Hook: `FOTORATING_BATCH_EDIT_SHOT=<png>` öffnet die Rückfrage „Reparieren“
+//! Reparieren öffnet stattdessen das Fenster „Bild reparieren“ (`repair_win`).
+//!
+//! Screenshot-Hook: `FOTORATING_BATCH_EDIT_SHOT=<png>` öffnet die Rückfrage „Drehen“
 //! für die ersten Fotos der Ansicht, speichert ein Bildschirmfoto und beendet das Programm.
 //! Ändert nichts.
 
@@ -101,7 +103,13 @@ impl App {
                 op = Some(BatchOp::Repair);
             }
             if let Some(o) = op {
-                self.open_batch_edit(targets, o);
+                if o == BatchOp::Repair {
+                    // Reparieren im eigenen Fenster: zeigt jedes Foto, Nachstellen von Hand
+                    let ctx = ui.ctx().clone();
+                    self.open_repair(&ctx, targets);
+                } else {
+                    self.open_batch_edit(targets, o);
+                }
                 ui.close();
             }
         });
@@ -284,7 +292,7 @@ impl App {
         match STEP.load(Ordering::SeqCst) {
             0 if t > 2.5 => {
                 let targets: Vec<usize> = self.view.iter().take(3).copied().collect();
-                self.open_batch_edit(&targets, BatchOp::Repair);
+                self.open_batch_edit(&targets, BatchOp::Rotate(1));
                 *at = Some(Instant::now());
                 STEP.store(1, Ordering::SeqCst);
             }

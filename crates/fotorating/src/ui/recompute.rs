@@ -11,7 +11,9 @@
 //! Hintergrundberechnungen; sie nehmen Vorgemerktes vor allem anderen. Derselbe Thread
 //! beobachtet danach die Vormerkungen und meldet, welche Aufnahmen fertig sind – die Galerie
 //! lädt deren Werte nach, die Statusleiste zeigt den Fortschritt. Ab [`ASK_FROM`] Aufnahmen
-//! fragt fotoLib vorher nach. Ist die KI-Bewertung ausgeschaltet, rechnet nur die klassische
+//! fragt fotoLib vorher nach. Vorher frischt der Hilfs-Thread die Dateien selbst auf: Größe,
+//! Datum und EXIF in der Library neu einlesen und die Vorschauen verwerfen, damit Galerie
+//! und Einzelbild eine geänderte Datei neu zeigen. Ist die KI-Bewertung ausgeschaltet, rechnet nur die klassische
 //! Messung sofort; die KI-Vormerkungen bleiben stehen und kommen beim Einschalten zuerst dran.
 
 use std::collections::{HashMap, HashSet};
@@ -38,6 +40,8 @@ type Key2 = (String, String);
 enum Msg {
     /// Aufnahmen des Umfangs bestimmt, Rückfrage nötig (noch nichts vorgemerkt)
     Resolved { label: String, items: Vec<Key2> },
+    /// Dateien neu eingelesen, Vorschauen verworfen (Bilder neu laden)
+    Refreshed(Vec<std::path::PathBuf>),
     /// Vorgemerkt und Berechnung angestoßen
     Queued(usize),
     /// Diese Aufnahmen sind (teilweise) fertig; offen: (klassisch, KI) der beobachteten
@@ -129,6 +133,7 @@ impl App {
             return;
         }
         let mut changed: HashSet<Key2> = HashSet::new();
+        let mut refreshed: Vec<std::path::PathBuf> = Vec::new();
         let mut ask: Option<RecomputeAsk> = None;
         let mut status: Option<(String, bool)> = None;
         let ai_on = self.settings.ai_quality;
@@ -139,6 +144,7 @@ impl App {
                         ask = Some(RecomputeAsk { label, items });
                         return false;
                     }
+                    Msg::Refreshed(f) => refreshed.extend(f),
                     Msg::Queued(n) => {
                         r.total = n;
                         r.open = (n, n);
@@ -177,6 +183,13 @@ impl App {
                     }
                 }
             }
+        }
+        if !refreshed.is_empty() {
+            for f in &refreshed {
+                self.tex.forget(f);
+                self.infos.remove(f);
+            }
+            self.reload_groups(None);
         }
         if let Some(a) = ask {
             self.recompute_ask = Some(a);
@@ -280,6 +293,34 @@ fn photos(n: usize) -> String {
 }
 
 /// Hilfs-Thread: vormerken, anstoßen, beobachten bis fertig.
+/// Dateien der Aufnahmen auffrischen: Library-Eintrag (Größe, Datum, EXIF) neu einlesen und
+/// die Vorschauen aus dem Cache löschen, damit sie neu entstehen. Gibt die Dateien zurück.
+fn refresh_files(lib: &Library, items: &[Key2]) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    let Ok(mut st) = lib.conn.prepare("SELECT path FROM files WHERE folder = ?1 COLLATE NOCASE AND stem = ?2 COLLATE NOCASE") else { return out };
+    for (folder, stem) in items {
+        let paths: Vec<String> = st.query_map([folder, stem], |r| r.get(0)).map(|rows| rows.flatten().collect()).unwrap_or_default();
+        for p in paths {
+            let path = std::path::PathBuf::from(p);
+            if !path.exists() {
+                continue;
+            }
+            let meta = fotocore::meta::read(&path, false);
+            // Originalname der Karte bleibt ("" = unverändert)
+            if let Err(e) = lib.upsert_file(&path, &meta, "", None) {
+                log::warn!("{} neu einlesen: {e:#}", path.display());
+            }
+            let _ = lib.conn.execute("UPDATE files SET preview_state = 'pending', screen_state = 'pending' WHERE path = ?1", [path.to_string_lossy()]);
+            let (t, s) = fotocore::preview::preview_paths(&path);
+            let _ = std::fs::remove_file(t);
+            let _ = std::fs::remove_file(s);
+            out.push(path);
+        }
+    }
+    log::info!("Neu berechnen: {} Dateien neu eingelesen, Vorschauen verworfen", out.len());
+    out
+}
+
 fn run(items: Vec<Key2>, tx: &Sender<Msg>, stop: &AtomicBool, ai: &fotofaces::quality::Shared) {
     let lib = match Library::open_default() {
         Ok(l) => l,
@@ -288,6 +329,10 @@ fn run(items: Vec<Key2>, tx: &Sender<Msg>, stop: &AtomicBool, ai: &fotofaces::qu
             return;
         }
     };
+    let files = refresh_files(&lib, &items);
+    if tx.send(Msg::Refreshed(files)).is_err() {
+        return;
+    }
     if let Err(e) = redo::queue(&lib.conn, &items, true, true) {
         let _ = tx.send(Msg::Error(format!("{e:#}")));
         return;

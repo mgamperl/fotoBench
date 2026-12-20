@@ -245,14 +245,21 @@ impl App {
             ui.separator();
             if ui
                 .add_enabled(!busy, egui::Button::new(tr!("Beschädigtes Bild reparieren")))
-                .on_hover_text(tr!("Versatz und Farbstich ab einer kaputten Stelle beheben (z. B. nach einer Datenrettung); JPEGs verlustfrei. Danach speichern."))
+                .on_hover_text(tr!("Versatz und Farbstich ab einer kaputten Stelle beheben (z. B. nach einer Datenrettung); JPEGs verlustfrei. Öffnet ein Fenster mit dem Ergebnis, dort lässt es sich auch von Hand nachstellen."))
                 .clicked()
             {
                 act = Some(EditAction::Repair);
             }
             ui.separator();
             ui.label(RichText::new(tr!("Speichern: Original ersetzen, als Kopie oder unter neuem Namen")).small().color(st::MUTED));
-            if let Some(a) = act {
+            if act == Some(EditAction::Repair) {
+                // eigenes Fenster mit Standard- und erweiterter Reparatur
+                let ctx = ui.ctx().clone();
+                if let Some(i) = self.current_idx() {
+                    self.open_repair(&ctx, &[i]);
+                }
+                ui.close();
+            } else if let Some(a) = act {
                 self.photo_edit(a);
                 ui.close();
             }

@@ -190,3 +190,60 @@ Repariert	Repaired
 Keine beschädigte Stelle gefunden – das Bild sieht heil aus.	No damaged area found – the image looks intact.
 Beschädigtes Bild reparieren	Repair damaged image
 Versatz und Farbstich ab einer kaputten Stelle beheben (z. B. nach einer Datenrettung); JPEGs verlustfrei. Danach speichern.	Fix the shift and colour cast below a damaged spot (e.g. after data recovery); JPEGs are repaired losslessly. Save afterwards.
+# Fenster „Bild reparieren“ (fotoedit, auch fotoLib)
+Bild reparieren	Repair image
+Automatische Reparatur, so weit sie geht	Automatic repair, as far as it goes
+Bruchstellen selbst nachstellen: Versatz, Lage und Farbe	Adjust the breaks yourself: shift, position and colour
+Erweitert	Advanced
+Foto {i} von {n}: {name}	Photo {i} of {n}: {name}
+Suche Bruchstellen …	Looking for breaks …
+Keine beschädigte Stelle gefunden – das Foto sieht heil aus.	No damaged spot found – the photo looks intact.
+Ist doch etwas verrutscht, kannst du unter „Erweitert“ selbst eine Bruchstelle setzen.	If something is shifted after all, you can set a break yourself under “Advanced”.
+Übersprungen	Skipped
+{n} Bruchstelle gefunden und behoben	{n} break found and fixed
+{n} Bruchstellen gefunden und behoben	{n} breaks found and fixed
+Verlustfrei in den JPEG-Daten: nichts wird neu komprimiert, EXIF bleibt erhalten.	Lossless in the JPEG data: nothing is recompressed, EXIF is kept.
+Auf den Pixeln repariert (kein unbeschädigtes Baseline-JPEG).	Repaired on the pixels (not an undamaged baseline JPEG).
+Von Hand angepasst.	Adjusted by hand.
+Stimmt etwas noch nicht, im Reiter „Erweitert“ nachstellen.	If something is still off, adjust it in the “Advanced” tab.
+Das Foto ohne Reparatur zeigen (Taste V)	Show the photo without the repair (key V)
+Vorher zeigen	Show before
+Bruchstellen markieren	Mark breaks
+Mausrad zoomt, Ziehen verschiebt, Doppelklick passt ein.	Mouse wheel zooms, dragging pans, double-click fits.
+Das Foto wird hier so gezeigt, wie die Bilddaten gespeichert sind (Hochformat liegt quer); gespeichert wird es wieder richtig gedreht.	The photo is shown here as its image data is stored (portrait lies sideways); it is saved with the correct rotation again.
+Bruchstellen	Breaks
+Bruch {i}: Zeile {row}	Break {i}: row {row}
++ Hinzufügen	+ Add
+Danach im Bild auf den Beginn der kaputten Stelle klicken	Then click the start of the broken spot in the image
+Klicke im Bild auf die Stelle, ab der das Bild verrutscht ist.	Click the spot in the image from which it is shifted.
+Versatz	Shift
+Wie weit der Rest des Bildes zurückgeschoben wird. Pfeiltasten ← →, mit Umschalt in großen Schritten.	How far the rest of the image is shifted back. Arrow keys ← →, with Shift in big steps.
+Spalte, ab der die Zeile kaputt ist	Column from which the row is broken
+Bildzeile, an der der Bruch liegt (Pfeiltasten ↑ ↓)	Image row where the break is (arrow keys ↑ ↓)
+Zeile	Row
+Blau–Gelb	Blue–yellow
+Rot–Grün	Red–green
+Farbstich, der unterhalb des Bruchs abgezogen wird	Colour cast removed below the break
+Farbe angleichen …	Match colour …
+Erst oberhalb, dann unterhalb des Bruchs auf eine Stelle klicken, die gleich aussehen soll	Click a spot above the break, then one below it that should look the same
+Klicke oberhalb des Bruchs auf eine Stelle mit der richtigen Farbe.	Click a spot above the break with the right colour.
+Jetzt unterhalb des Bruchs auf eine Stelle klicken, die genauso aussehen soll.	Now click a spot below the break that should look the same.
+Alles auf Standard zurücksetzen	Reset everything to standard
+Die Bruchstellen werden von oben nach Nummer behoben; eine spätere bezieht sich auf das Bild nach den früheren.	Breaks are fixed in order of their number; a later one refers to the image after the earlier ones.
+Original ersetzen (alte Fassung in den Papierkorb)	Replace original (old version to the recycle bin)
+Als Kopie speichern (…_bearbeitet)	Save as copy (…_bearbeitet)
+Dieses Format lässt sich nicht überschreiben – es wird als Kopie gespeichert.	This format cannot be overwritten – it is saved as a copy.
+Achtung: Das Laufwerk hat keinen Papierkorb – die alte Fassung geht endgültig verloren.	Warning: this drive has no recycle bin – the old version is lost for good.
+◀ Zurück	◀ Back
+Speichern und weiter	Save and next
+Alle übrigen speichern ({n})	Save all remaining ({n})
+Alle noch offenen Fotos so speichern, wie sie gerade eingestellt sind (sonst Standard)	Save all open photos as currently set (otherwise standard)
+Die Suche läuft noch	The search is still running
+Speichert …	Saving …
+{n} Foto repariert und gespeichert.	{n} photo repaired and saved.
+{n} Fotos repariert und gespeichert.	{n} photos repaired and saved.
+{n} Foto übersprungen.	{n} photo skipped.
+{n} Fotos übersprungen.	{n} photos skipped.
+Versatz und Farbstich ab einer kaputten Stelle beheben (z. B. nach einer Datenrettung); JPEGs verlustfrei. Öffnet ein Fenster mit dem Ergebnis, dort lässt es sich auch von Hand nachstellen.	Fix the shift and colour cast from a broken spot on (e.g. after data recovery); JPEGs losslessly. Opens a window with the result, where it can also be adjusted by hand.
+Repariert als Kopie: {name}	Repaired as copy: {name}
+Repariert: {name}	Repaired: {name}

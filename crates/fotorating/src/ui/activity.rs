@@ -39,7 +39,7 @@ pub(super) struct ActivityUi {
 }
 
 /// Auswahl im Filter (Art, Anzeigename).
-fn kinds() -> [(Option<Kind>, &'static str); 8] {
+fn kinds() -> [(Option<Kind>, &'static str); 9] {
     [
         (None, tr!("Alle")),
         (Some(Kind::Rating), Kind::Rating.label()),
@@ -49,6 +49,7 @@ fn kinds() -> [(Option<Kind>, &'static str); 8] {
         (Some(Kind::Person), tr!("Personen")),
         (Some(Kind::AlbumAdd), tr!("Alben")),
         (Some(Kind::Move), Kind::Move.label()),
+        (Some(Kind::Edit), Kind::Edit.label()),
     ]
 }
 
@@ -196,6 +197,10 @@ impl App {
                 }
                 if matches!(kind, Some(Kind::Keywords)) {
                     self.reload_nsfw();
+                }
+                for f in &done.files {
+                    self.tex.forget(f);
+                    self.infos.remove(f);
                 }
                 self.reload_albums();
                 self.faces.reload_all();

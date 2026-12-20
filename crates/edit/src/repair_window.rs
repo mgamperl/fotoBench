@@ -1,0 +1,915 @@
+//! Fenster „Bild reparieren“ für fotoLib und fotoViewer.
+//!
+//! Ablauf: Für jedes Foto sucht ein Hintergrund-Thread die Bruchstellen ([`Source::analyze`]);
+//! das Fenster zeigt das reparierte Foto. Reiter **Standard**: die automatische Reparatur,
+//! so weit sie geht. Reiter **Erweitert**: dieselben Bruchstellen von Hand nachstellen –
+//! Versatz (Pfeiltasten), Beginn und Zeile des Bruchs, Farbstich (Regler oder „Farbe
+//! angleichen“: erst oben, dann unten auf eine Stelle klicken, die gleich aussehen soll),
+//! Bruchstellen hinzufügen und entfernen. Jede Änderung rechnet im Hintergrund neu.
+//!
+//! Mehrere Fotos: Alle bekommen die Standard-Reparatur, man geht eines nach dem anderen durch
+//! („Speichern und weiter“, „Überspringen“); heile Fotos werden übersprungen. Gespeichert wird
+//! über das Original (alte Fassung in den Papierkorb) oder als Kopie `…_bearbeitet`;
+//! nacheinander in einem eigenen Thread. Das Programm bekommt jede gespeicherte Datei als
+//! [`RepairEvent`] und lädt sie neu.
+
+use std::path::PathBuf;
+use std::sync::{mpsc, Arc};
+
+use egui::{Color32, ColorImage, Key, Modifiers, Rect, RichText, Sense, Stroke, TextureHandle, TextureOptions, Vec2, pos2, vec2};
+use fotocore::theme::{font, space};
+use fotocore::{tr, trn};
+use image::RgbImage;
+
+use crate::editor::Colors;
+use crate::repair::Damage;
+use crate::repair_source::{Source, Units};
+
+/// Rückmeldung an das Programm.
+pub enum RepairEvent {
+    /// Datei gespeichert (`overwritten`: Original ersetzt). `backup` = Sicherung der alten
+    /// Fassung für Rückgängig (siehe `fotocore::activity::Undo::FileEdited`).
+    Saved { dest: PathBuf, overwritten: bool, backup: Option<PathBuf> },
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Tab {
+    Standard,
+    Advanced,
+}
+
+#[derive(Clone, PartialEq)]
+enum State {
+    /// Suche läuft noch
+    Waiting,
+    Ready,
+    /// keine Bruchstelle gefunden
+    Intact,
+    Failed(String),
+    Saving,
+    Saved(PathBuf),
+    Skipped,
+}
+
+struct Item {
+    path: PathBuf,
+    state: State,
+    /// automatisch gefundene Bruchstellen
+    standard: Vec<Damage>,
+    /// aktuelle (ggf. von Hand geänderte) Bruchstellen
+    breaks: Vec<Damage>,
+    lossless: bool,
+    band: u32,
+}
+
+/// Was ein Klick ins Bild gerade bewirkt.
+#[derive(Clone, Copy, PartialEq)]
+enum Pick {
+    None,
+    /// neue Bruchstelle an der angeklickten Stelle
+    AddBreak,
+    /// „Farbe angleichen“: erst die Stelle oberhalb …
+    ColorAbove,
+    /// … dann unterhalb (Farbe oben gemerkt)
+    ColorBelow([f32; 3]),
+}
+
+/// Angezeigtes Foto.
+struct View {
+    idx: usize,
+    source: Option<Arc<Source>>,
+    loading: bool,
+    tex: Option<TextureHandle>,
+    before: Option<TextureHandle>,
+    /// gezeigtes Ergebnis in voller Größe (für „Farbe angleichen“)
+    shown: Option<Arc<RgbImage>>,
+    /// Bruchstellen, für die `tex` gerechnet ist
+    shown_breaks: Option<Vec<Damage>>,
+    rendering: bool,
+    before_requested: bool,
+    error: Option<String>,
+}
+
+impl View {
+    fn new(idx: usize) -> View {
+        View { idx, source: None, loading: false, tex: None, before: None, shown: None, shown_breaks: None, rendering: false, before_requested: false, error: None }
+    }
+}
+
+enum Msg {
+    Analyzed(usize, Result<(Arc<Source>, Vec<Damage>), String>),
+    Loaded(usize, Result<Arc<Source>, String>),
+    /// `breaks` = `None`: Vorher-Bild
+    Rendered { idx: usize, breaks: Option<Vec<Damage>>, result: Result<(ColorImage, Arc<RgbImage>), String> },
+    Saved(usize, Result<(PathBuf, Option<PathBuf>), String>),
+}
+
+struct SaveJob {
+    idx: usize,
+    path: PathBuf,
+    source: Option<Arc<Source>>,
+    breaks: Vec<Damage>,
+    lossless: bool,
+    band: u32,
+    overwrite: bool,
+}
+
+pub struct RepairWindow {
+    items: Vec<Item>,
+    cur: usize,
+    tab: Tab,
+    overwrite: bool,
+    view: View,
+    sel: usize,
+    pick: Pick,
+    zoom: f32,
+    pan: Vec2,
+    show_before: bool,
+    show_marks: bool,
+    tx: mpsc::Sender<Msg>,
+    rx: mpsc::Receiver<Msg>,
+    save_tx: mpsc::Sender<SaveJob>,
+    events: Vec<RepairEvent>,
+    ctx: egui::Context,
+    open: bool,
+}
+
+const fn c(rgb: [u8; 3]) -> Color32 {
+    Color32::from_rgb(rgb[0], rgb[1], rgb[2])
+}
+
+const SIDE: f32 = 300.0;
+
+impl RepairWindow {
+    /// Fenster für `files` öffnen; die Suche beginnt sofort im Hintergrund.
+    pub fn open(ctx: &egui::Context, files: Vec<PathBuf>) -> RepairWindow {
+        let (tx, rx) = mpsc::channel();
+        let items: Vec<Item> = files
+            .iter()
+            .map(|p| Item { path: p.clone(), state: State::Waiting, standard: Vec::new(), breaks: Vec::new(), lossless: false, band: 8 })
+            .collect();
+        // Suche: nacheinander, damit das erste Foto schnell da ist
+        {
+            let (tx, ctx) = (tx.clone(), ctx.clone());
+            std::thread::spawn(move || {
+                for (i, p) in files.iter().enumerate() {
+                    let r = Source::analyze(p).map(|(s, f)| (Arc::new(s), f)).map_err(|e| format!("{e:#}"));
+                    if tx.send(Msg::Analyzed(i, r)).is_err() {
+                        return;
+                    }
+                    ctx.request_repaint();
+                }
+            });
+        }
+        // Speichern: nacheinander in einem Thread
+        let (save_tx, save_rx) = mpsc::channel::<SaveJob>();
+        {
+            let (tx, ctx) = (tx.clone(), ctx.clone());
+            std::thread::spawn(move || {
+                while let Ok(job) = save_rx.recv() {
+                    let r = save_job(&job).map_err(|e| format!("{e:#}"));
+                    if let Err(e) = &r {
+                        log::warn!("Reparatur speichern ({}): {e}", job.path.display());
+                    }
+                    let _ = tx.send(Msg::Saved(job.idx, r));
+                    ctx.request_repaint();
+                }
+            });
+        }
+        RepairWindow {
+            items,
+            cur: 0,
+            tab: Tab::Standard,
+            overwrite: true,
+            view: View::new(0),
+            sel: 0,
+            pick: Pick::None,
+            zoom: 1.0,
+            pan: Vec2::ZERO,
+            show_before: false,
+            show_marks: true,
+            tx,
+            rx,
+            save_tx,
+            events: Vec::new(),
+            ctx: ctx.clone(),
+            open: true,
+        }
+    }
+
+    /// Nur für Screenshot-Hooks: Reiter „Erweitert“ zeigen.
+    pub fn shot_advanced(&mut self) {
+        self.tab = Tab::Advanced;
+    }
+
+    /// Ist das Fenster noch offen?
+    pub fn is_open(&self) -> bool {
+        self.open
+    }
+
+    /// Gespeicherte Dateien seit dem letzten Aufruf (zum Neuladen im Programm).
+    pub fn take_events(&mut self) -> Vec<RepairEvent> {
+        std::mem::take(&mut self.events)
+    }
+
+    fn multi(&self) -> bool {
+        self.items.len() > 1
+    }
+
+    fn saving(&self) -> bool {
+        self.items.iter().any(|i| i.state == State::Saving)
+    }
+
+    /// Nicht mehr offen: gespeichert, übersprungen, heil oder fehlerhaft.
+    fn settled(s: &State) -> bool {
+        matches!(s, State::Intact | State::Failed(_) | State::Saved(_) | State::Skipped)
+    }
+
+    /// Alle Fotos erledigt (Zusammenfassung zeigen)?
+    fn finished(&self) -> bool {
+        self.items.iter().all(|i| Self::settled(&i.state))
+    }
+
+    fn poll(&mut self) {
+        while let Ok(msg) = self.rx.try_recv() {
+            match msg {
+                Msg::Analyzed(i, r) => {
+                    let Some(item) = self.items.get_mut(i) else { continue };
+                    match r {
+                        Ok((src, found)) => {
+                            let u = src.units();
+                            item.lossless = u.lossless;
+                            item.band = u.band;
+                            item.state = if found.is_empty() { State::Intact } else { State::Ready };
+                            item.standard = found.clone();
+                            item.breaks = found;
+                            if i == self.view.idx && self.view.source.is_none() {
+                                self.view.source = Some(src);
+                                self.view.loading = false;
+                            }
+                        }
+                        Err(e) => item.state = State::Failed(e),
+                    }
+                }
+                Msg::Loaded(i, r) => {
+                    if i != self.view.idx {
+                        continue;
+                    }
+                    self.view.loading = false;
+                    match r {
+                        Ok(s) => self.view.source = Some(s),
+                        Err(e) => self.view.error = Some(e),
+                    }
+                }
+                Msg::Rendered { idx, breaks, result } => {
+                    if idx != self.view.idx {
+                        continue;
+                    }
+                    match (breaks, result) {
+                        (None, Ok((img, _))) => self.view.before = Some(self.ctx.load_texture("fotoedit-repair-before", img, TextureOptions::LINEAR)),
+                        (Some(b), Ok((img, rgb))) => {
+                            self.view.rendering = false;
+                            self.view.tex = Some(self.ctx.load_texture("fotoedit-repair", img, TextureOptions::LINEAR));
+                            self.view.shown = Some(rgb);
+                            self.view.shown_breaks = Some(b);
+                        }
+                        (b, Err(e)) => {
+                            if b.is_some() {
+                                self.view.rendering = false;
+                                // nicht endlos neu versuchen
+                                self.view.shown_breaks = self.items.get(idx).map(|i| i.breaks.clone());
+                            }
+                            self.view.error = Some(e);
+                        }
+                    }
+                }
+                Msg::Saved(i, r) => {
+                    let Some(item) = self.items.get_mut(i) else { continue };
+                    match r {
+                        Ok((dest, backup)) => {
+                            item.state = State::Saved(dest.clone());
+                            let overwritten = fotocore::library::path_under(&dest, &item.path) && fotocore::library::path_under(&item.path, &dest);
+                            self.events.push(RepairEvent::Saved { dest, overwritten, backup });
+                        }
+                        Err(e) => item.state = State::Failed(e),
+                    }
+                }
+            }
+        }
+    }
+
+    /// Laden und Rechnen für das angezeigte Foto anstoßen.
+    fn drive(&mut self) {
+        let idx = self.view.idx;
+        let Some(item) = self.items.get(idx) else { return };
+        if !matches!(item.state, State::Ready | State::Intact | State::Saving) {
+            return;
+        }
+        let Some(src) = self.view.source.clone() else {
+            if !self.view.loading {
+                self.view.loading = true;
+                let (tx, ctx, path, lossless, band) = (self.tx.clone(), self.ctx.clone(), item.path.clone(), item.lossless, item.band);
+                std::thread::spawn(move || {
+                    let r = Source::load(&path, lossless, band).map(Arc::new).map_err(|e| format!("{e:#}"));
+                    let _ = tx.send(Msg::Loaded(idx, r));
+                    ctx.request_repaint();
+                });
+            }
+            return;
+        };
+        if !self.view.before_requested {
+            self.view.before_requested = true;
+            spawn_render(&self.tx, &self.ctx, idx, src.clone(), None);
+        }
+        if !self.view.rendering && self.view.shown_breaks.as_ref() != Some(&item.breaks) {
+            self.view.rendering = true;
+            spawn_render(&self.tx, &self.ctx, idx, src, Some(item.breaks.clone()));
+        }
+    }
+
+    /// Zum Foto `idx` wechseln.
+    fn go_to(&mut self, idx: usize) {
+        self.cur = idx;
+        if self.view.idx != idx {
+            self.view = View::new(idx);
+            self.zoom = 1.0;
+            self.pan = Vec2::ZERO;
+            self.sel = 0;
+            self.pick = Pick::None;
+        }
+    }
+
+    /// Zum nächsten noch offenen Foto (ab `from`, sonst von vorn).
+    fn next_open(&mut self, from: usize) {
+        let n = self.items.len();
+        if let Some(i) = (0..n).map(|k| (from + k) % n).find(|&i| !Self::settled(&self.items[i].state) && self.items[i].state != State::Saving) {
+            self.go_to(i);
+        }
+    }
+
+    fn save_current(&mut self) {
+        let idx = self.cur;
+        let source = (self.view.idx == idx).then(|| self.view.source.clone()).flatten();
+        self.queue_save(idx, source);
+    }
+
+    fn queue_save(&mut self, idx: usize, source: Option<Arc<Source>>) {
+        let Some(item) = self.items.get_mut(idx) else { return };
+        if item.state != State::Ready {
+            return;
+        }
+        item.state = State::Saving;
+        let job = SaveJob { idx, path: item.path.clone(), source, breaks: item.breaks.clone(), lossless: item.lossless, band: item.band, overwrite: self.overwrite };
+        let _ = self.save_tx.send(job);
+    }
+
+    /// Pro Frame aufrufen, solange [`RepairWindow::is_open`].
+    pub fn show(&mut self, ctx: &egui::Context, colors: Colors) {
+        self.poll();
+        // mehrere Fotos: ein heiles oder fehlerhaftes nicht anhalten, sondern weiter
+        if self.multi() && Self::settled(&self.items[self.cur].state) && !self.finished() {
+            let next = self.cur + 1;
+            self.next_open(next);
+        }
+        self.drive();
+        if self.view.rendering || self.view.loading || self.items.iter().any(|i| matches!(i.state, State::Waiting | State::Saving)) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(150));
+        }
+        let size = (ctx.content_rect().size() * 0.9).max(vec2(760.0, 520.0));
+        fotocore::ui_kit::dialog_sized(ctx, "fotoedit-repair", size, |ui| {
+            self.header(ui);
+            ui.add_space(space::S);
+            if self.multi() && self.finished() {
+                self.summary(ui);
+                return;
+            }
+            let footer = 78.0;
+            let main_h = (ui.available_height() - footer).max(200.0);
+            ui.horizontal_top(|ui| {
+                let img_w = (ui.available_width() - SIDE - space::M).max(200.0);
+                let (rect, resp) = ui.allocate_exact_size(vec2(img_w, main_h), Sense::click_and_drag());
+                self.image_area(ui, rect, &resp, colors);
+                ui.add_space(space::M);
+                ui.vertical(|ui| {
+                    ui.set_width(SIDE);
+                    egui::ScrollArea::vertical().id_salt("fotoedit-repair-side").max_height(main_h).show(ui, |ui| match self.tab {
+                        Tab::Standard => self.side_standard(ui),
+                        Tab::Advanced => self.side_advanced(ui),
+                    });
+                });
+            });
+            ui.add_space(space::S);
+            self.footer(ui);
+        });
+        self.keys(ctx);
+    }
+
+    fn header(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(tr!("Bild reparieren")).font(egui::FontId::proportional(font::TITLE)).strong());
+            ui.add_space(space::L);
+            if !(self.multi() && self.finished()) {
+                ui.selectable_value(&mut self.tab, Tab::Standard, tr!("Standard")).on_hover_text(tr!("Automatische Reparatur, so weit sie geht"));
+                ui.selectable_value(&mut self.tab, Tab::Advanced, tr!("Erweitert")).on_hover_text(tr!("Bruchstellen selbst nachstellen: Versatz, Lage und Farbe"));
+            }
+        });
+        let item = &self.items[self.cur];
+        let name = item.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let line = if self.multi() { tr!("Foto {i} von {n}: {name}", i = self.cur + 1, n = self.items.len(), name) } else { name.into() };
+        ui.label(RichText::new(line).color(c(fotocore::theme::color::TEXT_MUTED)));
+    }
+
+    /// Bildpixel → Bildschirm und zurück für die aktuelle Anzeige.
+    fn image_rect(&self, area: Rect, size: [f32; 2]) -> Rect {
+        let fit = (area.width() / size[0]).min(area.height() / size[1]).max(1e-4) * self.zoom;
+        Rect::from_center_size(area.center() + self.pan, vec2(size[0] * fit, size[1] * fit))
+    }
+
+    fn image_area(&mut self, ui: &mut egui::Ui, area: Rect, resp: &egui::Response, colors: Colors) {
+        let painter = ui.painter_at(area);
+        painter.rect_filled(area, 4.0, c(fotocore::theme::color::IMAGE_BG));
+        let item = &self.items[self.cur];
+        let msg = match &item.state {
+            State::Waiting => Some(tr!("Suche Bruchstellen …").to_string()),
+            State::Failed(e) => Some(tr!("Fehler: {e}", e).to_string()),
+            _ => None,
+        };
+        let tex = if self.show_before { self.view.before.as_ref().or(self.view.tex.as_ref()) } else { self.view.tex.as_ref() };
+        let units = self.view.source.as_ref().map(|s| s.units());
+        let (Some(tex), Some(units)) = (tex, units) else {
+            let text = msg.or_else(|| self.view.error.clone()).unwrap_or_else(|| tr!("lädt …").to_string());
+            painter.text(area.center(), egui::Align2::CENTER_CENTER, text, egui::FontId::proportional(font::HEADING), c(fotocore::theme::color::TEXT_MUTED));
+            if self.view.error.is_none() && !matches!(item.state, State::Failed(_)) {
+                egui::Spinner::new().size(28.0).paint_at(ui, Rect::from_center_size(area.center() + vec2(0.0, 36.0), Vec2::splat(28.0)));
+            }
+            return;
+        };
+        // Bildgröße in Pixeln (Textur kann verkleinert sein)
+        let size = [(units.size.0 * units.scale) as f32, (units.size.1 * units.scale) as f32];
+        let size = match &self.view.shown {
+            Some(img) => [img.width() as f32, img.height() as f32],
+            None => size,
+        };
+        // Zoom mit dem Mausrad um den Mauszeiger, Ziehen verschiebt, Doppelklick passt ein
+        if let Some(hover) = resp.hover_pos() {
+            let (wheel, pinch) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
+            let factor = pinch * (wheel / 300.0).exp();
+            if (factor - 1.0).abs() > 1e-4 {
+                let old = self.zoom;
+                self.zoom = (self.zoom * factor).clamp(1.0, 40.0);
+                let f = self.zoom / old;
+                let center = area.center() + self.pan;
+                self.pan += (hover - center) * (1.0 - f);
+            }
+        }
+        if resp.dragged() && self.pick == Pick::None {
+            self.pan += resp.drag_delta();
+        }
+        if resp.double_clicked() {
+            self.zoom = 1.0;
+            self.pan = Vec2::ZERO;
+        }
+        if self.zoom <= 1.0 {
+            self.pan = Vec2::ZERO;
+        }
+        let img_rect = self.image_rect(area, size);
+        painter.image(tex.id(), img_rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        let to_screen = |x: f32, y: f32| pos2(img_rect.min.x + x / size[0] * img_rect.width(), img_rect.min.y + y / size[1] * img_rect.height());
+        // Bruchstellen markieren: Treppe am Beginn des Bruchs
+        if self.show_marks && !self.show_before {
+            let s = units.scale as f32;
+            for (i, d) in self.items[self.cur].breaks.iter().enumerate() {
+                let (y, y2, x0) = (d.row as f32 * s, (d.row + d.band.max(1)) as f32 * s, d.col as f32 * s);
+                let selected = self.tab == Tab::Advanced && i == self.sel;
+                let stroke = Stroke::new(if selected { 2.5 } else { 1.5 }, if selected { colors.line } else { colors.accent.gamma_multiply(0.8) });
+                painter.line_segment([to_screen(x0, y), to_screen(size[0], y)], stroke);
+                painter.line_segment([to_screen(x0, y), to_screen(x0, y2)], stroke);
+                painter.line_segment([to_screen(0.0, y2), to_screen(x0, y2)], stroke);
+                painter.text(to_screen(0.0, y) + vec2(4.0, -2.0), egui::Align2::LEFT_BOTTOM, format!("{}", i + 1), egui::FontId::proportional(font::SMALL), stroke.color);
+            }
+        }
+        if self.view.rendering {
+            egui::Spinner::new().size(22.0).paint_at(ui, Rect::from_min_size(area.right_top() + vec2(-32.0, 10.0), Vec2::splat(22.0)));
+        }
+        // Klick ins Bild: Bruch hinzufügen bzw. Farbe angleichen
+        if self.pick != Pick::None {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+        }
+        if resp.clicked()
+            && let Some(p) = resp.interact_pointer_pos()
+            && img_rect.contains(p)
+        {
+            let x = (p.x - img_rect.min.x) / img_rect.width() * size[0];
+            let y = (p.y - img_rect.min.y) / img_rect.height() * size[1];
+            self.click_image(units, x, y);
+        }
+    }
+
+    fn click_image(&mut self, units: Units, x: f32, y: f32) {
+        match self.pick {
+            Pick::None => {}
+            Pick::AddBreak => {
+                let d = units.damage_at(x, y);
+                let breaks = &mut self.items[self.cur].breaks;
+                breaks.push(d);
+                self.sel = breaks.len() - 1;
+                self.pick = Pick::None;
+            }
+            Pick::ColorAbove => {
+                if let Some(rgb) = self.sample(x, y) {
+                    self.pick = Pick::ColorBelow(rgb);
+                }
+            }
+            Pick::ColorBelow(above) => {
+                if let Some(below) = self.sample(x, y)
+                    && let Some(d) = self.items[self.cur].breaks.get_mut(self.sel)
+                {
+                    let delta = units.color_delta([below[0] - above[0], below[1] - above[1], below[2] - above[2]]);
+                    for (o, dv) in d.offset.iter_mut().zip(delta) {
+                        *o += dv;
+                    }
+                }
+                self.pick = Pick::None;
+            }
+        }
+    }
+
+    /// Mittlere Farbe um `(x, y)` im gezeigten Ergebnis (5×5 Pixel).
+    fn sample(&self, x: f32, y: f32) -> Option<[f32; 3]> {
+        let img = self.view.shown.as_ref()?;
+        let (w, h) = (img.width() as i64, img.height() as i64);
+        let (cx, cy) = (x as i64, y as i64);
+        let mut sum = [0f32; 3];
+        let mut n = 0.0;
+        for yy in (cy - 2).max(0)..=(cy + 2).min(h - 1) {
+            for xx in (cx - 2).max(0)..=(cx + 2).min(w - 1) {
+                let p = img.get_pixel(xx as u32, yy as u32).0;
+                for k in 0..3 {
+                    sum[k] += p[k] as f32;
+                }
+                n += 1.0;
+            }
+        }
+        (n > 0.0).then(|| sum.map(|v| v / n))
+    }
+
+    fn side_standard(&mut self, ui: &mut egui::Ui) {
+        let muted = c(fotocore::theme::color::TEXT_MUTED);
+        let item = &self.items[self.cur];
+        match &item.state {
+            State::Waiting => {
+                ui.label(tr!("Suche Bruchstellen …"));
+            }
+            State::Intact => {
+                ui.label(tr!("Keine beschädigte Stelle gefunden – das Foto sieht heil aus."));
+                ui.label(RichText::new(tr!("Ist doch etwas verrutscht, kannst du unter „Erweitert“ selbst eine Bruchstelle setzen.")).color(muted));
+            }
+            State::Failed(e) => {
+                ui.label(RichText::new(tr!("Fehler: {e}", e)).color(c(fotocore::theme::signal::REJECT)));
+            }
+            State::Saved(p) => {
+                let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                ui.label(tr!("Gespeichert als {name}", name));
+            }
+            State::Skipped => {
+                ui.label(tr!("Übersprungen"));
+            }
+            State::Ready | State::Saving => {
+                let n = item.standard.len();
+                ui.label(RichText::new(trn!(n, "{n} Bruchstelle gefunden und behoben", "{n} Bruchstellen gefunden und behoben")).strong());
+                ui.label(RichText::new(if item.lossless {
+                    tr!("Verlustfrei in den JPEG-Daten: nichts wird neu komprimiert, EXIF bleibt erhalten.")
+                } else {
+                    tr!("Auf den Pixeln repariert (kein unbeschädigtes Baseline-JPEG).")
+                })
+                .color(muted));
+                if item.breaks != item.standard {
+                    ui.add_space(space::S);
+                    ui.label(RichText::new(tr!("Von Hand angepasst.")).color(c(fotocore::theme::signal::WARNING)));
+                    if ui.button(tr!("Standard wiederherstellen")).clicked() {
+                        let item = &mut self.items[self.cur];
+                        item.breaks = item.standard.clone();
+                    }
+                }
+                ui.add_space(space::S);
+                ui.label(RichText::new(tr!("Stimmt etwas noch nicht, im Reiter „Erweitert“ nachstellen.")).color(muted));
+            }
+        }
+        self.view_options(ui);
+    }
+
+    fn view_options(&mut self, ui: &mut egui::Ui) {
+        let muted = c(fotocore::theme::color::TEXT_MUTED);
+        ui.add_space(space::M);
+        ui.separator();
+        ui.checkbox(&mut self.show_before, tr!("Vorher zeigen")).on_hover_text(tr!("Das Foto ohne Reparatur zeigen (Taste V)"));
+        ui.checkbox(&mut self.show_marks, tr!("Bruchstellen markieren"));
+        ui.label(RichText::new(tr!("Mausrad zoomt, Ziehen verschiebt, Doppelklick passt ein.")).color(muted));
+        if self.view.source.as_ref().is_some_and(|s| s.units().turned) {
+            ui.add_space(space::XS);
+            ui.label(RichText::new(tr!("Das Foto wird hier so gezeigt, wie die Bilddaten gespeichert sind (Hochformat liegt quer); gespeichert wird es wieder richtig gedreht.")).color(muted));
+        }
+    }
+
+    fn side_advanced(&mut self, ui: &mut egui::Ui) {
+        let muted = c(fotocore::theme::color::TEXT_MUTED);
+        let Some(units) = self.view.source.as_ref().map(|s| s.units()) else {
+            ui.label(tr!("lädt …"));
+            return;
+        };
+        if !matches!(self.items[self.cur].state, State::Ready | State::Intact) {
+            self.side_standard(ui);
+            return;
+        }
+        // Heiles Foto, aber der Nutzer setzt eine Bruchstelle: dann ist es reparierbar
+        if self.items[self.cur].state == State::Intact && !self.items[self.cur].breaks.is_empty() {
+            self.items[self.cur].state = State::Ready;
+        }
+        let n = self.items[self.cur].breaks.len();
+        self.sel = self.sel.min(n.saturating_sub(1));
+        ui.label(RichText::new(tr!("Bruchstellen")).strong());
+        for i in 0..n {
+            let row = self.items[self.cur].breaks[i].row * units.scale;
+            if ui.selectable_label(self.sel == i, tr!("Bruch {i}: Zeile {row}", i = i + 1, row)).clicked() {
+                self.sel = i;
+            }
+        }
+        ui.horizontal(|ui| {
+            let adding = self.pick == Pick::AddBreak;
+            if ui.selectable_label(adding, tr!("+ Hinzufügen")).on_hover_text(tr!("Danach im Bild auf den Beginn der kaputten Stelle klicken")).clicked() {
+                self.pick = if adding { Pick::None } else { Pick::AddBreak };
+            }
+            if ui.add_enabled(n > 0, egui::Button::new(tr!("Entfernen"))).clicked() {
+                self.items[self.cur].breaks.remove(self.sel);
+                self.sel = self.sel.saturating_sub(1);
+            }
+        });
+        if self.pick == Pick::AddBreak {
+            ui.label(RichText::new(tr!("Klicke im Bild auf die Stelle, ab der das Bild verrutscht ist.")).color(c(fotocore::theme::signal::INFO)));
+        }
+        if n == 0 {
+            self.view_options(ui);
+            return;
+        }
+        ui.add_space(space::M);
+        ui.separator();
+        let step = units.step as i32;
+        let px = units.scale as i32;
+        let lossless = units.lossless;
+        let (w, h) = units.size;
+        let mut color_pick = None;
+        let d = &mut self.items[self.cur].breaks[self.sel];
+        egui::Grid::new(egui::Id::unique("fotoedit-repair-grid")).num_columns(2).spacing([space::S, space::S]).show(ui, |ui| {
+            ui.label(tr!("Versatz")).on_hover_text(tr!("Wie weit der Rest des Bildes zurückgeschoben wird. Pfeiltasten ← →, mit Umschalt in großen Schritten."));
+            ui.horizontal(|ui| {
+                if ui.small_button("◀").clicked() {
+                    d.shift -= step;
+                }
+                ui.label(format!("{} px", d.shift * px));
+                if ui.small_button("▶").clicked() {
+                    d.shift += step;
+                }
+            });
+            ui.end_row();
+            ui.label(tr!("Beginn")).on_hover_text(tr!("Spalte, ab der die Zeile kaputt ist"));
+            ui.horizontal(|ui| {
+                if ui.small_button("◀").clicked() {
+                    d.col = d.col.saturating_sub(step as u32);
+                }
+                ui.label(format!("{} px", d.col * px as u32));
+                if ui.small_button("▶").clicked() {
+                    d.col = (d.col + step as u32).min(w.saturating_sub(1));
+                }
+            });
+            ui.end_row();
+            ui.label(tr!("Zeile")).on_hover_text(tr!("Bildzeile, an der der Bruch liegt (Pfeiltasten ↑ ↓)"));
+            ui.horizontal(|ui| {
+                if ui.small_button("▲").clicked() {
+                    d.row = d.row.saturating_sub(d.band.max(1));
+                }
+                ui.label(format!("{} px", d.row * px as u32));
+                if ui.small_button("▼").clicked() {
+                    d.row = (d.row + d.band.max(1)).min(h.saturating_sub(1));
+                }
+            });
+            ui.end_row();
+            let names = if lossless { [tr!("Helligkeit"), tr!("Blau–Gelb"), tr!("Rot–Grün")] } else { [tr!("Rot"), tr!("Grün"), tr!("Blau")] };
+            for (k, name) in names.into_iter().enumerate() {
+                ui.label(name).on_hover_text(tr!("Farbstich, der unterhalb des Bruchs abgezogen wird"));
+                ui.add(egui::DragValue::new(&mut d.offset[k]).range(-512..=512).speed(0.5));
+                ui.end_row();
+            }
+        });
+        ui.add_space(space::S);
+        let picking = matches!(self.pick, Pick::ColorAbove | Pick::ColorBelow(_));
+        if ui
+            .selectable_label(picking, tr!("Farbe angleichen …"))
+            .on_hover_text(tr!("Erst oberhalb, dann unterhalb des Bruchs auf eine Stelle klicken, die gleich aussehen soll"))
+            .clicked()
+        {
+            color_pick = Some(!picking);
+        }
+        match self.pick {
+            Pick::ColorAbove => {
+                ui.label(RichText::new(tr!("Klicke oberhalb des Bruchs auf eine Stelle mit der richtigen Farbe.")).color(c(fotocore::theme::signal::INFO)));
+            }
+            Pick::ColorBelow(_) => {
+                ui.label(RichText::new(tr!("Jetzt unterhalb des Bruchs auf eine Stelle klicken, die genauso aussehen soll.")).color(c(fotocore::theme::signal::INFO)));
+            }
+            _ => {}
+        }
+        if let Some(on) = color_pick {
+            self.pick = if on { Pick::ColorAbove } else { Pick::None };
+        }
+        ui.add_space(space::S);
+        if ui.button(tr!("Alles auf Standard zurücksetzen")).clicked() {
+            let item = &mut self.items[self.cur];
+            item.breaks = item.standard.clone();
+            self.sel = 0;
+        }
+        ui.label(RichText::new(tr!("Die Bruchstellen werden von oben nach Nummer behoben; eine spätere bezieht sich auf das Bild nach den früheren.")).color(muted));
+        self.view_options(ui);
+    }
+
+    fn footer(&mut self, ui: &mut egui::Ui) {
+        let item = &self.items[self.cur];
+        let ready = item.state == State::Ready && !item.breaks.is_empty();
+        let writable = crate::ops::can_overwrite(&item.path);
+        ui.horizontal(|ui| {
+            ui.radio_value(&mut self.overwrite, true, tr!("Original ersetzen (alte Fassung in den Papierkorb)"));
+            ui.radio_value(&mut self.overwrite, false, tr!("Als Kopie speichern (…_bearbeitet)"));
+        });
+        if self.overwrite && !writable {
+            ui.label(RichText::new(tr!("Dieses Format lässt sich nicht überschreiben – es wird als Kopie gespeichert.")).color(c(fotocore::theme::signal::WARNING)));
+        } else if self.overwrite && crate::ops::overwrite_is_permanent(&item.path) {
+            ui.label(RichText::new(tr!("Achtung: Das Laufwerk hat keinen Papierkorb – die alte Fassung geht endgültig verloren.")).color(c(fotocore::theme::signal::REJECT)));
+        }
+        ui.horizontal(|ui| {
+            if self.multi() {
+                if ui.add_enabled(self.cur > 0, egui::Button::new(tr!("◀ Zurück"))).clicked() {
+                    let prev = (0..self.cur).rev().find(|&i| matches!(self.items[i].state, State::Ready | State::Skipped | State::Waiting));
+                    if let Some(p) = prev {
+                        if matches!(self.items[p].state, State::Skipped) {
+                            self.items[p].state = State::Ready;
+                        }
+                        self.go_to(p);
+                    }
+                }
+                if ui.add_enabled(ready, egui::Button::new(RichText::new(tr!("Speichern und weiter")).strong())).on_hover_text(tr!("Enter")).clicked() {
+                    self.save_current();
+                    let next = self.cur + 1;
+                    self.next_open(next);
+                }
+                if ui.add_enabled(!Self::settled(&self.items[self.cur].state), egui::Button::new(tr!("Überspringen"))).clicked() {
+                    self.items[self.cur].state = State::Skipped;
+                    let next = self.cur + 1;
+                    self.next_open(next);
+                }
+                let analyzing = self.items.iter().any(|i| i.state == State::Waiting);
+                let rest = self.items.iter().filter(|i| i.state == State::Ready).count();
+                if ui
+                    .add_enabled(!analyzing && rest > 0, egui::Button::new(tr!("Alle übrigen speichern ({n})", n = rest)))
+                    .on_hover_text(if analyzing { tr!("Die Suche läuft noch") } else { tr!("Alle noch offenen Fotos so speichern, wie sie gerade eingestellt sind (sonst Standard)") })
+                    .clicked()
+                {
+                    for i in 0..self.items.len() {
+                        let src = (i == self.view.idx).then(|| self.view.source.clone()).flatten();
+                        self.queue_save(i, src);
+                    }
+                }
+            } else if ui.add_enabled(ready, egui::Button::new(RichText::new(tr!("Speichern")).strong())).on_hover_text(tr!("Enter")).clicked() {
+                self.save_current();
+            }
+            let saving = self.saving();
+            let close_text = if saving { tr!("Speichert …") } else { tr!("Schließen") };
+            if ui.add_enabled(!saving, egui::Button::new(close_text)).clicked() {
+                self.open = false;
+            }
+        });
+        // ein einzelnes Foto: nach dem Speichern schließen
+        if !self.multi() && matches!(self.items[0].state, State::Saved(_)) {
+            self.open = false;
+        }
+    }
+
+    fn summary(&mut self, ui: &mut egui::Ui) {
+        let count = |f: &dyn Fn(&State) -> bool| self.items.iter().filter(|i| f(&i.state)).count();
+        let saved = count(&|s| matches!(s, State::Saved(_)));
+        let skipped = count(&|s| *s == State::Skipped);
+        let intact = count(&|s| *s == State::Intact);
+        ui.label(RichText::new(tr!("Fertig.")).strong());
+        ui.label(trn!(saved, "{n} Foto repariert und gespeichert.", "{n} Fotos repariert und gespeichert."));
+        if intact > 0 {
+            ui.label(trn!(intact, "{n} Foto ist heil und blieb unverändert.", "{n} Fotos sind heil und blieben unverändert."));
+        }
+        if skipped > 0 {
+            ui.label(trn!(skipped, "{n} Foto übersprungen.", "{n} Fotos übersprungen."));
+        }
+        let errors: Vec<(fotocore::ui_kit::Status, String)> = self
+            .items
+            .iter()
+            .filter_map(|i| match &i.state {
+                State::Failed(e) => Some((fotocore::ui_kit::Status::Error, format!("{}: {e}", i.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()))),
+                _ => None,
+            })
+            .collect();
+        if !errors.is_empty() {
+            ui.add_space(space::S);
+            fotocore::ui_kit::log_lines(ui, "fotoedit-repair-errors", &errors, 200.0);
+        }
+        ui.add_space(space::M);
+        if ui.button(RichText::new(tr!("Schließen")).strong()).clicked() {
+            self.open = false;
+        }
+    }
+
+    fn keys(&mut self, ctx: &egui::Context) {
+        if ctx.egui_wants_keyboard_input() {
+            return;
+        }
+        let (esc, enter, v) = ctx.input_mut(|i| (i.consume_key(Modifiers::NONE, Key::Escape), i.consume_key(Modifiers::NONE, Key::Enter), i.consume_key(Modifiers::NONE, Key::V)));
+        if v {
+            self.show_before = !self.show_before;
+        }
+        if esc {
+            if self.pick != Pick::None {
+                self.pick = Pick::None;
+            } else if !self.saving() {
+                self.open = false;
+            }
+            return;
+        }
+        let ready = self.items[self.cur].state == State::Ready && !self.items[self.cur].breaks.is_empty();
+        if enter && ready {
+            self.save_current();
+            if self.multi() {
+                let next = self.cur + 1;
+                self.next_open(next);
+            }
+        }
+        if self.tab != Tab::Advanced {
+            return;
+        }
+        let Some(units) = self.view.source.as_ref().map(|s| s.units()) else { return };
+        let (left, right, up, down, big) = ctx.input_mut(|i| {
+            let shift = i.modifiers.shift;
+            let m = if shift { Modifiers::SHIFT } else { Modifiers::NONE };
+            (i.consume_key(m, Key::ArrowLeft), i.consume_key(m, Key::ArrowRight), i.consume_key(m, Key::ArrowUp), i.consume_key(m, Key::ArrowDown), shift)
+        });
+        let Some(d) = self.items[self.cur].breaks.get_mut(self.sel) else { return };
+        let step = units.step as i32 * if big { 8 } else { 1 };
+        if left {
+            d.shift -= step;
+        }
+        if right {
+            d.shift += step;
+        }
+        if up {
+            d.row = d.row.saturating_sub(d.band.max(1));
+        }
+        if down {
+            d.row = (d.row + d.band.max(1)).min(units.size.1.saturating_sub(1));
+        }
+    }
+}
+
+fn spawn_render(tx: &mpsc::Sender<Msg>, ctx: &egui::Context, idx: usize, src: Arc<Source>, breaks: Option<Vec<Damage>>) {
+    let (tx, ctx) = (tx.clone(), ctx.clone());
+    std::thread::spawn(move || {
+        let result = src
+            .render(breaks.as_deref().unwrap_or(&[]))
+            .map(|r| {
+                let rgb = r.image.to_rgb8();
+                let max = crate::MAX_TEXTURE.min(8192);
+                let color = if rgb.width() > max || rgb.height() > max {
+                    crate::to_color_image(&r.image.thumbnail(max, max))
+                } else {
+                    ColorImage::from_rgb([rgb.width() as usize, rgb.height() as usize], rgb.as_raw())
+                };
+                (color, Arc::new(rgb))
+            })
+            .map_err(|e| format!("{e:#}"));
+        let _ = tx.send(Msg::Rendered { idx, breaks, result });
+        ctx.request_repaint();
+    });
+}
+
+/// Speichert eine Reparatur (Original ersetzen, wo das Format es erlaubt, sonst Kopie).
+fn save_job(job: &SaveJob) -> anyhow::Result<(PathBuf, Option<PathBuf>)> {
+    let source = match &job.source {
+        Some(s) => s.clone(),
+        None => Arc::new(Source::load(&job.path, job.lossless, job.band)?),
+    };
+    let overwrite = job.overwrite && crate::ops::can_overwrite(&job.path);
+    let dest = if overwrite { job.path.clone() } else { crate::ops::copy_path(&job.path) };
+    // vor dem Ersetzen sichern, damit sich die Reparatur rückgängig machen lässt
+    let backup = if overwrite { Some(fotocore::activity::backup_before_edit(&job.path)?) } else { None };
+    if let Err(e) = source.save(&job.breaks, &dest) {
+        if let Some(b) = &backup {
+            let _ = std::fs::remove_file(b);
+        }
+        return Err(e);
+    }
+    log::info!("Reparatur gespeichert: {} ({} Bruchstelle(n))", dest.display(), job.breaks.len());
+    Ok((dest, backup))
+}

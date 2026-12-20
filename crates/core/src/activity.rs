@@ -1,7 +1,8 @@
 //! Aktivitäten: Protokoll der Änderungen an der Library mit der Möglichkeit, sie
 //! rückgängig zu machen.
 //!
-//! Jede Änderung (Bewertung, Farbe, Stichwörter, Gesichter/Personen, Alben, Verschieben)
+//! Jede Änderung (Bewertung, Farbe, Stichwörter, Gesichter/Personen, Alben, Verschieben,
+//! reparierte Bilder)
 //! wird mit Zeit, Programm, Beschreibung, den betroffenen Aufnahmen und – wo möglich – dem
 //! Stand davor ([`Undo`]) in der Tabelle `activity` festgehalten. fotoLib zeigt das im Reiter
 //! „Aktivität“ an; [`undo`] stellt den Stand davor wieder her (Sidecars und Library) und
@@ -11,6 +12,11 @@
 //! andere Änderung. Spätere Änderungen an denselben Fotos werden dabei überschrieben.
 //! Einträge zu ausgeblendeten Ordnern, Alben und Personen erscheinen nie in [`list`].
 //! Gespeichert werden höchstens [`KEEP`] Einträge.
+//!
+//! Wird eine Bilddatei ersetzt (Reparieren), legt [`backup_before_edit`] vorher eine Kopie
+//! unter `%LOCALAPPDATA%\fotoSync\edit-backup` ab; Rückgängig stellt sie wieder her (die
+//! reparierte Fassung kommt in den Papierkorb). Sicherungen älter als [`BACKUP_DAYS`] Tage
+//! werden weggeräumt – die alte Fassung liegt außerdem im Papierkorb.
 
 use std::path::{Path, PathBuf};
 
@@ -42,6 +48,8 @@ pub enum Kind {
     AlbumRemove,
     AlbumCreate,
     Move,
+    /// Bilddatei bearbeitet (repariert)
+    Edit,
 }
 
 impl Kind {
@@ -56,11 +64,12 @@ impl Kind {
             Kind::AlbumRemove => "album_remove",
             Kind::AlbumCreate => "album_create",
             Kind::Move => "move",
+            Kind::Edit => "edit",
         }
     }
 
     pub fn parse(s: &str) -> Option<Kind> {
-        [Kind::Rating, Kind::Color, Kind::Keywords, Kind::Faces, Kind::Person, Kind::AlbumAdd, Kind::AlbumRemove, Kind::AlbumCreate, Kind::Move]
+        [Kind::Rating, Kind::Color, Kind::Keywords, Kind::Faces, Kind::Person, Kind::AlbumAdd, Kind::AlbumRemove, Kind::AlbumCreate, Kind::Move, Kind::Edit]
             .into_iter()
             .find(|k| k.as_str() == s)
     }
@@ -75,6 +84,7 @@ impl Kind {
             Kind::Person => tr!("Person"),
             Kind::AlbumAdd | Kind::AlbumRemove | Kind::AlbumCreate => tr!("Album"),
             Kind::Move => tr!("Verschieben"),
+            Kind::Edit => tr!("Bearbeitung"),
         }
     }
 }
@@ -170,6 +180,9 @@ pub enum Undo {
     AlbumCreated { album: i64 },
     /// verschoben nach `dest`: (alter Ordner, Stamm, Dateinamen)
     Moved { dest: PathBuf, shots: Vec<(PathBuf, String, Vec<String>)> },
+    /// Datei `file` bearbeitet gespeichert: `backup` = Sicherung der alten Fassung
+    /// (Original ersetzt) bzw. `None` (neue Kopie, Rückgängig legt sie in den Papierkorb)
+    FileEdited { file: PathBuf, backup: Option<PathBuf> },
 }
 
 /// Neuer Eintrag.
@@ -354,6 +367,8 @@ pub struct Undone {
     pub kind: Option<Kind>,
     /// Hinweise zu einzelnen Aufnahmen (der Rest wurde zurückgesetzt)
     pub errors: Vec<String>,
+    /// Bilddateien, die sich geändert haben (Vorschauen neu laden)
+    pub files: Vec<PathBuf>,
 }
 
 /// Macht einen Eintrag rückgängig (Sidecars, Library) und markiert ihn. Kann bei vielen
@@ -372,15 +387,95 @@ pub fn undo(lib: &Library, id: i64) -> Result<Undone> {
     }
     let Some(data) = data else { bail!("{}", tr!("Diese Aktivität lässt sich nicht rückgängig machen.")) };
     let u: Undo = serde_json::from_str(&data).context("Rückgängig-Daten lesen")?;
-    let mut out = Undone { label, kind: Kind::parse(&kind), errors: Vec::new() };
+    let mut out = Undone { label, kind: Kind::parse(&kind), errors: Vec::new(), files: Vec::new() };
+    if let Undo::FileEdited { file, .. } = &u {
+        out.files.push(file.clone());
+    }
     apply_undo(lib, &u, &mut out.errors)?;
     lib.conn.execute("UPDATE activity SET undone_at = ?2 WHERE id = ?1", params![id, now()])?;
     log::info!("Rückgängig gemacht: {} ({} Hinweise)", out.label, out.errors.len());
     Ok(out)
 }
 
+/// Sicherungen der Bearbeitungen werden so lange aufgehoben.
+pub const BACKUP_DAYS: u64 = 90;
+
+/// Ordner der Sicherungen vor dem Ersetzen einer Bilddatei.
+pub fn backup_dir() -> PathBuf {
+    crate::paths::local_dir().join("edit-backup")
+}
+
+/// Kopiert `path` vor dem Ersetzen in den Sicherungsordner und gibt die Kopie zurück.
+/// Räumt dabei alte Sicherungen weg.
+pub fn backup_before_edit(path: &Path) -> Result<PathBuf> {
+    backup_into(&backup_dir(), path)
+}
+
+fn backup_into(dir: &Path, path: &Path) -> Result<PathBuf> {
+    let dir = dir.to_path_buf();
+    std::fs::create_dir_all(&dir).with_context(|| format!("{} anlegen", dir.display()))?;
+    prune_backups(&dir, std::time::Duration::from_secs(BACKUP_DAYS * 86400));
+    let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "datei".into());
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S%3f");
+    let dest = dir.join(format!("{stamp}_{name}"));
+    std::fs::copy(path, &dest).with_context(|| format!("Sicherung von {} anlegen", path.display()))?;
+    Ok(dest)
+}
+
+fn prune_backups(dir: &Path, age: std::time::Duration) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|el| el > age);
+        if old {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+/// Bearbeitete Datei zurücknehmen (siehe [`Undo::FileEdited`]).
+fn undo_file_edit(lib: &Library, file: &Path, backup: Option<&Path>) -> Result<()> {
+    match backup {
+        Some(b) => {
+            if !b.exists() {
+                bail!("{}", tr!("Die Sicherung der alten Fassung gibt es nicht mehr – sie liegt noch im Papierkorb."));
+            }
+            // erst daneben kopieren, dann die bearbeitete Fassung in den Papierkorb
+            let tmp = file.with_extension("rueckgaengig.tmp");
+            std::fs::copy(b, &tmp).with_context(|| format!("{} zurückholen", file.display()))?;
+            if file.exists() {
+                if let Err(e) = crate::os::trash(&[file], true) {
+                    let _ = std::fs::remove_file(&tmp);
+                    return Err(e.context(format!("{} in den Papierkorb legen", file.display())));
+                }
+            }
+            std::fs::rename(&tmp, file).with_context(|| format!("{} wiederherstellen", file.display()))?;
+            let _ = std::fs::remove_file(b);
+            let (t, sc) = crate::preview::preview_paths(file);
+            let _ = std::fs::remove_file(t);
+            let _ = std::fs::remove_file(sc);
+            // Originalname der Karte bleibt ("" = unverändert)
+            lib.upsert_file(file, &crate::meta::read(file, false), "", None)?;
+        }
+        None => {
+            if file.exists() {
+                crate::os::trash(&[file], true).with_context(|| format!("{} in den Papierkorb legen", file.display()))?;
+            }
+            let p = file.to_string_lossy();
+            let tx = lib.conn.unchecked_transaction()?;
+            tx.execute("UPDATE persons SET cover_face = NULL WHERE cover_face IN (SELECT id FROM faces WHERE path = ?1)", [&p])?;
+            tx.execute("DELETE FROM face_rejections WHERE face_id IN (SELECT id FROM faces WHERE path = ?1)", [&p])?;
+            for t in ["faces", "face_scans", "analysis", "files"] {
+                tx.execute(&format!("DELETE FROM {t} WHERE path = ?1"), [&p])?;
+            }
+            tx.commit()?;
+        }
+    }
+    Ok(())
+}
+
 fn apply_undo(lib: &Library, u: &Undo, errors: &mut Vec<String>) -> Result<()> {
     match u {
+        Undo::FileEdited { file, backup } => undo_file_edit(lib, file, backup.as_deref())?,
         Undo::Photos { photos } => {
             let embed = crate::rating::embed_jpeg_setting();
             for p in photos {
@@ -647,6 +742,44 @@ mod tests {
         let done = undo(&lib, mid).unwrap();
         assert!(done.errors.is_empty(), "{:?}", done.errors);
         assert!(src.join("b.jpg").exists() && src.join("b.xmp").exists() && !dest.join("b.jpg").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn file_edit_undo_restores_backup() {
+        let dir = temp_dir("edit");
+        let lib = Library::open(Path::new(":memory:")).unwrap();
+        let file = dir.join("urlaub.jpg");
+        std::fs::write(&file, b"alte Fassung").unwrap();
+        let backup = backup_into(&dir.join("sicherung"), &file).unwrap();
+        // bearbeitete Fassung liegt weg (z. B. schon gelöscht): Rückgängig stellt die alte her
+        std::fs::remove_file(&file).unwrap();
+        let mut r = Record::new(FOTOVIEWER, Kind::Edit, "Repariert: urlaub.jpg");
+        r.items.push(Item::new(&dir, "urlaub", Some(&file)));
+        r.undo = Some(Undo::FileEdited { file: file.clone(), backup: Some(backup.clone()) });
+        let id = record(&lib, &r).unwrap();
+        let done = undo(&lib, id).unwrap();
+        assert_eq!(done.kind, Some(Kind::Edit));
+        assert_eq!(std::fs::read(&file).unwrap(), b"alte Fassung");
+        assert!(!backup.exists());
+        // fehlt die Sicherung, gibt es eine verständliche Meldung
+        let mut r2 = r.clone();
+        r2.undo = Some(Undo::FileEdited { file: file.clone(), backup: Some(dir.join("weg.jpg")) });
+        let id2 = record(&lib, &r2).unwrap();
+        assert!(undo(&lib, id2).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn old_backups_are_pruned() {
+        let dir = temp_dir("prune");
+        std::fs::write(dir.join("a.jpg"), b"x").unwrap();
+        prune_backups(&dir, std::time::Duration::from_secs(3600));
+        assert!(dir.join("a.jpg").exists());
+        prune_backups(&dir, std::time::Duration::ZERO);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        prune_backups(&dir, std::time::Duration::ZERO);
+        assert!(!dir.join("a.jpg").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

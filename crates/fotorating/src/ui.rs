@@ -44,6 +44,7 @@ mod backup;
 mod delete_marked;
 mod dups;
 mod batch_edit;
+mod repair_win;
 mod export;
 mod info;
 mod keywords;
@@ -437,6 +438,8 @@ struct App {
     export: Option<export::ExportDialog>,
     /// Bearbeiten mehrerer Fotos aus der Galerie (Rückfrage, Fortschritt, Ergebnis)
     batch_edit: Option<batch_edit::BatchEdit>,
+    /// Fenster „Bild reparieren“
+    repair: Option<fotoedit::RepairWindow>,
     /// Auswahl wird gerade auf einen Ordner gezogen
     photo_drag: Option<move_drag::PhotoDrag>,
     /// Ordnerzeile unter dem Mauszeiger beim Ziehen (pro Frame neu)
@@ -643,6 +646,7 @@ impl App {
             recompute_ask: None,
             export: None,
             batch_edit: None,
+            repair: None,
             photo_drag: None,
             drop_folder: None,
             move_dialog: None,
@@ -970,6 +974,7 @@ impl eframe::App for App {
         self.ui_event_dialog(&ctx);
         self.ui_edit_ask(&ctx);
         self.ui_batch_edit(&ctx);
+        self.ui_repair(&ctx);
         self.run_edit_shots(&ctx);
         self.ui_exif_dialog(&ctx);
         self.ui_folder_dialog(&ctx);

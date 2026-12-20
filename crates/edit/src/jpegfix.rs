@@ -190,6 +190,7 @@ fn extend(v: i32, t: u32) -> i32 {
 }
 
 /// Zerlegte JPEG-Datei mit allen Koeffizienten.
+#[derive(Clone)]
 pub struct Jpeg {
     /// Segmente vor den Bilddaten ohne DHT/DRI: (Marker, Inhalt ohne Länge)
     pre: Vec<(u8, Vec<u8>)>,
@@ -762,25 +763,48 @@ pub struct Fixed {
 
 /// Sucht und behebt Bruchstellen in einer Baseline-JPEG-Datei. `Ok(None)`: nichts gefunden.
 pub fn repair_jpeg(data: &[u8]) -> Result<Option<Fixed>> {
-    let mut jpeg = Jpeg::parse(data)?;
-    let opts = Opts { band: Some(jpeg.vmax as u32), exact: true, unit: jpeg.hmax as u32 };
-    let mut found = Vec::new();
-    let mut from = 1;
-    while found.len() < 8 {
-        let grid = jpeg.dc_grid();
-        let Some(d) = crate::repair::detect(&grid, from, opts) else { break };
-        jpeg.apply(&d);
-        // weiter oben kann noch ein schwächerer Bruch liegen: wieder von oben suchen
-        from = 1;
-        found.push(d);
-        if from + 2 >= grid.h {
-            break;
-        }
-    }
+    let jpeg = Jpeg::parse(data)?;
+    let found = jpeg.detect_all();
     if found.is_empty() {
         return Ok(None);
     }
-    Ok(Some(Fixed { bytes: jpeg.write(), found }))
+    Ok(Some(Fixed { bytes: jpeg.with_breaks(&found), found }))
+}
+
+impl Jpeg {
+    /// Raster der Reparatur: (Höhe einer Blockzeile, Breite einer MCU) in 8×8-Blöcken.
+    pub(crate) fn steps(&self) -> (u32, u32) {
+        (self.vmax as u32, self.hmax as u32)
+    }
+
+    /// Größe des Block-Rasters (Breite, Höhe in 8×8-Blöcken).
+    pub(crate) fn grid_size(&self) -> (u32, u32) {
+        ((self.mcux * self.hmax) as u32, (self.mcuy * self.vmax) as u32)
+    }
+
+    /// Alle Bruchstellen suchen (in der Reihenfolge, in der sie behoben werden müssen).
+    pub(crate) fn detect_all(&self) -> Vec<Damage> {
+        let mut jpeg = self.clone();
+        let opts = Opts { band: Some(jpeg.vmax as u32), exact: true, unit: jpeg.hmax as u32 };
+        let mut found = Vec::new();
+        while found.len() < 8 {
+            let grid = jpeg.dc_grid();
+            // weiter oben kann noch ein schwächerer Bruch liegen: immer wieder von oben suchen
+            let Some(d) = crate::repair::detect(&grid, 1, opts) else { break };
+            jpeg.apply(&d);
+            found.push(d);
+        }
+        found
+    }
+
+    /// Neue Datei mit den Bruchstellen `breaks` (nacheinander) behoben.
+    pub(crate) fn with_breaks(&self, breaks: &[Damage]) -> Vec<u8> {
+        let mut jpeg = self.clone();
+        for d in breaks {
+            jpeg.apply(d);
+        }
+        jpeg.write()
+    }
 }
 
 #[cfg(test)]

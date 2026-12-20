@@ -1,0 +1,188 @@
+//! Grundlage des Reparaturfensters: eine Datei, ihre automatisch gefundenen Bruchstellen und
+//! das Ergebnis für eine beliebige (von Hand geänderte) Liste von Bruchstellen.
+//!
+//! Bei Baseline-JPEGs, in deren Bilddaten sich Bruchstellen finden, wird verlustfrei in den
+//! DCT-Daten gerechnet ([`crate::jpegfix`]); die Bruchstellen liegen dann im Raster der
+//! 8×8-Blöcke und der Farbstich ist in Y/Cb/Cr angegeben. Sonst wird auf den Pixeln
+//! gerechnet ([`crate::repair`]), Farbstich in R/G/B. [`Units`] rechnet zwischen Bildpixeln
+//! und diesem Raster um.
+
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result};
+use image::DynamicImage;
+
+use crate::jpegfix::Jpeg;
+use crate::repair::Damage;
+
+/// Raster, in dem die Bruchstellen einer [`Source`] angegeben sind.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Units {
+    /// Bildpixel je Rastereinheit (JPEG: 8, Pixel: 1)
+    pub scale: u32,
+    /// kleinster Schritt für Versatz und Bruchspalte (in Rastereinheiten)
+    pub step: u32,
+    /// Höhe einer Blockzeile (in Rastereinheiten)
+    pub band: u32,
+    /// Rastergröße (Breite, Höhe)
+    pub size: (u32, u32),
+    /// verlustfrei in den JPEG-Daten (Farbe dann Y/Cb/Cr statt R/G/B)
+    pub lossless: bool,
+    /// Das Foto steht laut EXIF anders, als die Bilddaten liegen (Hochformat): angezeigt
+    /// wird hier trotzdem die gespeicherte Lage, damit die Bruchstellen waagrecht liegen.
+    pub turned: bool,
+}
+
+impl Units {
+    /// Bruchstelle am Bildpunkt `(x, y)` (Pixel), noch ohne Versatz und Farbstich.
+    pub fn damage_at(&self, x: f32, y: f32) -> Damage {
+        let s = self.scale as f32;
+        let row = ((y / s) as u32 / self.band.max(1)) * self.band.max(1);
+        let col = ((x / s) as u32 / self.step.max(1)) * self.step.max(1);
+        Damage { row: row.min(self.size.1.saturating_sub(1)), col: col.min(self.size.0.saturating_sub(1)), shift: 0, band: self.band, offset: [0; 3] }
+    }
+
+    /// Farbunterschied (R, G, B; unten minus oben) in die Kanäle des Farbstichs umrechnen.
+    pub fn color_delta(&self, rgb: [f32; 3]) -> [i32; 3] {
+        let [r, g, b] = rgb;
+        if self.lossless {
+            [0.299 * r + 0.587 * g + 0.114 * b, -0.1687 * r - 0.3313 * g + 0.5 * b, 0.5 * r - 0.4187 * g - 0.0813 * b].map(|v| v.round() as i32)
+        } else {
+            rgb.map(|v| v.round() as i32)
+        }
+    }
+}
+
+enum Kind {
+    Jpeg(Box<Jpeg>),
+    Pixels { image: DynamicImage, band: u32 },
+}
+
+/// Eine geladene Datei zum Reparieren.
+pub struct Source {
+    pub path: PathBuf,
+    kind: Kind,
+    turned: bool,
+}
+
+/// Ergebnis von [`Source::render`].
+pub struct Rendered {
+    pub image: DynamicImage,
+    /// verlustfrei reparierte JPEG-Datei (dann diese Bytes speichern)
+    pub jpeg: Option<Vec<u8>>,
+}
+
+impl Source {
+    /// Lädt `path` und sucht die Bruchstellen: erst verlustfrei in den JPEG-Daten, findet sich
+    /// dort nichts (oder ist es kein Baseline-JPEG), auf den Pixeln.
+    pub fn analyze(path: &Path) -> Result<(Source, Vec<Damage>)> {
+        let data = std::fs::read(path).with_context(|| format!("{} lesen", path.display()))?;
+        if data.starts_with(&[0xFF, 0xD8]) {
+            match Jpeg::parse(&data) {
+                Ok(j) => {
+                    let found = j.detect_all();
+                    if !found.is_empty() {
+                        return Ok((Source { path: path.to_path_buf(), kind: Kind::Jpeg(Box::new(j)), turned: turned(&data) }, found));
+                    }
+                }
+                Err(e) => log::info!("Reparatur: {} nicht verlustfrei ({e:#}), versuche die Pixel", path.display()),
+            }
+        }
+        let image = crate::decode::decode(path)?;
+        let band = crate::repair::jpeg_band(&data);
+        let found = crate::repair::detect_all(&image, band);
+        let band = band.or_else(|| found.first().map(|d| d.band)).unwrap_or(8).max(1);
+        Ok((Source { path: path.to_path_buf(), kind: Kind::Pixels { image, band }, turned: false }, found))
+    }
+
+    /// Lädt `path` so wie bei der Suche (`lossless` = in den JPEG-Daten), ohne neu zu suchen.
+    pub fn load(path: &Path, lossless: bool, band: u32) -> Result<Source> {
+        if lossless {
+            let data = std::fs::read(path).with_context(|| format!("{} lesen", path.display()))?;
+            return Ok(Source { path: path.to_path_buf(), kind: Kind::Jpeg(Box::new(Jpeg::parse(&data)?)), turned: turned(&data) });
+        }
+        Ok(Source { path: path.to_path_buf(), kind: Kind::Pixels { image: crate::decode::decode(path)?, band: band.max(1) }, turned: false })
+    }
+
+    pub fn units(&self) -> Units {
+        match &self.kind {
+            Kind::Jpeg(j) => {
+                let (band, step) = j.steps();
+                Units { scale: 8, step, band, size: j.grid_size(), lossless: true, turned: self.turned }
+            }
+            Kind::Pixels { image, band } => Units { scale: 1, step: 1, band: *band, size: (image.width(), image.height()), lossless: false, turned: false },
+        }
+    }
+
+    /// Das Bild mit den Bruchstellen `breaks` (nacheinander) behoben; leer = unverändert.
+    pub fn render(&self, breaks: &[Damage]) -> Result<Rendered> {
+        match &self.kind {
+            Kind::Jpeg(j) => {
+                let bytes = j.with_breaks(breaks);
+                // ohne EXIF-Drehung: Bruchstellen liegen im Raster der gespeicherten Daten
+                let image = image::load_from_memory_with_format(&bytes, image::ImageFormat::Jpeg).context("reparierte Datei dekodieren")?;
+                Ok(Rendered { image, jpeg: Some(bytes) })
+            }
+            Kind::Pixels { image, .. } => Ok(Rendered { image: crate::repair::apply_all(image, breaks), jpeg: None }),
+        }
+    }
+
+    /// Speichert das Ergebnis für `breaks` nach `dest` (Original ersetzen: alte Fassung in den
+    /// Papierkorb). Verlustfrei reparierte JPEGs werden unverändert geschrieben.
+    pub fn save(&self, breaks: &[Damage], dest: &Path) -> Result<()> {
+        let r = self.render(breaks)?;
+        let jpeg = matches!(fotocore::group::kind_of(dest), Some(fotocore::group::Kind::Jpeg));
+        match r.jpeg {
+            Some(bytes) if jpeg => crate::ops::save_bytes(&bytes, dest),
+            _ => {
+                let meta = if jpeg { crate::decode::read_meta(&self.path) } else { Default::default() };
+                crate::ops::save(&r.image, dest, meta)
+            }
+        }
+    }
+}
+
+/// Steht das JPEG laut EXIF gedreht oder gespiegelt?
+fn turned(data: &[u8]) -> bool {
+    use image::ImageDecoder;
+    image::codecs::jpeg::JpegDecoder::new(std::io::Cursor::new(data))
+        .ok()
+        .and_then(|mut d| d.orientation().ok())
+        .is_some_and(|o| o != image::metadata::Orientation::NoTransforms)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn damage_at_snaps_to_blocks() {
+        let u = Units { scale: 8, step: 2, band: 2, size: (100, 60), lossless: true, turned: false };
+        let d = u.damage_at(170.0, 77.0);
+        assert_eq!((d.row, d.col, d.band), (8, 20, 2));
+        let p = Units { scale: 1, step: 1, band: 16, size: (100, 60), lossless: false, turned: false };
+        assert_eq!(p.damage_at(5.0, 40.0).row, 32);
+    }
+
+    #[test]
+    fn color_delta_in_ycbcr() {
+        let u = Units { scale: 8, step: 2, band: 2, size: (10, 10), lossless: true, turned: false };
+        assert_eq!(u.color_delta([10.0, 10.0, 10.0]), [10, 0, 0]);
+        let p = Units { lossless: false, ..u };
+        assert_eq!(p.color_delta([1.0, -2.0, 3.0]), [1, -2, 3]);
+    }
+
+    #[test]
+    fn intact_png_has_no_breaks_and_renders_unchanged() {
+        let dir = std::env::temp_dir().join(format!("fotoedit_src_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("weihnachtsmarkt.png");
+        image::RgbImage::from_fn(64, 48, |x, y| image::Rgb([(x * 3) as u8, (y * 5) as u8, 70])).save(&p).unwrap();
+        let (src, found) = Source::analyze(&p).unwrap();
+        assert!(found.is_empty());
+        assert!(!src.units().lossless);
+        let r = src.render(&[]).unwrap();
+        assert_eq!(r.image.to_rgb8(), image::open(&p).unwrap().to_rgb8());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

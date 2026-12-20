@@ -860,7 +860,7 @@ pub fn tools(lib_path: PathBuf, changed: OnChange) -> Vec<Tool> {
         "Letzte Änderungen an der Library (Bewertungen, Farben, Stichwörter, Gesichter, Personen, Alben, Verschieben), neueste zuerst – wie der Reiter „Aktivität“ in fotoLib. Nur lesen; Rückgängigmachen geht in fotoLib.",
         json!({ "type": "object", "properties": {
             "limit": { "type": "integer", "description": "Höchstens so viele Einträge (Standard 20, maximal 200)" },
-            "kind": { "type": "string", "enum": ["rating", "color", "keywords", "faces", "person", "album_add", "album_remove", "album_create", "move"], "description": "Nur diese Art" }
+            "kind": { "type": "string", "enum": ["rating", "color", "keywords", "faces", "person", "album_add", "album_remove", "album_create", "move", "edit"], "description": "Nur diese Art (edit = reparierte Bilder)" }
         } }),
         true,
         move |a| {

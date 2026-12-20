@@ -90,6 +90,8 @@ pub struct App {
     /// Zuschneiden, Ausrichten, Drehen, Spiegeln, Größe – Stand und Rahmen
     editor: fotoedit::Editor,
     save_dialog: Option<After>,
+    /// Fenster „Bild reparieren“
+    repair: Option<fotoedit::RepairWindow>,
     status: Option<(String, Instant, bool)>,
     show_info: bool,
     info: HashMap<PathBuf, Info>,
@@ -158,6 +160,7 @@ impl App {
             resize: None,
             editor: fotoedit::Editor::new(),
             save_dialog: None,
+            repair: None,
             status: None,
             show_info: true,
             info: HashMap::new(),
@@ -828,12 +831,39 @@ impl App {
     }
 
     /// Beschädigte Stelle reparieren (Versatz und Farbstich, siehe `fotoedit::repair`).
-    pub(super) fn repair(&mut self) {
-        if self.displayed().is_none() {
-            return;
-        }
+    /// Öffnet das Fenster mit Standard- und erweiterter Reparatur.
+    pub(super) fn repair(&mut self, ctx: &egui::Context) {
         if let Some(cur) = self.current().map(Path::to_path_buf) {
-            self.editor.repair(&cur);
+            self.repair = Some(fotoedit::RepairWindow::open(ctx, vec![cur]));
+        }
+    }
+
+    /// Reparaturfenster zeichnen; Gespeichertes neu laden und als Aktivität festhalten.
+    fn ui_repair(&mut self, ctx: &egui::Context) {
+        let Some(w) = &mut self.repair else { return };
+        w.show(ctx, fotoedit::Colors { accent: crate::theme::ACCENT, line: crate::theme::GOLD });
+        let events = w.take_events();
+        if !w.is_open() {
+            self.repair = None;
+        }
+        for ev in events {
+            let fotoedit::RepairEvent::Saved { dest, overwritten, backup } = ev;
+            let name = dest.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            self.textures.remove(&dest);
+            self.forget_thumbs(&dest);
+            self.info.remove(&dest);
+            let label = if overwritten { tr!("Repariert: {name}", name) } else { tr!("Repariert als Kopie: {name}", name) };
+            self.status(label.clone(), false);
+            if !overwritten && let Some(d) = &self.dir {
+                self.loader.scan_folder(d.clone());
+            }
+            let folder = dest.parent().map(PathBuf::from).unwrap_or_default();
+            let stem = dest.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            let mut rec = fotocore::activity::Record::new(fotocore::activity::FOTOVIEWER, fotocore::activity::Kind::Edit, label);
+            rec.items.push(fotocore::activity::Item::new(&folder, &stem, Some(&dest)));
+            rec.undo = Some(fotocore::activity::Undo::FileEdited { file: dest, backup });
+            // Library in eigenem Thread öffnen (kann bei einer Sperre kurz dauern)
+            std::thread::spawn(move || fotocore::activity::record_default(&rec));
         }
     }
 
@@ -950,7 +980,7 @@ impl eframe::App for App {
             self.save_dialog = Some(After::Quit);
         }
 
-        let modal = self.save_dialog.is_some() || self.resize.is_some() || self.welcome;
+        let modal = self.save_dialog.is_some() || self.resize.is_some() || self.welcome || self.repair.is_some();
         // Hilfe offen: F1 schließt sie, andere Tasten gehen nicht ans Bild
         if self.help.open {
             if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F1)) {
@@ -961,6 +991,7 @@ impl eframe::App for App {
         }
         self.schedule_images();
         self.poll_editor(&ctx);
+        self.ui_repair(&ctx);
         if self.test_crop.is_some() && self.displayed().is_some() && self.started.elapsed() > Duration::from_secs(2) {
             let a = self.test_crop.take().unwrap_or(0.0);
             self.start_crop();
