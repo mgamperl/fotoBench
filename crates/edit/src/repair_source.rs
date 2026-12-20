@@ -228,6 +228,12 @@ mod raw_tests {
         let (s, found) = Source::analyze(Path::new(src)).unwrap();
         eprintln!("verlustfrei {}, {} Bruchstelle(n), gedreht {}", s.units().lossless, found.len(), s.units().turned);
         s.save(&found, Path::new(dest)).unwrap();
+        // optional Ausschnitt (`FOTOEDIT_CROP=x,y,b,h`) als `<ziel>.crop.png`
+        if let Ok(c) = std::env::var("FOTOEDIT_CROP") {
+            let v: Vec<u32> = c.split(',').map(|t| t.parse().unwrap()).collect();
+            let img = s.render(&found).unwrap().image;
+            img.crop_imm(v[0], v[1], v[2], v[3]).save(format!("{dest}.crop.png")).unwrap();
+        }
         let m = fotocore::meta::read(Path::new(dest), false);
         eprintln!("EXIF: {:?} {} {} {}", m.taken, m.make, m.model, m.lens);
     }

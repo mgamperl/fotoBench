@@ -22,7 +22,6 @@ use anyhow::{Context, Result, bail};
 use crate::repair::{Damage, Grid, Opts};
 
 /// Reihenfolge der Koeffizienten im Datenstrom (Zickzack → natürliche Lage).
-#[cfg(test)]
 const ZIGZAG: [usize; 64] = [
     0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58,
     59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
@@ -197,6 +196,8 @@ pub struct Jpeg {
     comps: Vec<Comp>,
     /// Quantisierung des Gleichanteils je Komponente
     q0: Vec<i32>,
+    /// ganze Quantisierungstabelle je Komponente (Zickzack-Reihenfolge wie die Blöcke)
+    qt: Vec<[i32; 64]>,
     hmax: usize,
     vmax: usize,
     mcux: usize,
@@ -214,7 +215,7 @@ impl Jpeg {
             bail!("keine JPEG-Datei");
         }
         let mut pre = Vec::new();
-        let mut qt = [[1i32; 1]; 4];
+        let mut qt = [[1i32; 64]; 4];
         let mut dc: [Option<Huff>; 4] = Default::default();
         let mut ac: [Option<Huff>; 4] = Default::default();
         let mut comps: Vec<Comp> = Vec::new();
@@ -237,8 +238,10 @@ impl Jpeg {
                     let mut p = 0;
                     while p < seg.len() {
                         let (pq, tq) = (seg[p] >> 4, (seg[p] & 15) as usize);
-                        let q = if pq == 0 { *seg.get(p + 1).context("DQT")? as i32 } else { u16::from_be_bytes([seg[p + 1], seg[p + 2]]) as i32 };
-                        qt[tq.min(3)] = [q.max(1)];
+                        for k in 0..64 {
+                            let q = if pq == 0 { *seg.get(p + 1 + k).context("DQT")? as i32 } else { u16::from_be_bytes([*seg.get(p + 1 + 2 * k).context("DQT")?, *seg.get(p + 2 + 2 * k).context("DQT")?]) as i32 };
+                            qt[tq.min(3)][k] = q.max(1);
+                        }
                         p += 1 + if pq == 0 { 64 } else { 128 };
                     }
                     pre.push((marker, seg.to_vec()));
@@ -296,7 +299,7 @@ impl Jpeg {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn decode_scan(scan: &[u8], pre: Vec<(u8, Vec<u8>)>, mut comps: Vec<Comp>, qt: [[i32; 1]; 4], dc: [Option<Huff>; 4], ac: [Option<Huff>; 4], restart: usize, width: usize, height: usize) -> Result<Jpeg> {
+    fn decode_scan(scan: &[u8], pre: Vec<(u8, Vec<u8>)>, mut comps: Vec<Comp>, qt: [[i32; 64]; 4], dc: [Option<Huff>; 4], ac: [Option<Huff>; 4], restart: usize, width: usize, height: usize) -> Result<Jpeg> {
         if comps.len() == 1 {
             // ein Kanal: eine MCU = ein Block, Abtastfaktoren spielen keine Rolle
             comps[0].h = 1;
@@ -316,6 +319,7 @@ impl Jpeg {
             }
         }
         let q0 = comps.iter().map(|c| qt[c.tq][0]).collect();
+        let qt: Vec<[i32; 64]> = comps.iter().map(|c| qt[c.tq]).collect();
         let mut bits = Bits { data: scan, pos: 0, acc: 0, n: 0, ended: false, pad: 0 };
         let mut pred = vec![0i32; comps.len()];
         let mut mcus = Vec::with_capacity(total);
@@ -360,7 +364,7 @@ impl Jpeg {
             }
             mcus.push(blocks);
         }
-        Ok(Jpeg { pre, comps, q0, hmax, vmax, mcux, mcuy, mcus, valid })
+        Ok(Jpeg { pre, comps, q0, qt, hmax, vmax, mcux, mcuy, mcus, valid })
     }
 
     /// Gleichanteile als Raster in Y-Block-Auflösung (Pixelwerte um 0, nicht begrenzt).
@@ -447,13 +451,10 @@ impl Jpeg {
     fn clean_garbage(&mut self, start: usize) {
         let w = self.mcux;
         let total = self.mcus.len();
-        let blend = |a: &Vec<Block>, c: &Vec<Block>| -> Vec<Block> {
-            a.iter().zip(c).map(|(x, y)| std::array::from_fn(|i| ((x[i] as i32 + y[i] as i32) / 2) as i16)).collect()
-        };
         let row_end = ((start / w + 1) * w).min(total);
         for j in start..row_end {
             if j >= w && j + w < total {
-                self.mcus[j] = blend(&self.mcus[j - w], &self.mcus[j + w]);
+                self.mcus[j] = self.interpolate(j);
             }
         }
         // Davor: der Decoder hat schon vor der erkannten Stelle Müll gelesen (Datenverlust
@@ -461,53 +462,116 @@ impl Jpeg {
         // MCU einzeln prüfen; der Müll hat Lücken, deshalb nicht beim ersten Treffer aufhören.
         for j in start.saturating_sub(w).max(w)..start {
             if j + w < total && self.is_garbage(j) {
-                self.mcus[j] = blend(&self.mcus[j - w], &self.mcus[j + w]);
+                self.mcus[j] = self.interpolate(j);
             }
         }
         // in der nächsten Blockzeile nur einzelne Ausreißer
         for j in row_end..(row_end + w).min(total) {
             if j >= w && j + w < total && self.is_garbage(j) {
-                self.mcus[j] = blend(&self.mcus[j - w], &self.mcus[j + w]);
+                self.mcus[j] = self.interpolate(j);
             }
         }
     }
 
-    /// Passt eine MCU nicht zwischen die MCU darüber und darunter? Gleichanteil (Farbe,
-    /// in Pixelstufen) und Wechselanteile (Muster) getrennt, jeweils gegen den Abstand
-    /// oben–unten: in unruhigen Gegenden darf mehr abweichen.
+    /// Ersatz für die MCU `j`: je Komponente ein senkrechter Verlauf von der untersten
+    /// Pixelzeile der MCU darüber zur obersten der MCU darunter. Ein bloßes Mitteln der
+    /// Koeffizienten legte beide Muster übereinander (Streifen, Mischfarben wie Rosa aus Rot
+    /// und Weiß). Gerechnet wird in den DCT-Koeffizienten: jede Spaltenfrequenz `u` der
+    /// Randzeilen wird über die Höhe linear verlaufen lassen.
+    fn interpolate(&self, j: usize) -> Vec<Block> {
+        let w = self.mcux;
+        let (above, below) = (&self.mcus[j - w], &self.mcus[j + w]);
+        let mut out = self.mcus[j].clone();
+        // orthonormale 1-D-DCT-Basis: c(v, y)
+        let c = |v: usize, y: usize| {
+            let a = if v == 0 { (1.0f64 / 8.0).sqrt() } else { (2.0f64 / 8.0).sqrt() };
+            a * (((2 * y + 1) * v) as f64 * std::f64::consts::PI / 16.0).cos()
+        };
+        let mut first = 0;
+        for (ci, comp) in self.comps.iter().enumerate() {
+            let q = &self.qt[ci];
+            let (h, vn) = (comp.h, comp.v);
+            // Block-Koeffizienten in natürlicher Lage, entquantisiert: f[v * 8 + u]
+            let deq = |b: &Block| -> [f64; 64] {
+                let mut f = [0.0; 64];
+                for k in 0..64 {
+                    f[ZIGZAG[k]] = b[k] as f64 * q[k] as f64;
+                }
+                f
+            };
+            for bx in 0..h {
+                // Randzeilen als Spaltenfrequenzen: unten im untersten Block darüber, oben im
+                // obersten Block darunter
+                let fa = deq(&above[first + (vn - 1) * h + bx]);
+                let fc = deq(&below[first + bx]);
+                let mut ra = [0.0f64; 8];
+                let mut rc = [0.0f64; 8];
+                for u in 0..8 {
+                    for v in 0..8 {
+                        ra[u] += fa[v * 8 + u] * c(v, 7);
+                        rc[u] += fc[v * 8 + u] * c(v, 0);
+                    }
+                }
+                let rows = (vn * 8) as f64;
+                for by in 0..vn {
+                    // Gewichte je Zeilenfrequenz für den Verlauf in diesem Block
+                    let mut w0 = [0.0f64; 8];
+                    let mut w1 = [0.0f64; 8];
+                    for v in 0..8 {
+                        for y in 0..8 {
+                            let t = ((by * 8 + y) as f64 + 1.0) / (rows + 1.0);
+                            w0[v] += (1.0 - t) * c(v, y);
+                            w1[v] += t * c(v, y);
+                        }
+                    }
+                    let blk = &mut out[first + by * h + bx];
+                    for k in 0..64 {
+                        let (v, u) = (ZIGZAG[k] / 8, ZIGZAG[k] % 8);
+                        let g = ra[u] * w0[v] + rc[u] * w1[v];
+                        blk[k] = (g / q[k] as f64).round().clamp(i16::MIN as f64, i16::MAX as f64) as i16;
+                    }
+                }
+            }
+            first += h * vn;
+        }
+        out
+    }
+
+    /// Passt eine MCU nicht zwischen die MCU darüber und darunter? Jeder Block einzeln
+    /// (ein einzelner kaputter Block, z. B. nur im Farbanteil, fällt im Mittel der MCU nicht
+    /// auf), Gleichanteil (Farbe, in Pixelstufen) und Wechselanteile (Muster) getrennt, jeweils
+    /// gegen den Abstand oben–unten: in unruhigen Gegenden darf mehr abweichen.
     fn is_garbage(&self, j: usize) -> bool {
         let w = self.mcux;
         let (a, m, c) = (&self.mcus[j - w], &self.mcus[j], &self.mcus[j + w]);
-        let mut off = 0i64;
-        let mut spread = 0i64;
         let mut bi = 0;
-        let mut dc_bad = false;
         for (ci, comp) in self.comps.iter().enumerate() {
             let q = self.q0[ci.min(2)] as i64;
-            let n = (comp.h * comp.v) as i64;
-            let (mut d_off, mut d_spread) = (0i64, 0i64);
-            for _ in 0..n {
+            for _ in 0..comp.h * comp.v {
                 let (x, y, z) = (&a[bi], &m[bi], &c[bi]);
                 bi += 1;
+                // Gleichanteil: schon wenige Stufen fallen als Fleck auf; natürliche Übergänge
+                // haben oben und unten einen ähnlich großen Abstand
                 let mid = (x[0] as i64 + z[0] as i64) / 2;
-                d_off += (y[0] as i64 - mid) * q / 8;
-                d_spread += (x[0] as i64 - z[0] as i64).abs() * q / 8;
+                let d_off = ((y[0] as i64 - mid) * q / 8).abs();
+                let d_spread = (x[0] as i64 - z[0] as i64).abs() * q / 8;
+                if d_off > 3 && d_off > d_spread + 2 {
+                    return true;
+                }
+                // Muster: ein Block, der wirklich dazwischen liegt, weicht höchstens um den
+                // halben Abstand ab
+                let (mut off, mut spread) = (0i64, 0i64);
                 for i in 1..64 {
                     let mid = (x[i] as i64 + z[i] as i64) / 2;
                     off += (y[i] as i64 - mid).abs();
                     spread += (x[i] as i64 - z[i] as i64).abs();
                 }
-            }
-            // mittlere Farbabweichung dieser Komponente in Pixelstufen
-            let (d_off, d_spread) = (d_off.abs() / n, d_spread / n);
-            // schon wenige Stufen fallen als Fleck auf; natürliche Übergänge haben oben und
-            // unten einen ähnlich großen Abstand
-            if d_off > 3 && d_off > d_spread + 2 {
-                dc_bad = true;
+                if off > spread * 3 / 4 + 30 {
+                    return true;
+                }
             }
         }
-        // Ein Block, der wirklich dazwischen liegt, weicht höchstens um den halben Abstand ab
-        dc_bad || off > spread * 3 / 4 + 30 * a.len() as i64
+        false
     }
 
     /// Schreibt die Datei neu: alle Segmente wie vorher, neue Huffman-Tabellen, keine
@@ -831,6 +895,28 @@ mod tests {
         let mut buf = std::io::Cursor::new(Vec::new());
         DynamicImage::ImageRgb8(img.clone()).write_to(&mut buf, image::ImageFormat::Jpeg).unwrap();
         buf.into_inner()
+    }
+
+    /// Ersetzte MCU in einem senkrechten Verlauf mit Muster: Der Verlauf trifft die Farbe
+    /// fast genau, und es entsteht keine Mischfarbe aus Ober- und Unterkante.
+    #[test]
+    fn interpolated_mcu_follows_vertical_gradient() {
+        // oben rot, unten weiß, mit senkrechten Streifen (Muster in x)
+        let img = RgbImage::from_fn(128, 128, |x, y| {
+            let t = y as f32 / 127.0;
+            let s = if (x / 4) % 2 == 0 { 0.0 } else { 20.0 };
+            image::Rgb([(200.0 + 55.0 * t - s).clamp(0.0, 255.0) as u8, (40.0 + 215.0 * t - s).clamp(0.0, 255.0) as u8, (40.0 + 215.0 * t - s).clamp(0.0, 255.0) as u8])
+        });
+        let data = encode(&img);
+        let mut j = Jpeg::parse(&data).unwrap();
+        let orig = image::load_from_memory(&data).unwrap().to_rgb8();
+        let k = j.mcux * (j.mcuy / 2) + j.mcux / 2;
+        j.mcus[k] = j.interpolate(k);
+        let out = image::load_from_memory(&j.write()).unwrap().to_rgb8();
+        let (mw, mh) = (8 * j.hmax as u32, 8 * j.vmax as u32);
+        let (x0, y0) = ((k % j.mcux) as u32 * mw, (k / j.mcux) as u32 * mh);
+        let e = diff(&image::imageops::crop_imm(&orig, x0, y0, mw, mh).to_image(), &image::imageops::crop_imm(&out, x0, y0, mw, mh).to_image());
+        assert!(e < 12.0, "Abweichung {e:.1}");
     }
 
     fn diff(a: &RgbImage, b: &RgbImage) -> f64 {
