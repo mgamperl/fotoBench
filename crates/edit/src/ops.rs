@@ -157,13 +157,32 @@ pub fn save(img: &DynamicImage, dest: &Path, meta: crate::decode::SourceMeta) ->
         let _ = std::fs::remove_file(&tmp);
         return res;
     }
+    replace(&tmp, dest)
+}
+
+/// Schreibt fertige Dateibytes (z. B. ein verlustfrei repariertes JPEG) nach `dest` – wie
+/// [`save`] über eine temporäre Datei, ein vorhandenes Ziel kommt in den Papierkorb.
+pub fn save_bytes(bytes: &[u8], dest: &Path) -> Result<()> {
+    let tmp = dest.with_file_name(format!(
+        "{}.fotoviewer.tmp",
+        dest.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
+    ));
+    if let Err(e) = std::fs::write(&tmp, bytes) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e).with_context(|| format!("{} schreiben", tmp.display()));
+    }
+    replace(&tmp, dest)
+}
+
+/// Temporäre Datei an die Stelle von `dest` setzen (altes Ziel in den Papierkorb).
+fn replace(tmp: &Path, dest: &Path) -> Result<()> {
     if dest.exists() && fotocore::os::has_trash(dest) {
         if let Err(e) = fotocore::os::trash(&[dest], true) {
-            let _ = std::fs::remove_file(&tmp);
+            let _ = std::fs::remove_file(tmp);
             return Err(e.context(format!("Alte Datei {} in den Papierkorb legen – nichts überschrieben", dest.display())));
         }
     }
-    std::fs::rename(&tmp, dest).with_context(|| format!("{} ersetzen (die alte Datei liegt im Papierkorb)", dest.display()))?;
+    std::fs::rename(tmp, dest).with_context(|| format!("{} ersetzen (die alte Datei liegt im Papierkorb)", dest.display()))?;
     // veraltete Vorschauen aus dem gemeinsamen Cache entfernen
     let (t, s) = fotocore::preview::preview_paths(dest);
     let _ = std::fs::remove_file(t);

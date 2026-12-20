@@ -3,8 +3,10 @@
 //! * [`decode`] – Bilddateien in voller Auflösung laden (JPEG/eingebettetes JPEG, gängige
 //!   Rasterformate, sonst Windows Imaging Component für HEIF und RAWs)
 //! * [`ops`] – Bearbeitungsschritte und Speichern, ohne Oberfläche
+//! * [`repair`] – beschädigte Bilder reparieren (Versatz und Farbstich ab einer Bruchstelle),
+//!   bei JPEGs verlustfrei über [`jpegfix`]
 //! * [`Editor`] – Zuschneiden mit Seitenverhältnis, Horizont-Werkzeug und Feinausrichten,
-//!   90°-Drehen, Spiegeln; Leiste über dem Bild, Rahmen auf dem Bild, Tasten. Die Schritte
+//!   90°-Drehen, Spiegeln, Reparieren; Leiste über dem Bild, Rahmen auf dem Bild, Tasten. Die Schritte
 //!   rechnen im Hintergrund auf dem Original; das Programm zeigt das Ergebnis
 //!   ([`Editor::texture`]) statt des Fotos und bekommt Speichern/Fehler als [`Event`].
 //!
@@ -13,6 +15,8 @@
 
 pub mod decode;
 mod editor;
+pub mod jpegfix;
+pub mod repair;
 pub mod ops;
 
 pub use editor::{paint_image_rotated, Colors, Editor, Event};

@@ -84,11 +84,27 @@ struct EditState {
     tex: Option<TextureHandle>,
     busy: bool,
     steps: Vec<String>,
+    /// Ergebnis ist eine verlustfrei reparierte JPEG-Datei (nur „Reparieren“ als einziger
+    /// Schritt): beim Speichern als JPEG diese Bytes schreiben statt neu zu komprimieren
+    lossless: Option<Arc<Vec<u8>>>,
 }
 
+/// Ergebnis eines Hintergrundschritts: Bild, Anzeige, ggf. verlustfreie JPEG-Datei.
+type Edited = (Arc<DynamicImage>, Arc<ColorImage>, Option<Arc<Vec<u8>>>);
+
+/// Fehlertext der Reparatur, wenn nichts gefunden wurde (wird nicht als Fehler gemeldet).
+const NOTHING_FOUND: &str = "\u{0}nichts";
+
 enum Msg {
-    Edited(Result<(Arc<DynamicImage>, Arc<ColorImage>), String>),
+    Edited(Result<Edited, String>),
     Saved(Result<PathBuf, String>, bool),
+}
+
+/// Ergebnis für die Anzeige vorbereiten (große Bilder verkleinert).
+fn shown(out: DynamicImage, lossless: Option<Arc<Vec<u8>>>) -> Edited {
+    let max = crate::MAX_TEXTURE;
+    let small = if out.width().max(out.height()) > max { out.thumbnail(max, max) } else { out.clone() };
+    (Arc::new(out), Arc::new(crate::to_color_image(&small)), lossless)
 }
 
 /// Bearbeitung des gerade angezeigten Fotos (eines Fensters).
@@ -236,9 +252,10 @@ impl Editor {
         if self.edit.as_ref().is_some_and(|e| e.source != source) {
             self.edit = None;
         }
-        let e = self.edit.get_or_insert_with(|| EditState { source: source.to_path_buf(), image: None, tex: None, busy: false, steps: Vec::new() });
+        let e = self.edit.get_or_insert_with(|| EditState { source: source.to_path_buf(), image: None, tex: None, busy: false, steps: Vec::new(), lossless: None });
         e.busy = true;
         e.steps.push(label);
+        e.lossless = None;
         let base = e.image.clone();
         let source = e.source.clone();
         let tx = self.tx.clone();
@@ -250,11 +267,42 @@ impl Editor {
                     None => Arc::new(crate::decode::decode(&source)?),
                 };
                 let out = ops::apply(&base, op);
-                let max = crate::MAX_TEXTURE;
-                let shown = if out.width().max(out.height()) > max { out.thumbnail(max, max) } else { out.clone() };
-                Ok((Arc::new(out), Arc::new(crate::to_color_image(&shown))))
+                Ok(shown(out, None))
             })()
             .map_err(|e| format!("{e:#}"));
+            let _ = tx.send(Msg::Edited(result));
+            if let Some(c) = ctx {
+                c.request_repaint();
+            }
+        });
+    }
+
+    /// Beschädigte Stelle reparieren (Versatz und Farbstich ab einer Bruchstelle, siehe
+    /// [`crate::repair`]). Als erster Schritt bei JPEGs verlustfrei in den Bilddaten, sonst
+    /// auf den Pixeln. Findet sich nichts, kommt eine Meldung und es bleibt alles, wie es war.
+    pub fn repair(&mut self, source: &Path) {
+        if self.busy() {
+            return;
+        }
+        if self.edit.as_ref().is_some_and(|e| e.source != source) {
+            self.edit = None;
+        }
+        let e = self.edit.get_or_insert_with(|| EditState { source: source.to_path_buf(), image: None, tex: None, busy: false, steps: Vec::new(), lossless: None });
+        e.busy = true;
+        e.steps.push(tr!("Repariert").to_string());
+        let base = e.image.clone();
+        let source = e.source.clone();
+        let tx = self.tx.clone();
+        let ctx = self.ctx.clone();
+        std::thread::spawn(move || {
+            let result = match crate::repair::repair_path(&source, base.as_deref()) {
+                Ok(Some(r)) => {
+                    log::info!("Reparatur von {}: {} Bruchstelle(n), verlustfrei: {}", source.display(), r.breaks, r.jpeg.is_some());
+                    Ok(shown(r.image, r.jpeg.map(Arc::new)))
+                }
+                Ok(None) => Err(NOTHING_FOUND.to_string()),
+                Err(e) => Err(format!("{e:#}")),
+            };
             let _ = tx.send(Msg::Edited(result));
             if let Some(c) = ctx {
                 c.request_repaint();
@@ -377,14 +425,22 @@ impl Editor {
         if overwrite && !ops::can_overwrite(&src) {
             return Err(tr!("Dieses Format kann nicht überschrieben werden – bitte als Kopie speichern.").to_string());
         }
+        let lossless = e.lossless.clone();
         self.edit = None;
         self.crop = None;
         let tx = self.tx.clone();
         let ctx = self.ctx.clone();
         std::thread::spawn(move || {
             let jpeg = matches!(fotocore::group::kind_of(&dest), Some(fotocore::group::Kind::Jpeg));
-            let meta = if jpeg { crate::decode::read_meta(&src) } else { Default::default() };
-            let result = ops::save(&img, &dest, meta).map(|_| dest).map_err(|e| format!("{e:#}"));
+            let result = match lossless {
+                // verlustfrei reparierte Datei unverändert schreiben (EXIF usw. sind schon drin)
+                Some(bytes) if jpeg => ops::save_bytes(&bytes, &dest),
+                _ => {
+                    let meta = if jpeg { crate::decode::read_meta(&src) } else { Default::default() };
+                    ops::save(&img, &dest, meta)
+                }
+            };
+            let result = result.map(|_| dest).map_err(|e| format!("{e:#}"));
             let _ = tx.send(Msg::Saved(result, overwrite));
             if let Some(c) = ctx {
                 c.request_repaint();
@@ -401,8 +457,10 @@ impl Editor {
         let mut out = Vec::new();
         while let Ok(m) = self.rx.try_recv() {
             match m {
-                Msg::Edited(Ok((img, color))) => {
+                Msg::Edited(Ok((img, color, lossless))) => {
                     if let Some(e) = &mut self.edit {
+                        // verlustfrei nur, wenn die Reparatur der erste Schritt war
+                        e.lossless = if e.image.is_none() { lossless } else { None };
                         e.tex = Some(ctx.load_texture("fotoedit", (*color).clone(), TextureOptions::LINEAR));
                         e.image = Some(img);
                         e.busy = false;
@@ -417,7 +475,11 @@ impl Editor {
                             self.edit = None;
                         }
                     }
-                    out.push(Event::Error(tr!("Bearbeiten fehlgeschlagen: {err}", err)));
+                    if err == NOTHING_FOUND {
+                        out.push(Event::Error(tr!("Keine beschädigte Stelle gefunden – das Bild sieht heil aus.").to_string()));
+                    } else {
+                        out.push(Event::Error(tr!("Bearbeiten fehlgeschlagen: {err}", err)));
+                    }
                 }
                 Msg::Saved(Ok(dest), overwritten) => out.push(Event::Saved { dest, overwritten }),
                 Msg::Saved(Err(e), _) => out.push(Event::Error(tr!("Speichern fehlgeschlagen: {e}", e))),

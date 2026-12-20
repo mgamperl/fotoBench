@@ -1,5 +1,5 @@
-//! Kleine Bearbeitung im Einzelbild: zuschneiden, Horizont gerade richten, drehen, spiegeln
-//! und als Kopie speichern (gemeinsamer Baustein `fotoedit`, wie im fotoViewer).
+//! Kleine Bearbeitung im Einzelbild: zuschneiden, Horizont gerade richten, drehen, spiegeln,
+//! beschädigte Bilder reparieren und speichern (gemeinsamer Baustein `fotoedit`, wie im fotoViewer).
 //!
 //! Ablauf: K bzw. das Kontextmenü „Bearbeiten“ beginnt die Bearbeitung des angezeigten
 //! Fotos. Solange sie läuft, zeigt die Lupe das Foto eingepasst mit Rahmen bzw. das
@@ -31,6 +31,8 @@ pub(super) enum EditAction {
     Level,
     Rotate(u8),
     Flip(bool),
+    /// Beschädigte Stelle reparieren (Versatz und Farbstich)
+    Repair,
 }
 
 /// Offene Rückfrage „Änderungen speichern?“.
@@ -85,6 +87,7 @@ impl App {
             EditAction::Level => self.editor.start_leveling(),
             EditAction::Rotate(q) => self.editor.rotate90(&path, q),
             EditAction::Flip(h) => self.editor.flip(&path, h),
+            EditAction::Repair => self.editor.repair(&path),
         }
     }
 
@@ -238,6 +241,14 @@ impl App {
             }
             if item(ui, tr!("Vertikal spiegeln"), "") {
                 act = Some(EditAction::Flip(false));
+            }
+            ui.separator();
+            if ui
+                .add_enabled(!busy, egui::Button::new(tr!("Beschädigtes Bild reparieren")))
+                .on_hover_text(tr!("Versatz und Farbstich ab einer kaputten Stelle beheben (z. B. nach einer Datenrettung); JPEGs verlustfrei. Danach speichern."))
+                .clicked()
+            {
+                act = Some(EditAction::Repair);
             }
             ui.separator();
             ui.label(RichText::new(tr!("Speichern: Original ersetzen, als Kopie oder unter neuem Namen")).small().color(st::MUTED));

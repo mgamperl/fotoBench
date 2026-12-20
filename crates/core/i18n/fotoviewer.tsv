@@ -186,3 +186,7 @@ Ordner, Name und Format wählen	Choose folder, name and format
 Speichern unter …	Save as …
 Dieses Laufwerk hat keinen Papierkorb: „Speichern“ ersetzt das Original endgültig.	This drive has no recycle bin: “Save” replaces the original for good.
 „Speichern“ ersetzt das Original; die alte Fassung kommt in den Papierkorb.	“Save” replaces the original; the old version goes to the recycle bin.
+Repariert	Repaired
+Keine beschädigte Stelle gefunden – das Bild sieht heil aus.	No damaged area found – the image looks intact.
+Beschädigtes Bild reparieren	Repair damaged image
+Versatz und Farbstich ab einer kaputten Stelle beheben (z. B. nach einer Datenrettung); JPEGs verlustfrei. Danach speichern.	Fix the shift and colour cast below a damaged spot (e.g. after data recovery); JPEGs are repaired losslessly. Save afterwards.

@@ -827,6 +827,16 @@ impl App {
         }
     }
 
+    /// Beschädigte Stelle reparieren (Versatz und Farbstich, siehe `fotoedit::repair`).
+    pub(super) fn repair(&mut self) {
+        if self.displayed().is_none() {
+            return;
+        }
+        if let Some(cur) = self.current().map(Path::to_path_buf) {
+            self.editor.repair(&cur);
+        }
+    }
+
     fn zoom_by(&mut self, ctx: &egui::Context, factor: f32, at: Option<Pos2>) {
         let Some(view) = self.view_rect else { return };
         let Some((_, size)) = self.displayed() else { return };

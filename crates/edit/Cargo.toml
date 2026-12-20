@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 fotocore = { path = "../core", features = ["ui"] }
 anyhow.workspace = true
+log.workspace = true
 egui = "0.38.0"
 rfd = "0.18.0"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp", "tiff", "ico"] }

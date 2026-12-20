@@ -177,6 +177,10 @@ impl App {
                 self.flip(false);
                 ui.close();
             }
+            if ui.button(tr!("Beschädigtes Bild reparieren")).on_hover_text(tr!("Versatz und Farbstich ab einer kaputten Stelle beheben (z. B. nach einer Datenrettung); JPEGs verlustfrei. Danach speichern.")).clicked() {
+                self.repair();
+                ui.close();
+            }
             ui.separator();
         }
         if ui.button(tr!("Im Explorer zeigen")).clicked() {
