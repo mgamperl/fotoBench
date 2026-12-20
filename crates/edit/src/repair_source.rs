@@ -6,6 +6,10 @@
 //! 8×8-Blöcke und der Farbstich ist in Y/Cb/Cr angegeben. Sonst wird auf den Pixeln
 //! gerechnet ([`crate::repair`]), Farbstich in R/G/B. [`Units`] rechnet zwischen Bildpixeln
 //! und diesem Raster um.
+//!
+//! RAW-Dateien mit eingebettetem JPEG (z. B. NEF): Ist dieses JPEG beschädigt (das zeigen
+//! Galerie und Betrachter), wird es verlustfrei repariert und als JPEG-Kopie gespeichert –
+//! mit den EXIF-Daten der RAW-Datei. Die RAW-Daten selbst bleiben unangetastet.
 
 use std::path::{Path, PathBuf};
 
@@ -63,6 +67,27 @@ pub struct Source {
     pub path: PathBuf,
     kind: Kind,
     turned: bool,
+    /// JPEG-Daten stammen aus einer RAW-Datei (beim Speichern deren EXIF übernehmen)
+    raw: bool,
+}
+
+/// JPEG-Daten zum verlustfreien Reparieren: die Datei selbst oder das in eine RAW-Datei
+/// eingebettete JPEG (dann `true`).
+fn jpeg_data(path: &Path, data: &[u8]) -> Option<(Vec<u8>, bool)> {
+    if data.starts_with(&[0xFF, 0xD8]) {
+        return Some((data.to_vec(), false));
+    }
+    if !matches!(fotocore::group::kind_of(path), Some(fotocore::group::Kind::Raw)) {
+        return None;
+    }
+    match fotocore::preview::source_jpeg(path) {
+        Ok(Some(b)) => Some((b, true)),
+        Ok(None) => None,
+        Err(e) => {
+            log::info!("Reparatur: eingebettetes JPEG von {} nicht lesbar ({e:#})", path.display());
+            None
+        }
+    }
 }
 
 /// Ergebnis von [`Source::render`].
@@ -77,12 +102,12 @@ impl Source {
     /// dort nichts (oder ist es kein Baseline-JPEG), auf den Pixeln.
     pub fn analyze(path: &Path) -> Result<(Source, Vec<Damage>)> {
         let data = std::fs::read(path).with_context(|| format!("{} lesen", path.display()))?;
-        if data.starts_with(&[0xFF, 0xD8]) {
-            match Jpeg::parse(&data) {
+        if let Some((jpeg, raw)) = jpeg_data(path, &data) {
+            match Jpeg::parse(&jpeg) {
                 Ok(j) => {
                     let found = j.detect_all();
                     if !found.is_empty() {
-                        return Ok((Source { path: path.to_path_buf(), kind: Kind::Jpeg(Box::new(j)), turned: turned(&data) }, found));
+                        return Ok((Source { path: path.to_path_buf(), kind: Kind::Jpeg(Box::new(j)), turned: turned(&jpeg), raw }, found));
                     }
                 }
                 Err(e) => log::info!("Reparatur: {} nicht verlustfrei ({e:#}), versuche die Pixel", path.display()),
@@ -92,16 +117,17 @@ impl Source {
         let band = crate::repair::jpeg_band(&data);
         let found = crate::repair::detect_all(&image, band);
         let band = band.or_else(|| found.first().map(|d| d.band)).unwrap_or(8).max(1);
-        Ok((Source { path: path.to_path_buf(), kind: Kind::Pixels { image, band }, turned: false }, found))
+        Ok((Source { path: path.to_path_buf(), kind: Kind::Pixels { image, band }, turned: false, raw: false }, found))
     }
 
     /// Lädt `path` so wie bei der Suche (`lossless` = in den JPEG-Daten), ohne neu zu suchen.
     pub fn load(path: &Path, lossless: bool, band: u32) -> Result<Source> {
         if lossless {
             let data = std::fs::read(path).with_context(|| format!("{} lesen", path.display()))?;
-            return Ok(Source { path: path.to_path_buf(), kind: Kind::Jpeg(Box::new(Jpeg::parse(&data)?)), turned: turned(&data) });
+            let (jpeg, raw) = jpeg_data(path, &data).context("keine JPEG-Daten")?;
+            return Ok(Source { path: path.to_path_buf(), kind: Kind::Jpeg(Box::new(Jpeg::parse(&jpeg)?)), turned: turned(&jpeg), raw });
         }
-        Ok(Source { path: path.to_path_buf(), kind: Kind::Pixels { image: crate::decode::decode(path)?, band: band.max(1) }, turned: false })
+        Ok(Source { path: path.to_path_buf(), kind: Kind::Pixels { image: crate::decode::decode(path)?, band: band.max(1) }, turned: false, raw: false })
     }
 
     pub fn units(&self) -> Units {
@@ -133,6 +159,8 @@ impl Source {
         let r = self.render(breaks)?;
         let jpeg = matches!(fotocore::group::kind_of(dest), Some(fotocore::group::Kind::Jpeg));
         match r.jpeg {
+            // aus einer RAW-Datei: deren EXIF-Daten mitnehmen (Datum, Kamera, Ausrichtung)
+            Some(bytes) if jpeg && self.raw => crate::ops::save_bytes(&fotocore::raw::with_raw_exif(bytes, &self.path), dest),
             Some(bytes) if jpeg => crate::ops::save_bytes(&bytes, dest),
             _ => {
                 let meta = if jpeg { crate::decode::read_meta(&self.path) } else { Default::default() };
@@ -184,5 +212,23 @@ mod tests {
         let r = src.render(&[]).unwrap();
         assert_eq!(r.image.to_rgb8(), image::open(&p).unwrap().to_rgb8());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod raw_tests {
+    use super::*;
+
+    /// Nur von Hand: `FOTOEDIT_RAW=<raw-datei>;<ziel.jpg>` – suchen, speichern, EXIF ausgeben.
+    #[test]
+    #[ignore]
+    fn repair_raw_file() {
+        let Ok(v) = std::env::var("FOTOEDIT_RAW") else { return };
+        let (src, dest) = v.split_once(';').unwrap();
+        let (s, found) = Source::analyze(Path::new(src)).unwrap();
+        eprintln!("verlustfrei {}, {} Bruchstelle(n), gedreht {}", s.units().lossless, found.len(), s.units().turned);
+        s.save(&found, Path::new(dest)).unwrap();
+        let m = fotocore::meta::read(Path::new(dest), false);
+        eprintln!("EXIF: {:?} {} {} {}", m.taken, m.make, m.model, m.lens);
     }
 }

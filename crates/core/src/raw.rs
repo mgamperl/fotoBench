@@ -127,11 +127,55 @@ pub fn with_orientation(jpeg: Vec<u8>, o: u16) -> Vec<u8> {
     if !(2..=8).contains(&o) || jpeg.len() < 4 || jpeg[..2] != [0xFF, 0xD8] || jpeg_orientation(&jpeg) == Some(o as u32) {
         return jpeg;
     }
-    // EXIF-Segment: "Exif\0\0" + TIFF (II, ein IFD mit einem Eintrag 0x0112 SHORT)
+    // TIFF (II, ein IFD mit einem Eintrag 0x0112 SHORT)
+    let mut tiff = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
+    tiff.extend_from_slice(&o.to_le_bytes());
+    tiff.extend_from_slice(&[0, 0, 0, 0, 0, 0]);
+    replace_exif(&jpeg, &tiff).unwrap_or(jpeg)
+}
+
+/// Setzt die EXIF-Daten einer RAW-Datei (Kamera, Objektiv, Aufnahmedaten, GPS, Ausrichtung)
+/// in ein JPEG, z. B. in ein repariertes eingebettetes JPEG, das als eigene Datei gespeichert
+/// wird. Bild- und Streifenangaben der RAW-Daten und die Herstellerdaten bleiben weg.
+/// Unverändert zurück, wenn es keine RAW-EXIF-Daten gibt oder sie nicht in ein Segment passen.
+pub fn with_raw_exif(jpeg: Vec<u8>, raw: &Path) -> Vec<u8> {
+    let Some(e) = exif(raw) else { return jpeg };
+    // aus IFD0 nur beschreibende Felder; Exif- und GPS-IFD ohne Zeiger und Herstellerdaten
+    const TIFF_KEEP: [u16; 9] = [0x010E, 0x010F, 0x0110, 0x0112, 0x011A, 0x011B, 0x0128, 0x0131, 0x0132];
+    let fields: Vec<&exif::Field> = e
+        .fields()
+        .filter(|f| f.ifd_num == exif::In::PRIMARY)
+        .filter(|f| match f.tag.context() {
+            exif::Context::Tiff => TIFF_KEEP.contains(&f.tag.number()) || matches!(f.tag.number(), 0x013B | 0x8298),
+            exif::Context::Exif => !matches!(f.tag.number(), 0x927C | 0xA005),
+            exif::Context::Gps => true,
+            _ => false,
+        })
+        .collect();
+    if fields.is_empty() {
+        return jpeg;
+    }
+    let mut w = exif::experimental::Writer::new();
+    for f in &fields {
+        w.push_field(f);
+    }
+    let mut buf = Cursor::new(Vec::new());
+    if let Err(err) = w.write(&mut buf, true) {
+        log::info!("EXIF aus {} übernehmen: {err}", raw.display());
+        return jpeg;
+    }
+    replace_exif(&jpeg, &buf.into_inner()).unwrap_or(jpeg)
+}
+
+/// Ersetzt die EXIF-Segmente von `jpeg` durch eines mit dem TIFF-Block `tiff` (direkt hinter
+/// SOI). `None`, wenn `jpeg` kein JPEG ist oder `tiff` nicht in ein Segment passt.
+fn replace_exif(jpeg: &[u8], tiff: &[u8]) -> Option<Vec<u8>> {
+    if jpeg.len() < 4 || jpeg[..2] != [0xFF, 0xD8] || tiff.len() + 8 > u16::MAX as usize {
+        return None;
+    }
     let mut app1 = vec![0xFF, 0xE1, 0, 0];
-    app1.extend_from_slice(b"Exif\0\0II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0");
-    app1.extend_from_slice(&o.to_le_bytes());
-    app1.extend_from_slice(&[0, 0, 0, 0, 0, 0]);
+    app1.extend_from_slice(b"Exif\0\0");
+    app1.extend_from_slice(tiff);
     let seg_len = (app1.len() - 2) as u16;
     app1[2..4].copy_from_slice(&seg_len.to_be_bytes());
 
@@ -154,7 +198,7 @@ pub fn with_orientation(jpeg: Vec<u8>, o: u16) -> Vec<u8> {
         i = end;
     }
     out.extend_from_slice(&jpeg[i.min(jpeg.len())..]);
-    out
+    Some(out)
 }
 
 // ---------------------------------------------------------------------------
@@ -704,6 +748,28 @@ mod tests {
         }
         v.extend_from_slice(&next.to_le_bytes());
         v
+    }
+
+    /// Ein repariertes eingebettetes JPEG bekommt beim Speichern die EXIF-Daten der RAW-Datei.
+    #[test]
+    fn raw_exif_goes_into_jpeg() {
+        let d = std::env::temp_dir().join(format!("fotocore-rawexif-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&d);
+        let p = d.join("DSC_0001.NEF");
+        std::fs::write(&p, fake_nef(&jpeg(160, 120), &jpeg(600, 400))).unwrap();
+        let out = with_raw_exif(jpeg(64, 48), &p);
+        let j = d.join("DSC_0001_bearbeitet.jpg");
+        std::fs::write(&j, &out).unwrap();
+        let m = crate::meta::read(&j, false);
+        assert_eq!(m.make, "NIKON CORPORATION");
+        assert_eq!(m.taken.unwrap().to_string(), "2025-07-14 10:11:12");
+        assert_eq!(jpeg_orientation(&out), Some(6));
+        // das Bild selbst bleibt lesbar
+        assert!(image::load_from_memory(&out).is_ok());
+        // ohne RAW-EXIF unverändert
+        let plain = jpeg(8, 8);
+        assert_eq!(with_raw_exif(plain.clone(), &d.join("fehlt.NEF")), plain);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// Minimales NEF: IFD0 (Make, Model, Ausrichtung 6, kleines Vorschaubild, SubIFD, EXIF-IFD),

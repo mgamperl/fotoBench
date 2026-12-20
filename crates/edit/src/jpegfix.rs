@@ -946,11 +946,21 @@ mod scan_tests {
         let _ = std::fs::create_dir_all(&out);
         for e in std::fs::read_dir(&dir).unwrap().flatten() {
             let p = e.path();
-            if !p.extension().is_some_and(|x| x.eq_ignore_ascii_case("jpg")) {
+            let data = if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("jpg")) {
+                std::fs::read(&p).unwrap()
+            } else if matches!(fotocore::group::kind_of(&p), Some(fotocore::group::Kind::Raw)) {
+                // RAW: das eingebettete JPEG
+                match fotocore::preview::source_jpeg(&p) {
+                    Ok(Some(b)) => b,
+                    _ => continue,
+                }
+            } else {
                 continue;
+            };
+            let mut name = p.file_name().unwrap().to_string_lossy().to_string();
+            if !name.to_lowercase().ends_with(".jpg") {
+                name += ".jpg";
             }
-            let data = std::fs::read(&p).unwrap();
-            let name = p.file_name().unwrap().to_string_lossy().to_string();
             let j = match Jpeg::parse(&data) {
                 Ok(j) => j,
                 Err(e) => {

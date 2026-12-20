@@ -475,8 +475,10 @@ impl RepairWindow {
         let img_rect = self.image_rect(area, size);
         painter.image(tex.id(), img_rect, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
         let to_screen = |x: f32, y: f32| pos2(img_rect.min.x + x / size[0] * img_rect.width(), img_rect.min.y + y / size[1] * img_rect.height());
-        // Bruchstellen markieren: Treppe am Beginn des Bruchs
-        if self.show_marks && !self.show_before {
+        // Bruchstellen markieren: Treppe am Beginn des Bruchs. Maustaste im Bild gedrückt
+        // halten blendet sie aus, um zu sehen, ob die Naht passt (nicht beim Setzen per Klick).
+        let held = resp.is_pointer_button_down_on() && self.pick == Pick::None;
+        if self.show_marks && !self.show_before && !held {
             let s = units.scale as f32;
             for (i, d) in self.items[self.cur].breaks.iter().enumerate() {
                 let (y, y2, x0) = (d.row as f32 * s, (d.row + d.band.max(1)) as f32 * s, d.col as f32 * s);
@@ -604,7 +606,7 @@ impl RepairWindow {
         ui.separator();
         ui.checkbox(&mut self.show_before, tr!("Vorher zeigen")).on_hover_text(tr!("Das Foto ohne Reparatur zeigen (Taste V)"));
         ui.checkbox(&mut self.show_marks, tr!("Bruchstellen markieren"));
-        ui.label(RichText::new(tr!("Mausrad zoomt, Ziehen verschiebt, Doppelklick passt ein.")).color(muted));
+        ui.label(RichText::new(tr!("Mausrad zoomt, Ziehen verschiebt, Doppelklick passt ein. Maustaste im Bild gedrückt halten blendet die Markierungen aus.")).color(muted));
         if self.view.source.as_ref().is_some_and(|s| s.units().turned) {
             ui.add_space(space::XS);
             ui.label(RichText::new(tr!("Das Foto wird hier so gezeigt, wie die Bilddaten gespeichert sind (Hochformat liegt quer); gespeichert wird es wieder richtig gedreht.")).color(muted));

@@ -209,7 +209,7 @@ Stimmt etwas noch nicht, im Reiter „Erweitert“ nachstellen.	If something is 
 Das Foto ohne Reparatur zeigen (Taste V)	Show the photo without the repair (key V)
 Vorher zeigen	Show before
 Bruchstellen markieren	Mark breaks
-Mausrad zoomt, Ziehen verschiebt, Doppelklick passt ein.	Mouse wheel zooms, dragging pans, double-click fits.
+Mausrad zoomt, Ziehen verschiebt, Doppelklick passt ein. Maustaste im Bild gedrückt halten blendet die Markierungen aus.	Mouse wheel zooms, dragging pans, double-click fits. Holding the mouse button on the image hides the marks.
 Das Foto wird hier so gezeigt, wie die Bilddaten gespeichert sind (Hochformat liegt quer); gespeichert wird es wieder richtig gedreht.	The photo is shown here as its image data is stored (portrait lies sideways); it is saved with the correct rotation again.
 Bruchstellen	Breaks
 Bruch {i}: Zeile {row}	Break {i}: row {row}
