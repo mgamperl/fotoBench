@@ -25,6 +25,9 @@ pub struct Settings {
     pub show_faces: bool,
     /// Info-Spalte mit Aufnahmedaten (Brennweite, Belichtung …) rechts anzeigen.
     pub show_info: bool,
+    /// Reihenfolge der Abschnitte in der Info-Spalte (Schlüssel aus `ui::info::Section`; leer =
+    /// Standard). Als Text, damit ein unbekannter Eintrag nicht alle Einstellungen verwirft.
+    pub info_order: Vec<String>,
     /// Filmstreifen (vorige/nächste Bilder) unter Einzelbild und Vergleich.
     pub show_filmstrip: bool,
     /// Galerie: Fotos mit Gesichtern ohne Namen markieren.
@@ -147,6 +150,7 @@ impl Default for Settings {
             show_focus: true,
             show_faces: true,
             show_info: false,
+            info_order: Vec::new(),
             show_filmstrip: true,
             show_unnamed: false,
             open_tools: Vec::new(),

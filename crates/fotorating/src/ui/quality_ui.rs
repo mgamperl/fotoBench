@@ -245,9 +245,6 @@ impl App {
         if g.video().is_some() {
             return;
         }
-        ui.add_space(space::M);
-        ui.label(RichText::new(tr!("QUALITÄT")).font(st::semibold(font::CAPTION + 0.5)).color(st::MUTED));
-        ui.separator();
         // Szene aus der KI-Berechnung (ein Primärschlüssel-Zugriff, daher je Bild direkt)
         let scene = fotocore::quality_ai::get(&self.lib.conn, &g.folder.to_string_lossy(), &g.stem).ok().flatten().and_then(|r| r.scene);
         let scene_row = scene.map(|s| {
