@@ -16,7 +16,17 @@ pub enum ToUi {
     AskEvent { card: String, files: usize, bytes: u64, suggestions: Vec<String>, timeout_secs: u32 },
     Progress { phase: String, index: usize, count: usize, bytes_done: u64, bytes_total: u64, current: String, dest: String },
     AskDelete { count: usize, bytes: u64, failed: usize, can_remember: bool },
-    Done { title: String, lines: Vec<String>, ok: bool },
+    /// `drive` = Laufwerk der Karte; `auto_eject`: nach der Wartezeit von selbst auswerfen.
+    /// Beide fehlen, wenn nach einem Programmtausch noch der alte Dienst läuft.
+    Done {
+        title: String,
+        lines: Vec<String>,
+        ok: bool,
+        #[serde(default)]
+        drive: String,
+        #[serde(default)]
+        auto_eject: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,7 +45,7 @@ pub enum CardChoice {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum FromUi {
-    Card { choice: CardChoice, name: String, delete_policy: DeletePolicy },
+    Card { choice: CardChoice, name: String, delete_policy: DeletePolicy, auto_eject: bool },
     Event { event: Option<String> },
     /// Ereignis aus den Vorschlägen streichen (× im Popup); die Abfrage läuft weiter
     ForgetEvent { event: String },

@@ -50,11 +50,197 @@ fn dpi_scale() -> f32 {
 
 enum State {
     Waiting,
-    AskCard { drive: String, files: usize, bytes: u64, name: String, policy: DeletePolicy, setup: CardSetup },
+    AskCard { drive: String, files: usize, bytes: u64, name: String, policy: DeletePolicy, auto_eject: bool, setup: CardSetup },
     AskEvent { card: String, files: usize, bytes: u64, suggestions: Vec<String>, text: String, deadline: Option<Instant>, focus_set: bool },
     Progress { phase: String, index: usize, count: usize, bytes_done: u64, bytes_total: u64, current: String, dest: String, cancel_sent: bool, started: Instant },
     AskDelete { count: usize, bytes: u64, failed: usize, can_remember: bool, remember: bool },
-    Done { title: String, lines: Vec<String>, ok: bool, close_at: Option<Instant> },
+    Done(DoneView),
+}
+
+/// Auswerfen im Abschluss-Fenster.
+enum Eject {
+    /// nur als Knopf angeboten
+    Offer,
+    /// für die Karte eingestellt: wirft zu diesem Zeitpunkt aus, einmalig abwählbar
+    Auto(Instant),
+    Running(Receiver<Result<(), String>>),
+    Ejected,
+    Failed(String),
+}
+
+/// Abschluss-Fenster: Ergebnis, Schließen, offen lassen, SD-Karte auswerfen.
+struct DoneView {
+    title: String,
+    lines: Vec<String>,
+    ok: bool,
+    drive: String,
+    /// Seriennummer der synchronisierten Karte, damit nie eine andere ausgeworfen wird
+    serial: Option<u32>,
+    eject: Eject,
+    close_at: Option<Instant>,
+    /// „offen lassen“ gewählt: auch nach dem Auswerfen nicht von selbst schließen
+    keep_open: bool,
+    /// Schließen angeklickt, während das automatische Auswerfen noch ausstand
+    closing: bool,
+}
+
+impl DoneView {
+    const WAIT: Duration = Duration::from_secs(12);
+
+    fn new(title: String, lines: Vec<String>, ok: bool, drive: String, auto_eject: bool) -> DoneView {
+        let at = Instant::now() + Self::WAIT;
+        DoneView {
+            title,
+            lines,
+            ok,
+            serial: crate::card::volume_serial(&drive),
+            drive,
+            eject: if auto_eject { Eject::Auto(at) } else { Eject::Offer },
+            // beim automatischen Auswerfen schließt das Fenster erst danach
+            close_at: (ok && !auto_eject).then_some(at),
+            keep_open: false,
+            closing: false,
+        }
+    }
+
+    fn start_eject(&mut self, ctx: &egui::Context) {
+        let (tx, rx) = mpsc::channel();
+        let (drive, serial, ctx) = (self.drive.clone(), self.serial, ctx.clone());
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::card::eject(&drive, serial));
+            ctx.request_repaint();
+        });
+        self.eject = Eject::Running(rx);
+        self.close_at = None;
+    }
+
+    fn ejected(&mut self, r: Result<(), String>) {
+        match r {
+            Ok(()) => {
+                self.eject = Eject::Ejected;
+                // kurz stehen lassen: man soll sehen, dass die Karte entnommen werden kann
+                let secs = if self.closing { 3 } else { 6 };
+                self.close_at = (self.closing || !self.keep_open).then(|| Instant::now() + Duration::from_secs(secs));
+            }
+            Err(e) => {
+                self.eject = Eject::Failed(e);
+                self.close_at = None;
+                self.closing = false;
+            }
+        }
+    }
+
+    /// „Diesmal nicht auswerfen“: gilt nur für diesen Sync, die Einstellung der Karte bleibt.
+    fn cancel_auto(&mut self) {
+        self.eject = Eject::Offer;
+        self.close_at = (!self.keep_open).then(|| Instant::now() + Self::WAIT);
+    }
+
+    /// Schließen (Knopf oder ×). `false`: vorher noch auswerfen, das Fenster schließt danach.
+    fn close(&mut self, ctx: &egui::Context) -> bool {
+        match self.eject {
+            Eject::Auto(_) => {
+                self.closing = true;
+                self.start_eject(ctx);
+                false
+            }
+            Eject::Running(_) => {
+                self.closing = true;
+                false
+            }
+            _ => true,
+        }
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        if let Eject::Running(rx) = &self.eject {
+            match rx.try_recv() {
+                Ok(r) => self.ejected(r),
+                Err(mpsc::TryRecvError::Disconnected) => self.ejected(Err(tr!("unbekannter Fehler").to_string())),
+                Err(mpsc::TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(250)),
+            }
+        }
+        if let Eject::Auto(at) = self.eject
+            && at <= Instant::now()
+        {
+            self.start_eject(&ctx);
+        }
+        if ctx.input(|i| i.viewport().close_requested()) && !self.close(&ctx) {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+        }
+
+        let color = if self.ok { crate::style::OK } else { crate::style::WARN };
+        ui.label(RichText::new(self.title.as_str()).heading().color(color));
+        egui::ScrollArea::vertical().max_height(120.0).show(ui, |ui| {
+            for l in &self.lines {
+                ui.label(l.as_str());
+            }
+        });
+        let secs_left = |t: Instant| t.saturating_duration_since(Instant::now()).as_secs() + 1;
+        let mut start = false;
+        let mut cancel = false;
+        match &self.eject {
+            Eject::Offer => {}
+            Eject::Auto(at) => {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(tr!("SD-Karte wird in {s} s automatisch ausgeworfen", s = secs_left(*at)));
+                    cancel = ui
+                        .button(tr!("Diesmal nicht auswerfen"))
+                        .on_hover_text(tr!("Gilt nur für dieses Mal; die Einstellung der Karte bleibt"))
+                        .clicked();
+                });
+                ctx.request_repaint_after(Duration::from_millis(250));
+            }
+            Eject::Running(_) => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(tr!("SD-Karte wird ausgeworfen …"));
+                });
+            }
+            Eject::Ejected => {
+                ui.colored_label(crate::style::OK, tr!("SD-Karte ausgeworfen – du kannst sie jetzt entnehmen."));
+            }
+            Eject::Failed(e) => {
+                ui.colored_label(crate::style::WARN, tr!("SD-Karte nicht ausgeworfen: {e}", e));
+            }
+        }
+        ui.horizontal_wrapped(|ui| {
+            let running = matches!(self.eject, Eject::Running(_));
+            if ui.add_enabled(!running, egui::Button::new(tr!("Schließen"))).clicked() && self.close(&ctx) {
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+            }
+            let text = match self.eject {
+                // Laufwerk unbekannt (alter Dienst): nichts anbieten
+                Eject::Offer if self.drive.is_empty() => None,
+                Eject::Offer => Some(tr!("SD-Karte auswerfen")),
+                Eject::Auto(_) => Some(tr!("Jetzt auswerfen")),
+                Eject::Failed(_) => Some(tr!("Erneut auswerfen")),
+                Eject::Running(_) | Eject::Ejected => None,
+            };
+            if let Some(t) = text {
+                start = ui.button(t).on_hover_text(tr!("Laufwerk {drive} sicher auswerfen", drive = &self.drive)).clicked();
+            }
+            if let Some(t) = self.close_at {
+                if t <= Instant::now() {
+                    ctx.send_viewport_cmd(ViewportCommand::Close);
+                }
+                ui.small(tr!("schließt in {s} s", s = secs_left(t)));
+                ctx.request_repaint_after(Duration::from_millis(250));
+            }
+            let auto = matches!(self.eject, Eject::Auto(_)) && !self.keep_open;
+            if (self.close_at.is_some() || auto) && ui.small_button(tr!("offen lassen")).clicked() {
+                self.keep_open = true;
+                self.closing = false;
+                self.close_at = None;
+            }
+        });
+        if cancel {
+            self.cancel_auto();
+        } else if start && !matches!(self.eject, Eject::Running(_)) {
+            self.start_eject(&ctx);
+        }
+    }
 }
 
 /// Zielordner und Namensschema, die bei einer unbekannten Karte vor dem Kopieren geprüft werden.
@@ -128,10 +314,10 @@ impl State {
     fn size(&self) -> (f32, f32) {
         match self {
             State::Waiting | State::Progress { .. } => (440.0, 80.0),
-            State::AskCard { .. } => (580.0, 430.0),
+            State::AskCard { .. } => (580.0, 460.0),
             State::AskEvent { .. } => (460.0, 290.0),
             State::AskDelete { .. } => (460.0, 190.0),
-            State::Done { .. } => (460.0, 220.0),
+            State::Done(_) => (460.0, 250.0),
         }
     }
 }
@@ -222,7 +408,7 @@ impl SyncPopup {
     fn handle(&mut self, msg: ToUi) {
         self.state = match msg {
             ToUi::AskCard { drive, files, bytes, suggested_name, sample_file } => {
-                State::AskCard { drive, files, bytes, name: suggested_name, policy: DeletePolicy::Ask, setup: CardSetup::load(&sample_file) }
+                State::AskCard { drive, files, bytes, name: suggested_name, policy: DeletePolicy::Ask, auto_eject: false, setup: CardSetup::load(&sample_file) }
             }
             ToUi::AskEvent { card, files, bytes, suggestions, timeout_secs } => State::AskEvent {
                 card,
@@ -243,10 +429,7 @@ impl SyncPopup {
             ToUi::AskDelete { count, bytes, failed, can_remember } => {
                 State::AskDelete { count, bytes, failed, can_remember, remember: false }
             }
-            ToUi::Done { title, lines, ok } => {
-                let close_at = if ok { Some(Instant::now() + Duration::from_secs(12)) } else { None };
-                State::Done { title, lines, ok, close_at }
-            }
+            ToUi::Done { title, lines, ok, drive, auto_eject } => State::Done(DoneView::new(title, lines, ok, drive, auto_eject)),
         };
     }
 }
@@ -288,7 +471,7 @@ impl eframe::App for SyncPopup {
             }
             ctx.request_repaint_after(Duration::from_millis(50));
         }
-        if self.disconnected && !matches!(self.state, State::Done { .. }) {
+        if self.disconnected && !matches!(self.state, State::Done(_)) {
             // Dienst beendet oder Ablauf ohne Abschlussmeldung beendet
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
@@ -304,7 +487,7 @@ impl eframe::App for SyncPopup {
                         ui.label(tr!("SD-Karte wird gelesen …"));
                     });
                 }
-                State::AskCard { drive, files, bytes, name, policy, setup } => {
+                State::AskCard { drive, files, bytes, name, policy, auto_eject, setup } => {
                     ui.heading(tr!("Unbekannte SD-Karte"));
                     ui.label(trn!(*files, "Laufwerk {drive}: {n} Datei ({size})", "Laufwerk {drive}: {n} Dateien ({size})", drive, size = format_bytes(*bytes)));
                     egui::Grid::new("card").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
@@ -317,6 +500,10 @@ impl eframe::App for SyncPopup {
                                 ui.selectable_value(policy, p, p.label());
                             }
                         });
+                        ui.end_row();
+                        ui.label("");
+                        ui.checkbox(auto_eject, tr!("SD-Karte danach automatisch auswerfen"))
+                            .on_hover_text(tr!("Karte nach einem Sync ohne Fehler auswerfen. Das Abschluss-Fenster kündigt es an und lässt es einmalig abwählen."));
                         ui.end_row();
                         let w = ui.available_width();
                         ui.label(tr!("Ordner Fotos:"));
@@ -359,7 +546,7 @@ impl eframe::App for SyncPopup {
                     if let Some(c) = choice {
                         let syncs = matches!(c, CardChoice::Always | CardChoice::Once);
                         if !syncs || setup.save() {
-                            reply(&FromUi::Card { choice: c, name: name.clone(), delete_policy: *policy });
+                            reply(&FromUi::Card { choice: c, name: name.clone(), delete_policy: *policy, auto_eject: *auto_eject });
                             if syncs {
                                 self.state = State::Waiting;
                             } else {
@@ -525,32 +712,7 @@ impl eframe::App for SyncPopup {
                         self.state = State::Waiting;
                     }
                 }
-                State::Done { title, lines, ok, close_at } => {
-                    let color = if *ok { crate::style::OK } else { crate::style::WARN };
-                    ui.label(RichText::new(title.as_str()).heading().color(color));
-                    egui::ScrollArea::vertical().max_height(150.0).show(ui, |ui| {
-                        for l in lines.iter() {
-                            ui.label(l.as_str());
-                        }
-                    });
-                    ui.horizontal(|ui| {
-                        if ui.button(tr!("Schließen")).clicked() {
-                            ctx.send_viewport_cmd(ViewportCommand::Close);
-                        }
-                        if let Some(t) = *close_at {
-                            let left = t.saturating_duration_since(Instant::now());
-                            if left.is_zero() {
-                                ctx.send_viewport_cmd(ViewportCommand::Close);
-                            } else {
-                                ui.small(tr!("schließt in {s} s", s = left.as_secs() + 1));
-                                if ui.small_button(tr!("offen lassen")).clicked() {
-                                    *close_at = None;
-                                }
-                                ctx.request_repaint_after(Duration::from_millis(250));
-                            }
-                        }
-                    });
-                }
+                State::Done(d) => d.ui(ui),
             }
         });
     }
@@ -564,5 +726,86 @@ fn fmt_duration(secs: f64) -> String {
         format!("{} min {} s", s / 60, s % 60)
     } else {
         format!("{s} s")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn view(auto: bool) -> DoneView {
+        // kein echtes Laufwerk: ein Auswerfen schlägt fehl, ohne etwas anzufassen
+        let drive = std::env::temp_dir().join("fotosync-keine-karte").to_string_lossy().to_string();
+        DoneView::new("X-T5: Sync abgeschlossen".into(), vec!["12 Dateien kopiert und verifiziert".into(); 3], true, drive, auto)
+    }
+
+    /// Zeichnet das Abschluss-Fenster ohne Bildschirm; liefert die gebrauchte Größe.
+    fn draw(v: &mut DoneView) -> egui::Vec2 {
+        let ctx = egui::Context::default();
+        crate::style::apply_colors(&ctx);
+        let (w, h) = (460.0, 250.0);
+        let mut used = egui::Vec2::ZERO;
+        for _ in 0..3 {
+            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, h))), ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 8.0;
+                    v.ui(ui);
+                    used = ui.min_rect().max.to_vec2();
+                });
+            });
+            out.textures_delta.clear();
+        }
+        used
+    }
+
+    #[test]
+    fn done_view_fits_window() {
+        let mut failed = view(false);
+        failed.ejected(Err("Die Karte wird noch von einem anderen Programm benutzt.".into()));
+        let mut ejected = view(true);
+        ejected.ejected(Ok(()));
+        for mut v in [view(false), view(true), failed, ejected] {
+            let used = draw(&mut v);
+            assert!(used.x <= 460.0 && used.y <= 250.0, "zu groß: {used:?}");
+        }
+    }
+
+    /// Nach einem Programmtausch schickt der noch laufende alte Dienst die Meldung ohne Laufwerk.
+    #[test]
+    fn done_message_of_older_service() {
+        let m: ToUi = serde_json::from_str(r#"{"type":"done","title":"t","lines":[],"ok":true}"#).unwrap();
+        assert!(matches!(m, ToUi::Done { ref drive, auto_eject: false, .. } if drive.is_empty()));
+    }
+
+    #[test]
+    fn auto_eject_can_be_cancelled_once() {
+        let mut v = view(true);
+        assert!(matches!(v.eject, Eject::Auto(_)) && v.close_at.is_none());
+        v.cancel_auto();
+        assert!(matches!(v.eject, Eject::Offer) && v.close_at.is_some());
+        // danach schließt das Fenster normal, ohne auszuwerfen
+        assert!(v.close(&egui::Context::default()));
+    }
+
+    #[test]
+    fn closing_early_still_ejects() {
+        let mut v = view(true);
+        assert!(!v.close(&egui::Context::default()));
+        assert!(matches!(v.eject, Eject::Running(_)));
+        v.ejected(Ok(()));
+        assert!(v.close_at.is_some());
+    }
+
+    #[test]
+    fn failure_keeps_window_open() {
+        let mut v = view(true);
+        v.ejected(Err("x".into()));
+        assert!(matches!(v.eject, Eject::Failed(_)) && v.close_at.is_none());
+        // „offen lassen“ gilt auch nach dem Auswerfen
+        let mut v = view(true);
+        v.keep_open = true;
+        v.ejected(Ok(()));
+        assert!(v.close_at.is_none());
     }
 }

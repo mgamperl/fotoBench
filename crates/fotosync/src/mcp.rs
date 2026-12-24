@@ -83,7 +83,7 @@ fn status() -> Result<Value> {
             "waiting_for_sd_sync": live.paused,
         })),
         "backups": pairs,
-        "known_cards": cfg.cards.iter().map(|c| json!({ "name": c.name, "mode": format!("{:?}", c.mode) })).collect::<Vec<_>>(),
+        "known_cards": cfg.cards.iter().map(|c| json!({ "name": c.name, "mode": format!("{:?}", c.mode), "auto_eject": c.auto_eject })).collect::<Vec<_>>(),
         "version": fotocore::update::VERSION,
         "update": update,
     }))

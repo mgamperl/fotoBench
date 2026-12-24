@@ -70,11 +70,12 @@ renames them according to your scheme and mirrors the catalog to external backup
   <li><b>Event (optional):</b> A name such as “ChristmasMarket” is appended to the day folder (<code>20261206_ChristmasMarket</code>). If you enter nothing, the sync starts by itself after a short while. Recently used events appear below as suggestions; the <b>×</b> next to one removes it from the list (folders and photos stay unchanged).</li>
   <li><b>Copy and verify:</b> Every file is copied with a checksum, then read back from the drive and compared. Files that are already there are recognized and not copied twice.</li>
   <li><b>Done:</b> Only once everything has been verified does fotoSync offer “Delete from card” or “Keep on card”. Only files that were provably copied correctly are deleted.</li>
+  <li><b>Eject:</b> Next to “Close” and “Keep open”, the final window always has the button <b>Eject SD card</b>. You can also make this automatic per card: in the “Unknown SD card” dialog or under “SD cards” → “Cards” in the <i>Eject</i> column. The final window then announces it with a countdown; <b>Don’t eject this time</b> skips it once. If you close the window earlier, the card is ejected right away. If the sync had problems, fotoSync does not eject by itself. If a file on the card is still in use, the window tells you and you can try again.</li>
 </ol>
 <p>If the destination folder belongs to an event (<code>20261206_ChristmasMarket</code>), the photos get the event as a keyword in their XMP sidecar right away. For older photos in event folders, fotoSync catches up slowly in the background (not during a sync or backup). You can turn this off in fotoLib under ⚙ → “Folder event as keyword”.</p>
 <p>The photos then show up in fotoLib under <b>Imports</b>. Every run is listed with time, card, event and number of copied files under <b>History → SD card sync</b>.</p>
 <figure><img src="../img/sync-karten.jpg" alt="Known SD cards" style="max-width:820px">
-<figcaption>“SD cards” tab → “Cards”: known cards with their mode (sync/ignore) and what happens after the sync.</figcaption></figure>
+<figcaption>“SD cards” tab → “Cards”: known cards with their mode (sync/ignore) and what happens after the sync. There is now also an “Eject” column next to it.</figcaption></figure>
 
 <h2 id="benennung">Destination and naming</h2>
 <p>Under “SD cards” → “Destination &amp; naming” you set the destination folders for photos and videos and the scheme for file names. The preview shows the result immediately.</p>

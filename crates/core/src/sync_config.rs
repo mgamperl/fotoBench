@@ -55,6 +55,9 @@ pub struct Card {
     pub mode: CardMode,
     #[serde(default)]
     pub delete_policy: DeletePolicy,
+    /// Karte nach einem Sync ohne Fehler automatisch auswerfen (im Popup einmalig abwählbar).
+    #[serde(default)]
+    pub auto_eject: bool,
     /// Seriennummern der Kameras, deren Bilder auf der Karte waren. Dient zum
     /// Wiedererkennen der Karte nach dem Formatieren in der Kamera.
     #[serde(default)]

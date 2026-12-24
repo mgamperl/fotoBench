@@ -316,10 +316,19 @@ pub fn run() -> Result<()> {
         let paused = paused.clone();
         std::thread::spawn(move || {
             let mut known: HashSet<String> = HashSet::new();
+            let mut reappeared = card::Reappeared::default();
             loop {
                 let current: HashSet<String> = card::camera_drives().into_iter().collect();
                 CARD_PRESENT.store(!current.is_empty(), Ordering::SeqCst);
+                for root in known.difference(&current) {
+                    reappeared.gone(root, Instant::now());
+                }
                 for root in current.difference(&known) {
+                    let synced = LAST_SYNCED.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                    if reappeared.is_same(root, card::volume_serial(root), synced.as_ref(), Instant::now()) {
+                        log::info!("Karte {root} ist nach dem Auswerfen wieder da – kein neuer Sync");
+                        continue;
+                    }
                     log::info!("Karte erkannt: {root}");
                     // Testmodus: echte Karten nur, wenn das im Testmodus erlaubt wurde
                     if !fotocore::testmode::cards_allowed() {
@@ -967,6 +976,9 @@ fn background_priority() {
     }
 }
 
+/// Zuletzt ohne Abbruch synchronisierte Karte (Laufwerk, Seriennummer), siehe [`card::Reappeared`].
+static LAST_SYNCED: std::sync::Mutex<Option<(String, u32)>> = std::sync::Mutex::new(None);
+
 fn worker(rx: Receiver<Job>, status: Sender<Status>) {
     for job in rx {
         // Während ein Update die Programmdateien tauscht, beginnt kein Sync (der Dienst
@@ -1060,21 +1072,24 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
     // Unbekannte Karte: nachfragen
     let mut card_name;
     let delete_policy;
+    let mut auto_eject;
     let card_id: Option<String>;
     match &known {
         Some(c) => {
             card_name = c.name.clone();
             delete_policy = c.delete_policy;
+            auto_eject = c.auto_eject;
             card_id = Some(c.id.clone());
         }
         None => {
             let suggested = if model.is_empty() { tr!("SD-Karte").to_string() } else { model.clone() };
             let sample_file = files.iter().find(|f| !f.is_video).or(files.first()).map(|f| f.path.to_string_lossy().to_string()).unwrap_or_default();
             send(&mut ui, ToUi::AskCard { drive: root.to_string(), files: files.len(), bytes: total_bytes, suggested_name: suggested, sample_file });
-            let (choice, name, policy) = match recv(&ui) {
-                Recv::Msg(FromUi::Card { choice, name, delete_policy }) => (choice, name, delete_policy),
-                _ => (CardChoice::Skip, String::new(), DeletePolicy::Ask),
+            let (choice, name, policy, eject) = match recv(&ui) {
+                Recv::Msg(FromUi::Card { choice, name, delete_policy, auto_eject }) => (choice, name, delete_policy, auto_eject),
+                _ => (CardChoice::Skip, String::new(), DeletePolicy::Ask, false),
             };
+            auto_eject = eject;
             card_name = if name.trim().is_empty() { tr!("SD-Karte").into() } else { name.trim().to_string() };
             delete_policy = policy;
             match choice {
@@ -1095,6 +1110,7 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
                         name: card_name.clone(),
                         mode,
                         delete_policy,
+                        auto_eject,
                         camera_serials: if serial.is_empty() { vec![] } else { vec![serial.clone()] },
                     };
                     Config::update(|c| {
@@ -1288,6 +1304,19 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
         lines.extend(delete_failed.iter().take(10).cloned());
     }
     let ok = failed.is_empty() && delete_failed.is_empty() && !cancelled;
+    // Einstellung kann sich während des Syncs geändert haben
+    if let Some(c) = card_id.as_deref().and_then(|id| Config::load().ok()?.card(id).cloned()) {
+        auto_eject = c.auto_eject;
+    }
+    if auto_eject && !ok {
+        // Es liegen noch Dateien nur auf der Karte: nicht von selbst auswerfen
+        lines.push(tr!("Karte wegen der Probleme nicht automatisch ausgeworfen").into());
+        auto_eject = false;
+    }
+    let volume = card::volume_serial(root);
+    if !cancelled {
+        *LAST_SYNCED.lock().unwrap_or_else(|e| e.into_inner()) = volume.map(|s| (root.to_string(), s));
+    }
     record_history(SyncHistoryInput {
         started,
         import_id,
@@ -1304,8 +1333,16 @@ fn handle_card(root: &str, manual: bool, status: &Sender<Status>) -> Result<Opti
         ok,
     });
     let title = if ok { tr!("{card}: Sync abgeschlossen", card = &card_name) } else { tr!("{card}: Sync mit Problemen", card = &card_name) };
-    send(&mut ui, ToUi::Done { title: title.clone(), lines: lines.clone(), ok });
+    let popup_open = ui.as_mut().is_some_and(|u| u.is_open());
+    send(&mut ui, ToUi::Done { title: title.clone(), lines: lines.clone(), ok, drive: root.to_string(), auto_eject });
     notify(&title, &lines.iter().take(3).cloned().collect::<Vec<_>>().join("\n"));
+    if auto_eject && !popup_open {
+        // Popup schon geschlossen: hier auswerfen, sonst macht es das Popup nach der Wartezeit
+        match card::eject(root, volume) {
+            Ok(()) => notify(&card_name, tr!("SD-Karte ausgeworfen – du kannst sie jetzt entnehmen.")),
+            Err(e) => notify(&card_name, &tr!("SD-Karte nicht ausgeworfen: {e}", e)),
+        }
+    }
     log::info!("{title}: {}", lines.join(" | "));
 
     // Wird in der Konfiguration gespeichert – in der Sprache, die beim Sync eingestellt war

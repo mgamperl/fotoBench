@@ -271,6 +271,7 @@ impl Settings {
                     merged.name = e.name.clone();
                     merged.mode = e.mode;
                     merged.delete_policy = e.delete_policy;
+                    merged.auto_eject = e.auto_eject;
                     cards.push(merged);
                 } else if !removed_cards.contains(&card.id) {
                     cards.push(card.clone()); // vom Dienst neu hinzugefügt
@@ -544,11 +545,12 @@ impl Settings {
             // Name bekommt den Platz, den Modus, Löschregel und „Entfernen“ übrig lassen. Feste
             // Größe: im Grid kappt ein Textfeld seine Wunschbreite sonst auf die (anfangs
             // schmale) Spaltenbreite des vorigen Frames und bleibt so dauerhaft klein.
-            let name_w = (ui.available_width() - 620.0).clamp(260.0, 560.0);
-            egui::Grid::new("cards").num_columns(4).striped(true).spacing([10.0, 8.0]).show(ui, |ui| {
+            let name_w = (ui.available_width() - 720.0).clamp(220.0, 560.0);
+            egui::Grid::new("cards").num_columns(5).striped(true).spacing([10.0, 8.0]).show(ui, |ui| {
                 ui.strong(tr!("Name"));
                 ui.strong(tr!("Modus"));
                 ui.strong(tr!("Nach dem Sync"));
+                ui.strong(tr!("Auswerfen"));
                 ui.strong("");
                 ui.end_row();
                 for card in &mut self.cfg.cards {
@@ -566,6 +568,10 @@ impl Settings {
                         }
                     });
                     self.dirty |= before != (card.mode, card.delete_policy);
+                    self.dirty |= ui
+                        .checkbox(&mut card.auto_eject, tr!("automatisch"))
+                        .on_hover_text(tr!("Karte nach einem Sync ohne Fehler auswerfen. Das Abschluss-Fenster kündigt es an und lässt es einmalig abwählen."))
+                        .changed();
                     if ui.button(tr!("Entfernen")).on_hover_text(format!("ID {}", card.id)).clicked() {
                         remove = Some(card.id.clone());
                     }

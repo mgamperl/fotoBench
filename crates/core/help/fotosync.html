@@ -70,11 +70,12 @@ benennt sie nach deinem Schema und spiegelt den Katalog auf externe Backup-Platt
   <li><b>Ereignis (optional):</b> Ein Name wie „Weihnachtsmarkt“ wird an den Tagesordner angehängt (<code>20261206_Weihnachtsmarkt</code>). Ohne Eingabe startet der Sync nach kurzer Zeit von selbst. Darunter stehen zuletzt verwendete Ereignisse als Vorschläge; das <b>×</b> daneben nimmt eines aus der Liste (Ordner und Fotos bleiben unverändert).</li>
   <li><b>Kopieren und prüfen:</b> Jede Datei wird mit Prüfsumme kopiert und danach von der Platte zurückgelesen und verglichen. Vorhandene Dateien werden erkannt und nicht doppelt kopiert.</li>
   <li><b>Fertig:</b> Erst wenn alles geprüft ist, bietet fotoSync „Von Karte löschen“ oder „Auf Karte behalten“ an. Gelöscht wird nur, was nachweislich korrekt kopiert ist.</li>
+  <li><b>Auswerfen:</b> Das Abschluss-Fenster hat neben „Schließen“ und „offen lassen“ immer den Knopf <b>SD-Karte auswerfen</b>. Je Karte lässt sich das auch automatisch einstellen: im Dialog „Unbekannte SD-Karte“ oder unter „SD-Karten“ → „Karten“ in der Spalte <i>Auswerfen</i>. Dann kündigt das Abschluss-Fenster das Auswerfen mit einem Countdown an; <b>Diesmal nicht auswerfen</b> lässt es einmalig aus. Schließt du das Fenster vorher, wird die Karte gleich ausgeworfen. Gab es beim Sync Probleme, wirft fotoSync nicht von selbst aus. Ist auf der Karte noch eine Datei in Benutzung, sagt das Fenster Bescheid und du kannst es erneut versuchen.</li>
 </ol>
 <p>Liegt der Zielordner unter einem Ereignis (<code>20261206_Weihnachtsmarkt</code>), bekommen die Fotos das Ereignis gleich als Stichwort in ihre XMP-Sidecar. Ältere Fotos in Ereignis-Ordnern holt fotoSync langsam im Hintergrund nach (nicht während Sync oder Backup). Abschalten lässt sich das in fotoLib unter ⚙ → „Ereignis des Ordners als Stichwort“.</p>
 <p>Die Fotos erscheinen danach in fotoLib unter <b>Importe</b>. Jeder Durchgang steht mit Zeitpunkt, Karte, Ereignis und Anzahl kopierter Dateien unter <b>Verlauf → SD-Karten-Sync</b>.</p>
 <figure><img src="img/sync-karten.jpg" alt="Bekannte SD-Karten" style="max-width:820px">
-<figcaption>Reiter „SD-Karten“ → „Karten“: bekannte Karten mit Modus (Synchronisieren/Ignorieren) und Verhalten nach dem Sync.</figcaption></figure>
+<figcaption>Reiter „SD-Karten“ → „Karten“: bekannte Karten mit Modus (Synchronisieren/Ignorieren) und Verhalten nach dem Sync. Daneben steht inzwischen die Spalte „Auswerfen“.</figcaption></figure>
 
 <h2 id="benennung">Ziel und Benennung</h2>
 <p>Unter „SD-Karten“ → „Ziel &amp; Benennung“ legst du die Zielordner für Fotos und Videos und das Schema für den Dateinamen fest. Die Vorschau zeigt sofort das Ergebnis.</p>

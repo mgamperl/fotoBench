@@ -428,3 +428,24 @@ kürzen nach	trim after
 Tagen	days
 Ältere Zeilen in den Protokollen von fotoSync und fotoLib werden einmal am Tag gelöscht.	Older lines in the fotoSync and fotoLib logs are deleted once a day.
 Aus den Vorschlägen entfernen (Ordner und Fotos bleiben unverändert)	Remove from suggestions (folders and photos stay unchanged)
+Kein Zugriff auf das Laufwerk: {e}	No access to the drive: {e}
+Die Karte wird noch von einem anderen Programm benutzt.	The card is still being used by another program.
+Auswerfen fehlgeschlagen: {e}	Ejecting failed: {e}
+Der Kartenleser hat das Auswerfen abgelehnt: {e}	The card reader refused to eject: {e}
+Die Karte steckt nicht mehr im Laufwerk.	The card is no longer in the drive.
+Karte wegen der Probleme nicht automatisch ausgeworfen	Card not ejected automatically because of the problems
+SD-Karte ausgeworfen – du kannst sie jetzt entnehmen.	SD card ejected – you can remove it now.
+SD-Karte nicht ausgeworfen: {e}	SD card not ejected: {e}
+Auswerfen	Eject
+automatisch	automatically
+Karte nach einem Sync ohne Fehler auswerfen. Das Abschluss-Fenster kündigt es an und lässt es einmalig abwählen.	Eject the card after a sync without errors. The final window announces it and lets you skip it once.
+unbekannter Fehler	unknown error
+SD-Karte wird in {s} s automatisch ausgeworfen	SD card will be ejected automatically in {s} s
+Diesmal nicht auswerfen	Don’t eject this time
+Gilt nur für dieses Mal; die Einstellung der Karte bleibt	Only for this time; the card’s setting stays
+SD-Karte wird ausgeworfen …	Ejecting SD card …
+SD-Karte auswerfen	Eject SD card
+Jetzt auswerfen	Eject now
+Erneut auswerfen	Try ejecting again
+Laufwerk {drive} sicher auswerfen	Safely eject drive {drive}
+SD-Karte danach automatisch auswerfen	Eject SD card automatically afterwards
