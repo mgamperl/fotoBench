@@ -15,6 +15,7 @@
 //! Werte stehen so, wie die Kamera sie auch über USB liefert (Filmsimulation, Weißabgleich);
 //! Regler in Zehnteln, weil es halbe Stufen gibt.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
@@ -262,6 +263,17 @@ impl Recipe {
             r.mono_mg.into(),
         ];
         format!("1:{}", v.map(|x| x.to_string()).join(","))
+    }
+
+    /// Sind Dynamikbereich, Lichter und Schatten bekannt? Bei eingeschalteter Priorität
+    /// Dynamikbereich verrät ein Foto sie nicht (dann alle 0), ein Kameraprofil schon.
+    fn tones_known(&self) -> bool {
+        self.dr_priority == 0 || (self.dr, self.highlight, self.shadow) != (0, 0, 0)
+    }
+
+    /// Schlüssel derselben Einstellungen mit anderer Priorität Dynamikbereich.
+    fn key_with_priority(&self, dr_priority: u8) -> String {
+        Recipe { dr_priority, ..self.clone() }.key()
     }
 
     /// Umkehrung von [`Recipe::key`] (fotoLib übergibt den Look so an fujiSims).
@@ -642,28 +654,81 @@ impl Collection {
         Ok(c)
     }
 
-    /// Gibt dem Look einen Namen (vorhandenes Profil mit gleichen Einstellungen umbenennen,
-    /// sonst neu anlegen).
-    pub fn name_look(&mut self, recipe: &Recipe, name: &str) {
+    /// Profil mit demselben Look. Was zum Look gehört, legt diese Funktion fest (für SQL ebenso
+    /// [`Collection::names`]): alle Felder von [`Recipe`] **außer** der Priorität
+    /// Dynamikbereich. Die gilt eher der einzelnen Aufnahme als dem Look. War sie an, sind
+    /// Dynamikbereich, Lichter und Schatten im Foto unbekannt und zählen nicht mit. Passen dann
+    /// verschieden benannte Profile, bleibt es offen (`None`). Autofokus, Belichtung, Bildgröße
+    /// und Ähnliches werden gar nicht erst gelesen.
+    pub fn find_look(&self, recipe: &Recipe) -> Option<&Profile> {
         let key = recipe.key();
-        match self.profiles.iter_mut().find(|p| p.recipe.key() == key) {
+        if let Some(p) = self.profiles.iter().find(|p| p.recipe.key() == key) {
+            return Some(p);
+        }
+        let same = |p: &&Profile| {
+            if recipe.tones_known() {
+                p.recipe.tones_known() && p.recipe.key_with_priority(0) == recipe.key_with_priority(0)
+            } else {
+                p.recipe.key_with_priority(DR_PRIORITY_ON) == recipe.key_with_priority(DR_PRIORITY_ON)
+            }
+        };
+        let mut hits = self.profiles.iter().filter(same);
+        let first = hits.next()?;
+        hits.all(|p| p.name.trim() == first.name.trim()).then_some(first)
+    }
+
+    /// Schlüssel → Name für alle Looks, die Fotos dieser Sammlung haben können (Regeln wie
+    /// [`Collection::find_look`]). Bei gleichen Einstellungen gilt das erste Profil.
+    pub fn names(&self) -> BTreeMap<String, String> {
+        let named = || self.profiles.iter().map(|p| (p.name.trim(), &p.recipe)).filter(|p| !p.0.is_empty());
+        let mut out: BTreeMap<String, String> = BTreeMap::new();
+        for (name, r) in named() {
+            out.entry(r.key()).or_insert_with(|| name.to_string());
+        }
+        // Dieselben Looks mit anderer Priorität; bei verschiedenen Namen bleibt es offen
+        let mut more: BTreeMap<String, Option<&str>> = BTreeMap::new();
+        for (name, r) in named() {
+            for prio in (0..=DR_PRIORITY_ON).filter(|p| *p != 0 || r.tones_known()) {
+                more.entry(r.key_with_priority(prio)).and_modify(|n| *n = n.filter(|n| *n == name)).or_insert(Some(name));
+            }
+        }
+        for (key, name) in more {
+            if let Some(name) = name {
+                out.entry(key).or_insert_with(|| name.to_string());
+            }
+        }
+        out
+    }
+
+    /// Gibt dem Look einen Namen (vorhandenes Profil mit demselben Look umbenennen, sonst neu
+    /// anlegen).
+    pub fn name_look(&mut self, recipe: &Recipe, name: &str) {
+        let known = self.find_look(recipe).map(|k| k.recipe.key());
+        match self.profiles.iter_mut().find(|p| Some(p.recipe.key()) == known) {
             Some(p) => p.name = name.trim().to_string(),
             None => self.profiles.push(Profile { name: name.trim().to_string(), recipe: recipe.normalized(), ..Profile::default() }),
         }
     }
 
-    /// Passendes Profil: genau gleich, sonst das ähnlichste mit gleicher Filmsimulation und
-    /// höchstens drei Abweichungen (beim Fotografieren verstellt). Die Priorität Dynamikbereich
-    /// ersetzt Dynamikbereich, Lichter und Schatten; ein- oder ausgeschaltet zählt sie als eine.
+    /// Passendes Profil: derselbe Look ([`Collection::find_look`]), sonst das ähnlichste mit
+    /// gleicher Filmsimulation und höchstens drei Abweichungen (beim Fotografieren verstellt).
+    /// Die Priorität Dynamikbereich und die von ihr ersetzten Werte zählen dabei nicht – außer
+    /// sie sind der einzige Grund, warum der Look offen bleibt.
     pub fn best_match(&self, recipe: &Recipe) -> Option<Match<'_>> {
+        if let Some(profile) = self.find_look(recipe).filter(|p| !p.name.trim().is_empty()) {
+            return Some(Match { profile, diff: Vec::new() });
+        }
         self.profiles
             .iter()
             .filter(|p| !p.name.trim().is_empty() && p.recipe.film == recipe.film)
             .map(|p| {
                 let mut diff = recipe.diff(&p.recipe);
-                if (recipe.dr_priority == 0) != (p.recipe.dr_priority == 0) {
+                if recipe.dr_priority != p.recipe.dr_priority {
                     let replaced = [tr!("Dynamikbereich"), tr!("Lichter"), tr!("Schatten (Tonwert)")];
                     diff.retain(|d| !replaced.contains(&d.0));
+                    if diff.len() > 1 {
+                        diff.retain(|d| d.0 != tr!("Priorität Dynamikbereich"));
+                    }
                 }
                 Match { profile: p, diff }
             })
@@ -678,8 +743,8 @@ pub fn ensure_table(conn: &Connection) -> rusqlite::Result<()> {
     crate::look_keywords::ensure_table(conn)
 }
 
-/// Überträgt die Namen der Sammlung in die Datenbank (für die Filter). Bei mehreren Profilen
-/// mit gleichen Einstellungen gilt das erste.
+/// Überträgt die Namen der Sammlung in die Datenbank (für Filter und Stichwörter), siehe
+/// [`Collection::names`].
 pub fn sync_names(conn: &Connection, c: &Collection) -> Result<()> {
     let tx = conn.unchecked_transaction()?;
     // Schlüssel mit dem vorläufigen Forte-Chrome-Wert umschreiben (spart erneutes Auslesen)
@@ -688,8 +753,8 @@ pub fn sync_names(conn: &Connection, c: &Collection) -> Result<()> {
         [format!("1:{OLD_FORTE_CHROME},"), format!("1:{FILM_FORTE_CHROME},")],
     )?;
     tx.execute("DELETE FROM look_names", [])?;
-    for p in c.profiles.iter().filter(|p| !p.name.trim().is_empty()) {
-        tx.execute("INSERT OR IGNORE INTO look_names (look, name) VALUES (?1, ?2)", [p.recipe.key(), p.name.trim().to_string()])?;
+    for (look, name) in c.names() {
+        tx.execute("INSERT INTO look_names (look, name) VALUES (?1, ?2)", [look, name])?;
     }
     tx.commit()?;
     Ok(())
@@ -1024,11 +1089,11 @@ mod tests {
         assert_eq!(Recipe::from_key(&x.key()), Some(x.clone()));
         let off = from_makernote(&note(&[(0x1401, 3, &[0xC00]), (0x1402, 3, &[1]), (0x1403, 3, &[400]), (0x1457, 3, &[0])])).unwrap();
         assert_eq!((off.dr_priority, off.dr), (0, 400));
-        // Gegenüber dem Profil ist das nur eine Abweichung
+        // Die Priorität gehört nicht zum Look: gleiches Profil
         let mut c = Collection::default();
         c.name_look(&Recipe { highlight: -20, shadow: 20, ..off }, "Sommer");
         let m = c.best_match(&x).unwrap();
-        assert_eq!((m.profile.name.as_str(), m.diff.len()), ("Sommer", 1));
+        assert_eq!((m.profile.name.as_str(), m.diff.len()), ("Sommer", 0));
         assert!(from_makernote(b"Nikon\0\x02\x10\0\0MM\0*").is_none());
         assert!(from_makernote(&n[..60]).is_none(), "abgeschnitten: kein falscher Look");
     }
@@ -1111,6 +1176,46 @@ mod tests {
         ] {
             assert_eq!(parse_film(s), Some(want), "{s}");
         }
+    }
+
+    /// Die Priorität Dynamikbereich unterscheidet keine Looks; `names` (SQL) und `find_look`
+    /// entscheiden gleich.
+    #[test]
+    fn dr_priority_does_not_make_a_look() {
+        let summer = Recipe { film: 0x13, color: 20, highlight: -10, dr: 400, ..Recipe::default() };
+        let photo = |r: &Recipe, dr_priority| Recipe { dr_priority, ..r.clone() }.normalized();
+        let mut c = Collection::default();
+        c.name_look(&summer, "Sommer");
+        let check = |c: &Collection, r: &Recipe, want: Option<&str>| {
+            assert_eq!(c.find_look(r).map(|p| p.name.as_str()), want, "{}", r.short());
+            assert_eq!(c.names().get(&r.key()).map(String::as_str), want, "{}", r.short());
+        };
+        for prio in 0..=DR_PRIORITY_ON {
+            check(&c, &photo(&summer, prio), Some("Sommer"));
+            assert!(c.best_match(&photo(&summer, prio)).unwrap().diff.is_empty());
+        }
+        // Anderes zählt weiter, auch der Dynamikbereich selbst; die Priorität zählt nicht mit
+        check(&c, &Recipe { dr: 100, ..summer.clone() }, None);
+        let grain = photo(&Recipe { grain: 3, ..summer.clone() }, DR_PRIORITY_ON);
+        check(&c, &grain, None);
+        assert_eq!(c.best_match(&grain).unwrap().diff.len(), 1);
+        // Umbenennen über ein Foto mit Priorität trifft denselben Look
+        c.name_look(&photo(&summer, DR_PRIORITY_ON), "Hochsommer");
+        assert_eq!((c.profiles.len(), c.profiles[0].name.as_str(), &c.profiles[0].recipe), (1, "Hochsommer", &summer));
+        // Zwei Looks, die sich nur in den ersetzten Werten unterscheiden: bleibt offen
+        let soft = Recipe { shadow: -20, ..summer.clone() };
+        c.name_look(&soft, "Weich");
+        check(&c, &soft, Some("Weich"));
+        check(&c, &photo(&summer, DR_PRIORITY_ON), None);
+        assert!(!c.best_match(&photo(&summer, DR_PRIORITY_ON)).unwrap().diff.is_empty());
+        // Kameraprofil mit Priorität: Die verdeckten Werte sind bekannt und zählen
+        let mut c = Collection { profiles: vec![Profile { name: "Reise".into(), recipe: Recipe { dr_priority: 3, ..summer.clone() }, ..Profile::default() }] };
+        check(&c, &summer, Some("Reise"));
+        check(&c, &photo(&summer, DR_PRIORITY_ON), Some("Reise"));
+        // … ohne sie wird nicht geraten
+        c.profiles[0].recipe = photo(&summer, 3);
+        check(&c, &Recipe { dr: 0, highlight: 0, shadow: 0, ..summer.clone() }, None);
+        check(&c, &photo(&summer, DR_PRIORITY_ON), Some("Reise"));
     }
 
     #[test]

@@ -147,7 +147,7 @@ impl App {
         let mut app = App::empty();
         app.reload();
         if let Some(r) = look {
-            let known = app.collection.profiles.iter().find(|p| p.recipe.key() == r.key()).cloned();
+            let known = app.collection.find_look(&r).cloned();
             app.edit = Some(match known {
                 Some(p) => Editor { saved: Some(p.clone()), cur: p },
                 None => Editor { saved: None, cur: Profile { recipe: r, ..Profile::default() } },
@@ -285,6 +285,39 @@ impl App {
         );
     }
 
+    /// Nach dem Auslesen: benannte Profile mit neuen Einstellungen gleich in die Sammlung, damit
+    /// kein Look verloren geht, wenn sein Speicherplatz später überschrieben wird. Vorhandene
+    /// Looks bleiben unberührt. Plätze ohne Namen (meist Werkseinstellungen) nur auf Knopfdruck:
+    /// Sonst hießen alle Fotos mit Grundeinstellungen wie der Speicherplatz.
+    fn collect(&mut self, cam: &Camera) {
+        let (mut added, mut unnamed) = (Vec::new(), 0);
+        let ok = self.change(|c| {
+            for s in &cam.slots {
+                let p = from_slot(&cam.model, s);
+                if c.find_look(&p.recipe).is_some() {
+                    continue;
+                }
+                if s.name.trim().is_empty() {
+                    unnamed += 1;
+                } else {
+                    added.push(p.name.clone());
+                    c.profiles.push(p);
+                }
+            }
+        });
+        if !ok {
+            return; // Fehlermeldung steht schon da
+        }
+        let mut text = vec![trn!(cam.slots.len(), "{n} Profil gelesen", "{n} Profile gelesen").to_string()];
+        if !added.is_empty() {
+            text.push(tr!("Neu in der Sammlung: {names}", names = added.join(", ")).to_string());
+        }
+        if unnamed > 0 {
+            text.push(trn!(unnamed, "{n} Profil ohne Namen nicht übernommen", "{n} Profile ohne Namen nicht übernommen").to_string());
+        }
+        self.message = Some((text.join(" · "), st::OK));
+    }
+
     fn write_camera(&mut self, ctx: &egui::Context, ask: Ask, slot: Slot) {
         let n = slot.number;
         self.start(
@@ -318,7 +351,7 @@ impl App {
         self.job = None;
         match done {
             Some(Msg::Read(Ok(c))) => {
-                self.message = Some((trn!(c.slots.len(), "{n} Profil gelesen", "{n} Profile gelesen").to_string(), st::OK));
+                self.collect(&c);
                 self.camera = Some(c);
             }
             Some(Msg::Written(n, Ok(r))) => {
@@ -501,7 +534,7 @@ impl App {
             ui.horizontal_wrapped(|ui| {
                 read = ui
                     .add_enabled(cfg!(windows), egui::Button::new(tr!("Profile lesen")))
-                    .on_hover_text(tr!("Liest C1–C7 aus der angeschlossenen Kamera, ändert dort nichts"))
+                    .on_hover_text(tr!("Liest C1–C7 aus der angeschlossenen Kamera, ändert dort nichts. Neue Looks mit Namen kommen gleich in die Sammlung."))
                     .on_disabled_hover_text(tr!("Die Verbindung zur Kamera gibt es derzeit nur unter Windows"))
                     .clicked();
                 backups = ui.button(tr!("Sicherungen …")).on_hover_text(tr!("Vor jedem Schreiben gesicherte Speicherplätze ansehen und zurückspielen")).clicked();
@@ -527,8 +560,7 @@ impl App {
                     ui.set_width(ui.available_width());
                     ui.label(RichText::new(slot_title(s)).strong().color(st::TEXT));
                     ui.add(egui::Label::new(st::small(s.recipe.short())).wrap());
-                    let key = s.recipe.key();
-                    match self.collection.profiles.iter().find(|p| p.recipe.key() == key) {
+                    match self.collection.find_look(&s.recipe) {
                         Some(p) => {
                             ui.label(st::small(tr!("In der Sammlung: {name}", name = p.name.as_str())));
                         }
@@ -546,7 +578,7 @@ impl App {
             let mut added = 0;
             let ok = self.change(|c| {
                 for p in all {
-                    if !c.profiles.iter().any(|x| x.recipe.key() == p.recipe.key()) {
+                    if c.find_look(&p.recipe).is_none() {
                         c.profiles.push(p);
                         added += 1;
                     }
@@ -840,7 +872,8 @@ fn slot_title(s: &Slot) -> String {
 /// Profil der Sammlung aus einem Speicherplatz.
 fn from_slot(model: &str, s: &Slot) -> Profile {
     let name = if s.name.is_empty() { format!("{model} C{}", s.number) } else { s.name.clone() };
-    Profile { name, recipe: s.recipe.normalized(), slot: format!("{model} C{}", s.number), note: String::new() }
+    // Nicht `normalized`: auch die von der Priorität Dynamikbereich verdeckten Werte behalten
+    Profile { name, recipe: s.recipe.clone(), slot: format!("{model} C{}", s.number), note: String::new() }
 }
 
 fn rows_grid(ui: &mut egui::Ui, r: &Recipe) {
@@ -1053,6 +1086,35 @@ mod tests {
         app.collection.profiles[0].name = "Umbenannt".into();
         app.edit.as_mut().unwrap().cur.recipe.color = 20;
         assert!(app.save());
+        assert_eq!(app.collection.profiles.len(), 4);
+    }
+
+    /// Kamera auslesen: Neues kommt dazu, Vorhandenes bleibt – auch wenn sein Platz inzwischen
+    /// überschrieben, umbenannt oder leer ist.
+    #[test]
+    fn reading_the_camera_keeps_old_looks_and_adds_new() {
+        let read = |slots: &[(&str, Recipe)]| camera::read_all(&mut Demo::new(slots), |_| true).unwrap();
+        let old = Recipe { film: 0x11, color: 20, highlight: -15, ..Recipe::default() };
+        let new = Recipe { film: 0x13, color: 10, ..Recipe::default() };
+        let mut app = App::demo();
+        app.collection = Collection::default();
+        app.collect(&read(&[("Sommer", old.clone()), ("", Recipe::default())]));
+        assert_eq!(app.collection.profiles.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Sommer"], "ohne Namen nicht");
+        // Alle Einstellungen gespeichert, auch zum Zurückschreiben
+        assert_eq!(app.collection.profiles[0].recipe, old);
+        app.collection.profiles[0].note = "ISO 800".into();
+        let first = app.collection.profiles[0].clone();
+        // Platz überschrieben, dazu gleicher Name mit anderen Einstellungen
+        app.collect(&read(&[("Abend", new.clone()), ("Sommer", Recipe { color: 40, ..old.clone() })]));
+        assert_eq!(app.collection.profiles.len(), 3);
+        assert_eq!(app.collection.profiles[0], first);
+        // In der Kamera nur umbenannt, und derselbe Look auf zwei Plätzen: nichts Neues
+        let before = app.collection.clone();
+        app.collect(&read(&[("Anders", old.clone()), ("Nochmal", old)]));
+        assert_eq!(app.collection, before);
+        // Neuer Look auf zwei Plätzen: einmal
+        let twice = Recipe { film: 0x0B, ..Recipe::default() };
+        app.collect(&read(&[("Nacht", twice.clone()), ("Nacht", twice)]));
         assert_eq!(app.collection.profiles.len(), 4);
     }
 

@@ -126,8 +126,8 @@ impl App {
             self.looks.naming = Some(Naming { recipe: recipe.clone(), name, error: None, focus_set: false });
         }
         if find {
-            // Filterwert wie im Feld „Fuji-Look“: Name des ersten Profils mit diesen Einstellungen
-            let named = self.looks.collection.profiles.iter().find(|p| !p.name.trim().is_empty() && p.recipe.key() == key).map(|p| p.name.trim().to_string());
+            // Filterwert wie im Feld „Fuji-Look“
+            let named = self.looks.collection.names().remove(&recipe.key());
             self.query.conds.retain(|c| c.field != "look");
             self.query.conds.push(Cond::one_of("look", vec![named.unwrap_or_else(|| recipe.short())]));
             self.filter_bar = true;

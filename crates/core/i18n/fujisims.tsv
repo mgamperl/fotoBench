@@ -42,7 +42,10 @@ Gelesen aus {slot}	Read from {slot}
 {name} (Kopie)	{name} (copy)
 Zuerst rechts die Profile aus der Kamera lesen.	First read the profiles from the camera on the right.
 Profile lesen	Read profiles
-Liest C1–C7 aus der angeschlossenen Kamera, ändert dort nichts	Reads C1–C7 from the connected camera, changes nothing there
+Liest C1–C7 aus der angeschlossenen Kamera, ändert dort nichts. Neue Looks mit Namen kommen gleich in die Sammlung.	Reads C1–C7 from the connected camera, changes nothing there. New looks with a name go straight into the collection.
+Neu in der Sammlung: {names}	New in the collection: {names}
+{n} Profil ohne Namen nicht übernommen	{n} profile without a name not added
+{n} Profile ohne Namen nicht übernommen	{n} profiles without a name not added
 Die Verbindung zur Kamera gibt es derzeit nur unter Windows	The camera connection is currently only available on Windows
 Sicherungen …	Backups …
 Vor jedem Schreiben gesicherte Speicherplätze ansehen und zurückspielen	View and restore the slots backed up before each write
