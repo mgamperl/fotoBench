@@ -11,7 +11,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::Result;
 use eframe::egui::{self, Key, RichText};
-use fotocore::fuji_look::{self, Collection, FILM_FORTE_CHROME, Profile, Recipe, WB_KELVIN};
+use fotocore::fuji_look::{self, Collection, Profile, Recipe, WB_KELVIN};
 use fotocore::help_window::{HelpWindow, Tab};
 use fotocore::theme::{font, space};
 use fotocore::{tr, trn, ui_kit};
@@ -873,7 +873,7 @@ fn slider(ui: &mut egui::Ui, label: &str, value: &mut i16, lo: i16, hi: i16, ste
 
 /// Alle Bildeinstellungen; wirkungslose fehlen (wie im Kameramenü ausgegraut).
 fn recipe_editor(ui: &mut egui::Ui, r: &mut Recipe) {
-    let films: Vec<(u16, String)> = fuji_look::FILMS.iter().filter(|f| f.0 != FILM_FORTE_CHROME || r.film == FILM_FORTE_CHROME).map(|f| (f.0, f.1.to_string())).collect();
+    let films: Vec<(u16, String)> = fuji_look::FILMS.iter().map(|f| (f.0, f.1.to_string())).collect();
     choice(ui, tr!("Filmsimulation"), &mut r.film, &films);
     let mono = fuji_look::is_mono(r.film);
     if mono && r.film != 0x0A {
@@ -985,7 +985,7 @@ mod tests {
     fn writing_needs_a_read_camera_and_a_valid_recipe() {
         let mut app = App::demo();
         let r = app.collection.profiles[0].recipe.clone();
-        app.ask_write(Recipe { film: FILM_FORTE_CHROME, ..r.clone() }, "x".into(), None, None);
+        app.ask_write(Recipe { film: 0x99, ..r.clone() }, "x".into(), None, None);
         assert!(app.ask.is_none() && app.message.is_some());
         app.camera = None;
         app.ask_write(r, "x".into(), None, None);

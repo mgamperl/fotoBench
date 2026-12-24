@@ -28,6 +28,7 @@ use crate::tr;
 #[serde(default)]
 pub struct Recipe {
     /// Filmsimulation, siehe [`FILMS`]
+    #[serde(deserialize_with = "read_film")]
     pub film: u16,
     /// Körnung: 1 aus, 2 schwach/klein, 3 stark/klein, 4 schwach/groß, 5 stark/groß
     pub grain: u8,
@@ -84,8 +85,20 @@ impl Default for Recipe {
     }
 }
 
-/// Nur aus EXIF bekannt, der USB-Wert ist es nicht (lässt sich nicht auf die Kamera schreiben).
-pub const FILM_FORTE_CHROME: u16 = 0xFC00;
+/// Seit der X-T6; Wert dort über USB ausgelesen.
+pub const FILM_FORTE_CHROME: u16 = 0x15;
+
+/// Vorläufiger Wert von Forte Chrome, bevor der USB-Wert bekannt war. Er kann noch in
+/// `looks.json` und in der Datenbank stehen.
+const OLD_FORTE_CHROME: u16 = 0xFC00;
+
+fn current_film(film: u16) -> u16 {
+    if film == OLD_FORTE_CHROME { FILM_FORTE_CHROME } else { film }
+}
+
+fn read_film<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u16, D::Error> {
+    u16::deserialize(d).map(current_film)
+}
 
 /// Filmsimulationen (Wert wie über USB). Namen von Fujifilm, in jeder Sprache gleich.
 pub const FILMS: &[(u16, &str)] = &[
@@ -252,7 +265,7 @@ impl Recipe {
         let v: Vec<i32> = key.strip_prefix("1:")?.split(',').map(|x| x.parse().ok()).collect::<Option<_>>()?;
         let v: [i32; 19] = v.try_into().ok()?;
         Some(Recipe {
-            film: v[0].try_into().ok()?,
+            film: current_film(v[0].try_into().ok()?),
             grain: v[1].try_into().ok()?,
             chrome: v[2].try_into().ok()?,
             fx_blue: v[3].try_into().ok()?,
@@ -654,6 +667,11 @@ pub fn ensure_table(conn: &Connection) -> rusqlite::Result<()> {
 /// mit gleichen Einstellungen gilt das erste.
 pub fn sync_names(conn: &Connection, c: &Collection) -> Result<()> {
     let tx = conn.unchecked_transaction()?;
+    // Schlüssel mit dem vorläufigen Forte-Chrome-Wert umschreiben (spart erneutes Auslesen)
+    tx.execute(
+        "UPDATE exif_values SET look = replace(look, ?1, ?2) WHERE look LIKE ?1 || '%'",
+        [format!("1:{OLD_FORTE_CHROME},"), format!("1:{FILM_FORTE_CHROME},")],
+    )?;
     tx.execute("DELETE FROM look_names", [])?;
     for p in c.profiles.iter().filter(|p| !p.name.trim().is_empty()) {
         tx.execute("INSERT OR IGNORE INTO look_names (look, name) VALUES (?1, ?2)", [p.recipe.key(), p.name.trim().to_string()])?;
@@ -1071,7 +1089,11 @@ mod tests {
     #[test]
     fn key_round_trip() {
         let r = Recipe { film: FILM_FORTE_CHROME, wb: WB_KELVIN, kelvin: 5600, wb_blue: -5, highlight: -15, noise: -4, ..Recipe::default() };
-        assert_eq!(Recipe::from_key(&r.key()), Some(r));
+        assert_eq!(Recipe::from_key(&r.key()), Some(r.clone()));
+        // vorläufiger Forte-Chrome-Wert aus älteren Ständen
+        assert_eq!(Recipe::from_key(&r.key().replace("1:21,", "1:64512,")), Some(r.clone()));
+        let json = serde_json::to_string(&r).unwrap();
+        assert_eq!(serde_json::from_str::<Recipe>(&json.replace("\"film\":21", "\"film\":64512")).unwrap(), r);
         assert_eq!(Recipe::from_key("1:1,2"), None);
         assert_eq!(Recipe::from_key("quatsch"), None);
     }

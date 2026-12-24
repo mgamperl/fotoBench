@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use fotocore::fuji_look::{self, FILM_FORTE_CHROME, Recipe, WB_KELVIN};
+use fotocore::fuji_look::{self, Recipe, WB_KELVIN};
 use fotocore::tr;
 use serde::{Deserialize, Serialize};
 
@@ -221,7 +221,7 @@ fn decode(raw: &BTreeMap<u16, Vec<u8>>) -> Recipe {
 
 /// Prüft, ob die Kamera diese Einstellungen überhaupt kennen kann.
 pub fn validate(r: &Recipe) -> Result<()> {
-    if r.film == FILM_FORTE_CHROME || !fuji_look::FILMS.iter().any(|f| f.0 == r.film) {
+    if !fuji_look::FILMS.iter().any(|f| f.0 == r.film) {
         bail!("{}", tr!("Die Filmsimulation {name} lässt sich nicht über USB einstellen", name = fuji_look::film_name(r.film)));
     }
     if !fuji_look::WHITE_BALANCES.iter().any(|w| w.0 == r.wb) {
@@ -685,7 +685,7 @@ mod tests {
     #[test]
     fn writes_every_kind_into_every_other() {
         for from in 0..4 {
-            for target in [color(), mono(), priority(), Recipe::default()] {
+            for target in [color(), mono(), priority(), Recipe { film: fuji_look::FILM_FORTE_CHROME, ..Recipe::default() }] {
                 let mut d = demo();
                 d.busy = 3;
                 let c = read(&mut d);
@@ -725,7 +725,7 @@ mod tests {
         assert!(d.writes.is_empty());
         d.slots[0].insert(COLOR, vec![0, 0]);
         assert!(write_slot(&mut d, &c.slots[0], &mono(), "x", false, |_| Ok(())).is_err());
-        let bad = Recipe { film: FILM_FORTE_CHROME, ..Recipe::default() };
+        let bad = Recipe { film: 0x99, ..Recipe::default() };
         assert!(write_slot(&mut d, &c.slots[1], &bad, "x", false, |_| Ok(())).is_err());
         assert!(d.writes.is_empty());
     }

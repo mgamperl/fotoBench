@@ -369,6 +369,12 @@ mod tests {
         assert_eq!(f.choices(&lib.conn, 9).unwrap(), [("Straße".to_string(), 1)]);
         assert_eq!(look_of(&lib.conn, "C:\\Fotos", "A").unwrap(), Some((look.short(), Some("Straße".into()))));
         assert_eq!(look_of(&lib.conn, "C:\\Fotos", "B").unwrap(), None);
+        // Schlüssel mit dem vorläufigen Forte-Chrome-Wert passen nach dem Abgleich wieder
+        let forte = Recipe { film: crate::fuji_look::FILM_FORTE_CHROME, ..Recipe::default() };
+        lib.conn.execute("UPDATE exif_values SET look = ?1 WHERE look <> ''", [forte.key().replace("1:21,", "1:64512,")]).unwrap();
+        c.name_look(&forte, "Sommer");
+        sync_names(&lib.conn, &c).unwrap();
+        assert_eq!(f.choices(&lib.conn, 9).unwrap(), [("Sommer".to_string(), 1)]);
         assert_eq!(crate::filter::field("film").unwrap().choices(&lib.conn, 9).unwrap(), [("Classic Chrome".to_string(), 1)]);
     }
 
