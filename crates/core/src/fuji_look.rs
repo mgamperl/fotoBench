@@ -271,9 +271,9 @@ impl Recipe {
         self.dr_priority == 0 || (self.dr, self.highlight, self.shadow) != (0, 0, 0)
     }
 
-    /// Schlüssel derselben Einstellungen mit anderer Priorität Dynamikbereich.
-    fn key_with_priority(&self, dr_priority: u8) -> String {
-        Recipe { dr_priority, ..self.clone() }.key()
+    /// Schlüssel derselben Einstellungen mit anderen Werten für das, was nicht zum Look zählt.
+    fn key_with(&self, dr_priority: u8, clarity: i16) -> String {
+        Recipe { dr_priority, clarity, ..self.clone() }.key()
     }
 
     /// Umkehrung von [`Recipe::key`] (fotoLib übergibt den Look so an fujiSims).
@@ -656,9 +656,11 @@ impl Collection {
 
     /// Profil mit demselben Look. Was zum Look gehört, legt diese Funktion fest (für SQL ebenso
     /// [`Collection::names`]): alle Felder von [`Recipe`] **außer** der Priorität
-    /// Dynamikbereich. Die gilt eher der einzelnen Aufnahme als dem Look. War sie an, sind
-    /// Dynamikbereich, Lichter und Schatten im Foto unbekannt und zählen nicht mit. Passen dann
-    /// verschieden benannte Profile, bleibt es offen (`None`). Autofokus, Belichtung, Bildgröße
+    /// Dynamikbereich und der Klarheit. Beide gelten eher der einzelnen Aufnahme: Klarheit
+    /// schaltet man oft vorübergehend aus, weil die Kamera damit lange rechnet. War die Priorität
+    /// an, sind Dynamikbereich, Lichter und Schatten im Foto unbekannt und zählen nicht mit.
+    /// Genau gleiche Einstellungen gehen vor; passen sonst verschieden benannte Profile, bleibt
+    /// es offen (`None`). Autofokus, Belichtung, Bildgröße
     /// und Ähnliches werden gar nicht erst gelesen.
     pub fn find_look(&self, recipe: &Recipe) -> Option<&Profile> {
         let key = recipe.key();
@@ -667,9 +669,9 @@ impl Collection {
         }
         let same = |p: &&Profile| {
             if recipe.tones_known() {
-                p.recipe.tones_known() && p.recipe.key_with_priority(0) == recipe.key_with_priority(0)
+                p.recipe.tones_known() && p.recipe.key_with(0, 0) == recipe.key_with(0, 0)
             } else {
-                p.recipe.key_with_priority(DR_PRIORITY_ON) == recipe.key_with_priority(DR_PRIORITY_ON)
+                p.recipe.key_with(DR_PRIORITY_ON, 0) == recipe.key_with(DR_PRIORITY_ON, 0)
             }
         };
         let mut hits = self.profiles.iter().filter(same);
@@ -685,11 +687,14 @@ impl Collection {
         for (name, r) in named() {
             out.entry(r.key()).or_insert_with(|| name.to_string());
         }
-        // Dieselben Looks mit anderer Priorität; bei verschiedenen Namen bleibt es offen
+        // Dieselben Looks mit anderer Priorität und Klarheit (−5 … +5); bei verschiedenen Namen
+        // bleibt es offen
         let mut more: BTreeMap<String, Option<&str>> = BTreeMap::new();
         for (name, r) in named() {
             for prio in (0..=DR_PRIORITY_ON).filter(|p| *p != 0 || r.tones_known()) {
-                more.entry(r.key_with_priority(prio)).and_modify(|n| *n = n.filter(|n| *n == name)).or_insert(Some(name));
+                for clarity in (-50..=50).step_by(10) {
+                    more.entry(r.key_with(prio, clarity)).and_modify(|n| *n = n.filter(|n| *n == name)).or_insert(Some(name));
+                }
             }
         }
         for (key, name) in more {
@@ -712,8 +717,8 @@ impl Collection {
 
     /// Passendes Profil: derselbe Look ([`Collection::find_look`]), sonst das ähnlichste mit
     /// gleicher Filmsimulation und höchstens drei Abweichungen (beim Fotografieren verstellt).
-    /// Die Priorität Dynamikbereich und die von ihr ersetzten Werte zählen dabei nicht – außer
-    /// sie sind der einzige Grund, warum der Look offen bleibt.
+    /// Klarheit, Priorität Dynamikbereich und die von ihr ersetzten Werte zählen dabei nicht –
+    /// außer sie sind der einzige Grund, warum der Look offen bleibt.
     pub fn best_match(&self, recipe: &Recipe) -> Option<Match<'_>> {
         if let Some(profile) = self.find_look(recipe).filter(|p| !p.name.trim().is_empty()) {
             return Some(Match { profile, diff: Vec::new() });
@@ -726,9 +731,10 @@ impl Collection {
                 if recipe.dr_priority != p.recipe.dr_priority {
                     let replaced = [tr!("Dynamikbereich"), tr!("Lichter"), tr!("Schatten (Tonwert)")];
                     diff.retain(|d| !replaced.contains(&d.0));
-                    if diff.len() > 1 {
-                        diff.retain(|d| d.0 != tr!("Priorität Dynamikbereich"));
-                    }
+                }
+                let ignored = [tr!("Priorität Dynamikbereich"), tr!("Klarheit")];
+                if diff.iter().any(|d| !ignored.contains(&d.0)) {
+                    diff.retain(|d| !ignored.contains(&d.0));
                 }
                 Match { profile: p, diff }
             })
@@ -1178,10 +1184,10 @@ mod tests {
         }
     }
 
-    /// Die Priorität Dynamikbereich unterscheidet keine Looks; `names` (SQL) und `find_look`
+    /// Priorität Dynamikbereich und Klarheit unterscheiden keine Looks; `names` (SQL) und `find_look`
     /// entscheiden gleich.
     #[test]
-    fn dr_priority_does_not_make_a_look() {
+    fn dr_priority_and_clarity_do_not_make_a_look() {
         let summer = Recipe { film: 0x13, color: 20, highlight: -10, dr: 400, ..Recipe::default() };
         let photo = |r: &Recipe, dr_priority| Recipe { dr_priority, ..r.clone() }.normalized();
         let mut c = Collection::default();
@@ -1208,6 +1214,20 @@ mod tests {
         check(&c, &soft, Some("Weich"));
         check(&c, &photo(&summer, DR_PRIORITY_ON), None);
         assert!(!c.best_match(&photo(&summer, DR_PRIORITY_ON)).unwrap().diff.is_empty());
+        // Klarheit unterscheidet nur, wenn sonst nichts entscheidet
+        let mut c = Collection::default();
+        let clear = Recipe { clarity: -50, ..summer.clone() };
+        c.name_look(&clear, "Sommer");
+        for r in [summer.clone(), Recipe { clarity: 30, ..summer.clone() }, photo(&summer, DR_PRIORITY_ON)] {
+            check(&c, &r, Some("Sommer"));
+        }
+        assert_eq!(c.best_match(&Recipe { grain: 3, ..summer.clone() }).unwrap().diff.len(), 1);
+        assert_eq!(c.profiles[0].recipe.clarity, -50, "bleibt gespeichert");
+        c.profiles.push(Profile { name: "Klar".into(), recipe: Recipe { clarity: 20, ..summer.clone() }, ..Profile::default() });
+        check(&c, &clear, Some("Sommer"));
+        check(&c, &Recipe { clarity: 20, ..summer.clone() }, Some("Klar"));
+        check(&c, &summer, None);
+        assert_eq!(c.best_match(&summer).unwrap().diff.len(), 1);
         // Kameraprofil mit Priorität: Die verdeckten Werte sind bekannt und zählen
         let mut c = Collection { profiles: vec![Profile { name: "Reise".into(), recipe: Recipe { dr_priority: 3, ..summer.clone() }, ..Profile::default() }] };
         check(&c, &summer, Some("Reise"));
