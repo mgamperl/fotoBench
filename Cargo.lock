@@ -1229,7 +1229,7 @@ dependencies = [
 
 [[package]]
 name = "fotocore"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "anyhow",
  "blake3",
@@ -1259,7 +1259,7 @@ dependencies = [
 
 [[package]]
 name = "fotoedit"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "anyhow",
  "egui",
@@ -1272,7 +1272,7 @@ dependencies = [
 
 [[package]]
 name = "fotofaces"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "anyhow",
  "fotocore",
@@ -1287,7 +1287,7 @@ dependencies = [
 
 [[package]]
 name = "fotomcp"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "anyhow",
  "fotocore",
@@ -1299,7 +1299,7 @@ dependencies = [
 
 [[package]]
 name = "fotorating"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1323,7 +1323,7 @@ dependencies = [
 
 [[package]]
 name = "fotosync"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "anyhow",
  "blake3",
@@ -1347,7 +1347,7 @@ dependencies = [
 
 [[package]]
 name = "fotovideo"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1361,7 +1361,7 @@ dependencies = [
 
 [[package]]
 name = "fotoviewer"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "anyhow",
  "eframe",
@@ -1379,7 +1379,7 @@ dependencies = [
 
 [[package]]
 name = "fujisims"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "anyhow",
  "chrono",

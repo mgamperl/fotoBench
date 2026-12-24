@@ -6,6 +6,8 @@ written for users.
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-12-25
+
 ### Changed
 - Editing (crop, straighten, rotate, flip) in fotoLib and fotoViewer: three ways to save – **Save** replaces the original (the old version goes to the recycle bin first; a warning on drives without one), **Save as copy**, and **Save as …** with a choice of folder, name and format.
 - fotoLib single view: with people hidden (`N`), hovering a face still shows its frame, and a face **without a name** can be clicked and assigned right away.
