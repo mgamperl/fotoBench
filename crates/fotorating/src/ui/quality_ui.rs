@@ -15,6 +15,7 @@ use fotocore::quality::{Lead, Row, SCORE_GOOD, SCORE_POOR, SHAKE_FLAG, SharpSour
 use fotocore::theme::{font, space};
 use fotocore::{i18n, tr};
 
+use super::info::{self, Section};
 use super::App;
 use super::nav::MAX_COMPARE;
 use crate::style as st;
@@ -84,13 +85,14 @@ fn num1(v: f32) -> String {
 }
 
 /// Tabelle Bezeichnung / Wert mit Tooltip (Info-Spalte).
-fn info_rows(ui: &mut egui::Ui, rows: &[(&str, String, &str)]) {
+fn info_rows(ui: &mut egui::Ui, hidden: &[String], rows: &[(&str, String, &str)]) {
+    let rows: Vec<_> = rows.iter().filter(|r| info::row_shown(hidden, Section::Quality, r.0)).collect();
     if rows.is_empty() {
         return;
     }
     egui::Grid::new("info-quality").num_columns(2).spacing([space::M, space::XS]).show(ui, |ui| {
         for (k, v, tip) in rows {
-            ui.label(RichText::new(*k).color(st::MUTED)).on_hover_text(*tip);
+            info::row_label(ui, Section::Quality, k).on_hover_text(*tip);
             ui.label(RichText::new(v).color(st::TEXT)).on_hover_text(*tip);
             ui.end_row();
         }
@@ -245,6 +247,7 @@ impl App {
         if g.video().is_some() {
             return;
         }
+        let hidden = self.settings.info_hidden.clone();
         // Szene aus der KI-Berechnung (ein Primärschlüssel-Zugriff, daher je Bild direkt)
         let scene = fotocore::quality_ai::get(&self.lib.conn, &g.folder.to_string_lossy(), &g.stem).ok().flatten().and_then(|r| r.scene);
         let scene_row = scene.map(|s| {
@@ -256,24 +259,26 @@ impl App {
         });
         let Some(q) = self.quality_of(gi) else {
             ui.label(RichText::new(tr!("wird gemessen …")).color(st::MUTED));
-            info_rows(ui, scene_row.as_slice());
+            info_rows(ui, &hidden, scene_row.as_slice());
             return;
         };
         let Some(m) = q.m else {
             ui.label(RichText::new(tr!("Format nicht messbar")).color(st::MUTED));
-            info_rows(ui, scene_row.as_slice());
+            info_rows(ui, &hidden, scene_row.as_slice());
             return;
         };
         let score = q.score().unwrap_or(m.score);
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(format!("{score:.0}")).font(st::semibold(font::BODY + 2.0)).color(quality_color(score)));
-            ui.label(RichText::new(tr!("von 100")).color(st::MUTED));
-        })
-        .response
-        .on_hover_text(tr!("Gesamtwert = Schärfe abzüglich Über-/Unterbelichtung, Rauschen und Verwacklung; mit KI-Wert: 60 % gemessen, 40 % KI"));
-        let reasons = q.reasons();
-        if !reasons.is_empty() {
-            ui.add(egui::Label::new(RichText::new(reasons).color(st::TEXT)).wrap());
+        if info::shown(&hidden, "quality.score") {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!("{score:.0}")).font(st::semibold(font::BODY + 2.0)).color(quality_color(score)));
+                ui.label(RichText::new(tr!("von 100")).color(st::MUTED));
+            })
+            .response
+            .on_hover_text(tr!("Gesamtwert = Schärfe abzüglich Über-/Unterbelichtung, Rauschen und Verwacklung; mit KI-Wert: 60 % gemessen, 40 % KI"));
+            let reasons = q.reasons();
+            if !reasons.is_empty() {
+                ui.add(egui::Label::new(RichText::new(reasons).color(st::TEXT)).wrap());
+            }
         }
         ui.add_space(space::XS);
         let sharp = |v: Option<f32>| v.map(|v| format!("{v:.0}")).unwrap_or_else(|| "–".into());
@@ -316,13 +321,14 @@ impl App {
             };
             rows.push((tr!("Serie"), tr!("{rank}. von {size}", rank = s.rank, size = s.size) + &how, series_tip));
         }
-        info_rows(ui, &rows);
-        if q.series.is_some()
+        info_rows(ui, &hidden, &rows);
+        let series = q.series.is_some() && info::shown(&hidden, "quality.series");
+        if series
             && let Some(n) = series_note(&self.series_entries(gi), gi)
         {
             ui.add(egui::Label::new(RichText::new(n).color(st::MUTED)).wrap());
         }
-        if q.series.is_some() {
+        if series {
             ui.add_space(space::XS);
             if ui.button(tr!("Serie vergleichen")).on_hover_text(tr!("Alle Fotos dieser Serie im Vergleich nebeneinander (Umschalt+C)")).clicked() {
                 self.compare_series();

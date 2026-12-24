@@ -17,6 +17,7 @@ use fotocore::fuji_look::{self, Collection, Recipe};
 use fotocore::theme::{font, space};
 use fotocore::tr;
 
+use super::info::{self, Section};
 use super::{App, Mode};
 use crate::style as st;
 
@@ -74,6 +75,7 @@ impl App {
     /// Zeilen der Info-Spalte unter der Überschrift „FUJI-LOOK“.
     pub(super) fn info_look(&mut self, ui: &mut egui::Ui, recipe: &Recipe) {
         let key = recipe.key();
+        let hidden = self.settings.info_hidden.clone();
         let found = self.looks.collection.best_match(recipe).map(|m| (m.profile.name.clone(), m.diff));
         let exact = matches!(&found, Some((_, d)) if d.is_empty());
         match &found {
@@ -82,7 +84,7 @@ impl App {
             }
             Some((name, diff)) => {
                 ui.add(egui::Label::new(RichText::new(tr!("ähnlich wie „{name}“", name)).color(st::TEXT)).wrap());
-                for (what, here, there) in diff {
+                for (what, here, there) in diff.iter().filter(|_| info::shown(&hidden, "look.diff")) {
                     ui.add(egui::Label::new(RichText::new(tr!("{what}: {here} statt {there}", what, here, there)).font(st::body(font::SMALL)).color(st::MUTED)).wrap());
                 }
             }
@@ -92,23 +94,25 @@ impl App {
         }
         ui.add_space(space::XS);
         let (mut name_it, mut find) = (false, false);
-        ui.horizontal_wrapped(|ui| {
-            name_it = ui
-                .small_button(if exact { tr!("Umbenennen …") } else { tr!("Look benennen …") })
-                .on_hover_text(tr!("Diesen Einstellungen einen Namen geben, z. B. den des Profils in der Kamera. Er erscheint bei allen Fotos mit genau diesem Look."))
-                .clicked();
-            find = ui.small_button(tr!("Fotos mit diesem Look")).on_hover_text(tr!("Diese Ansicht auf Fotos mit genau denselben Bildeinstellungen filtern")).clicked();
-            if let Some(exe) = fujisims()
-                && ui.small_button("fujiSims").on_hover_text(tr!("Look-Sammlung öffnen: Profile aus der Kamera lesen, Rezepte einfügen, auf die Kamera speichern")).clicked()
-                && let Err(e) = std::process::Command::new(exe).arg("--look").arg(&key).spawn()
-            {
-                log::warn!("fujiSims starten: {e}");
-            }
-        });
+        if info::shown(&hidden, "look.buttons") {
+            ui.horizontal_wrapped(|ui| {
+                name_it = ui
+                    .small_button(if exact { tr!("Umbenennen …") } else { tr!("Look benennen …") })
+                    .on_hover_text(tr!("Diesen Einstellungen einen Namen geben, z. B. den des Profils in der Kamera. Er erscheint bei allen Fotos mit genau diesem Look."))
+                    .clicked();
+                find = ui.small_button(tr!("Fotos mit diesem Look")).on_hover_text(tr!("Diese Ansicht auf Fotos mit genau denselben Bildeinstellungen filtern")).clicked();
+                if let Some(exe) = fujisims()
+                    && ui.small_button("fujiSims").on_hover_text(tr!("Look-Sammlung öffnen: Profile aus der Kamera lesen, Rezepte einfügen, auf die Kamera speichern")).clicked()
+                    && let Err(e) = std::process::Command::new(exe).arg("--look").arg(&key).spawn()
+                {
+                    log::warn!("fujiSims starten: {e}");
+                }
+            });
+        }
         ui.add_space(space::XS);
         egui::Grid::new("info-look").num_columns(2).spacing([space::M, space::XS]).show(ui, |ui| {
-            for (k, v) in recipe.rows() {
-                ui.label(RichText::new(k).color(st::MUTED));
+            for (k, v) in recipe.rows().into_iter().filter(|r| info::row_shown(&hidden, Section::Look, r.0)) {
+                info::row_label(ui, Section::Look, k);
                 ui.add(egui::Label::new(RichText::new(v).color(st::TEXT)).wrap());
                 ui.end_row();
             }

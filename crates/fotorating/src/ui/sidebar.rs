@@ -370,7 +370,7 @@ fn draw_person(p: &egui::Painter, c: Pos2, color: Color32) {
 }
 
 /// Dreieck zum Auf-/Zuklappen (gezeichnet, unabhängig von der Schrift).
-fn draw_chevron(p: &egui::Painter, c: Pos2, open: bool, color: Color32) {
+pub(super) fn draw_chevron(p: &egui::Painter, c: Pos2, open: bool, color: Color32) {
     let pts = if open {
         vec![c + Vec2::new(-4.0, -2.0), c + Vec2::new(4.0, -2.0), c + Vec2::new(0.0, 3.0)]
     } else {

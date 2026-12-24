@@ -28,6 +28,10 @@ pub struct Settings {
     /// Reihenfolge der Abschnitte in der Info-Spalte (Schlüssel aus `ui::info::Section`; leer =
     /// Standard). Als Text, damit ein unbekannter Eintrag nicht alle Einstellungen verwirft.
     pub info_order: Vec<String>,
+    /// Zugeklappte Abschnitte der Info-Spalte (gleiche Schlüssel)
+    pub info_collapsed: Vec<String>,
+    /// Abgewählte Abschnitte („look“) und Angaben („shot.gps“) der Info-Spalte
+    pub info_hidden: Vec<String>,
     /// Filmstreifen (vorige/nächste Bilder) unter Einzelbild und Vergleich.
     pub show_filmstrip: bool,
     /// Galerie: Fotos mit Gesichtern ohne Namen markieren.
@@ -151,6 +155,8 @@ impl Default for Settings {
             show_faces: true,
             show_info: false,
             info_order: Vec::new(),
+            info_collapsed: Vec::new(),
+            info_hidden: Vec::new(),
             show_filmstrip: true,
             show_unnamed: false,
             open_tools: Vec::new(),
