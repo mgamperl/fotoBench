@@ -1332,6 +1332,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "fujisims"
+version = "0.1.12"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "eframe",
+ "embed-resource",
+ "fotocore",
+ "image",
+ "log",
+ "serde",
+ "serde_json",
+ "simplelog",
+ "windows",
+]
+
+[[package]]
 name = "futures-channel"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"

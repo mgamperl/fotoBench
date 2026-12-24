@@ -1,0 +1,89 @@
+# Übersetzungen Deutsch → Englisch: deutsch<TAB>englisch (\n, \t, \\ maskiert). Siehe fotocore::i18n.
+# Bereich: fujiSims
+Die Filmsimulation {name} lässt sich nicht über USB einstellen	The film simulation {name} cannot be set over USB
+Unbekannter Weißabgleich	Unknown white balance
+Die Farbtemperatur muss zwischen 2500 und 10000 K liegen	The color temperature must be between 2500 and 10000 K
+Als Dynamikbereich gehen nur Automatik, 100, 200 und 400	The dynamic range can only be auto, 100, 200 or 400
+Ein Reglerwert liegt außerhalb des Bereichs der Kamera	A setting is outside the camera’s range
+Die Kamera ist nicht im richtigen USB-Modus. Im Kameramenü unter „Netzwerk/USB-Einstellung“ den Verbindungsmodus auf „USB RAW-KONV./BACKUP-WIEDERH.“ stellen und das Kabel neu anstecken.	The camera is not in the right USB mode. In the camera menu under “Network/USB setting”, set the connection mode to “USB RAW CONV./BACKUP RESTORE” and reconnect the cable.
+Diese Kamera bietet ihre Profile nicht über USB an	This camera does not offer its profiles over USB
+Speicherplatz C{n} lässt sich nicht wählen	Slot C{n} cannot be selected
+C{n} hat sich in der Kamera inzwischen geändert. Bitte die Profile neu lesen – es wurde nichts geschrieben.	C{n} has changed in the camera in the meantime. Please read the profiles again – nothing was written.
+Schreiben abgebrochen – der alte Stand liegt in den Sicherungen	Writing aborted – the old state is in the backups
+Die Kamera hat die Anfrage abgelehnt (Code {code})	The camera refused the request (code {code})
+Verbindung zur Kamera …	Connecting to the camera …
+C{n} wird geschrieben – Kabel nicht abziehen	Writing C{n} – do not unplug the cable
+C{n} wird gelesen …	Reading C{n} …
+{n} Profil gelesen	{n} profile read
+{n} Profile gelesen	{n} profiles read
+C{n} gespeichert und zurückgelesen: alles stimmt.	C{n} saved and read back: everything matches.
+C{n} gespeichert, aber die Kamera hat nicht alles übernommen: {list}	C{n} saved, but the camera did not accept everything: {list}
+Verbindung zur Kamera gestört	Connection to the camera failed
+Rezept einfügen …	Paste recipe …
+Text eines Rezepts von einer Webseite übernehmen	Take over the text of a recipe from a web page
+Leeres Profil mit den Grundeinstellungen anlegen	Create an empty profile with the default settings
+Neues Profil	New profile
+Rezepte im Browser	Recipes in the browser
+fujirecipes.co öffnen. Dort ein Rezept markieren, kopieren und hier mit „Rezept einfügen“ übernehmen.	Open fujirecipes.co. Select and copy a recipe there and take it over here with “Paste recipe”.
+Meine Looks	My looks
+Noch leer. Rezept einfügen, Profile aus der Kamera übernehmen oder in fotoLib einem Look einen Namen geben.	Still empty. Paste a recipe, take over profiles from the camera or name a look in fotoLib.
+ohne Namen	no name
+Links einen Look wählen oder ein Rezept einfügen	Choose a look on the left or paste a recipe
+z. B. Straße	e.g. Street
+Nichts geändert oder noch kein Name	Nothing changed or no name yet
+Änderungen seit dem letzten Speichern verwerfen	Discard changes since the last save
+Auf die Kamera …	To the camera …
+Diesen Look auf einen Speicherplatz C1–C7 schreiben (mit Vergleich und Rückfrage)	Write this look to a slot C1–C7 (with comparison and confirmation)
+Duplizieren	Duplicate
+Löschen …	Delete …
+Notiz	Note
+Quelle, empfohlene ISO, Belichtungskorrektur …	Source, recommended ISO, exposure compensation …
+Gelesen aus {slot}	Read from {slot}
+{name} (Kopie)	{name} (copy)
+Zuerst rechts die Profile aus der Kamera lesen.	First read the profiles from the camera on the right.
+Profile lesen	Read profiles
+Liest C1–C7 aus der angeschlossenen Kamera, ändert dort nichts	Reads C1–C7 from the connected camera, changes nothing there
+Die Verbindung zur Kamera gibt es derzeit nur unter Windows	The camera connection is currently only available on Windows
+Sicherungen …	Backups …
+Vor jedem Schreiben gesicherte Speicherplätze ansehen und zurückspielen	View and restore the slots backed up before each write
+Kamera einschalten, im Menü den USB-Verbindungsmodus „USB RAW-KONV./BACKUP-WIEDERH.“ wählen, mit einem Datenkabel anschließen und dann „Profile lesen“.	Switch on the camera, choose the USB connection mode “USB RAW CONV./BACKUP RESTORE” in its menu, connect it with a data cable, then “Read profiles”.
+Alle in die Sammlung	All to the collection
+Übernimmt jedes Profil, dessen Einstellungen in der Sammlung noch fehlen	Takes over every profile whose settings are not in the collection yet
+In der Sammlung: {name}	In the collection: {name}
+In die Sammlung	To the collection
+{n} Profil übernommen	{n} profile added
+{n} Profile übernommen	{n} profiles added
+Rezept einfügen	Paste recipe
+Das Rezept auf der Webseite markieren, kopieren (Strg+C) und hier einfügen (Strg+V). Auch die ganze Seite geht.	Select the recipe on the web page, copy it (Ctrl+C) and paste it here (Ctrl+V). The whole page works too.
+{n} Einstellung erkannt	{n} setting recognized
+{n} Einstellungen erkannt	{n} settings recognized
+Darin ist kein Rezept zu erkennen – es braucht mindestens die Filmsimulation und ein paar Werte.	No recipe found in this text – it needs at least the film simulation and a few values.
+Als neues Profil öffnen; gespeichert wird erst danach	Open as a new profile; it is only saved afterwards
+Der Look ist noch nicht in der Sammlung gespeichert.	The look has not been saved to the collection yet.
+Der Look braucht erst einen Namen	The look needs a name first
+Look löschen?	Delete look?
+„{name}“ verschwindet endgültig aus der Sammlung. Fotos und Kamera bleiben unverändert.	“{name}” is permanently removed from the collection. Photos and camera stay unchanged.
+Auf die Kamera speichern	Save to the camera
+Sicherung vom {when}	Backup of {when}
+Welcher Speicherplatz soll überschrieben werden?	Which slot should be overwritten?
+Name in der Kamera	Name in the camera
+Höchstens 25 Zeichen, ohne Umlaute. Leer = vorhandenen Namen behalten.	At most 25 characters, no accents. Empty = keep the existing name.
+Dort steht schon genau dieser Look.	Exactly this look is already there.
+bisher	before
+Der bisherige Stand wird vorher gesichert und lässt sich über „Sicherungen“ zurückspielen. Fujifilm dokumentiert diesen Weg nicht; er beruht auf Erkenntnissen anderer Projekte.	The current state is backed up first and can be restored via “Backups”. Fujifilm does not document this method; it is based on the findings of other projects.
+C{n} überschreiben	Overwrite C{n}
+Überschreiben	Overwrite
+Sicherungen	Backups
+Vor jedem Schreiben wird der alte Inhalt des Speicherplatzes gesichert.	The old contents of the slot are backed up before each write.
+Noch keine Sicherungen	No backups yet
+Mit Vergleich und Rückfrage auf die Kamera schreiben	Write to the camera with comparison and confirmation
+Zurückspielen …	Restore …
+Diese Sicherung stammt von einer anderen Kamera ({camera}).	This backup is from a different camera ({camera}).
+Bitte warten, bis das Profil fertig geschrieben ist.	Please wait until the profile has been written.
+Warm/kalt	Warm/cool
+Magenta/grün	Magenta/green
+WB-Verschiebung Blau	WB shift blue
+WB-Verschiebung Rot	WB shift red
+Klarheit ungleich 0 macht das Speichern in der Kamera langsamer.	A clarity other than 0 makes saving in the camera slower.
+Keine Fujifilm-Kamera gefunden. Kamera einschalten, mit einem USB-Datenkabel anschließen und im Kameramenü den Verbindungsmodus „USB RAW-KONV./BACKUP-WIEDERH.“ wählen.	No Fujifilm camera found. Switch on the camera, connect it with a USB data cable and choose the connection mode “USB RAW CONV./BACKUP RESTORE” in the camera menu.
+Die Kamera lässt sich nicht öffnen. Benutzt sie gerade ein anderes Programm (z. B. X RAW Studio)?	The camera cannot be opened. Is another program using it (e.g. X RAW Studio)?

@@ -225,6 +225,14 @@ impl App {
                     self.open_stats();
                     ui.close();
                 }
+                if let Some(exe) = super::looks::fujisims()
+                    && ui.button(tr!("Fuji-Looks (fujiSims) …")).on_hover_text(tr!("Look-Sammlung öffnen: Rezepte einfügen, Profile C1–C7 aus der Kamera lesen und zurückschreiben")).clicked()
+                {
+                    if let Err(e) = std::process::Command::new(exe).spawn() {
+                        log::warn!("fujiSims starten: {e}");
+                    }
+                    ui.close();
+                }
                 if ui.button(tr!("Kaputte Dateien suchen …")).on_hover_text(tr!("Alle Bilder und Videos der Library kurz anlesen und Dateien auflisten, die sich nicht öffnen lassen (leer, nur Nullen, falscher Dateikopf)")).clicked() {
                     self.open_broken();
                     ui.close();

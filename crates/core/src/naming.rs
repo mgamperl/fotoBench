@@ -187,6 +187,7 @@ pub fn sample_meta() -> Meta {
             camera: "FUJIFILM X-T5".into(),
             lens: "XF16-55mmF2.8 R LM WR".into(),
             program: tk!("Zeitautomatik (A)").into(),
+            look: None,
         }),
         modified: chrono::NaiveDate::from_ymd_opt(2026, 12, 7).and_then(|d| d.and_hms_opt(8, 15, 0)),
         folder: "100_FUJI".into(),

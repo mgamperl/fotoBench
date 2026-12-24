@@ -165,6 +165,10 @@ pub fn photo_json(lib: &Library, folder: &str, stem: &str) -> Result<Value> {
     if let Some(y) = yaw {
         v["head_yaw"] = json!(y.round());
     }
+    // Fuji-Look (Bildeinstellungen der Kamera), Name aus der Sammlung von fujiSims
+    if let Some((short, name)) = fotocore::exif_values::look_of(&lib.conn, folder, stem)? {
+        v["fuji_look"] = json!({ "name": name, "settings": short });
+    }
     // KI-Bewertung (0–1), sobald fotoLib sie berechnet hat
     if let Some(ai) = ai {
         v["ai_quality"] = json!((ai.quality * 100.0).round() / 100.0);
@@ -658,7 +662,7 @@ pub fn tools(lib_path: PathBuf, changed: OnChange) -> Vec<Tool> {
     let lp = p.clone();
     v.push(Tool::new(
         "get_photo",
-        "Details einer Aufnahme (Foto oder Video; beliebige Datei der Aufnahme als Pfad): Art, Dateien, Datum, Kamera, Objektiv, Bewertung, Stichwörter, Personen, bei Videos die Dauer; falls berechnet die KI-Bewertung ai_quality und ai_sharp (0–1) sowie die KI-Szene (scene, scene_confidence 0–1); head_yaw = Kopfdrehung des größten Gesichts in Grad (0 = Blick zur Kamera, 90 = Profil, grob geschätzt), falls bekannt.",
+        "Details einer Aufnahme (Foto oder Video; beliebige Datei der Aufnahme als Pfad): Art, Dateien, Datum, Kamera, Objektiv, Bewertung, Stichwörter, Personen, bei Videos die Dauer; falls berechnet die KI-Bewertung ai_quality und ai_sharp (0–1) sowie die KI-Szene (scene, scene_confidence 0–1); head_yaw = Kopfdrehung des größten Gesichts in Grad (0 = Blick zur Kamera, 90 = Profil, grob geschätzt), falls bekannt; fuji_look = Bildeinstellungen einer Fujifilm-Kamera (settings) und, falls vergeben, der Name des Looks (name).",
         json!({ "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] }),
         true,
         move |a| {

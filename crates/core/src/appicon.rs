@@ -17,16 +17,18 @@ pub enum App {
     Sync,
     Lib,
     Viewer,
+    Sims,
 }
 
 impl App {
-    pub const ALL: [App; 3] = [App::Sync, App::Lib, App::Viewer];
+    pub const ALL: [App; 4] = [App::Sync, App::Lib, App::Viewer, App::Sims];
 
     pub fn name(self) -> &'static str {
         match self {
             App::Sync => "fotoSync",
             App::Lib => "fotoLib",
             App::Viewer => "fotoViewer",
+            App::Sims => "fujiSims",
         }
     }
 }
@@ -121,6 +123,7 @@ fn sample(app: App, u: f32, v: f32, small: bool, badge: Option<[u8; 3]>) -> [f32
         App::Viewer => viewer_classic(u, v),
         App::Sync => tile(u, v, |u, v| sync_card(u, v, small)),
         App::Lib => tile(u, v, |u, v| library(u, v, small)),
+        App::Sims => tile(u, v, |u, v| sliders(u, v, small)),
     }
 }
 
@@ -209,6 +212,30 @@ fn library(u: f32, v: f32, small: bool) -> Option<[f32; 3]> {
             }
         }
         return Some(lerp3(*top, *bottom, t));
+    }
+    None
+}
+
+/// fujiSims: drei Regler übereinander, Knöpfe in den Farben der Familie (Gold, Türkis, Grün).
+fn sliders(u: f32, v: f32, small: bool) -> Option<[f32; 3]> {
+    let (r, line) = if small { (0.115, 0.03) } else { (0.095, 0.02) };
+    let knobs = [
+        (0.28, 0.64, [255.0, 216.0, 92.0], [236.0, 118.0, 24.0]),
+        (0.50, 0.36, [120.0, 215.0, 210.0], [20.0, 150.0, 160.0]),
+        (0.72, 0.56, [110.0, 215.0, 120.0], [40.0, 150.0, 80.0]),
+    ];
+    for (y, x, top, bottom) in knobs {
+        let d = sd_circle(u - x, v - y, r);
+        if d <= 0.0 {
+            return Some(lerp3(top, bottom, ((v - y + r) / (2.0 * r)).clamp(0.0, 1.0)));
+        }
+        // dunkler Ring trennt den Knopf von der Schiene
+        if d <= 0.03 {
+            return None;
+        }
+        if sd_rbox(u - 0.5, v - y, 0.34, line, line) <= 0.0 {
+            return Some(LIGHT);
+        }
     }
     None
 }

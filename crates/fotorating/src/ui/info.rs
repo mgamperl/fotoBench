@@ -96,6 +96,11 @@ impl App {
                 }
             }
 
+            if let Some(look) = shot.as_ref().and_then(|s| s.look.as_ref()) {
+                heading(ui, tr!("FUJI-LOOK"));
+                self.info_look(ui, look);
+            }
+
             self.info_quality(ui, gi);
 
             heading(ui, tr!("DATEI"));

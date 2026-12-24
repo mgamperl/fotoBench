@@ -9,6 +9,7 @@
   --accent: #f0b43c;
   --accent2: #3fb8a5;
   --sync: #4a8df0;
+  --sims: #46af6e;
   --code: #2b303a;
   color-scheme: dark;
 }
@@ -23,6 +24,7 @@
     --accent: #b77a00;
     --accent2: #16846f;
     --sync: #2463c7;
+    --sims: #1f7a45;
     --code: #eceff3;
     color-scheme: light;
   }
@@ -99,6 +101,7 @@ th { color: var(--muted); font-weight: 600; }
 .card.rating h3 { color: var(--accent); }
 .card.viewer h3 { color: var(--accent2); }
 .card.sync h3 { color: var(--sync); }
+.card.sims h3 { color: var(--sims); }
 .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
 .flow span { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; }
 .flow b { color: var(--muted); }

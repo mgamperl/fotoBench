@@ -44,7 +44,13 @@ pub struct Values {
     pub lens: String,
     /// Belichtungsprogramm (Manuell, Zeitautomatik …)
     pub program: String,
+    /// Fuji-Look dieser Aufnahme, siehe [`crate::fuji_look`]
+    pub look: Option<crate::fuji_look::Recipe>,
 }
+
+/// Noch auszulesen: neue und geänderte Bilder, dazu Fuji-Bilder von vor der Look-Erkennung.
+const PENDING: &str = "x.kind IN ('raw', 'jpeg', 'heif', 'png')
+    AND (e.path IS NULL OR e.mtime <> x.mtime OR (e.look IS NULL AND e.camera LIKE 'FUJIFILM%'))";
 
 /// Legt die Tabelle an.
 pub fn ensure_table(conn: &Connection) -> rusqlite::Result<()> {
@@ -61,9 +67,23 @@ pub fn ensure_table(conn: &Connection) -> rusqlite::Result<()> {
             flash         INTEGER,               -- 1 ausgelöst, 0 nicht, NULL unbekannt
             camera        TEXT NOT NULL DEFAULT '',
             lens          TEXT NOT NULL DEFAULT '',
-            program       TEXT NOT NULL DEFAULT ''
+            program       TEXT NOT NULL DEFAULT '',
+            look          TEXT,                  -- Schlüssel des Fuji-Looks, '' keiner, NULL nicht gelesen
+            look_text     TEXT,                  -- dessen Kurzbeschreibung
+            film          TEXT                   -- Filmsimulation
         );",
-    )
+    )?;
+    // Ältere Datenbanken: Spalten nachrüsten. Öffnen zwei Programme zugleich, gewinnt eines.
+    for col in ["look", "look_text", "film"] {
+        let have: i64 = conn.query_row("SELECT COUNT(*) FROM pragma_table_info('exif_values') WHERE name = ?1", [col], |r| r.get(0))?;
+        if have == 0
+            && let Err(e) = conn.execute_batch(&format!("ALTER TABLE exif_values ADD COLUMN {col} TEXT"))
+            && !e.to_string().contains("duplicate column")
+        {
+            return Err(e);
+        }
+    }
+    crate::fuji_look::ensure_table(conn)
 }
 
 /// Werte aus einem gelesenen EXIF-Block.
@@ -107,6 +127,7 @@ pub(crate) fn from_exif(exif: &exif::Exif) -> Values {
         camera,
         lens,
         program: program.to_string(),
+        look: crate::fuji_look::from_exif(exif),
     }
 }
 
@@ -127,11 +148,12 @@ pub fn read(path: &Path) -> Values {
 /// Speichert die Werte einer Datei (`mtime` wie in `files`).
 pub fn store(conn: &Connection, path: &str, mtime: i64, v: &Values) -> Result<()> {
     conn.prepare_cached(
-        "INSERT INTO exif_values (path, mtime, aperture, shutter_s, iso, focal_mm, focal35_mm, exposure_comp, flash, camera, lens, program)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+        "INSERT INTO exif_values (path, mtime, aperture, shutter_s, iso, focal_mm, focal35_mm, exposure_comp, flash, camera, lens, program, look, look_text, film)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
          ON CONFLICT(path) DO UPDATE SET mtime = excluded.mtime, aperture = excluded.aperture, shutter_s = excluded.shutter_s,
            iso = excluded.iso, focal_mm = excluded.focal_mm, focal35_mm = excluded.focal35_mm, exposure_comp = excluded.exposure_comp,
-           flash = excluded.flash, camera = excluded.camera, lens = excluded.lens, program = excluded.program",
+           flash = excluded.flash, camera = excluded.camera, lens = excluded.lens, program = excluded.program,
+           look = excluded.look, look_text = excluded.look_text, film = excluded.film",
     )?
     .execute(params![
         path,
@@ -145,17 +167,32 @@ pub fn store(conn: &Connection, path: &str, mtime: i64, v: &Values) -> Result<()
         v.flash.map(i64::from),
         v.camera,
         v.lens,
-        v.program
+        v.program,
+        v.look.as_ref().map(|l| l.key()).unwrap_or_default(),
+        v.look.as_ref().map(|l| l.short()).unwrap_or_default(),
+        v.look.as_ref().map(|l| crate::fuji_look::film_name(l.film)).unwrap_or_default()
     ])?;
     Ok(())
+}
+
+/// Fuji-Look einer Aufnahme aus der Datenbank: (Kurzbeschreibung, Name aus der Sammlung).
+pub fn look_of(conn: &Connection, folder: &str, stem: &str) -> Result<Option<(String, Option<String>)>> {
+    use rusqlite::OptionalExtension;
+    Ok(conn
+        .prepare_cached(
+            "SELECT e.look_text, n.name FROM files x JOIN exif_values e ON e.path = x.path LEFT JOIN look_names n ON n.look = e.look
+             WHERE x.folder = ?1 AND x.stem = ?2 AND e.look <> '' ORDER BY x.kind DESC LIMIT 1",
+        )?
+        .query_row([folder, stem], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?)
 }
 
 /// Dateien ohne (aktuelle) Werte, neueste zuerst. Videos haben kein EXIF.
 pub fn pending(conn: &Connection, limit: usize) -> Result<Vec<(PathBuf, i64)>> {
     let mut st = conn.prepare_cached(
-        "SELECT x.path, x.mtime FROM files x LEFT JOIN exif_values e ON e.path = x.path
-         WHERE x.kind IN ('raw', 'jpeg', 'heif', 'png') AND (e.path IS NULL OR e.mtime <> x.mtime)
-         ORDER BY x.taken DESC LIMIT ?1",
+        &format!("SELECT x.path, x.mtime FROM files x LEFT JOIN exif_values e ON e.path = x.path
+         WHERE {PENDING}
+         ORDER BY x.taken DESC LIMIT ?1"),
     )?;
     let rows = st.query_map([limit as i64], |r| Ok((PathBuf::from(r.get::<_, String>(0)?), r.get(1)?)))?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -164,8 +201,8 @@ pub fn pending(conn: &Connection, limit: usize) -> Result<Vec<(PathBuf, i64)>> {
 /// Anzahl Dateien ohne Werte (für Statusanzeigen).
 pub fn pending_count(conn: &Connection) -> Result<i64> {
     Ok(conn.query_row(
-        "SELECT COUNT(*) FROM files x LEFT JOIN exif_values e ON e.path = x.path
-         WHERE x.kind IN ('raw', 'jpeg', 'heif', 'png') AND (e.path IS NULL OR e.mtime <> x.mtime)",
+        &format!("SELECT COUNT(*) FROM files x LEFT JOIN exif_values e ON e.path = x.path
+         WHERE {PENDING}"),
         [],
         |r| r.get(0),
     )?)
@@ -280,6 +317,13 @@ pub static FILTERS: Source = Source {
         choice("camera", tk!("Kamera"), tk!("Kameramodell laut EXIF"), "e.camera"),
         choice("lens", tk!("Objektiv"), tk!("Objektiv laut EXIF"), "e.lens"),
         choice("program", tk!("Belichtungsprogramm"), tk!("Manuell, Zeitautomatik, Blendenautomatik …"), "e.program"),
+        choice("film", tk!("Filmsimulation"), tk!("Fuji-Filmsimulation (Classic Chrome, Acros …)"), "e.film"),
+        choice(
+            "look",
+            tk!("Fuji-Look"),
+            tk!("Alle Bildeinstellungen zusammen: Name aus deiner Look-Sammlung, sonst die Einstellungen in Kurzform"),
+            "COALESCE((SELECT n.name FROM look_names n WHERE n.look = e.look), e.look_text)",
+        ),
         Field {
             key: "flash",
             label: tk!("Blitz"),
@@ -295,6 +339,60 @@ pub static FILTERS: Source = Source {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Datenbank von vor der Look-Erkennung: Spalten kommen dazu, nur Fuji-Bilder werden neu gelesen.
+    #[test]
+    fn looks_in_old_database() {
+        use crate::fuji_look::{Collection, Recipe, sync_names};
+        let lib = Library::open(Path::new(":memory:")).unwrap();
+        lib.conn
+            .execute_batch(
+                "DROP TABLE exif_values;
+                 CREATE TABLE exif_values (path TEXT PRIMARY KEY COLLATE NOCASE, mtime INTEGER NOT NULL, aperture REAL, shutter_s REAL, iso INTEGER,
+                   focal_mm REAL, focal35_mm REAL, exposure_comp REAL, flash INTEGER, camera TEXT NOT NULL DEFAULT '', lens TEXT NOT NULL DEFAULT '', program TEXT NOT NULL DEFAULT '');
+                 INSERT INTO exif_values (path, mtime, camera) VALUES ('C:\\Fotos\\A.RAF', 1, 'FUJIFILM X-T5'), ('C:\\Fotos\\B.NEF', 1, 'NIKON Z 6');
+                 INSERT INTO files (path, folder, stem, ext, kind, size, mtime) VALUES
+                   ('C:\\Fotos\\A.RAF', 'C:\\Fotos', 'A', 'RAF', 'raw', 1, 1), ('C:\\Fotos\\B.NEF', 'C:\\Fotos', 'B', 'NEF', 'raw', 1, 1);",
+            )
+            .unwrap();
+        ensure_table(&lib.conn).unwrap();
+        ensure_table(&lib.conn).unwrap();
+        assert_eq!(pending(&lib.conn, 9).unwrap().iter().map(|p| p.0.clone()).collect::<Vec<_>>(), [PathBuf::from("C:\\Fotos\\A.RAF")]);
+        let look = Recipe { film: 0x0B, color: 20, ..Recipe::default() };
+        store(&lib.conn, "C:\\Fotos\\A.RAF", 1, &Values { camera: "FUJIFILM X-T5".into(), look: Some(look.clone()), ..Values::default() }).unwrap();
+        assert_eq!(pending_count(&lib.conn).unwrap(), 0);
+        let f = crate::filter::field("look").unwrap();
+        assert_eq!(f.choices(&lib.conn, 9).unwrap(), [(look.short(), 1)]);
+        let mut c = Collection::default();
+        c.name_look(&look, "Straße");
+        sync_names(&lib.conn, &c).unwrap();
+        assert_eq!(f.choices(&lib.conn, 9).unwrap(), [("Straße".to_string(), 1)]);
+        assert_eq!(look_of(&lib.conn, "C:\\Fotos", "A").unwrap(), Some((look.short(), Some("Straße".into()))));
+        assert_eq!(look_of(&lib.conn, "C:\\Fotos", "B").unwrap(), None);
+        assert_eq!(crate::filter::field("film").unwrap().choices(&lib.conn, 9).unwrap(), [("Classic Chrome".to_string(), 1)]);
+    }
+
+    /// Verteilung der Looks echter Dateien (nur lesend):
+    /// `FOTOCORE_LOOKS=<ordner> cargo test -p fotocore real_looks -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn real_looks() {
+        let Some(dir) = std::env::var_os("FOTOCORE_LOOKS") else { return };
+        let (mut n, mut looks, mut stack) = (0, std::collections::BTreeMap::<String, usize>::new(), vec![PathBuf::from(dir)]);
+        while let Some(d) = stack.pop() {
+            let files: Vec<PathBuf> = std::fs::read_dir(&d).into_iter().flatten().flatten().map(|e| e.path()).collect();
+            stack.extend(files.iter().filter(|p| p.is_dir()).cloned());
+            for p in files.iter().filter(|p| p.extension().is_some_and(|e| ["raf", "jpg", "hif"].iter().any(|x| e.eq_ignore_ascii_case(x)))).step_by(25) {
+                n += 1;
+                let l = crate::fuji_look::read(p).map_or("–".to_string(), |r| r.short());
+                *looks.entry(format!("{:?} {l}", p.extension().unwrap_or_default())).or_default() += 1;
+            }
+        }
+        let mut v: Vec<_> = looks.into_iter().collect();
+        v.sort_by_key(|x| std::cmp::Reverse(x.1));
+        println!("{n} Dateien, {} Looks", v.len());
+        v.iter().take(60).for_each(|(l, c)| println!("{c:5} {l}"));
+    }
 
     #[test]
     fn store_pending_and_import() {

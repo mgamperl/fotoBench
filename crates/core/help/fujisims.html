@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fujiSims – Hilfe</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><nav>
+  <span class="brand">Hilfe</span>
+  <a href="index.html">Überblick</a>
+  <a href="fotorating.html">fotoLib</a>
+  <a href="fotoviewer.html">fotoViewer</a>
+  <a href="fotosync.html">fotoSync</a>
+  <a href="fujisims.html" class="on">fujiSims</a>
+</nav></header>
+<main class="layout">
+<aside class="toc">
+  <a href="#sammlung">Die Sammlung</a>
+  <a href="#rezepte">Rezepte einfügen</a>
+  <a href="#kamera">Kamera lesen</a>
+  <a href="#schreiben">Auf die Kamera speichern</a>
+</aside>
+<div>
+<h1>🎞 fujiSims</h1>
+<p class="lead">Sammelt Looks für Fujifilm-Kameras: Filmsimulation samt allen Bildeinstellungen. Rezepte aus dem Internet einfügen, bearbeiten und mit den Profilen C1–C7 der Kamera tauschen. fotoLib benutzt dieselbe Sammlung, um den Look deiner Fotos beim Namen zu nennen.</p>
+
+<h2 id="sammlung">Die Sammlung</h2>
+<ul>
+  <li>Links stehen deine Looks, die Suche findet auch Filmsimulation und Notiz. In der Mitte änderst du alle Einstellungen; was beim gewählten Film keine Wirkung hat (z. B. Farbe bei Schwarzweiß), ist nicht zu sehen.</li>
+  <li><b>Speichern</b> übernimmt die Änderungen in die Sammlung, <b>Zurücksetzen</b> verwirft sie, <b>Duplizieren</b> legt eine Variante an.</li>
+  <li>In fotoLib benannte Looks erscheinen hier von selbst und umgekehrt.</li>
+</ul>
+
+<h2 id="rezepte">Rezepte einfügen</h2>
+<ol>
+  <li><b>Rezepte im Browser</b> öffnet fujirecipes.co (jede andere Seite mit ausgeschriebenen Werten geht auch).</li>
+  <li>Dort das Rezept markieren und kopieren.</li>
+  <li><b>Rezept einfügen …</b>, Text einfügen, die erkannten Werte prüfen, <b>Übernehmen</b>, Namen vergeben, <b>Speichern</b>.</li>
+</ol>
+<p>ISO und Belichtungskorrektur gehören nicht zu einem Kameraprofil und landen in der Notiz. fujiSims lädt selbst nichts von der Seite herunter.</p>
+
+<h2 id="kamera">Profile aus der Kamera lesen (Windows)</h2>
+<ol>
+  <li>Im Kameramenü den USB-Verbindungsmodus <b>USB RAW-KONV./BACKUP-WIEDERH.</b> wählen.</li>
+  <li>Kamera mit einem USB-Datenkabel anschließen und einschalten. X RAW Studio muss geschlossen sein.</li>
+  <li><b>Profile lesen</b>. Das ändert nichts an den Profilen.</li>
+  <li><b>In die Sammlung</b> bzw. <b>Alle in die Sammlung</b>. Ab dann erkennt fotoLib Fotos mit diesen Profilen und zeigt deren Namen.</li>
+</ol>
+
+<h2 id="schreiben">Auf die Kamera speichern</h2>
+<p><b>Auf die Kamera …</b> fragt nach dem Speicherplatz und zeigt Einstellung für Einstellung, was dort steht und was neu hinkommt. Erst mit <b>C<i>n</i> überschreiben</b> wird geschrieben. Dabei gilt:</p>
+<ul>
+  <li>Der alte Inhalt wird vorher gesichert (<code>%APPDATA%\fotoSync\fuji-backup</code>). Gelingt das nicht, wird nichts geschrieben. Über <b>Sicherungen …</b> spielst du ihn zurück.</li>
+  <li>Danach liest fujiSims den Platz zurück und meldet jede Einstellung, die die Kamera nicht übernommen hat.</li>
+  <li>Bildgröße, Bildqualität, Objektivkorrektur und Farbraum des Platzes bleiben, wie sie sind.</li>
+  <li>Namen in der Kamera haben höchstens 25 Zeichen, Umlaute werden umgeschrieben (ä → ae).</li>
+</ul>
+<p><b>Experimentell:</b> Fujifilm dokumentiert diesen Weg nicht. Er beruht auf Erkenntnissen anderer Projekte (vor allem mit der X-T5) und ist mit fujiSims noch an keiner Kamera erprobt. Lies zuerst nur und vergleiche mit dem Kameramenü, schreibe dann auf einen Platz, den du entbehren kannst, und prüfe, ob er nach dem Aus- und Einschalten noch stimmt.</p>
+<p>Kabel während des Schreibens nicht abziehen. Bricht die Verbindung trotzdem ab, die Profile neu lesen und die Sicherung zurückspielen.</p>
+</div>
+</main>
+</body>
+</html>

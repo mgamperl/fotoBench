@@ -70,6 +70,7 @@ Source: "fotoBench-Testmodus.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{autoprograms}\fotoSync"; Filename: "{app}\fotosync.exe"; Comment: "SD-Karten-Import und Katalog-Backup"
 Name: "{autoprograms}\fotoLib"; Filename: "{app}\fotolib.exe"; Comment: "Fotos sichten, vergleichen und bewerten"
 Name: "{autoprograms}\fotoViewer"; Filename: "{app}\fotoviewer.exe"; Comment: "Schneller Bildbetrachter"
+Name: "{autoprograms}\fujiSims"; Filename: "{app}\fujisims.exe"; Comment: "Fuji-Looks sammeln und auf die Kamera speichern"
 Name: "{autodesktop}\fotoLib"; Filename: "{app}\fotolib.exe"; Tasks: desktopicon
 ; Testmodus: eigene Daten unter %LOCALAPPDATA%\fotoSync-test, die echten bleiben unberührt
 Name: "{autoprograms}\fotoBench Testmodus\fotoLib (Testmodus)"; Filename: "{app}\fotolib.exe"; Parameters: "--fresh"; Comment: "fotoLib wie beim ersten Start, mit eigenen Testdaten"; Tasks: testmode

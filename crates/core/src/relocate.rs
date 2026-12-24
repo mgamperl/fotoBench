@@ -388,7 +388,7 @@ pub fn library_in_use(dir: &Path) -> bool {
 
 /// Programme der Familie, die außer diesem Prozess laufen (Anzeigenamen).
 pub fn running_programs() -> Vec<&'static str> {
-    const PROGRAMS: [(&str, &str); 3] = [("fotosync", "fotoSync"), ("fotolib", "fotoLib"), ("fotoviewer", "fotoViewer")];
+    const PROGRAMS: [(&str, &str); 4] = [("fotosync", "fotoSync"), ("fotolib", "fotoLib"), ("fotoviewer", "fotoViewer"), ("fujisims", "fujiSims")];
     let me = std::process::id();
     let names = process_names_except(me);
     PROGRAMS.iter().filter(|(exe, _)| names.iter().any(|n| n == exe)).map(|(_, label)| *label).collect()

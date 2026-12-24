@@ -53,6 +53,8 @@ pub mod accent {
     pub const FOTORATING: Rgb = [240, 165, 40];
     /// fotoViewer: Türkis.
     pub const FOTOVIEWER: Rgb = [40, 170, 160];
+    /// fujiSims – Filmgrün
+    pub const FUJISIMS: Rgb = [70, 175, 110];
 }
 
 /// Signalfarben mit fester Bedeutung, in allen Programmen gleich.

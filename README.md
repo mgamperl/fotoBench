@@ -38,6 +38,7 @@ three programs and applies immediately:
 | **fotoSync** (`fotosync.exe`) | Background service with a tray icon. Detects SD cards, copies new photos into the catalog (verified with BLAKE3 before anything is deleted from the card), backs up the catalog to external drives and precomputes checksums for duplicate detection. |
 | **fotoLib** (`fotolib.exe`) | Library browser: gallery, single view and side-by-side compare, star ratings, pick/reject, color labels, keywords, albums (static and dynamic), face recognition and people, duplicates, reorganizing folders, image quality and series detection, filters on EXIF data, album export. |
 | **fotoViewer** (`fotoviewer.exe`) | Fast image viewer that can be registered as the Windows photo viewer; rating, crop, rotate, flip, print. |
+| **fujiSims** (`fujisims.exe`) | Collection of Fujifilm looks (film simulation recipes): paste recipes copied from a web page, edit them, read the custom settings C1–C7 from the camera and write looks back (Windows, experimental). fotoLib uses the names to label and filter photos. |
 
 ![fotoLib gallery](crates/core/help/img/rating-galerie.jpg)
 

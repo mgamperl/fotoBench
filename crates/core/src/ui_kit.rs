@@ -569,7 +569,7 @@ pub fn open_test_mode_reset(ctx: &egui::Context) {
 }
 
 /// Läuft ein Screenshot-Hook (Umgebungsvariable `FOTORATING_…SHOT…`, `FOTOSYNC_…SHOT…`,
-/// `FOTOVIEWER_…SHOT…`)? Dann soll das Fenster den Nutzer nicht stören.
+/// `FOTOVIEWER_…SHOT…`, `FUJISIMS_…SHOT…`)? Dann soll das Fenster den Nutzer nicht stören.
 /// `FOTO_SHOT_VISIBLE=1` zeigt es zum Nachsehen trotzdem normal an.
 pub fn shot_hook_active() -> bool {
     if std::env::var_os("FOTO_SHOT_VISIBLE").is_some() {
@@ -577,7 +577,7 @@ pub fn shot_hook_active() -> bool {
     }
     std::env::vars_os().any(|(k, _)| {
         let k = k.to_string_lossy();
-        ["FOTORATING_", "FOTOSYNC_", "FOTOVIEWER_"].iter().any(|p| k.starts_with(p)) && k.contains("SHOT")
+        ["FOTORATING_", "FOTOSYNC_", "FOTOVIEWER_", "FUJISIMS_"].iter().any(|p| k.starts_with(p)) && k.contains("SHOT")
     })
 }
 

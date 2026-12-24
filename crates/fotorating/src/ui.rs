@@ -65,6 +65,7 @@ mod stats;
 mod timeline;
 mod date_pick;
 mod broken;
+mod looks;
 mod video;
 mod grid_layout;
 mod load;
@@ -418,6 +419,8 @@ struct App {
     /// Library-Statistik (Menü „Ansicht“)
     stats: Option<stats::StatsDialog>,
     broken: Option<broken::BrokenDialog>,
+    /// Fuji-Looks: Sammlung und Dialog „Look benennen“
+    looks: looks::LooksUi,
     /// Fenster „Backups“ (Jobs von fotoSync) und „Zu Backup hinzufügen“
     backup: backup::BackupUi,
     /// Einstellungsfenster (⚙) mit Tabs
@@ -635,6 +638,7 @@ impl App {
             remove_dialog: None,
             stats: None,
             broken: None,
+            looks: Default::default(),
             backup: backup::BackupUi::new(),
             settings_win: settings_win::SettingsWin::new(),
             purge_dialog: None,
@@ -902,6 +906,7 @@ impl eframe::App for App {
             crate::startup_mark("erstes Bild");
         }
         self.poll(&ctx);
+        self.poll_looks();
         self.frame_log.mark("poll");
         self.pump_mcp();
         self.track_loupe_session();
@@ -984,6 +989,7 @@ impl eframe::App for App {
         self.ui_update_shot(&ctx);
         self.ui_stats(&ctx);
         self.ui_broken(&ctx);
+        self.ui_look_dialog(&ctx);
         self.ui_purge(&ctx);
         self.ui_mark_folder(&ctx);
         self.poll_recompute(&ctx);

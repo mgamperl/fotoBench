@@ -29,7 +29,7 @@
     .\fotoBench-Testmodus.ps1 -Zuruecksetzen -Programm fotoLib
 #>
 param(
-    [ValidateSet('fotoLib', 'fotoSync', 'fotoViewer')]
+    [ValidateSet('fotoLib', 'fotoSync', 'fotoViewer', 'fujiSims')]
     [string]$Programm,
     [switch]$Zuruecksetzen,
     [switch]$Verknuepfungen,
@@ -37,7 +37,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$exes = @{ fotoLib = 'fotolib.exe'; fotoSync = 'fotosync.exe'; fotoViewer = 'fotoviewer.exe' }
+$exes = @{ fotoLib = 'fotolib.exe'; fotoSync = 'fotosync.exe'; fotoViewer = 'fotoviewer.exe'; fujiSims = 'fujisims.exe' }
 
 # Programmordner finden
 if (-not $Ordner) {

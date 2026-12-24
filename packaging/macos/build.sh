@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Baut die macOS-Pakete von fotoSync (auf einem Mac, lokal oder im GitHub-Workflow):
 #   dist/fotoSync-<Version>-macos-<arch>.tar.gz – Paket für den eingebauten Updater
-#                                                 (die drei .app-Bündel ohne Oberordner)
+#                                                 (die .app-Bündel ohne Oberordner)
 #   dist/fotoSync-<Version>-macos-<arch>.dmg    – Disk-Image zum Installieren (nach /Programme ziehen)
 #   dist/SHA256SUMS.txt
 #
@@ -96,12 +96,13 @@ VIEWER_TYPES='  <key>CFBundleDocumentTypes</key>
 
 make_app fotoSync sync fotosync 1 ""
 make_app fotoLib lib fotolib 0 ""
+make_app fujiSims sims fujisims 0 ""
 make_app fotoViewer viewer fotoviewer 0 "$VIEWER_TYPES"
 
 # Update-Paket: die .app-Bündel ohne Oberordner (Updater tauscht sie im Programme-Ordner)
 PKG="$OUT/fotoSync-$VERSION-$PLATFORM.tar.gz"
 rm -f "$PKG"
-(cd "$STAGE" && tar -czf "$PKG" fotoSync.app fotoLib.app fotoViewer.app)
+(cd "$STAGE" && tar -czf "$PKG" fotoSync.app fotoLib.app fotoViewer.app fujiSims.app)
 
 # Disk-Image mit Verknüpfung auf /Applications
 DMG="$OUT/fotoSync-$VERSION-$PLATFORM.dmg"

@@ -32,7 +32,7 @@ $version = (Select-String -Path (Join-Path $root 'Cargo.toml') -Pattern '^versio
 if (-not $version) { throw 'Version in Cargo.toml nicht gefunden' }
 Write-Host "fotoSync $version für $platform"
 
-$exes = @('fotosync.exe', 'fotolib.exe', 'fotoviewer.exe')
+$exes = @('fotosync.exe', 'fotolib.exe', 'fotoviewer.exe', 'fujisims.exe')
 
 if (-not $SkipBuild) {
     # Laufende Programme sperren ihre EXE in target\release: umbenennen statt Build-Abbruch

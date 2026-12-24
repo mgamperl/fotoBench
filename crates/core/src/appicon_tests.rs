@@ -23,6 +23,7 @@ fn tiles_have_transparent_corners_and_white_glyph() {
             App::Sync => (50, 128),       // SD-Karte
             App::Lib => (128 - 50, 128 - 50), // Foto oben links (Türkis)
             App::Viewer => (128, 44 + 6),  // heller Bildrahmen oben
+            App::Sims => (60, 72),         // Schiene des oberen Reglers
         };
         let c = at(&px, n, probe.0, probe.1);
         assert!(c[3] == 255 && c.iter().take(3).any(|&v| v > 150), "{app:?} {c:?}");
@@ -47,7 +48,7 @@ fn appicon_preview() {
     // Übersicht: je Programm 256, 64, 48, 32, 24, 16 nebeneinander
     let sizes = [256u32, 64, 48, 32, 24, 16];
     let w: u32 = sizes.iter().sum::<u32>() + 20 * (sizes.len() as u32 + 1);
-    let h = (256 + 20) * 3 + 20;
+    let h = (256 + 20) * App::ALL.len() as u32 + 20;
     for (bg, name) in [([243u8, 243, 243], "light"), ([32u8, 32, 32], "dark")] {
         let mut sheet = image::RgbaImage::from_pixel(w, h, image::Rgba([bg[0], bg[1], bg[2], 255]));
         for (row, app) in App::ALL.into_iter().enumerate() {

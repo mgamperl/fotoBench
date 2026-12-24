@@ -21,7 +21,7 @@ case "$(uname -m)" in
 esac
 PLATFORM="linux-$ARCH"
 REL="$ROOT/target/release"
-BINS="fotosync fotolib fotoviewer"
+BINS="fotosync fotolib fotoviewer fujisims"
 echo "fotoSync $VERSION für $PLATFORM"
 
 if [ "${SKIP_BUILD:-0}" != "1" ]; then
@@ -64,6 +64,7 @@ desktop() { # desktop <Datei> <Name> <Binary> <Kommentar> <Icon> [MimeTypes]
 }
 desktop fotosync.desktop fotoSync fotosync "SD-Karten-Import und Katalog-Backup" camera-photo
 desktop fotolib.desktop fotoLib fotolib "Fotos sichten, vergleichen und bewerten" applications-graphics
+desktop fujisims.desktop fujiSims fujisims "Fuji-Looks sammeln und bearbeiten" applications-graphics
 # fotoViewer als Betrachter für Bilder und Videos („Öffnen mit“)
 desktop fotoviewer.desktop fotoViewer fotoviewer "Schneller Bildbetrachter" image-x-generic \
   "image/jpeg;image/png;image/heif;image/heic;image/tiff;image/webp;image/gif;image/bmp;image/x-fuji-raf;image/x-adobe-dng;image/x-canon-cr2;image/x-canon-cr3;image/x-nikon-nef;image/x-sony-arw;video/mp4;video/quicktime;"

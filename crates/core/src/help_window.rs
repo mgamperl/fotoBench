@@ -178,6 +178,7 @@ impl HelpWindow {
                 ("fotorating.html", "fotoLib"),
                 ("fotoviewer.html", "fotoViewer"),
                 ("fotosync.html", "fotoSync"),
+                ("fujisims.html", "fujiSims"),
             ] {
                 let on = self.page == f;
                 let mut text = RichText::new(label);

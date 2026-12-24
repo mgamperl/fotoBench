@@ -21,6 +21,7 @@ pub enum Page {
     Rating,
     Viewer,
     Sync,
+    Sims,
 }
 
 impl Page {
@@ -30,6 +31,7 @@ impl Page {
             Page::Rating => "fotorating.html",
             Page::Viewer => "fotoviewer.html",
             Page::Sync => "fotosync.html",
+            Page::Sims => "fujisims.html",
         }
     }
 

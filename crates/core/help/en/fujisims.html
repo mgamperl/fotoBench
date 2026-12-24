@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fujiSims – Help</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="top"><nav>
+  <span class="brand">Help</span>
+  <a href="index.html">Overview</a>
+  <a href="fotorating.html">fotoLib</a>
+  <a href="fotoviewer.html">fotoViewer</a>
+  <a href="fotosync.html">fotoSync</a>
+  <a href="fujisims.html" class="on">fujiSims</a>
+</nav></header>
+<main class="layout">
+<aside class="toc">
+  <a href="#sammlung">The collection</a>
+  <a href="#rezepte">Pasting recipes</a>
+  <a href="#kamera">Reading the camera</a>
+  <a href="#schreiben">Saving to the camera</a>
+</aside>
+<div>
+<h1>🎞 fujiSims</h1>
+<p class="lead">Collects looks for Fujifilm cameras: the film simulation with all image settings. Paste recipes from the web, edit them and exchange them with the camera’s profiles C1–C7. fotoLib uses the same collection to call the look of your photos by its name.</p>
+
+<h2 id="sammlung">The collection</h2>
+<ul>
+  <li>Your looks are on the left; the search also finds film simulation and note. In the middle you change all settings; anything without effect for the chosen film (e.g. color for black and white) is not shown.</li>
+  <li><b>Save</b> stores the changes in the collection, <b>Reset</b> discards them, <b>Duplicate</b> creates a variant.</li>
+  <li>Looks named in fotoLib appear here by themselves and vice versa.</li>
+</ul>
+
+<h2 id="rezepte">Pasting recipes</h2>
+<ol>
+  <li><b>Recipes in the browser</b> opens fujirecipes.co (any other page with written-out values works too).</li>
+  <li>Select and copy the recipe there.</li>
+  <li><b>Paste recipe …</b>, paste the text, check the recognized values, <b>Apply</b>, enter a name, <b>Save</b>.</li>
+</ol>
+<p>ISO and exposure compensation are not part of a camera profile and go into the note. fujiSims itself downloads nothing from the site.</p>
+
+<h2 id="kamera">Reading profiles from the camera (Windows)</h2>
+<ol>
+  <li>In the camera menu, choose the USB connection mode <b>USB RAW CONV./BACKUP RESTORE</b>.</li>
+  <li>Connect the camera with a USB data cable and switch it on. X RAW Studio must be closed.</li>
+  <li><b>Read profiles</b>. This does not change the profiles.</li>
+  <li><b>To the collection</b> or <b>All to the collection</b>. From then on fotoLib recognizes photos taken with these profiles and shows their names.</li>
+</ol>
+
+<h2 id="schreiben">Saving to the camera</h2>
+<p><b>To the camera …</b> asks for the slot and shows, setting by setting, what is there now and what will replace it. Only <b>Overwrite C<i>n</i></b> writes. The following applies:</p>
+<ul>
+  <li>The old contents are backed up first (<code>%APPDATA%\fotoSync\fuji-backup</code>). If that fails, nothing is written. Restore them via <b>Backups …</b>.</li>
+  <li>Afterwards fujiSims reads the slot back and reports every setting the camera did not accept.</li>
+  <li>Image size, image quality, lens correction and color space of the slot stay as they are.</li>
+  <li>Names in the camera have at most 25 characters; umlauts are transcribed (ä → ae).</li>
+</ul>
+<p><b>Experimental:</b> Fujifilm does not document this method. It is based on the findings of other projects (mainly with the X-T5) and has not yet been tried with fujiSims on any camera. Start by only reading and compare with the camera menu, then write to a slot you can spare and check that it is still right after switching the camera off and on.</p>
+<p>Do not unplug the cable while writing. If the connection is lost anyway, read the profiles again and restore the backup.</p>
+</div>
+</main>
+</body>
+</html>

@@ -10,6 +10,7 @@
 //! * [`export`] – Album in einen Ordner exportieren (nur kopieren, BLAKE3-geprüft, ohne Namenskonflikte)
 //! * [`filter`] – Filtergerüst: Felder (Aufnahmedaten, Qualität …) und kombinierbare Bedingungen
 //! * [`exif_values`] – Aufnahmedaten als Zahlen (Blende, Zeit, ISO …) für Filter, Nachtragen im Hintergrund
+//! * [`fuji_look`] – Fuji-Looks: Bildeinstellungen aus der MakerNote, benannte Profile (`looks.json`), Rezepttext lesen
 //! * [`rating`] – Bewertungen (XMP-Sidecars) lesen und schreiben
 //! * [`paths`] – gemeinsame Speicherorte (verlegbar über `paths.toml`), [`relocate`] – Speicherorte prüfen und umziehen
 //! * [`testmode`] – Testmodus „wie beim ersten Start“ (`--fresh`): eigenes, frisches Datenverzeichnis
@@ -55,6 +56,7 @@ pub mod export;
 pub mod event_keywords;
 pub mod exif_values;
 pub mod filter;
+pub mod fuji_look;
 pub mod semantic;
 pub mod similar;
 pub mod faces;

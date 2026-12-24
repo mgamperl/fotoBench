@@ -131,6 +131,8 @@ pub struct Shooting {
     pub taken: String,
     /// GPS-Position „48.20830, 16.37380“
     pub gps: String,
+    /// Bildeinstellungen einer Fuji-Aufnahme
+    pub look: Option<crate::fuji_look::Recipe>,
 }
 
 /// Liest Kamera-/Belichtungsdaten (JPEG, RAF, TIFF-RAWs, HEIF).
@@ -226,7 +228,7 @@ pub fn shooting(path: &Path) -> Option<Shooting> {
         (Some(la), Some(lo)) if la.is_finite() && lo.is_finite() && (la != 0.0 || lo != 0.0) => format!("{la:.5}, {lo:.5}"),
         _ => String::new(),
     };
-    Some(Shooting { camera, lens, focal, aperture, shutter, iso, exposure_comp, program, metering, flash, white_balance, taken, gps })
+    Some(Shooting { camera, lens, focal, aperture, shutter, iso, exposure_comp, program, metering, flash, white_balance, taken, gps, look: crate::fuji_look::from_exif(&exif) })
 }
 
 /// „FUJIFILM“ + „X-T5“ → „FUJIFILM X-T5“; doppelte Herstellernamen im Modell weglassen,

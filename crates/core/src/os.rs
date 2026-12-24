@@ -212,12 +212,12 @@ pub fn sibling_exe(name: &str) -> Option<std::path::PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let p = exe.parent()?.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
     // macOS: Jedes Programm ist ein eigenes App-Bündel (fotoSync.app, fotoLib.app,
-    // fotoViewer.app nebeneinander, siehe packaging/macos) – dann im Nachbar-Bündel suchen.
+    // fotoViewer.app, fujiSims.app nebeneinander, siehe packaging/macos) – dann im Nachbar-Bündel suchen.
     #[cfg(target_os = "macos")]
     if !p.is_file()
         && let Some(apps) = exe.parent().and_then(|d| d.parent()).and_then(|d| d.parent()).and_then(|d| d.parent())
     {
-        for bundle in ["fotoSync", "fotoLib", "fotoViewer"] {
+        for bundle in ["fotoSync", "fotoLib", "fotoViewer", "fujiSims"] {
             let c = apps.join(format!("{bundle}.app/Contents/MacOS/{name}"));
             if c.is_file() {
                 return Some(c);
