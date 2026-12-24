@@ -233,6 +233,9 @@ pub fn validate(r: &Recipe) -> Result<()> {
     if r.dr_priority == 0 && !matches!(r.dr, 0 | 100 | 200 | 400) {
         bail!("{}", tr!("Als Dynamikbereich gehen nur Automatik, 100, 200 und 400"));
     }
+    if r.dr_priority == fuji_look::DR_PRIORITY_ON {
+        bail!("{}", tr!("Bitte zuerst die Stufe der Priorität Dynamikbereich wählen: Das Foto verrät nur, dass sie eingeschaltet war"));
+    }
     let ok = [
         (r.highlight, -20, 40),
         (r.shadow, -20, 40),
@@ -725,6 +728,7 @@ mod tests {
         assert!(d.writes.is_empty());
         d.slots[0].insert(COLOR, vec![0, 0]);
         assert!(write_slot(&mut d, &c.slots[0], &mono(), "x", false, |_| Ok(())).is_err());
+        assert!(validate(&Recipe { dr_priority: fuji_look::DR_PRIORITY_ON, ..Recipe::default() }).is_err());
         let bad = Recipe { film: 0x99, ..Recipe::default() };
         assert!(write_slot(&mut d, &c.slots[1], &bad, "x", false, |_| Ok(())).is_err());
         assert!(d.writes.is_empty());

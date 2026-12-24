@@ -880,7 +880,12 @@ fn recipe_editor(ui: &mut egui::Ui, r: &mut Recipe) {
         slider(ui, tr!("Warm/kalt"), &mut r.mono_wc, -180, 180, 10);
         slider(ui, tr!("Magenta/grün"), &mut r.mono_mg, -180, 180, 10);
     }
-    choice(ui, tr!("Priorität Dynamikbereich"), &mut r.dr_priority, &[0, 3, 1, 2].map(|p| (p, fuji_look::dr_priority_name(p).to_string())));
+    let mut levels = vec![0, 3, 1, 2];
+    if r.dr_priority == fuji_look::DR_PRIORITY_ON {
+        levels.push(r.dr_priority);
+    }
+    let levels: Vec<(u8, String)> = levels.into_iter().map(|p| (p, fuji_look::dr_priority_name(p).to_string())).collect();
+    choice(ui, tr!("Priorität Dynamikbereich"), &mut r.dr_priority, &levels);
     if r.dr_priority == 0 {
         let auto = tr!("Automatik").to_string();
         choice(ui, tr!("Dynamikbereich"), &mut r.dr, &[(0, auto), (100, "DR100".into()), (200, "DR200".into()), (400, "DR400".into())]);

@@ -49,8 +49,11 @@ pub struct Values {
 }
 
 /// Noch auszulesen: neue und geänderte Bilder, dazu Fuji-Bilder von vor der Look-Erkennung.
+/// Ohne `look_rev` gelesen und DR100 mit neutralen Tonwerten: könnte eine X-T6 mit Priorität
+/// Dynamikbereich sein, die früher so gedeutet wurde (einmal neu lesen).
 const PENDING: &str = "x.kind IN ('raw', 'jpeg', 'heif', 'png')
-    AND (e.path IS NULL OR e.mtime <> x.mtime OR (e.look IS NULL AND e.camera LIKE 'FUJIFILM%'))";
+    AND (e.path IS NULL OR e.mtime <> x.mtime OR (e.look IS NULL AND e.camera LIKE 'FUJIFILM%')
+      OR (e.look_rev IS NULL AND e.look LIKE '1:%,100,0,0,0,%'))";
 
 /// Legt die Tabelle an.
 pub fn ensure_table(conn: &Connection) -> rusqlite::Result<()> {
@@ -70,11 +73,12 @@ pub fn ensure_table(conn: &Connection) -> rusqlite::Result<()> {
             program       TEXT NOT NULL DEFAULT '',
             look          TEXT,                  -- Schlüssel des Fuji-Looks, '' keiner, NULL nicht gelesen
             look_text     TEXT,                  -- dessen Kurzbeschreibung
-            film          TEXT                   -- Filmsimulation
+            film          TEXT,                  -- Filmsimulation
+            look_rev      TEXT                   -- Stand der Look-Erkennung, NULL = älter
         );",
     )?;
     // Ältere Datenbanken: Spalten nachrüsten. Öffnen zwei Programme zugleich, gewinnt eines.
-    for col in ["look", "look_text", "film"] {
+    for col in ["look", "look_text", "film", "look_rev"] {
         let have: i64 = conn.query_row("SELECT COUNT(*) FROM pragma_table_info('exif_values') WHERE name = ?1", [col], |r| r.get(0))?;
         if have == 0
             && let Err(e) = conn.execute_batch(&format!("ALTER TABLE exif_values ADD COLUMN {col} TEXT"))
@@ -148,12 +152,12 @@ pub fn read(path: &Path) -> Values {
 /// Speichert die Werte einer Datei (`mtime` wie in `files`).
 pub fn store(conn: &Connection, path: &str, mtime: i64, v: &Values) -> Result<()> {
     conn.prepare_cached(
-        "INSERT INTO exif_values (path, mtime, aperture, shutter_s, iso, focal_mm, focal35_mm, exposure_comp, flash, camera, lens, program, look, look_text, film)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
+        "INSERT INTO exif_values (path, mtime, aperture, shutter_s, iso, focal_mm, focal35_mm, exposure_comp, flash, camera, lens, program, look, look_text, film, look_rev)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, '1')
          ON CONFLICT(path) DO UPDATE SET mtime = excluded.mtime, aperture = excluded.aperture, shutter_s = excluded.shutter_s,
            iso = excluded.iso, focal_mm = excluded.focal_mm, focal35_mm = excluded.focal35_mm, exposure_comp = excluded.exposure_comp,
            flash = excluded.flash, camera = excluded.camera, lens = excluded.lens, program = excluded.program,
-           look = excluded.look, look_text = excluded.look_text, film = excluded.film",
+           look = excluded.look, look_text = excluded.look_text, film = excluded.film, look_rev = excluded.look_rev",
     )?
     .execute(params![
         path,
@@ -359,6 +363,14 @@ mod tests {
         ensure_table(&lib.conn).unwrap();
         assert_eq!(pending(&lib.conn, 9).unwrap().iter().map(|p| p.0.clone()).collect::<Vec<_>>(), [PathBuf::from("C:\\Fotos\\A.RAF")]);
         let look = Recipe { film: 0x0B, color: 20, ..Recipe::default() };
+        store(&lib.conn, "C:\\Fotos\\A.RAF", 1, &Values { camera: "FUJIFILM X-T5".into(), look: Some(look.clone()), ..Values::default() }).unwrap();
+        assert_eq!(pending_count(&lib.conn).unwrap(), 0);
+        // Von einem älteren Programm gespeichertes DR100: genau einmal neu lesen
+        let plain = Values { camera: "FUJIFILM X-T6".into(), look: Some(Recipe::default()), ..Values::default() };
+        store(&lib.conn, "C:\\Fotos\\A.RAF", 1, &plain).unwrap();
+        assert_eq!(pending_count(&lib.conn).unwrap(), 0);
+        lib.conn.execute("UPDATE exif_values SET look_rev = NULL", []).unwrap();
+        assert_eq!(pending_count(&lib.conn).unwrap(), 1);
         store(&lib.conn, "C:\\Fotos\\A.RAF", 1, &Values { camera: "FUJIFILM X-T5".into(), look: Some(look.clone()), ..Values::default() }).unwrap();
         assert_eq!(pending_count(&lib.conn).unwrap(), 0);
         let f = crate::filter::field("look").unwrap();

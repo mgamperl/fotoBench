@@ -44,7 +44,7 @@ pub struct Recipe {
     pub wb_blue: i8,
     /// Dynamikbereich in Prozent (0 = Automatik)
     pub dr: u16,
-    /// Priorität Dynamikbereich: 0 aus, 1 schwach, 2 stark, 3 Automatik
+    /// Priorität Dynamikbereich: 0 aus, 1 schwach, 2 stark, 3 Automatik, 4 = [`DR_PRIORITY_ON`]
     pub dr_priority: u8,
     /// Regler in Zehnteln (−20 = −2)
     pub highlight: i16,
@@ -84,6 +84,9 @@ impl Default for Recipe {
         }
     }
 }
+
+/// Priorität Dynamikbereich ein, Stufe unbekannt: Die X-T6 schreibt nur das in die Datei.
+pub const DR_PRIORITY_ON: u8 = 4;
 
 /// Seit der X-T6; Wert dort über USB ausgelesen.
 pub const FILM_FORTE_CHROME: u16 = 0x15;
@@ -203,6 +206,7 @@ pub fn dr_priority_name(p: u8) -> &'static str {
         0 => tr!("aus"),
         1 => tr!("schwach"),
         2 => tr!("stark"),
+        DR_PRIORITY_ON => tr!("ein"),
         _ => tr!("Automatik"),
     }
 }
@@ -296,7 +300,7 @@ impl Recipe {
             0 if r.dr == 0 => p.push("DR Auto".into()),
             0 if r.dr != 100 => p.push(format!("DR{}", r.dr)),
             0 => {}
-            n => p.push(format!("DR-P {}", ["", "Weak", "Strong", "Auto"][usize::from(n.min(3))])),
+            n => p.push(format!("DR-P {}", ["", "Weak", "Strong", "Auto", "On"][usize::from(n.min(DR_PRIORITY_ON))])),
         }
         if r.grain != 1 {
             p.push(format!("Grain {}", lookup(GRAINS, r.grain).unwrap_or("?")));
@@ -489,6 +493,8 @@ pub fn from_makernote(note: &[u8]) -> Option<Recipe> {
         Some(0) => 3,
         Some(1) if get(0x1445, 0) == Some(2) => 2,
         Some(1) => 1,
+        // Die X-T6 hat 0x1443 nicht mehr: Dort fehlt der Dynamikbereich, und 0x1457 ist gesetzt
+        None if get(0x1402, 0).is_none() && get(0x1457, 0).is_some_and(|v| v != 0) => DR_PRIORITY_ON,
         _ => 0,
     };
     // 0x1402 = 1: von Hand eingestellt, Wert in 0x1403; 0 = Automatik
@@ -647,12 +653,20 @@ impl Collection {
     }
 
     /// Passendes Profil: genau gleich, sonst das ähnlichste mit gleicher Filmsimulation und
-    /// höchstens drei Abweichungen (beim Fotografieren verstellt).
+    /// höchstens drei Abweichungen (beim Fotografieren verstellt). Die Priorität Dynamikbereich
+    /// ersetzt Dynamikbereich, Lichter und Schatten; ein- oder ausgeschaltet zählt sie als eine.
     pub fn best_match(&self, recipe: &Recipe) -> Option<Match<'_>> {
         self.profiles
             .iter()
             .filter(|p| !p.name.trim().is_empty() && p.recipe.film == recipe.film)
-            .map(|p| Match { profile: p, diff: recipe.diff(&p.recipe) })
+            .map(|p| {
+                let mut diff = recipe.diff(&p.recipe);
+                if (recipe.dr_priority == 0) != (p.recipe.dr_priority == 0) {
+                    let replaced = [tr!("Dynamikbereich"), tr!("Lichter"), tr!("Schatten (Tonwert)")];
+                    diff.retain(|d| !replaced.contains(&d.0));
+                }
+                Match { profile: p, diff }
+            })
             .filter(|m| m.diff.len() <= 3)
             .min_by_key(|m| m.diff.len())
     }
@@ -1002,6 +1016,18 @@ mod tests {
         // Acros mit Rotfilter steht bei der Sättigung; Farbregler gibt es dort nicht
         let m = from_makernote(&note(&[(0x1003, 3, &[0x501]), (0x1048, 9, &[64]), (0x1049, 6, &[-18]), (0x1443, 3, &[1]), (0x1445, 3, &[2])])).unwrap();
         assert_eq!((m.film, m.chrome, m.mono_wc, m.dr_priority), (0x0E, 0, -180, 2));
+        // X-T6 mit Priorität Dynamikbereich: kein Dynamikbereich, dafür 0x1457
+        let x = from_makernote(&note(&[(0x1401, 3, &[0xC00]), (0x1457, 3, &[0x60])])).unwrap();
+        assert_eq!((x.film, x.dr_priority, x.dr), (FILM_FORTE_CHROME, DR_PRIORITY_ON, 0));
+        assert_eq!(x.short(), "Forte Chrome · DR-P On");
+        assert_eq!(Recipe::from_key(&x.key()), Some(x.clone()));
+        let off = from_makernote(&note(&[(0x1401, 3, &[0xC00]), (0x1402, 3, &[1]), (0x1403, 3, &[400]), (0x1457, 3, &[0])])).unwrap();
+        assert_eq!((off.dr_priority, off.dr), (0, 400));
+        // Gegenüber dem Profil ist das nur eine Abweichung
+        let mut c = Collection::default();
+        c.name_look(&Recipe { highlight: -20, shadow: 20, ..off }, "Sommer");
+        let m = c.best_match(&x).unwrap();
+        assert_eq!((m.profile.name.as_str(), m.diff.len()), ("Sommer", 1));
         assert!(from_makernote(b"Nikon\0\x02\x10\0\0MM\0*").is_none());
         assert!(from_makernote(&n[..60]).is_none(), "abgeschnitten: kein falscher Look");
     }
