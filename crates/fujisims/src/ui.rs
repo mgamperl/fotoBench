@@ -399,18 +399,26 @@ impl App {
             if self.collection.profiles.is_empty() {
                 ui.add(egui::Label::new(st::small(tr!("Noch leer. Rezept einfügen, Profile aus der Kamera übernehmen oder in fotoLib einem Look einen Namen geben."))).wrap());
             }
-            for p in &self.collection.profiles {
-                let short = p.recipe.short();
-                if !q.is_empty() && !p.name.to_lowercase().contains(&q) && !short.to_lowercase().contains(&q) && !p.note.to_lowercase().contains(&q) {
-                    continue;
+            for (i, (film, looks)) in film_groups(&self.collection.profiles, &q).into_iter().enumerate() {
+                if i > 0 {
+                    ui.add_space(space::M);
                 }
-                let selected = self.edit.as_ref().is_some_and(|e| e.saved.as_ref() == Some(p));
-                let name = if p.name.is_empty() { tr!("ohne Namen") } else { p.name.as_str() };
-                let r = ui.add_sized([ui.available_width(), 0.0], egui::Button::selectable(selected, name).truncate());
-                if r.on_hover_text(&short).clicked() && !selected {
-                    open = Some(p.clone());
-                }
-                ui.add(egui::Label::new(st::small(fuji_look::film_name(p.recipe.film))).truncate());
+                ui.add(egui::Label::new(st::small(fuji_look::film_name(film)).strong()).truncate());
+                // Linksbündig und in voller Breite, dicht unter der Überschrift des Films
+                ui.with_layout(egui::Layout::top_down_justified(egui::Align::LEFT), |ui| {
+                    ui.spacing_mut().item_spacing.y = space::XS;
+                    for p in looks {
+                        let selected = self.edit.as_ref().is_some_and(|e| e.saved.as_ref() == Some(p));
+                        let name = if p.name.is_empty() { tr!("ohne Namen") } else { p.name.as_str() };
+                        let mut hint = p.recipe.short();
+                        if !p.slot.is_empty() {
+                            hint = format!("{}\n{hint}", p.slot);
+                        }
+                        if ui.add(egui::Button::selectable(selected, name).truncate()).on_hover_text(hint).clicked() && !selected {
+                            open = Some(p.clone());
+                        }
+                    }
+                });
             }
         });
         if let Some(p) = open {
@@ -846,6 +854,24 @@ fn rows_grid(ui: &mut egui::Ui, r: &Recipe) {
 }
 
 /// Auswahlliste in einer Rasterzeile.
+/// Looks der Liste nach Filmsimulation (Reihenfolge wie [`fuji_look::FILMS`]), darin nach
+/// Namen. `q` ist der kleingeschriebene Suchtext.
+fn film_groups<'a>(profiles: &'a [Profile], q: &str) -> Vec<(u16, Vec<&'a Profile>)> {
+    let hit = |p: &&Profile| q.is_empty() || [&p.name, &p.recipe.short(), &p.note].iter().any(|t| t.to_lowercase().contains(q));
+    let mut groups: Vec<(u16, Vec<&Profile>)> = Vec::new();
+    for p in profiles.iter().filter(hit) {
+        match groups.iter_mut().find(|g| g.0 == p.recipe.film) {
+            Some(g) => g.1.push(p),
+            None => groups.push((p.recipe.film, vec![p])),
+        }
+    }
+    groups.sort_by_key(|g| fuji_look::FILMS.iter().position(|f| f.0 == g.0).unwrap_or(usize::MAX));
+    for g in &mut groups {
+        g.1.sort_by_key(|p| p.name.to_lowercase());
+    }
+    groups
+}
+
 fn choice<T: PartialEq + Copy>(ui: &mut egui::Ui, label: &str, value: &mut T, items: &[(T, String)]) {
     ui.label(label);
     let shown = items.iter().find(|i| i.0 == *value).map_or("?", |i| i.1.as_str());
@@ -942,6 +968,50 @@ mod tests {
             assert!(!out.shapes.is_empty());
             out.textures_delta.clear();
         }
+    }
+
+    #[test]
+    fn looks_are_grouped_by_film() {
+        let look = |name: &str, film| Profile { name: name.into(), recipe: Recipe { film, ..Recipe::default() }, ..Profile::default() };
+        let all = [look("Strand", 0x15), look("stadt", 0x0B), look("Abend", 0x11), look("Berge", 0x0B)];
+        let names = |q: &str| film_groups(&all, q).into_iter().map(|(f, v)| (f, v.iter().map(|p| p.name.clone()).collect::<Vec<_>>().join(","))).collect::<Vec<_>>();
+        assert_eq!(names(""), [(0x0B, "Berge,stadt".to_string()), (0x11, "Abend".into()), (0x15, "Strand".into())]);
+        assert_eq!(names("st"), [(0x0B, "stadt".to_string()), (0x15, "Strand".into())]);
+        assert_eq!(names("classic chrome"), [(0x0B, "Berge,stadt".to_string())]);
+        assert!(names("xyz").is_empty());
+    }
+
+    /// Strg+V im Fenster „Rezept einfügen“: Der Text kommt an und wird erkannt.
+    #[test]
+    fn pasted_recipe_is_recognized() {
+        let mut app = App::demo();
+        app.paste = Some(String::new());
+        let ctx = egui::Context::default();
+        st::apply(&ctx);
+        let mut field = None;
+        for step in 0..8 {
+            let mut events = Vec::new();
+            if let (1..=3, Some(pos)) = (step, field) {
+                events.push(egui::Event::PointerMoved(pos));
+                if step > 1 {
+                    events.push(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: step == 2, modifiers: Default::default() });
+                }
+            }
+            if step == 5 {
+                events.push(egui::Event::Paste("Film Simulation: Classic Chrome\nDynamic Range: DR400\nHighlight: -1\nShadow: +1".into()));
+            }
+            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1240.0, 800.0))), events, ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| app.draw(ui));
+            // Mitte des Textfelds: der Hinweistext steht oben links darin
+            field = out.shapes.iter().find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text().starts_with("Film Simulation: Classic Negative") => Some(t.pos + egui::vec2(20.0, 8.0)),
+                _ => None,
+            }).or(field);
+            out.textures_delta.clear();
+        }
+        let text = app.paste.clone().unwrap();
+        assert!(text.starts_with("Film Simulation: Classic Chrome"), "{text:?}");
+        assert_eq!(fuji_look::parse_text(&text).unwrap().recipe.dr, 400);
     }
 
     /// Alle Ansichten und Dialoge zeichnen, auch ohne Kamera und Auswahl.
