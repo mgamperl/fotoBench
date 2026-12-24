@@ -965,7 +965,7 @@ pub fn library_move_group(lib: &Library, moves: &[(PathBuf, PathBuf)], old_folde
         tx.execute("UPDATE quality SET path = ?2 WHERE path = ?1", params![a, b])?;
     }
     if !(of.eq_ignore_ascii_case(&nf) && old_stem.eq_ignore_ascii_case(new_stem)) {
-        for t in ["labels", "keywords", "album_items", "quality"] {
+        for t in ["labels", "keywords", "album_items", "quality", "look_keywords"] {
             tx.execute(&format!("UPDATE OR REPLACE {t} SET folder = ?3, stem = ?4 WHERE folder = ?1 AND stem = ?2"), params![of, old_stem, nf, new_stem])?;
         }
         tx.execute("UPDATE faces SET folder = ?3, stem = ?4 WHERE folder = ?1 AND stem = ?2", params![of, old_stem, nf, new_stem])?;
@@ -989,7 +989,7 @@ pub fn library_forget(lib: &Library, files: &[PathBuf], whole: Option<(&Path, &s
         let f = folder.to_string_lossy();
         tx.execute("UPDATE persons SET cover_face = NULL WHERE cover_face IN (SELECT id FROM faces WHERE folder = ?1 AND stem = ?2)", params![f, stem])?;
         tx.execute("DELETE FROM face_rejections WHERE face_id IN (SELECT id FROM faces WHERE folder = ?1 AND stem = ?2)", params![f, stem])?;
-        for t in ["faces", "labels", "keywords", "album_items", "quality", "files"] {
+        for t in ["faces", "labels", "keywords", "album_items", "quality", "look_keywords", "files"] {
             tx.execute(&format!("DELETE FROM {t} WHERE folder = ?1 AND stem = ?2"), params![f, stem])?;
         }
     }

@@ -6,7 +6,8 @@
 //! alle zwei Sekunden nach und überträgt die Namen in die Datenbank (für den Filter).
 //!
 //! Screenshot-Hook `FOTORATING_LOOK_SHOT=<png>`: öffnet den Dialog für einen Beispiel-Look,
-//! nimmt ihn auf und beendet das Programm (speichert nichts).
+//! nimmt ihn auf und beendet das Programm (speichert nichts). `FOTORATING_LOOK_KEYWORDS_SHOT=<png>`
+//! ebenso für die Rückfrage „Fuji-Look als Stichwort“ mit erfundenen Zahlen.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
@@ -14,8 +15,9 @@ use std::time::{Duration, Instant, SystemTime};
 use eframe::egui::{self, Key, RichText};
 use fotocore::filter::Cond;
 use fotocore::fuji_look::{self, Collection, Recipe};
+use fotocore::look_keywords::{self, Preview};
 use fotocore::theme::{font, space};
-use fotocore::tr;
+use fotocore::{tr, trn};
 
 use super::info::{self, Section};
 use super::{App, Mode};
@@ -29,6 +31,8 @@ pub(super) struct LooksUi {
     checked: Option<Instant>,
     naming: Option<Naming>,
     shot: Option<(Instant, bool)>,
+    /// Rückfrage vor dem Einschalten von „Fuji-Look als Stichwort“
+    keywords_ask: Option<Preview>,
 }
 
 /// Dialog „Look benennen“.
@@ -169,15 +173,78 @@ impl App {
         }
     }
 
-    /// Screenshot-Hook `FOTORATING_LOOK_SHOT` (siehe Modul-Doku).
+    /// Kästchen „Fuji-Look als Stichwort“ in den Einstellungen. Einschalten fragt erst nach.
+    pub(super) fn look_keywords_setting(&mut self, ui: &mut egui::Ui) {
+        let mut on = self.settings.look_keywords;
+        let changed = ui
+            .checkbox(&mut on, tr!("Fuji-Look als Stichwort"))
+            .on_hover_text(tr!("Fotos mit einem benannten Fuji-Look bekommen ein Stichwort wie „fuji_sommer“ in der XMP-Sidecar. Bilddateien bleiben unverändert."))
+            .changed();
+        if !changed {
+            return;
+        }
+        if !on {
+            self.settings.look_keywords = false;
+            self.settings.save();
+            return;
+        }
+        match look_keywords::preview(&self.lib.conn) {
+            Ok(p) => self.looks.keywords_ask = Some(p),
+            Err(e) => self.set_status(tr!("Betroffene Fotos zählen: {e}", e = format!("{e:#}")), true),
+        }
+    }
+
+    /// Rückfrage mit der Zahl der betroffenen Fotos, bevor Sidecars geschrieben werden.
+    pub(super) fn ui_look_keywords_ask(&mut self, ctx: &egui::Context) {
+        let Some(p) = &self.looks.keywords_ask else { return };
+        let (mut yes, mut close) = (false, false);
+        fotocore::ui_kit::dialog(ctx, "look-keywords", 480.0, false, |ui| {
+            ui.label(RichText::new(tr!("Fuji-Look als Stichwort")).font(st::semibold(font::TITLE)));
+            ui.add_space(space::S);
+            let text = trn!(p.photos, "{n} Foto bekommt jetzt ein Stichwort in seiner XMP-Sidecar.", "{n} Fotos bekommen jetzt ein Stichwort in ihrer XMP-Sidecar.");
+            ui.add(egui::Label::new(RichText::new(text).strong()).wrap());
+            ui.label(RichText::new(tr!("Bilddateien dazu (RAW und JPG einzeln): {n}. Sie bleiben unverändert.", n = p.files)).color(st::MUTED));
+            ui.add_space(space::S);
+            egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+                egui::Grid::new("look-keywords-list").num_columns(2).spacing([space::L, space::XS]).show(ui, |ui| {
+                    for (k, n) in &p.keywords {
+                        ui.label(k);
+                        ui.label(RichText::new(n.to_string()).color(st::MUTED));
+                        ui.end_row();
+                    }
+                });
+            });
+            ui.add_space(space::S);
+            ui.add(egui::Label::new(tr!("Danach gilt es auch für neue Fotos und neu benannte Looks. Benennst du einen Look um, wird nur das automatisch gesetzte Stichwort ersetzt. Ausschalten entfernt nichts.")).wrap());
+            ui.add_space(space::M);
+            ui.horizontal(|ui| {
+                yes = ui.button(RichText::new(tr!("Einschalten und schreiben")).strong()).clicked();
+                close = ui.button(tr!("Abbrechen")).clicked() || ui.input(|i| i.key_pressed(Key::Escape));
+            });
+        });
+        if yes {
+            self.settings.look_keywords = true;
+            self.settings.save();
+        }
+        if yes || close {
+            self.looks.keywords_ask = None;
+        }
+    }
+
+    /// Screenshot-Hooks `FOTORATING_LOOK_SHOT` und `FOTORATING_LOOK_KEYWORDS_SHOT` (siehe Modul-Doku).
     fn run_look_shot(&mut self, ctx: &egui::Context) {
-        let Some(path) = std::env::var_os("FOTORATING_LOOK_SHOT").map(PathBuf::from) else { return };
+        let keywords = std::env::var_os("FOTORATING_LOOK_KEYWORDS_SHOT").map(PathBuf::from);
+        let ask = keywords.is_some();
+        let Some(path) = keywords.or_else(|| std::env::var_os("FOTORATING_LOOK_SHOT").map(PathBuf::from)) else { return };
         ctx.request_repaint_after(Duration::from_millis(100));
-        let (at, taken) = self.looks.shot.get_or_insert((Instant::now(), false));
-        if self.looks.naming.is_none() {
+        if ask {
+            self.looks.keywords_ask = Some(Preview { photos: 120, files: 240, keywords: vec![("fuji_sommer".into(), 100), ("fuji_abend".into(), 20)] });
+            self.ui_look_keywords_ask(ctx);
+        } else if self.looks.naming.is_none() {
             let recipe = Recipe { film: 0x0B, dr: 400, color: 20, ..Recipe::default() };
             self.looks.naming = Some(Naming { recipe, name: String::new(), error: None, focus_set: false });
         }
+        let (at, taken) = self.looks.shot.get_or_insert((Instant::now(), false));
         if at.elapsed() > Duration::from_secs(3) && !*taken {
             *taken = true;
             ctx.request_screenshot(move |img| {

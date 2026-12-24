@@ -749,6 +749,8 @@ impl App {
             // Ereignis-Stichwörter für den Bestand – nur, solange fotoSync nicht läuft (das hält
             // dann die Sperre und weiß, wann es synchronisiert)
             fotocore::event_keywords::spawn_background(|| fotocore::backup_state::read_live().is_some_and(|l| l.running), false);
+            // Fuji-Looks als Stichwort, falls eingeschaltet (ebenso)
+            fotocore::look_keywords::spawn_background(|| fotocore::backup_state::read_live().is_some_and(|l| l.running), false);
             // Aufnahmedaten für Filter nachtragen (ebenso nur ohne laufendes fotoSync)
             fotocore::exif_values::spawn_background(|| fotocore::backup_state::read_live().is_some_and(|l| l.running), false);
         }

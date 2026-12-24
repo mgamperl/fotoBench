@@ -210,6 +210,12 @@ außerdem „Zu Album hinzufügen“, „Pfad kopieren“ und <b>Öffnen in</b>:
   <li><b>fujiSims</b> (auch im Menü <b>Ansicht</b>) öffnet die Sammlung: Dort übernimmst du die Namen direkt aus der Kamera, siehe <a href="fujisims.html">fujiSims</a>.</li>
 </ul>
 <p>Ältere Fotos werden dafür im Hintergrund einmal neu ausgelesen; bis dahin wächst die Trefferzahl noch.</p>
+<p id="look-stichwort"><b>Look als Stichwort:</b> Auf Wunsch schreibt fotoLib den Namen eines erkannten Looks als Stichwort in die XMP-Sidecar, z. B. „Sommer Tag“ als <code>fuji_sommer_tag</code>. So findest du die Fotos auch in Lightroom und anderen Programmen. Einschalten unter ⚙ → <b>Fuji-Look als Stichwort</b>; vorher siehst du, wie viele Fotos betroffen sind. Danach geschieht es im Hintergrund, auch für neue Fotos (fotoSync erledigt das mit).</p>
+<ul>
+  <li>Nur Looks mit Namen zählen, die genau passen. „Ähnlich wie …“ genügt nicht. Bilddateien bleiben unverändert.</li>
+  <li>Benennst du einen Look um, ersetzt fotoLib nur das Stichwort, das es selbst gesetzt hat. Eigene Stichwörter bleiben, und was du von Hand entfernst, kommt nicht wieder.</li>
+  <li>Nach einem Neuaufbau der Library weiß fotoLib nicht mehr, welche es selbst gesetzt hat. Dann kommt beim Umbenennen das neue dazu, und das alte bleibt stehen.</li>
+</ul>
 
 <h3 id="ki-bewertung">KI-Bewertung: Qualität, Schärfe und Szene</h3>
 <p>fotoLib bewertet deine Fotos im Hintergrund mit einem KI-Modell. Es entstehen zwei Werte zwischen 0 % und 100 %:</p>
@@ -456,6 +462,7 @@ Wenn du fertig bist, zeigt die obere Leiste <b>🗑 Vorgemerkte löschen (n)</b>
 <ul>
   <li><b>Bewertung zusätzlich in JPGs einbetten</b>: schreibt die Bewertung auch in das Kamera-JPG. Sinnvoll für Lightroom, wenn JPGs dort eigene Fotos sind, und für DxO und LightCraft. Die Bilddaten bleiben unverändert.</li>
   <li><b>Ereignis des Ordners als Stichwort</b>: Fotos in Ordnern wie <code>20130828_Hamburg</code> bekommen „Hamburg“ als Stichwort, siehe <a href="#ereignis-stichwort">Ereignis als Stichwort</a>. Gilt auch für fotoSync.</li>
+  <li><b>Fuji-Look als Stichwort</b>: schreibt den Namen eines erkannten Fuji-Looks als Stichwort, siehe <a href="#look-stichwort">Look als Stichwort</a>. Standard aus, gilt auch für fotoSync.</li>
   <li><b>KI-Bewertung (Qualität, Schärfe)</b>: bewertet alle Fotos im Hintergrund mit einem KI-Modell und erkennt die Szene, siehe <a href="#ki-bewertung">KI-Bewertung</a>. Aus bedeutet keine Rechenlast und keinen Download.</li>
   <li><b>Auto-Weiter auch nach Sternen</b>: ist es aus, springt Auto-Weiter nur nach Pick, Reject und „zu löschen“ weiter. Die Sterne kannst du dann in Ruhe ändern.</li>
   <li><b>Zoom mit Leertaste</b>: 100 % oder 200 %</li>

@@ -29,6 +29,7 @@
 //! * [`quality_ai`] – KI-Bewertung (Qualität, Schärfe, Szene, Bildvektor): Tabellen, Normierung, Filterfelder; gerechnet in `fotofaces::quality`
 //! * [`quality_redo`] – Bildqualität gezielt neu berechnen (Foto, Ordner, Album): Vorrang-Warteschlange für Messung und KI
 //! * [`event_keywords`] – Ereignis aus dem Ordnernamen automatisch als Stichwort (Import, Umsortieren, Bestand)
+//! * [`look_keywords`] – benannter Fuji-Look automatisch als Stichwort `fuji_<name>` (abschaltbar, Standard aus)
 //! * [`stats`] – Statistik über die Library (Umfang, Zeitraum, Personen, Orte) und Stand von KI-Bewertung und Gesichtersuche
 //! * [`integrity`] – kaputte Bild-/Videodateien finden (leer, Nullen, falscher Dateikopf)
 //! * [`resort`] – bestehende Ordner nach einem Schema neu einsortieren (mit Konflikt-/Duplikatprüfung)
@@ -54,6 +55,7 @@ pub mod dups;
 pub mod fonts;
 pub mod export;
 pub mod event_keywords;
+pub mod look_keywords;
 pub mod exif_values;
 pub mod filter;
 pub mod fuji_look;

@@ -33,7 +33,7 @@ use crate::library::Library;
 use crate::xmp::Extra;
 
 /// Dateiarten, deren Stichwörter im Index stehen (wie [`crate::keywords::index_all`]).
-const KINDS: &str = "'raw','jpeg','heif','png'";
+pub(crate) const KINDS: &str = "'raw','jpeg','heif','png'";
 
 /// Einstellung „Ereignis als Stichwort“ aus fotoLib (`event_keywords` in `fotorating.toml`,
 /// Standard an).
@@ -59,7 +59,7 @@ pub fn event_for(folder: &str) -> Option<String> {
 }
 
 /// Steht `event` schon in der Liste (bei Hierarchien das letzte Glied, ohne Groß-/Kleinschreibung)?
-fn has_keyword(keywords: &[String], event: &str) -> bool {
+pub(crate) fn has_keyword(keywords: &[String], event: &str) -> bool {
     keywords.iter().any(|k| k.rsplit(['|', '/']).next().unwrap_or(k).trim().eq_ignore_ascii_case(event.trim()))
 }
 
@@ -80,10 +80,27 @@ fn mark_done(conn: &Connection, folder: &str, stem: &str, event: &str) -> Result
 /// Ergänzt `event` als Stichwort einer Aufnahme (Sidecars, dann Index). `Ok(true)` = geschrieben,
 /// `Ok(false)` = stand schon drin.
 pub fn add_to_group(lib: &Library, folder: &Path, stem: &str, exts: &[String], event: &str) -> Result<bool> {
+    let _guard = write_guard();
     let r = crate::keywords::read_group(folder, stem, exts).with_context(|| format!("{} lesen", folder.join(stem).display()))?;
     if has_keyword(&r.keywords, event) {
         return Ok(false);
     }
+    write_ops(lib, folder, stem, exts, r, &[(event.to_string(), true)])?;
+    Ok(true)
+}
+
+/// Lesen und Schreiben einer Sidecar gehören zusammen: Ereignis- und Look-Stichwörter laufen in
+/// eigenen Threads und würden sich sonst gegenseitig überschreiben.
+static WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+pub(crate) fn write_guard() -> std::sync::MutexGuard<'static, ()> {
+    WRITE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Ändert Stichwörter einer Aufnahme (`true` = hinzufügen, `false` = entfernen) in den Sidecars
+/// und führt den Index nach. `r` ist der eben gelesene Stand; Bewertung und alles Übrige
+/// bleiben, Bilddateien werden nie verändert.
+pub(crate) fn write_ops(lib: &Library, folder: &Path, stem: &str, exts: &[String], r: crate::keywords::Read, ops: &[(String, bool)]) -> Result<()> {
     let labels = r.labels.unwrap_or_default();
     let mut extra = Extra::default();
     // Ist eine Greycard-`.gcd` die neueste Quelle, deren Stichwörter mitnehmen: Danach ist die
@@ -91,7 +108,7 @@ pub fn add_to_group(lib: &Library, folder: &Path, stem: &str, exts: &[String], e
     if crate::rating::newest_source(folder, stem, exts).is_some_and(|(p, _)| crate::greycard::is_gcd(&p)) {
         extra.keywords.extend(r.keywords.iter().map(|k| (k.clone(), true)));
     }
-    extra.keywords.push((event.to_string(), true));
+    extra.keywords.extend(ops.iter().cloned());
     crate::rating::write_with(folder, stem, exts, &[], &labels, &extra, false, None)?;
     // Index wie beim Abgleich nachführen (mtime merken, damit nicht noch einmal gelesen wird)
     let r = crate::keywords::read_group(folder, stem, exts)?;
@@ -100,7 +117,7 @@ pub fn add_to_group(lib: &Library, folder: &Path, stem: &str, exts: &[String], e
         crate::rating::store_with_color(&lib.conn, &f, stem, l, r.color, r.mtime)?;
     }
     crate::keywords::store(&lib.conn, &f, stem, &r.keywords, r.mtime)?;
-    Ok(true)
+    Ok(())
 }
 
 /// Steht das Stichwort laut Index schon an der Aufnahme?
@@ -120,7 +137,7 @@ fn process(lib: &Library, folder: &str, stem: &str, exts: &[String], event: Opti
     Ok(written)
 }
 
-fn split_exts(s: &str) -> Vec<String> {
+pub(crate) fn split_exts(s: &str) -> Vec<String> {
     s.split('|').filter(|e| !e.is_empty()).map(str::to_string).collect()
 }
 

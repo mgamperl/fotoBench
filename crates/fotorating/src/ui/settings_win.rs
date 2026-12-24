@@ -189,6 +189,7 @@ impl App {
         if self.settings_win.tab == Tab::Paths {
             self.ui_models_confirm(ctx);
         }
+        self.ui_look_keywords_ask(ctx);
         self.ui_path_change(ctx);
     }
 
@@ -273,6 +274,7 @@ impl App {
         {
             self.settings.save();
         }
+        self.look_keywords_setting(ui);
 
         section(ui, tr!("Bedienung"));
         if ui

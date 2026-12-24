@@ -210,6 +210,12 @@ plus “Add to album”, “Copy path” and <b>Open in</b>: in Explorer (file s
   <li><b>fujiSims</b> (also in the <b>View</b> menu) opens the collection: there you can take over the names directly from the camera, see <a href="fujisims.html">fujiSims</a>.</li>
 </ul>
 <p>Older photos are re-read once in the background for this; until then the number of matches keeps growing.</p>
+<p id="look-stichwort"><b>Look as keyword:</b> On request fotoLib writes the name of a recognized look as a keyword into the XMP sidecar, e.g. “Summer Day” as <code>fuji_summer_day</code>. This way you also find the photos in Lightroom and other programs. Turn it on under ⚙ → <b>Fuji look as keyword</b>; you first see how many photos are affected. After that it happens in the background, also for new photos (fotoSync takes care of it too).</p>
+<ul>
+  <li>Only named looks that match exactly count. “Similar to …” is not enough. Image files stay unchanged.</li>
+  <li>If you rename a look, fotoLib only replaces the keyword it set itself. Your own keywords stay, and what you remove by hand does not come back.</li>
+  <li>After rebuilding the library fotoLib no longer knows which ones it set itself. Renaming then adds the new one and leaves the old one in place.</li>
+</ul>
 
 <h3 id="ki-bewertung">AI rating: quality, sharpness and scene</h3>
 <p>fotoLib rates your photos in the background with an AI model. This produces two scores between 0 % and 100 %:</p>
@@ -456,6 +462,7 @@ When you are done, the top bar shows <b>🗑 Delete marked (n)</b>.</p>
 <ul>
   <li><b>Also embed rating in JPGs</b>: also writes the rating into the camera JPG. Useful for Lightroom when JPGs are separate photos there, and for DxO and LightCraft. The image data stays unchanged.</li>
   <li><b>Folder event as keyword</b>: photos in folders such as <code>20130828_Seaside</code> get “Seaside” as a keyword, see <a href="#ereignis-stichwort">Event as keyword</a>. Also applies to fotoSync.</li>
+  <li><b>Fuji look as keyword</b>: writes the name of a recognized Fuji look as a keyword, see <a href="#look-stichwort">Look as keyword</a>. Off by default, also applies to fotoSync.</li>
   <li><b>AI rating (quality, sharpness)</b>: rates all photos in the background with an AI model and detects the scene, see <a href="#ki-bewertung">AI rating</a>. Off means no processing load and no download.</li>
   <li><b>Auto-advance after stars too</b>: when off, auto-advance only moves on after pick, reject and “to delete”. You can then change the stars at your leisure.</li>
   <li><b>Space zoom</b>: 100 % or 200 %</li>

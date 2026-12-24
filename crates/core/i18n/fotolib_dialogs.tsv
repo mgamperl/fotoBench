@@ -678,3 +678,11 @@ Z. B. alle Fotos außer mit diesem Objektiv. Fotos ohne Angabe (etwa ohne Objekt
 alle	all
 eine davon	any of them
 {help} – klicken zum Ändern, Rechtsklick zum Umkehren	{help} – click to change, right-click to invert
+Fuji-Look als Stichwort	Fuji look as keyword
+Fotos mit einem benannten Fuji-Look bekommen ein Stichwort wie „fuji_sommer“ in der XMP-Sidecar. Bilddateien bleiben unverändert.	Photos with a named Fuji look get a keyword such as “fuji_summer” in the XMP sidecar. Image files stay unchanged.
+Betroffene Fotos zählen: {e}	Counting affected photos: {e}
+{n} Foto bekommt jetzt ein Stichwort in seiner XMP-Sidecar.	{n} photo now gets a keyword in its XMP sidecar.
+{n} Fotos bekommen jetzt ein Stichwort in ihrer XMP-Sidecar.	{n} photos now get a keyword in their XMP sidecars.
+Bilddateien dazu (RAW und JPG einzeln): {n}. Sie bleiben unverändert.	Image files of these (RAW and JPG counted separately): {n}. They stay unchanged.
+Danach gilt es auch für neue Fotos und neu benannte Looks. Benennst du einen Look um, wird nur das automatisch gesetzte Stichwort ersetzt. Ausschalten entfernt nichts.	After that it also applies to new photos and newly named looks. If you rename a look, only the automatically set keyword is replaced. Turning it off removes nothing.
+Einschalten und schreiben	Turn on and write

@@ -13,6 +13,9 @@ pub struct Settings {
     /// Ereignis aus dem Ordnernamen automatisch als Stichwort (liest
     /// `fotocore::event_keywords::enabled`, auch in fotoSync).
     pub event_keywords: bool,
+    /// Benannten Fuji-Look als Stichwort `fuji_<name>` schreiben (liest
+    /// `fotocore::look_keywords::enabled`, auch in fotoSync). Einschalten nur nach Rückfrage.
+    pub look_keywords: bool,
     /// KI-Bewertung (Qualität, Schärfe) im Hintergrund berechnen (`fotofaces::quality`).
     pub ai_quality: bool,
     /// Nach Pick/Reject/„zu löschen“ automatisch zum nächsten Bild.
@@ -148,6 +151,7 @@ impl Default for Settings {
             embed_jpeg: false,
             greycard_xmp: true,
             event_keywords: true,
+            look_keywords: false,
             ai_quality: true,
             auto_advance: false,
             advance_on_stars: false,

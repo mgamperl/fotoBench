@@ -674,7 +674,8 @@ impl Collection {
 
 /// Legt die Namenstabelle an (Spiegel der Sammlung für SQL).
 pub fn ensure_table(conn: &Connection) -> rusqlite::Result<()> {
-    conn.execute_batch("CREATE TABLE IF NOT EXISTS look_names (look TEXT PRIMARY KEY, name TEXT NOT NULL);")
+    conn.execute_batch("CREATE TABLE IF NOT EXISTS look_names (look TEXT PRIMARY KEY, name TEXT NOT NULL);")?;
+    crate::look_keywords::ensure_table(conn)
 }
 
 /// Überträgt die Namen der Sammlung in die Datenbank (für die Filter). Bei mehreren Profilen

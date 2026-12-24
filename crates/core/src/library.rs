@@ -437,6 +437,11 @@ impl Library {
                 })
                 .collect()
         };
+        // Übrig gebliebene Look-Vermerke am Ziel würden das Umbenennen verhindern
+        tx.execute(
+            "DELETE FROM look_keywords WHERE lower(folder) = lower(?1) OR lower(substr(folder, 1, ?2)) = lower(?1 || '\\')",
+            params![new_s, new_s.chars().count() as i64 + 1],
+        )?;
         // Präfix ersetzen: exakt `old` oder `old\…`
         for (table, col) in [
             ("files", "path"),
@@ -452,6 +457,7 @@ impl Library {
             ("exif_values", "path"),
             ("quality", "path"),
             ("quality", "folder"),
+            ("look_keywords", "folder"),
         ] {
             tx.execute(
                 &format!(
@@ -498,6 +504,7 @@ impl Library {
             ("excluded_folders", "path"),
             ("exif_values", "path"),
             ("quality", "folder"),
+            ("look_keywords", "folder"),
         ] {
             tx.execute(&format!("DELETE FROM {table} WHERE {}", under(col)), params![f, n])?;
         }

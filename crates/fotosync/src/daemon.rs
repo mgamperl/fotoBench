@@ -356,6 +356,8 @@ pub fn run() -> Result<()> {
     fotocore::os::spawn_dup_hashing(|| SYNC_ACTIVE.load(Ordering::SeqCst) || crate::backup::read_live().is_some_and(|l| l.running));
     // Ereignis-Stichwörter für den Bestand nachtragen (Sperre bleibt bei fotoSync, solange es läuft)
     fotocore::event_keywords::spawn_background(|| SYNC_ACTIVE.load(Ordering::SeqCst) || crate::backup::read_live().is_some_and(|l| l.running), true);
+    // Benannte Fuji-Looks als Stichwort, falls in fotoLib eingeschaltet
+    fotocore::look_keywords::spawn_background(|| SYNC_ACTIVE.load(Ordering::SeqCst) || crate::backup::read_live().is_some_and(|l| l.running), true);
     // Bildqualität und Serien für fotoLib messen (hält die Sperre, solange fotoSync läuft)
     fotocore::quality::spawn_background(|| SYNC_ACTIVE.load(Ordering::SeqCst) || crate::backup::read_live().is_some_and(|l| l.running), true);
     // Aufnahmedaten (Blende, Zeit, ISO …) für Filter im Bestand nachtragen
