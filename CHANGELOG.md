@@ -6,6 +6,9 @@ written for users.
 
 ## [Unreleased]
 
+### New
+- fotoLib: new filter **File format** in the search bar: find shots where the RAW, JPG or HEIF file is present or missing, e.g. all RAW files without a JPG. Also in dynamic albums and the MCP tool `search_photos` (`has_raw`, `has_jpg`, `has_heif`).
+
 ## [0.1.13] - 2026-12-25
 
 ### Changed

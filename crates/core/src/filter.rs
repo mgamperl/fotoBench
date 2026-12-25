@@ -66,6 +66,7 @@ use crate::{tk, tr};
 
 /// Gruppen (Abschnitte in Menü und Hilfe).
 pub const GROUP_SHOOTING: &str = tk!("Aufnahmedaten");
+pub const GROUP_FILES: &str = tk!("Dateiformat");
 pub const GROUP_QUALITY: &str = tk!("Bildqualität");
 pub const GROUP_SHARPNESS: &str = tk!("Schärfe");
 pub const GROUP_EXPOSURE: &str = tk!("Belichtung & Rauschen");
@@ -140,7 +141,7 @@ pub struct Source {
 }
 
 /// Feste Quellen in `fotocore`. **Erweiterungsstelle:** neue Quellen hier eintragen.
-pub static SOURCES: &[&Source] = &[&crate::exif_values::FILTERS, &crate::quality::FILTERS, &crate::quality_ai::FILTERS, &crate::motif::FILTERS];
+pub static SOURCES: &[&Source] = &[&crate::exif_values::FILTERS, &crate::file_formats::FILTERS, &crate::quality::FILTERS, &crate::quality_ai::FILTERS, &crate::motif::FILTERS];
 
 /// Zur Laufzeit registrierte Quellen (Code außerhalb von `fotocore`).
 static REGISTERED: RwLock<Vec<&'static Source>> = RwLock::new(Vec::new());

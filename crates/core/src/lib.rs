@@ -25,6 +25,7 @@
 //! * [`semantic`] – Freitextsuche über den Bildinhalt (Suchtext → SigLIP-Textvektor, Ähnlichkeit zu den Bildvektoren; Textmodell in `fotofaces::text`)
 //! * [`similar`] – Fingerabdruck des Bildinhalts (gleiches Bild, andere Datei)
 //! * [`quality`] – Bildqualität aus mehreren Faktoren (Schärfe, Belichtung, Rauschen, Verwacklung) und Serien
+//! * [`file_formats`] – Filter „Dateiformat“ (RAW, JPG, HEIF vorhanden oder fehlend)
 //! * [`motif`] – Filter „Motiv“ aus der Gesichtererkennung (Porträt, Personen, ohne Personen, Kopfdrehung)
 //! * [`quality_ai`] – KI-Bewertung (Qualität, Schärfe, Szene, Bildvektor): Tabellen, Normierung, Filterfelder; gerechnet in `fotofaces::quality`
 //! * [`quality_redo`] – Bildqualität gezielt neu berechnen (Foto, Ordner, Album): Vorrang-Warteschlange für Messung und KI
@@ -78,6 +79,7 @@ pub mod keywords;
 pub mod library;
 pub mod library_backup;
 pub mod meta;
+pub mod file_formats;
 pub mod motif;
 pub mod naming;
 pub mod nsfw;

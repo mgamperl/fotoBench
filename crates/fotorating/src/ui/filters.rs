@@ -140,6 +140,7 @@ fn cond_chip(ui: &mut egui::Ui, text: &str, tip: &str, not: bool) -> (bool, bool
 fn group_tip(group: &'static str) -> String {
     match group {
         filter::GROUP_SHOOTING => tr!("Nach Aufnahmedaten filtern: Blende, Belichtungszeit, ISO, Brennweite, Belichtungskorrektur, Kamera, Objektiv, Programm, Blitz").to_string(),
+        filter::GROUP_FILES => tr!("Aufnahmen finden, bei denen RAW, JPG oder HEIF vorhanden ist oder fehlt").to_string(),
         filter::GROUP_QUALITY => tr!("Nach der Bildqualität filtern: Qualität gesamt und KI-Qualität").to_string(),
         filter::GROUP_SHARPNESS => tr!("Nach Schärfe filtern: gesamt, am Gesicht und am Fokuspunkt, Verwackelt, KI-Schärfe").to_string(),
         filter::GROUP_EXPOSURE => tr!("Nach Lichtern, Schatten, Helligkeit und Rauschen filtern").to_string(),
@@ -189,11 +190,24 @@ impl App {
         }
         let shot = self.picker_open.as_deref() == Some(MENU_SHOT);
         let mut open = None;
+        let mut set: Option<(Cond, bool)> = None;
         for g in groups {
             let menu = ui
                 .menu_button(tr!("+ {group}", group = filter::group_title(g)), |ui| {
                     ui.set_min_width(200.0);
                     for f in fields.iter().filter(|f| f.group == g) {
+                        if g == filter::GROUP_FILES {
+                            // Beide Seiten direkt im Menü, ohne Dialog; nochmals klicken hebt auf
+                            for is in [true, false] {
+                                let c = Cond::is(f.key, is);
+                                let on = self.query.conds.contains(&c);
+                                if ui.selectable_label(on, c.describe()).on_hover_text(f.help_text()).clicked() {
+                                    set = Some((c, !on));
+                                    ui.close();
+                                }
+                            }
+                            continue;
+                        }
                         if ui.button(f.title()).on_hover_text(f.help_text()).clicked() {
                             open = Some(*f);
                             ui.close();
@@ -207,6 +221,14 @@ impl App {
                 self.picker_open = None;
                 egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&menu));
             }
+        }
+        if let Some((c, on)) = set {
+            // je Format nur eine Bedingung: „vorhanden“ ersetzt „fehlt“
+            self.query.conds.retain(|x| x.field != c.field);
+            if on {
+                self.query.conds.push(c);
+            }
+            changed = true;
         }
         if let Some(f) = open {
             // gibt es schon eine Bedingung auf dieses Feld: die bearbeiten

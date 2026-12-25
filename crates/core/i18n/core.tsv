@@ -540,3 +540,10 @@ Farbe (Sättigung)	Color (saturation)
 Rauschreduzierung	High ISO NR
 Klarheit	Clarity
 ein	on
+Dateiformat	File format
+RAW	RAW
+JPG	JPG
+HEIF	HEIF
+Gehört zur Aufnahme eine RAW-Datei (RAF, NEF, CR3 …)?	Does the shot have a RAW file (RAF, NEF, CR3 …)?
+Gehört zur Aufnahme eine JPG-Datei?	Does the shot have a JPG file?
+Gehört zur Aufnahme eine HEIF-Datei (HIF, HEIC)?	Does the shot have a HEIF file (HIF, HEIC)?
