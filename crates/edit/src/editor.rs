@@ -187,6 +187,8 @@ impl Editor {
     pub fn save_as_dialog(&mut self) -> Result<(), String> {
         let Some(src) = self.edit.as_ref().map(|e| e.source.clone()) else { return Err(tr!("Nichts zu speichern.").to_string()) };
         let suggested = ops::copy_path(&src);
+        // gilt bis zum Ende der Funktion, also solange der Dialog offen ist
+        let _front = fotocore::os::dialog_in_front();
         let mut dlg = rfd::FileDialog::new()
             .set_title(tr!("Bearbeitetes Bild speichern unter"))
             .add_filter("JPEG", &["jpg", "jpeg"])

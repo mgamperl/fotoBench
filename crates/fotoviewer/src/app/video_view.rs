@@ -130,6 +130,7 @@ impl App {
         }
         let resp = out.area;
         let area = resp.rect;
+        self.drag_window(&ctx, &resp, !self.video.zoomed());
         if resp.double_clicked() {
             self.fullscreen = !self.fullscreen;
             ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.fullscreen));
@@ -180,7 +181,7 @@ impl App {
                     parts.push(format!("{w} × {h}"));
                 }
             }
-            if self.fullscreen {
+            if self.fullscreen || self.minimal {
                 let name = cur.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
                 parts.insert(0, format!("{} / {}  ·  {name}", self.index + 1, self.groups.len()));
             }

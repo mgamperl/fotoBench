@@ -20,6 +20,7 @@ mod mcp;
 mod rating;
 mod video_view;
 mod views;
+mod window;
 
 use crate::theme::{ACCENT, BG};
 
@@ -85,6 +86,12 @@ pub struct App {
     zoom: Option<f32>,
     pan: Vec2,
     fullscreen: bool,
+    /// Nur das Bild, ohne Leisten und Fensterrahmen (Strg+M, `window.rs`)
+    minimal: bool,
+    /// Infozeile vor der Minimalansicht
+    info_before: bool,
+    /// Fenster über allen anderen (Strg+T)
+    on_top: bool,
     wheel_acc: f32,
     resize: Option<ResizeDlg>,
     /// Zuschneiden, Ausrichten, Drehen, Spiegeln, Größe – Stand und Rahmen
@@ -156,6 +163,9 @@ impl App {
             zoom: None,
             pan: Vec2::ZERO,
             fullscreen: false,
+            minimal: false,
+            info_before: false,
+            on_top: false,
             wheel_acc: 0.0,
             resize: None,
             editor: fotoedit::Editor::new(),
@@ -561,7 +571,11 @@ impl App {
         if let Some(d) = &self.dir {
             dlg = dlg.set_directory(d);
         }
-        if let Some(p) = dlg.pick_file() {
+        let picked = {
+            let _front = fotocore::os::dialog_in_front();
+            dlg.pick_file()
+        };
+        if let Some(p) = picked {
             self.set_start(p, true);
         }
     }
@@ -605,8 +619,9 @@ impl App {
         if k(ctrl, Key::O) {
             self.open_dialog();
         }
+        self.window_keys(ctx);
         if self.groups.is_empty() {
-            if k(none, Key::Escape) {
+            if k(none, Key::Escape) && !self.leave_special_view(ctx) {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
             }
             return;
@@ -658,13 +673,8 @@ impl App {
             if k(none, Key::Minus) {
                 self.thumb_size = (self.thumb_size / 1.2).max(80.0);
             }
-            if k(none, Key::Escape) {
-                if self.fullscreen {
-                    self.fullscreen = false;
-                    ctx.send_viewport_cmd(ViewportCommand::Fullscreen(false));
-                } else {
-                    ctx.send_viewport_cmd(ViewportCommand::Close);
-                }
+            if k(none, Key::Escape) && !self.leave_special_view(ctx) {
+                ctx.send_viewport_cmd(ViewportCommand::Close);
             }
             self.rating_keys(ctx);
             return;
@@ -722,13 +732,8 @@ impl App {
         } else {
             k(none, Key::Tab);
         }
-        if k(none, Key::Escape) {
-            if self.fullscreen {
-                self.fullscreen = false;
-                ctx.send_viewport_cmd(ViewportCommand::Fullscreen(false));
-            } else {
-                self.request(After::Gallery);
-            }
+        if k(none, Key::Escape) && !self.leave_special_view(ctx) {
+            self.request(After::Gallery);
         }
         if k(none, Key::G) || k(none, Key::Enter) {
             self.request(After::Gallery);
@@ -970,7 +975,7 @@ impl eframe::App for App {
             self.timing("erster Frame");
         }
         self.handle_messages(&ctx);
-        self.pump_mcp();
+        self.pump_mcp(&ctx);
         // Zurück im Fenster: Bewertungen neu lesen (könnten in fotoLib geändert worden sein)
         let focused = ctx.input(|i| i.focused);
         if focused && !self.was_focused {
@@ -1025,7 +1030,7 @@ impl eframe::App for App {
 
         // Hinweisleiste im Testmodus (`--fresh`), auch im Vollbild
         fotocore::ui_kit::test_mode_banner(ui);
-        if !self.fullscreen {
+        if !self.fullscreen && !self.minimal {
             egui::Panel::top("bar").frame(crate::theme::bar_frame()).show_separator_line(false).show(ui, |ui| {
                 ui.add_space(2.0);
                 match self.mode {
@@ -1058,6 +1063,7 @@ impl eframe::App for App {
         self.dialogs(&ctx);
         self.welcome_dialog(&ctx);
         self.help_window(&ctx);
+        self.resize_edges(&ctx);
         self.take_screenshots(&ctx);
 
     }

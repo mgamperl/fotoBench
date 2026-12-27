@@ -19,6 +19,7 @@ pub(super) enum UiReq {
     Rate(Value),
     List(usize, usize),
     ToRating,
+    Window(Value),
 }
 
 pub(super) fn start(ctx: egui::Context) -> fotomcp::UiBridge<UiReq> {
@@ -68,6 +69,13 @@ pub(super) fn start(ctx: egui::Context) -> fotomcp::UiBridge<UiReq> {
             true,
             ui(|a| UiReq::List(arg_i64(a, "offset").unwrap_or(0).max(0) as usize, arg_i64(a, "limit").unwrap_or(200).clamp(1, 2000) as usize)),
         ),
+        Tool::new(
+            "set_window",
+            "Fenster von fotoViewer umschalten: minimal (nur das Bild, ohne Leisten und Fensterrahmen), on_top (immer über allen anderen Fenstern). Weggelassenes bleibt, wie es ist; gibt den Stand zurück.",
+            obj(json!({ "minimal": { "type": "boolean" }, "on_top": { "type": "boolean" } })),
+            false,
+            ui(|a| UiReq::Window(a.clone())),
+        ),
         Tool::new("open_in_fotorating", "Das aktuelle Foto in fotoLib öffnen.", obj(json!({})), false, ui(|_| UiReq::ToRating)),
     ];
     let server = Server {
@@ -83,10 +91,10 @@ pub(super) fn start(ctx: egui::Context) -> fotomcp::UiBridge<UiReq> {
 }
 
 impl App {
-    pub(super) fn pump_mcp(&mut self) {
+    pub(super) fn pump_mcp(&mut self, ctx: &egui::Context) {
         let Some(b) = &self.mcp else { return };
         for (req, reply) in b.pending() {
-            let r = self.mcp_request(req);
+            let r = self.mcp_request(ctx, req);
             reply.send(r);
         }
     }
@@ -106,7 +114,7 @@ impl App {
         })
     }
 
-    fn mcp_request(&mut self, req: UiReq) -> Result<Value> {
+    fn mcp_request(&mut self, ctx: &egui::Context, req: UiReq) -> Result<Value> {
         match req {
             UiReq::Current => {
                 let i = self.target_index();
@@ -203,6 +211,15 @@ impl App {
                     .map(|i| json!({ "index": i, "name": self.groups[i].stem, "files": self.groups[i].files }))
                     .collect();
                 Ok(json!({ "folder": self.dir, "folder_loaded": self.folder_loaded, "count": n, "items": items }))
+            }
+            UiReq::Window(a) => {
+                if let Some(on) = arg_bool(&a, "minimal") {
+                    self.set_minimal(ctx, on);
+                }
+                if let Some(on) = arg_bool(&a, "on_top") {
+                    self.set_on_top(ctx, on);
+                }
+                Ok(json!({ "minimal": self.minimal, "on_top": self.on_top }))
             }
             UiReq::ToRating => {
                 if self.groups.is_empty() {

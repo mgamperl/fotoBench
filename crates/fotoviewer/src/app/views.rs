@@ -189,6 +189,8 @@ impl App {
             ui.close();
         }
         ui.separator();
+        self.window_menu_items(ui);
+        ui.separator();
         if ui.button(tr!("In den Papierkorb")).clicked() {
             self.delete(true);
             ui.close();
@@ -206,6 +208,7 @@ impl App {
         let view = ui.max_rect();
         self.view_rect = Some(view);
         let resp = ui.allocate_rect(view, Sense::click_and_drag());
+        self.drag_window(&ctx, &resp, self.zoom.is_none() && !self.editor.cropping());
         let painter = ui.painter_at(view);
         let ppp = ctx.pixels_per_point();
 
@@ -284,7 +287,7 @@ impl App {
                 let mut line = self.info_for(&cur).line.clone();
                 let dims = format!("{} × {}", size[0], size[1]);
                 line = if line.is_empty() { dims } else { format!("{line}  ·  {dims}") };
-                if self.fullscreen {
+                if self.fullscreen || self.minimal {
                     let n = self.groups.len();
                     let name = cur.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
                     line = format!("{} / {n}  ·  {name}  ·  {line}", self.index + 1);
@@ -501,11 +504,13 @@ impl App {
                 self.help.open_tab(fotocore::help_window::Tab::Shortcuts);
             }
         }
-        // Einstellungen: bisher nur die Sprache (gemeinsam mit fotoLib und fotoSync). Als Text,
+        // Einstellungen: Sprache (gemeinsam mit fotoLib und fotoSync) und Fenster. Als Text,
         // weil die Schrift des Betrachters kein Zahnrad „⚙“ hat. Die Sprache als Liste zum
         // Anklicken: eine Auswahlbox im Menü schloss das Menü, bevor die Wahl ankam.
         let menu = ui.menu_button(tr!("Einstellungen"), |ui| {
             language_list(ui);
+            ui.separator();
+            self.window_menu_items(ui);
             ui.separator();
             if ui.button(tr!("Versionen und Updates")).clicked() {
                 self.help.open_tab(fotocore::help_window::Tab::Versions);
@@ -517,7 +522,7 @@ impl App {
             self.test_settings = false;
             egui::Popup::open_id(ui.ctx(), egui::Popup::default_response_id(&menu.response));
         }
-        menu.response.on_hover_text(tr!("Sprache der Oberfläche (für fotoLib, fotoSync und fotoViewer)"));
+        menu.response.on_hover_text(tr!("Sprache der Oberfläche (für fotoLib, fotoSync und fotoViewer), Minimalansicht, immer im Vordergrund"));
         // Rechts neben der Hilfe: Hinweis auf Programm-Updates (nur wenn es etwas gibt)
         fotocore::ui_kit::update_hint(ui);
     }
@@ -551,8 +556,10 @@ impl App {
                     (&[tr!("Strg"), tr!("Rad")], tr!("nächstes / vorheriges Bild")),
                     (&[tr!("Pos1"), tr!("Ende")], tr!("erstes / letztes Bild")),
                     (&[tr!("Enter"), "G"], tr!("Galerie ↔ Einzelbild")),
-                    (&["Esc"], tr!("Vollbild verlassen, sonst Galerie")),
+                    (&["Esc"], tr!("Vollbild oder Minimalansicht verlassen, sonst Galerie")),
                     (&["F11"], tr!("Vollbild")),
+                    (&[tr!("Strg"), "M"], tr!("Minimalansicht: nur das Bild, ohne Leisten und Rahmen")),
+                    (&[tr!("Strg"), "T"], tr!("Fenster immer im Vordergrund")),
                     (&["Tab", "R"], tr!("JPG ↔ RAF ↔ HIF derselben Aufnahme")),
                     (&["I"], tr!("Infozeile ein/aus")),
                 ],

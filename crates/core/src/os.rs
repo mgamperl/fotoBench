@@ -86,6 +86,56 @@ pub fn set_taskbar_icon_once() {
     });
 }
 
+/// Vor einem Datei-Dialog aufrufen und den Rückgabewert halten, bis er zu ist: Ist das eigene
+/// Fenster „immer im Vordergrund“, läge der Dialog sonst unsichtbar dahinter und das Programm
+/// schiene zu hängen. Andere Fenster bleiben unberührt.
+#[must_use]
+pub fn dialog_in_front() -> DialogInFront {
+    DialogInFront {
+        #[cfg(windows)]
+        window: lower_topmost(),
+    }
+}
+
+/// Stellt „immer im Vordergrund“ beim Verwerfen wieder her (siehe [`dialog_in_front`]).
+pub struct DialogInFront {
+    #[cfg(windows)]
+    window: Option<windows::Win32::Foundation::HWND>,
+}
+
+impl Drop for DialogInFront {
+    fn drop(&mut self) {
+        #[cfg(windows)]
+        if let Some(w) = self.window.take() {
+            set_topmost(w, true);
+        }
+    }
+}
+
+/// Nimmt dem aktiven Fenster dieses Programms „immer im Vordergrund“, falls gesetzt.
+#[cfg(windows)]
+fn lower_topmost() -> Option<windows::Win32::Foundation::HWND> {
+    use windows::Win32::System::Threading::GetCurrentProcessId;
+    use windows::Win32::UI::WindowsAndMessaging::{GWL_EXSTYLE, GetForegroundWindow, GetWindowLongW, GetWindowThreadProcessId, WS_EX_TOPMOST};
+    let w = unsafe { GetForegroundWindow() };
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(w, Some(&mut pid)) };
+    if w.is_invalid() || pid != unsafe { GetCurrentProcessId() } || unsafe { GetWindowLongW(w, GWL_EXSTYLE) } as u32 & WS_EX_TOPMOST.0 == 0 {
+        return None;
+    }
+    set_topmost(w, false);
+    Some(w)
+}
+
+#[cfg(windows)]
+fn set_topmost(w: windows::Win32::Foundation::HWND, on: bool) {
+    use windows::Win32::UI::WindowsAndMessaging::{HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos};
+    let after = if on { HWND_TOPMOST } else { HWND_NOTOPMOST };
+    if let Err(e) = unsafe { SetWindowPos(w, Some(after), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) } {
+        log::warn!("Fenster im Vordergrund umschalten: {e}");
+    }
+}
+
 #[cfg(windows)]
 fn set_taskbar_icon_win() {
     use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, WPARAM};

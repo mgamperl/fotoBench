@@ -82,6 +82,8 @@ pub struct VideoPane {
     pub repeat: bool,
     /// Mausrad zoomt ins Video, Ziehen verschiebt (fotoViewer); sonst bleibt das Rad beim Programm
     pub zoomable: bool,
+    /// Bedienleiste weglassen, das Bild füllt die ganze Fläche (Minimalansicht im fotoViewer)
+    pub bar_hidden: bool,
     /// Vergrößerung gegenüber „eingepasst“ (1 = ganzes Bild) und Verschiebung, je Video
     zoom: f32,
     pan: Vec2,
@@ -102,6 +104,7 @@ impl VideoPane {
             muted,
             repeat,
             zoomable: false,
+            bar_hidden: false,
             zoom: 1.0,
             pan: Vec2::ZERO,
             zoom_path: None,
@@ -258,7 +261,11 @@ impl VideoPane {
         if let Some(dir) = path.parent() {
             dialog = dialog.set_directory(dir);
         }
-        let Some(dir) = dialog.pick_folder() else { return Ok(false) };
+        let picked = {
+            let _front = fotocore::os::dialog_in_front();
+            dialog.pick_folder()
+        };
+        let Some(dir) = picked else { return Ok(false) };
         self.save_frame(path, Some(dir)).map(|()| true)
     }
 
@@ -326,7 +333,7 @@ impl VideoPane {
             // jetzt ist die Größe bekannt: sync() kann das Video starten
             ctx.request_repaint();
         }
-        let bar = Rect::from_min_max(pos2(rect.left(), rect.bottom() - BAR_H), rect.max);
+        let bar = Rect::from_min_max(pos2(rect.left(), rect.bottom() - if self.bar_hidden { 0.0 } else { BAR_H }), rect.max);
         let area = Rect::from_min_max(rect.min, pos2(rect.right(), bar.top()));
         let resp = ui.allocate_rect(area, if self.zoomable { Sense::click_and_drag() } else { Sense::click() });
         let painter = ui.painter_at(area);
@@ -387,7 +394,8 @@ impl VideoPane {
         if resp.clicked() && error.is_none() {
             self.toggle(&ctx, cur);
         }
-        let (repeat_changed, audio_changed, save, save_as) = self.bar(ui, bar, cur, playing, show.duration, colors);
+        let (repeat_changed, audio_changed, save, save_as) =
+            if self.bar_hidden { (false, false, false, false) } else { self.bar(ui, bar, cur, playing, show.duration, colors) };
         let mut saved = None;
         if save && let Err(e) = self.save_frame(cur, None) {
             saved = Some(Err(e));

@@ -143,14 +143,14 @@ Höhe:	Height:
 Seitenverhältnis beibehalten	Keep aspect ratio
 Lange Kante	Long edge
 Größe {w}×{h}	Resized {w}×{h}
-Sprache der Oberfläche (für fotoLib, fotoSync und fotoViewer)	User interface language (for fotoLib, fotoSync and fotoViewer)
+Sprache der Oberfläche (für fotoLib, fotoSync und fotoViewer), Minimalansicht, immer im Vordergrund	User interface language (for fotoLib, fotoSync and fotoViewer), minimal view, always on top
 Hilfe: Tastenkürzel, Handbuch, Versionen (F1)	Help: keyboard shortcuts, manual, versions (F1)
 Blättern	Browsing
 nächstes Bild	next image
 Rücktaste	Backspace
 vorheriges Bild	previous image
 Enter	Enter
-Vollbild verlassen, sonst Galerie	leave full screen, otherwise gallery
+Vollbild oder Minimalansicht verlassen, sonst Galerie	leave full screen or minimal view, otherwise gallery
 Vollbild	Full screen
 JPG ↔ RAF ↔ HIF derselben Aufnahme	JPG ↔ RAF ↔ HIF of the same shot
 Infozeile ein/aus	info line on/off
@@ -272,3 +272,12 @@ Alte Fassungen in den Papierkorb; Formate, die sich nicht überschreiben lassen,
 Originale ersetzen	Replace originals
 Als Kopien speichern	Save as copies
 Neue Dateien …_bearbeitet, die Originale bleiben	New files …_bearbeitet, the originals stay
+Minimalansicht – Strg+M oder Esc zeigt die Leisten wieder	Minimal view – Ctrl+M or Esc brings the toolbars back
+Fenster bleibt im Vordergrund (Strg+T)	Window stays on top (Ctrl+T)
+Fenster nicht mehr im Vordergrund	Window no longer stays on top
+Minimalansicht (Strg+M)	Minimal view (Ctrl+M)
+Nur das Bild zeigen, ohne Leisten und Fensterrahmen. Ziehen am Bild verschiebt das Fenster, die Ränder ändern die Größe.	Show only the image, without toolbars and window frame. Drag the image to move the window, drag the edges to resize it.
+Immer im Vordergrund (Strg+T)	Always on top (Ctrl+T)
+Fenster über allen anderen Fenstern halten, bis du es abschaltest oder fotoViewer schließt	Keep the window above all other windows until you turn this off or close fotoViewer
+Minimalansicht: nur das Bild, ohne Leisten und Rahmen	Minimal view: only the image, no toolbars or frame
+Fenster immer im Vordergrund	Window always on top

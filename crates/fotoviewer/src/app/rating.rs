@@ -251,6 +251,9 @@ impl App {
     /// Klickflächen am linken und rechten Rand zum Blättern. Gibt `true` zurück,
     /// wenn eine davon geklickt wurde.
     pub(super) fn edge_buttons(&mut self, ui: &mut egui::Ui, view: Rect) -> bool {
+        if self.minimal {
+            return false;
+        }
         let n = self.groups.len();
         let w = (view.width() * 0.08).clamp(48.0, 110.0);
         let mut clicked = false;
