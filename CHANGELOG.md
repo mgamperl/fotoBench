@@ -6,6 +6,8 @@ written for users.
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-28
+
 ### New
 - fotoViewer: **open in new window** – right-click, middle-click or `Ctrl+Enter` in the gallery opens the image or video in another fotoViewer window; also from the single view.
 - fotoViewer: **minimal view** (`Ctrl+M`) shows only the image, without toolbars and window frame. Drag the image to move the window, drag the edges to resize it; `Ctrl+M` or `Esc` brings everything back.
