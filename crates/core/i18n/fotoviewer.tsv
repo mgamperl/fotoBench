@@ -281,3 +281,7 @@ Immer im Vordergrund (Strg+T)	Always on top (Ctrl+T)
 Fenster über allen anderen Fenstern halten, bis du es abschaltest oder fotoViewer schließt	Keep the window above all other windows until you turn this off or close fotoViewer
 Minimalansicht: nur das Bild, ohne Leisten und Rahmen	Minimal view: only the image, no toolbars or frame
 Fenster immer im Vordergrund	Window always on top
+In neuem Fenster öffnen (Strg+Enter)	Open in new window (Ctrl+Enter)
+Öffnet einen weiteren fotoViewer mit diesem Bild oder Video; dieses Fenster bleibt, wie es ist	Opens another fotoViewer with this image or video; this window stays as it is
+Neues Fenster nicht möglich: {e}	Cannot open a new window: {e}
+in neuem Fenster öffnen (Galerie auch: Mittelklick)	open in new window (gallery also: middle-click)

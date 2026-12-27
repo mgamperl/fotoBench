@@ -20,7 +20,7 @@ mod mcp;
 mod rating;
 mod video_view;
 mod views;
-mod window;
+pub(crate) mod window;
 
 use crate::theme::{ACCENT, BG};
 
@@ -165,7 +165,7 @@ impl App {
             fullscreen: false,
             minimal: false,
             info_before: false,
-            on_top: false,
+            on_top: std::env::args().any(|a| a == window::FLAG_ON_TOP),
             wheel_acc: 0.0,
             resize: None,
             editor: fotoedit::Editor::new(),
@@ -661,6 +661,10 @@ impl App {
                 self.gallery_sel = sel;
                 self.gallery_scroll_to = true;
             }
+            if k(ctrl, Key::Enter) {
+                let path = self.groups[self.gallery_sel].primary().to_path_buf();
+                self.open_new_window(&path);
+            }
             if k(none, Key::Enter) || k(none, Key::G) {
                 self.open_single(self.gallery_sel);
             }
@@ -734,6 +738,11 @@ impl App {
         }
         if k(none, Key::Escape) && !self.leave_special_view(ctx) {
             self.request(After::Gallery);
+        }
+        if k(ctrl, Key::Enter)
+            && let Some(cur) = self.current().map(Path::to_path_buf)
+        {
+            self.open_new_window(&cur);
         }
         if k(none, Key::G) || k(none, Key::Enter) {
             self.request(After::Gallery);

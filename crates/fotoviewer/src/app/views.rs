@@ -278,7 +278,11 @@ impl App {
             let colors = fotoedit::Colors { accent: ACCENT, line: crate::theme::GOLD };
             self.editor.overlay(ui, &resp, img_rect, size, colors);
         } else if let Some(cur) = self.current().map(Path::to_path_buf) {
-            resp.context_menu(|ui| self.common_menu_items(ui, &cur));
+            resp.context_menu(|ui| {
+                self.new_window_item(ui, &cur);
+                ui.separator();
+                self.common_menu_items(ui, &cur);
+            });
             self.edge_buttons(ui, view);
         }
 
@@ -440,11 +444,17 @@ impl App {
                         if resp.secondary_clicked() {
                             self.gallery_sel = i;
                         }
+                        if resp.middle_clicked() {
+                            self.gallery_sel = i;
+                            self.open_new_window(&key);
+                        }
                         resp.context_menu(|ui| {
                             if ui.button(tr!("Öffnen")).clicked() {
                                 open = Some(i);
                                 ui.close();
                             }
+                            self.new_window_item(ui, &key);
+                            ui.separator();
                             if fotocore::group::is_video(&key) {
                                 self.video_menu_items(ui, &key);
                             }
@@ -556,6 +566,7 @@ impl App {
                     (&[tr!("Strg"), tr!("Rad")], tr!("nächstes / vorheriges Bild")),
                     (&[tr!("Pos1"), tr!("Ende")], tr!("erstes / letztes Bild")),
                     (&[tr!("Enter"), "G"], tr!("Galerie ↔ Einzelbild")),
+                    (&[tr!("Strg"), tr!("Enter")], tr!("in neuem Fenster öffnen (Galerie auch: Mittelklick)")),
                     (&["Esc"], tr!("Vollbild oder Minimalansicht verlassen, sonst Galerie")),
                     (&["F11"], tr!("Vollbild")),
                     (&[tr!("Strg"), "M"], tr!("Minimalansicht: nur das Bild, ohne Leisten und Rahmen")),

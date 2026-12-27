@@ -63,6 +63,9 @@ fotoViewer → „Immer“."), false);
         }
         _ => {}
     }
+    // Weiteres Fenster aus fotoViewer heraus (siehe `app/window.rs`)
+    let extra_window = args.iter().any(|a| a == app::window::FLAG_WINDOW);
+    let on_top = args.iter().any(|a| a == app::window::FLAG_ON_TOP);
     let start = args.iter().find(|a| !a.starts_with("--")).map(PathBuf::from);
 
     // Dekodieren beginnt sofort, parallel zum Aufbau des Fensters.
@@ -77,7 +80,8 @@ fotoViewer → „Immer“."), false);
             .with_title(fotocore::testmode::title("fotoViewer"))
             .with_inner_size([1280.0, 860.0])
             .with_min_inner_size([480.0, 320.0])
-            .with_maximized(true)
+            .with_maximized(!extra_window)
+            .with_window_level(if on_top { egui::WindowLevel::AlwaysOnTop } else { egui::WindowLevel::Normal })
             .with_icon(icon())),
         ..Default::default()
     };

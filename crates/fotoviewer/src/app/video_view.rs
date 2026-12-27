@@ -163,6 +163,7 @@ impl App {
                 ui.close();
             }
             ui.separator();
+            self.new_window_item(ui, &cur);
             self.video_menu_items(ui, &cur);
             self.common_menu_items(ui, &cur);
         });

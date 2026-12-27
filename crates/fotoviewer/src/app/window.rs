@@ -14,6 +14,24 @@ const EDGE: f32 = 6.0;
 const MIN_NORMAL: Vec2 = vec2(480.0, 320.0);
 const MIN_MINIMAL: Vec2 = vec2(240.0, 160.0);
 
+/// Aufrufparameter für ein weiteres Fenster: normale Größe statt maximiert, sonst läge es genau
+/// über dem ersten.
+pub(crate) const FLAG_WINDOW: &str = "--window";
+/// Aufrufparameter: über allen anderen Fenstern starten.
+pub(crate) const FLAG_ON_TOP: &str = "--on-top";
+
+/// Aufrufparameter für `path` in einem neuen Fenster.
+fn new_window_args(path: &Path, on_top: bool, test_mode: bool) -> Vec<std::ffi::OsString> {
+    let mut args = vec![path.as_os_str().to_owned(), FLAG_WINDOW.into()];
+    if on_top {
+        args.push(FLAG_ON_TOP.into());
+    }
+    if test_mode {
+        args.push(fotocore::testmode::FLAG.into());
+    }
+    args
+}
+
 /// Rand oder Ecke des Fensters unter `p`.
 fn edge_at(r: Rect, p: Pos2) -> Option<ResizeDirection> {
     if !r.contains(p) {
@@ -59,6 +77,25 @@ impl App {
         self.on_top = on;
         ctx.send_viewport_cmd(ViewportCommand::WindowLevel(if on { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal }));
         self.status(if on { tr!("Fenster bleibt im Vordergrund (Strg+T)") } else { tr!("Fenster nicht mehr im Vordergrund") }, false);
+    }
+
+    /// Bild oder Video in einem weiteren fotoViewer öffnen. Liegt dieses Fenster im Vordergrund,
+    /// gilt das auch für das neue – sonst erschiene es unsichtbar dahinter.
+    pub(super) fn open_new_window(&mut self, path: &Path) {
+        // Ein Video soll nicht in beiden Fenstern gleichzeitig zu hören sein
+        self.video.pause();
+        let args = new_window_args(path, self.on_top, fotocore::testmode::active());
+        if let Err(e) = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).args(args).spawn()) {
+            self.status(tr!("Neues Fenster nicht möglich: {e}", e), true);
+        }
+    }
+
+    /// Menüeintrag „In neuem Fenster öffnen“ (Galerie und Einzelbild).
+    pub(super) fn new_window_item(&mut self, ui: &mut egui::Ui, path: &Path) {
+        if ui.button(tr!("In neuem Fenster öffnen (Strg+Enter)")).on_hover_text(tr!("Öffnet einen weiteren fotoViewer mit diesem Bild oder Video; dieses Fenster bleibt, wie es ist")).clicked() {
+            self.open_new_window(path);
+            ui.close();
+        }
     }
 
     /// Strg+M und Strg+T (Einzelbild, Galerie und leeres Fenster).
@@ -143,6 +180,13 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn arguments_for_new_window() {
+        let p = Path::new(r"C:\Fotos\Bild mit Leerzeichen.JPG");
+        assert_eq!(new_window_args(p, false, false), [p.as_os_str(), FLAG_WINDOW.as_ref()]);
+        assert_eq!(new_window_args(p, true, true), [p.as_os_str(), FLAG_WINDOW.as_ref(), FLAG_ON_TOP.as_ref(), fotocore::testmode::FLAG.as_ref()]);
+    }
 
     #[test]
     fn edges_and_corners() {

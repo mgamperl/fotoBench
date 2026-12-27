@@ -7,6 +7,7 @@ written for users.
 ## [Unreleased]
 
 ### New
+- fotoViewer: **open in new window** – right-click, middle-click or `Ctrl+Enter` in the gallery opens the image or video in another fotoViewer window; also from the single view.
 - fotoViewer: **minimal view** (`Ctrl+M`) shows only the image, without toolbars and window frame. Drag the image to move the window, drag the edges to resize it; `Ctrl+M` or `Esc` brings everything back.
 - fotoViewer: **always on top** (`Ctrl+T`) keeps the window above all other windows. Both are also in the right-click menu, under Settings and in the MCP tool `set_window`.
 - fotoLib: new filter **File format** in the search bar: find shots where the RAW, JPG or HEIF file is present or missing, e.g. all RAW files without a JPG. Also in dynamic albums and the MCP tool `search_photos` (`has_raw`, `has_jpg`, `has_heif`).
